@@ -61,6 +61,9 @@ import {
 } from '../utils/pulseAnalytics';
 import type { GlobalReelItem } from '../types/reelsFeed';
 import type { ScriptBlueprint } from '../types/script';
+import { useLanguage, useRequireNamespace, translateFromActiveLanguage } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters.ts';
+import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export interface DesktopChannelPulseHubProps {
   pulseState: InstagramDailyPulseState;
@@ -116,7 +119,7 @@ function formatLastSyncedLabel(syncedAt?: string | null, dateKey?: string | null
       if (diffMins < 60) return `Synced ${diffMins}m ago`;
       const diffHrs = Math.round(diffMins / 60);
       if (diffHrs < 24) return `Synced ${diffHrs}h ago`;
-      return `Synced ${new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+      return translateFromActiveLanguage('workspace:desktopPulseHub.syncedOnDate', { date: new Date(ms).toLocaleDateString(getIntlLocale(getActiveUiLanguage()), { month: 'short', day: 'numeric' }) });
     }
   }
   return dateKey ? `Synced ${dateKey}` : 'Not synced yet';
@@ -159,6 +162,8 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
   onPlayReel,
   onReplicateReel,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const snapshot = pulseState.latestSnapshot;
   const analysis = pulseState.latestAnalysis;
 
@@ -513,12 +518,8 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             <div className="w-11 h-11 rounded-xl bg-[#191a1f] border border-white/[0.12] flex items-center justify-center text-[#f7f8f8]">
               <Instagram className="w-5 h-5" />
             </div>
-            <h1 className="font-display text-xl font-semibold tracking-[-0.02em] text-[#f7f8f8]">
-              Connect Your Instagram Channel
-            </h1>
-            <p className="text-[13px] text-[#8a8f98] max-w-md leading-relaxed">
-              Sync your public Reels to surface outlier winners, duration sweet spots, caption signals, and Studio-ready next moves.
-            </p>
+            <h1 className="font-display text-xl font-semibold tracking-[-0.02em] text-[#f7f8f8]">{t('workspace:desktopPulseHub.connectYourInstagramChannel')}</h1>
+            <p className="text-[13px] text-[#8a8f98] max-w-md leading-relaxed">{t('workspace:desktopPulseHub.syncYourPublicReelsTo')}</p>
           </div>
 
           <form
@@ -529,9 +530,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             className="space-y-3"
           >
             <div>
-              <label htmlFor="desktop-pulse-setup-handle" className="sr-only">
-                Instagram handle or profile URL
-              </label>
+              <label htmlFor="desktop-pulse-setup-handle" className="sr-only">{t('workspace:desktopPulseHub.instagramHandleOrProfileUrl')}</label>
               <input
                 ref={handleInputRef}
                 id="desktop-pulse-setup-handle"
@@ -545,7 +544,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     setHandleValidationError(null);
                   }
                 }}
-                placeholder="e.g. @yourhandle or https://instagram.com/yourhandle/"
+                placeholder={t('workspace:desktopPulseHub.eGYourhandleOrHttps')}
                 className={`w-full h-11 px-4 rounded-xl bg-[#191a1f] border text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none transition-colors ${
                   handleValidationError
                     ? 'border-[#ef4444]/70 focus:border-[#ef4444]'
@@ -573,7 +572,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-0 px-3 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-xs font-semibold text-rose-100 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Retry</span>
+                  <span>{t('workspace:desktopPulseHub.retry')}</span>
                 </button>
               </div>
             )}
@@ -587,7 +586,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               {isSyncing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Syncing Channel…</span>
+                  <span>{t('workspace:desktopPulseHub.syncingChannel')}</span>
                 </>
               ) : (
                 <>
@@ -600,9 +599,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
 
           {onOpenProfileSettings && (
             <div className="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3 text-xs">
-              <span className="text-[#8a8f98]">
-                Want scripts &amp; hooks tuned to your voice first?
-              </span>
+              <span className="text-[#8a8f98]">{t('workspace:desktopPulseHub.wantScriptsAmpHooksTuned')}</span>
               <button
                 type="button"
                 data-testid="desktop-pulse-empty-dna-btn"
@@ -610,7 +607,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-[#d0d6e0] hover:text-[#f7f8f8] font-medium cursor-pointer shrink-0 transition-colors"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#7c3aed]" />
-                <span>Calibrate Creator DNA</span>
+                <span>{t('workspace:desktopPulseHub.calibrateCreatorDna')}</span>
               </button>
             </div>
           )}
@@ -654,13 +651,13 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 ref={handleInputRef}
                 type="text"
                 autoFocus
-                aria-label="Edit Instagram handle or URL"
+                aria-label={t('workspace:desktopPulseHub.editInstagramHandleOrUrl')}
                 value={handleDraft}
                 onChange={(e) => {
                   setHandleDraft(e.target.value);
                   if (handleValidationError && e.target.value.trim()) setHandleValidationError(null);
                 }}
-                placeholder="e.g. @yourhandle"
+                placeholder={t('workspace:desktopPulseHub.eGYourhandle')}
                 className={`min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 w-full sm:w-56 px-3 rounded-lg bg-[#191a1f] border text-base sm:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none ${
                   handleValidationError
                     ? 'border-[#ef4444]/70'
@@ -671,12 +668,10 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 type="submit"
                 disabled={isSyncing}
                 className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
-                Save &amp; Sync
-              </button>
+              >{t('workspace:desktopPulseHub.saveAmpSync')}</button>
               <button
                 type="button"
-                aria-label="Cancel handle edit"
+                aria-label={t('workspace:desktopPulseHub.cancelHandleEdit')}
                 onClick={() => {
                   setIsEditingHandle(false);
                   setHandleValidationError(null);
@@ -699,7 +694,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   setIsEditingHandle(true);
                   setTimeout(() => handleInputRef.current?.focus(), 0);
                 }}
-                title="Edit connected Instagram handle"
+                title={t('workspace:desktopPulseHub.editConnectedInstagramHandle')}
                 className="group inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-3 rounded-xl bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.2] transition-colors cursor-pointer min-w-0"
               >
                 <Instagram className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
@@ -725,7 +720,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full xl:shrink-0">
           <div
             role="group"
-            aria-label="Date range"
+            aria-label={t('workspace:desktopPulseHub.dateRange')}
             data-testid="desktop-pulse-range-switcher"
             className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#08090a] border border-white/[0.09] max-w-full overflow-x-auto"
           >
@@ -776,7 +771,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 }`}
               />
             </span>
-            <span>Auto 1x/day</span>
+            <span>{t('workspace:desktopPulseHub.auto1xDay')}</span>
           </button>
 
           {onOpenProfileSettings && (
@@ -787,7 +782,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               className="min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-3 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#7c3aed]" />
-              <span>Creator DNA</span>
+              <span>{t('workspace:desktopPulseHub.creatorDna')}</span>
             </button>
           )}
 
@@ -811,7 +806,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               type="button"
               aria-haspopup="menu"
               aria-expanded={overflowMenuOpen}
-              aria-label="More channel options"
+              aria-label={t('workspace:desktopPulseHub.moreChannelOptions')}
               data-testid="desktop-pulse-overflow-btn"
               onClick={() => setOverflowMenuOpen((v) => !v)}
               className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center justify-center cursor-pointer transition-colors"
@@ -837,7 +832,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 >
                   <span className="inline-flex items-center gap-2">
                     <Camera className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
-                    <span>Import Exact Insights Views</span>
+                    <span>{t('workspace:desktopPulseHub.importExactInsightsViews')}</span>
                   </span>
                   {importOpen && <Check className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />}
                 </button>
@@ -853,7 +848,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   className="w-full h-9 px-3 rounded-lg text-left text-xs font-medium text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" />
-                  <span>Re-analyze Patterns</span>
+                  <span>{t('workspace:desktopPulseHub.reAnalyzePatterns')}</span>
                 </button>
                 {snapshot.profileUrl && (
                   <a
@@ -865,7 +860,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     className="w-full h-9 px-3 rounded-lg text-left text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] inline-flex items-center gap-2 transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    <span>Open @{cleanHandle || snapshot.username} on IG</span>
+                    <span>{t('workspace:desktopPulseHub.open')}{cleanHandle || snapshot.username}{' '}{t('workspace:desktopPulseHub.onIg')}</span>
                   </a>
                 )}
               </div>
@@ -887,9 +882,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             data-testid="desktop-pulse-stale-warning-banner"
             className="rounded-xl border border-white/[0.08] bg-[#111419] px-3.5 py-2.5 text-xs text-[#A1A1AA] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
           >
-            <span className="min-w-0 flex-1">
-              Background view refresh timed out — showing your cached Reels. Sync again anytime to refresh.
-            </span>
+            <span className="min-w-0 flex-1">{t('workspace:desktopPulseHub.backgroundViewRefreshTimedOut')}</span>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -899,11 +892,11 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 className="min-h-[44px] min-w-[44px] sm:min-h-[32px] px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-semibold text-sky-200 inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Retry</span>
+                <span>{t('workspace:desktopPulseHub.retry')}</span>
               </button>
               <button
                 type="button"
-                aria-label="Dismiss sync notice"
+                aria-label={t('workspace:desktopPulseHub.dismissSyncNotice')}
                 data-testid="desktop-pulse-dismiss-error-btn"
                 onClick={() => setDismissedErrorText(error)}
                 className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] rounded-md text-[#71717A] hover:text-[#F8FAFC] hover:bg-white/[0.06] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
@@ -928,11 +921,11 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 className="min-h-[44px] min-w-[44px] sm:min-h-[32px] px-3 rounded-lg border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Retry</span>
+                <span>{t('workspace:desktopPulseHub.retry')}</span>
               </button>
               <button
                 type="button"
-                aria-label="Dismiss sync warning"
+                aria-label={t('workspace:desktopPulseHub.dismissSyncWarning')}
                 data-testid="desktop-pulse-dismiss-error-btn"
                 onClick={() => setDismissedErrorText(error)}
                 className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] rounded-md text-rose-200/75 hover:text-white hover:bg-white/[0.08] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
@@ -954,15 +947,13 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             <div className="space-y-1">
               <h2 className="text-sm font-semibold text-[#f7f8f8] flex items-center gap-2">
                 <Eye className="w-4 h-4 text-[#d0d6e0]" />
-                <span>Import Exact Insights Views</span>
+                <span>{t('workspace:desktopPulseHub.importExactInsightsViews')}</span>
               </h2>
-              <p className="text-xs text-[#8a8f98] leading-relaxed">
-                Upload a screenshot of your Instagram /reels/ tab or paste Reel view counts to verify exact views and refine outlier multipliers.
-              </p>
+              <p className="text-xs text-[#8a8f98] leading-relaxed">{t('workspace:desktopPulseHub.uploadAScreenshotOfYour')}</p>
             </div>
             <button
               type="button"
-              aria-label="Close import drawer"
+              aria-label={t('workspace:desktopPulseHub.closeImportDrawer')}
               onClick={() => setImportOpen(false)}
               className="p-1.5 rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] cursor-pointer"
             >
@@ -985,12 +976,8 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-4 flex flex-col justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-xs font-semibold text-[#f7f8f8]">
-                  1. Upload /reels/ Grid Screenshot
-                </div>
-                <p className="text-xs text-[#8a8f98] leading-relaxed">
-                  Reads exact numbers (2,185, 12.4K, 58.2K) and matches cover titles or likes automatically.
-                </p>
+                <div className="text-xs font-semibold text-[#f7f8f8]">{t('workspace:desktopPulseHub.k1UploadReelsGridScreenshot')}</div>
+                <p className="text-xs text-[#8a8f98] leading-relaxed">{t('workspace:desktopPulseHub.readsExactNumbers2185')}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -1014,7 +1001,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] inline-flex items-center gap-1.5"
                   >
                     <ExternalLink className="w-3.5 h-3.5 text-[#8a8f98]" />
-                    <span>Open IG /reels/</span>
+                    <span>{t('workspace:desktopPulseHub.openIgReels')}</span>
                   </a>
                 )}
                 <button
@@ -1029,9 +1016,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             </div>
 
             <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5">
-              <div className="text-xs font-semibold text-[#f7f8f8]">
-                2. Paste Reel Views Text / JSON
-              </div>
+              <div className="text-xs font-semibold text-[#f7f8f8]">{t('workspace:desktopPulseHub.k2PasteReelViewsText')}</div>
               <AutoResizeTextarea
                 rows={3}
                 minHeight={72}
@@ -1047,9 +1032,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   disabled={isScanningViews || !importPasteText.trim()}
                   onClick={() => void handleImportTextOrJson()}
                   className="h-8 px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold cursor-pointer disabled:opacity-45"
-                >
-                  Apply Views
-                </button>
+                >{t('workspace:desktopPulseHub.applyViews')}</button>
               </div>
             </div>
           </div>
@@ -1064,14 +1047,14 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
 
       {/* 2. EXECUTIVE HERO STRIP: 4 CRISP KPI TILES + SINGLE OUTLIER WINNER SPOTLIGHT */}
       <section
-        aria-label="Channel overview and top outlier"
+        aria-label={t('workspace:desktopPulseHub.channelOverviewAndTopOutlier')}
         className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch"
       >
         {/* Left: 4 KPI Cards */}
         <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
           {/* KPI 1: Followers */}
           <div className="rounded-2xl border border-white/[0.09] bg-[#111215] p-4 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-[#8a8f98]">Followers</span>
+            <span className="text-xs font-medium text-[#8a8f98]">{t('workspace:desktopPulseHub.followers')}</span>
             <div>
               <div className="flex items-baseline gap-1.5">
                 <span
@@ -1100,7 +1083,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
 
           {/* KPI 2: Verified Views */}
           <div className="rounded-2xl border border-white/[0.09] bg-[#111215] p-4 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-[#8a8f98]">Verified Views</span>
+            <span className="text-xs font-medium text-[#8a8f98]">{t('workspace:desktopPulseHub.verifiedViews')}</span>
             <div>
               <div className="flex items-baseline gap-1.5">
                 <span
@@ -1111,14 +1094,13 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 </span>
               </div>
               <div className="text-[11px] text-[#8a8f98] mt-1 tabular-nums truncate">
-                {activeRangeLabel} · {analytics.verifiedReelsCount} verified
-              </div>
+                {activeRangeLabel} · {analytics.verifiedReelsCount}{t('workspace:desktopPulseHub.verified')}</div>
             </div>
           </div>
 
           {/* KPI 3: Median Views */}
           <div className="rounded-2xl border border-white/[0.09] bg-[#111215] p-4 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-[#8a8f98]">Median Views</span>
+            <span className="text-xs font-medium text-[#8a8f98]">{t('workspace:desktopPulseHub.medianViews')}</span>
             <div>
               <div className="flex items-baseline gap-1.5">
                 <span
@@ -1136,7 +1118,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
 
           {/* KPI 4: Engagement Rate */}
           <div className="rounded-2xl border border-white/[0.09] bg-[#111215] p-4 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-[#8a8f98]">Engagement Rate</span>
+            <span className="text-xs font-medium text-[#8a8f98]">{t('workspace:desktopPulseHub.engagementRate')}</span>
             <div>
               <div className="flex items-baseline gap-1.5">
                 <span
@@ -1147,9 +1129,9 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 </span>
               </div>
               <div className="text-[11px] text-[#8a8f98] mt-1 tabular-nums flex flex-wrap items-center gap-x-1 leading-snug">
-                <span className="whitespace-nowrap">{fmtNum(analytics.totalLikes)} likes</span>
+                <span className="whitespace-nowrap">{fmtNum(analytics.totalLikes)}{' '}{t('workspace:desktopPulseHub.likes')}</span>
                 <span aria-hidden="true">·</span>
-                <span className="whitespace-nowrap">{fmtNum(analytics.totalComments)} comments</span>
+                <span className="whitespace-nowrap">{fmtNum(analytics.totalComments)}{' '}{t('workspace:desktopPulseHub.comments')}</span>
               </div>
             </div>
           </div>
@@ -1219,13 +1201,13 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     <span aria-hidden="true" className="text-[#8a8f98]">
                       ·
                     </span>
-                    <span className="text-[#8a8f98]">Outlier Spotlight</span>
+                    <span className="text-[#8a8f98]">{t('workspace:desktopPulseHub.outlierSpotlight')}</span>
                     {winnerHasLinkedScript && (
                       <>
                         <span aria-hidden="true" className="text-[#8a8f98]">
                           ·
                         </span>
-                        <span className="text-[#d0d6e0] font-medium">Script Linked</span>
+                        <span className="text-[#d0d6e0] font-medium">{t('workspace:desktopPulseHub.scriptLinked')}</span>
                       </>
                     )}
                   </div>
@@ -1266,15 +1248,15 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     }
                     className="h-9 px-3.5 rounded-xl bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                   >
-                    <span>Replicate in Studio</span>
+                    <span>{t('workspace:desktopPulseHub.replicateInStudio')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                   <a
                     href={winnerReel.permalink || winnerReel.url}
                     target="_blank"
                     rel="noreferrer"
-                    aria-label="Open winning Reel on Instagram"
-                    title="Open on Instagram"
+                    aria-label={t('workspace:desktopPulseHub.openWinningReelOnInstagram')}
+                    title={t('workspace:desktopPulseHub.openOnInstagram')}
                     className="h-9 w-9 rounded-xl border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center justify-center transition-colors shrink-0"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -1284,17 +1266,13 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             </>
           ) : (
             <div className="flex-1 flex flex-col justify-center gap-1.5 px-2">
-              <div className="text-xs font-medium text-[#8a8f98]">Outlier Spotlight</div>
-              <p className="text-sm text-[#d0d6e0]">
-                No Reels found in the {activeRangeLabel} window.
-              </p>
+              <div className="text-xs font-medium text-[#8a8f98]">{t('workspace:desktopPulseHub.outlierSpotlight')}</div>
+              <p className="text-sm text-[#d0d6e0]">{t('workspace:desktopPulseHub.noReelsFoundInThe')}{activeRangeLabel}{t('workspace:desktopPulseHub.window')}</p>
               <button
                 type="button"
                 onClick={() => handleSelectWindow('all')}
                 className="self-start text-xs font-medium text-[#f7f8f8] hover:underline cursor-pointer mt-1"
-              >
-                View all synced Reels →
-              </button>
+              >{t('workspace:desktopPulseHub.viewAllSyncedReels')}</button>
             </div>
           )}
         </div>
@@ -1323,13 +1301,11 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
       />
 
       {/* 3. ACTIONABLE PATTERN INTELLIGENCE ("Performance Signals" + Collapsible AI Breakdown) */}
-      <section aria-label="Performance signals" className="space-y-3">
+      <section aria-label={t('workspace:desktopPulseHub.performanceSignals')} className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5">
-            <h2 className="text-sm font-semibold text-[#F8FAFC]">Performance Signals</h2>
-            <span className="text-xs text-[#71717A] tabular-nums">
-              What worked vs. what flopped across {analytics.totalReels} unique Reels
-            </span>
+            <h2 className="text-sm font-semibold text-[#F8FAFC]">{t('workspace:desktopPulseHub.performanceSignals2')}</h2>
+            <span className="text-xs text-[#71717A] tabular-nums">{t('workspace:desktopPulseHub.whatWorkedVsWhatFlopped')}{analytics.totalReels}{t('workspace:desktopPulseHub.uniqueReels')}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1341,7 +1317,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 onClick={() => setAiBreakdownOpen((v) => !v)}
                 className="h-8 px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-white/[0.16] text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <span>View full AI breakdown</span>
+                <span>{t('workspace:desktopPulseHub.viewFullAiBreakdown')}</span>
                 {aiBreakdownOpen ? (
                   <ChevronUp className="w-3.5 h-3.5 text-[#A1A1AA]" />
                 ) : (
@@ -1357,7 +1333,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
             >
               <RefreshCw className={`w-3 h-3 text-[#d0d6e0] ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>Re-analyze</span>
+              <span>{t('workspace:desktopPulseHub.reAnalyze')}</span>
             </button>
           </div>
         </div>
@@ -1371,7 +1347,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 text-[#8a8f98] font-medium">
                 <Clock className="w-3.5 h-3.5 text-[#d0d6e0]" />
-                <span>Duration Sweet Spot</span>
+                <span>{t('workspace:desktopPulseHub.durationSweetSpot')}</span>
               </span>
               <span className="font-mono text-[11px] text-[#f7f8f8] tabular-nums">
                 {analytics.signals.durationSweetSpot.badge}
@@ -1390,7 +1366,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 text-[#8a8f98] font-medium">
                 <AlignLeft className="w-3.5 h-3.5 text-[#22c55e]" />
-                <span>Caption &amp; Hook Clarity</span>
+                <span>{t('workspace:desktopPulseHub.captionAmpHookClarity')}</span>
               </span>
               <span className="font-mono text-[11px] text-[#22c55e] tabular-nums">
                 {analytics.signals.captionClarity.badge}
@@ -1409,7 +1385,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 text-[#8a8f98] font-medium">
                 <MessageSquare className="w-3.5 h-3.5 text-[#7c3aed]" />
-                <span>Discussion Driver</span>
+                <span>{t('workspace:desktopPulseHub.discussionDriver')}</span>
               </span>
               <span className="font-mono text-[11px] text-[#d0d6e0] tabular-nums">
                 {analytics.signals.discussionDriver.badge}
@@ -1436,7 +1412,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                         : 'text-[#d0d6e0]'
                   }`}
                 />
-                <span>Momentum &amp; Cadence</span>
+                <span>{t('workspace:desktopPulseHub.momentumAmpCadence')}</span>
               </span>
               <span
                 className={`font-mono text-[11px] tabular-nums ${
@@ -1465,9 +1441,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             data-testid="desktop-pulse-ai-breakdown-drawer"
             className="rounded-2xl border border-white/[0.09] bg-[#111215] p-5 space-y-3"
           >
-            <div className="text-xs font-medium text-[#8a8f98]">
-              Weekly AI Breakdown · Grounded in observed metrics
-            </div>
+            <div className="text-xs font-medium text-[#8a8f98]">{t('workspace:desktopPulseHub.weeklyAiBreakdownGroundedIn')}</div>
             <p className="text-[13px] text-[#d0d6e0] leading-relaxed max-w-4xl">
               {analysis.executiveSummary}
             </p>
@@ -1489,21 +1463,19 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
       </section>
 
       {/* 4. DEDUPLICATED, SORTABLE 4-COLUMN REEL PERFORMANCE GRID */}
-      <section aria-label="Tracked Reels" className="space-y-4">
+      <section aria-label={t('workspace:desktopPulseHub.trackedReels')} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <h2
               data-testid="desktop-pulse-grid-heading"
               className="text-sm font-semibold text-[#F8FAFC] tabular-nums"
-            >
-              Tracked Reels · {analytics.totalReels} unique
-            </h2>
+            >{t('workspace:desktopPulseHub.trackedReels2')}{analytics.totalReels}{t('workspace:desktopPulseHub.unique')}</h2>
             {analytics.reels.some(
               (p) => p.isVideo && p.enrichmentStatus === 'pending' && p.viewCount === null
             ) && (
               <span className="inline-flex items-center gap-1.5 text-xs text-[#38bdf8]">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                <span>Enriching views…</span>
+                <span>{t('workspace:desktopPulseHub.enrichingViews')}</span>
               </span>
             )}
           </div>
@@ -1511,7 +1483,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <div
               role="group"
-              aria-label="Sort Reels"
+              aria-label={t('workspace:desktopPulseHub.sortReels')}
               className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#111419] border border-white/[0.08]"
             >
               {SORT_OPTIONS.map((opt) => {
@@ -1545,8 +1517,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   ? 'border-[#22c55e]/50 bg-[#22c55e]/15 text-[#22c55e] font-semibold'
                   : 'border-white/[0.09] bg-[#111215] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.16]'
               }`}
-            >
-              Winners Only (1.5x+){winnerCount > 0 ? ` · ${winnerCount}` : ''}
+            >{t('workspace:desktopPulseHub.winnersOnly15x')}{winnerCount > 0 ? ` · ${winnerCount}` : ''}
             </button>
           </div>
         </div>
@@ -1564,18 +1535,14 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   type="button"
                   onClick={() => setWinnersOnly(false)}
                   className="h-8 px-3 rounded-lg border border-white/[0.12] text-xs font-medium text-[#f7f8f8] hover:border-white/[0.24] cursor-pointer"
-                >
-                  Show All Reels
-                </button>
+                >{t('workspace:desktopPulseHub.showAllReels')}</button>
               )}
               {activeTimelineWindow !== 'all' && (
                 <button
                   type="button"
                   onClick={() => handleSelectWindow('all')}
                   className="h-8 px-3 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold cursor-pointer"
-                >
-                  Switch to All
-                </button>
+                >{t('workspace:desktopPulseHub.switchToAll')}</button>
               )}
             </div>
           </div>
@@ -1693,19 +1660,19 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                           data-testid={`desktop-pulse-views-input-${post.shortcode}`}
                           value={viewsDraftInput}
                           onChange={(e) => setViewsDraftInput(e.target.value)}
-                          placeholder="e.g. 14200"
+                          placeholder={t('workspace:desktopPulseHub.eG14200')}
                           className="w-full min-w-0 min-h-[44px] sm:min-h-0 sm:h-7 px-2 rounded-md bg-[#191a1f] border border-[#7c3aed] text-base sm:text-xs font-mono text-[#f7f8f8] focus:outline-none"
                         />
                         <button
                           type="submit"
-                          aria-label="Save verified views"
+                          aria-label={t('workspace:desktopPulseHub.saveVerifiedViews')}
                           className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded-md bg-[#ffffff] text-[#08090a] inline-flex items-center justify-center cursor-pointer shrink-0"
                         >
                           <Check className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
-                          aria-label="Cancel view edit"
+                          aria-label={t('workspace:desktopPulseHub.cancelViewEdit')}
                           onClick={() => setEditingViewsShortcode(null)}
                           className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded-md border border-white/[0.10] text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center justify-center cursor-pointer shrink-0"
                         >
@@ -1718,7 +1685,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                           type="button"
                           data-testid={`desktop-pulse-views-${post.shortcode}`}
                           onClick={() => openViewsEditor(post)}
-                          title="Click to verify exact Insights views"
+                          title={t('workspace:desktopPulseHub.clickToVerifyExactInsights')}
                           className="group/v inline-flex items-center gap-1 text-[#f7f8f8] hover:text-white transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
@@ -1752,7 +1719,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                         onClick={() => onReplicateReel(globalReel)}
                         className="flex-1 h-8 px-2.5 rounded-lg border border-white/[0.10] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <span>Replicate</span>
+                        <span>{t('workspace:desktopPulseHub.replicate')}</span>
                         <ArrowRight className="w-3 h-3" />
                       </button>
                       <a
@@ -1760,7 +1727,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                         target="_blank"
                         rel="noreferrer"
                         aria-label={`Open ${displayTitle} on Instagram`}
-                        title="Open on Instagram"
+                        title={t('workspace:desktopPulseHub.openOnInstagram')}
                         className="h-8 w-8 rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center justify-center transition-colors shrink-0"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -1777,16 +1744,14 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
       {/* 5. FOCUSED "NEXT 3 MOVES" ACTION RAIL */}
       {allNextMoves.length > 0 && (
         <section
-          aria-label="Next 3 moves"
+          aria-label={t('workspace:desktopPulseHub.next3Moves')}
           data-testid="desktop-pulse-next-moves"
           className="space-y-3 pt-2 border-t border-white/[0.06]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-baseline gap-2.5">
-              <h2 className="text-sm font-semibold text-[#F8FAFC]">Next 3 Moves</h2>
-              <span className="text-xs text-[#71717A]">
-                Grounded in your synced Reels &amp; Creator DNA
-              </span>
+              <h2 className="text-sm font-semibold text-[#F8FAFC]">{t('workspace:desktopPulseHub.next3Moves2')}</h2>
+              <span className="text-xs text-[#71717A]">{t('workspace:desktopPulseHub.groundedInYourSyncedReels')}</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1798,7 +1763,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   className="h-8 px-3 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Send className="w-3 h-3" />
-                  <span>Drop All to Board ({undroppedSuggestions.length})</span>
+                  <span>{t('workspace:desktopPulseHub.dropAllToBoard')}{undroppedSuggestions.length})</span>
                 </button>
               )}
               {unscheduledReminders.length > 0 && (
@@ -1809,16 +1774,14 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   className="h-8 px-3 rounded-lg border border-white/[0.10] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <CalendarPlus className="w-3 h-3 text-[#d0d6e0]" />
-                  <span>Schedule All ({unscheduledReminders.length})</span>
+                  <span>{t('workspace:desktopPulseHub.scheduleAll')}{unscheduledReminders.length})</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={onOpenBoardTab}
                 className="h-8 px-3 rounded-lg border border-white/[0.09] bg-[#111215] hover:border-white/[0.2] text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer transition-colors"
-              >
-                Open Board →
-              </button>
+              >{t('workspace:desktopPulseHub.openBoard')}</button>
               {allNextMoves.length > 3 && (
                 <button
                   type="button"
@@ -1876,12 +1839,12 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     {move.done ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Dropped to Board</span>
+                        <span>{t('workspace:desktopPulseHub.droppedToBoard')}</span>
                       </>
                     ) : (
                       <>
                         <Send className="w-3.5 h-3.5 text-[#d0d6e0]" />
-                        <span>Drop &amp; Wire to Board</span>
+                        <span>{t('workspace:desktopPulseHub.dropAmpWireToBoard')}</span>
                       </>
                     )}
                   </button>
@@ -1899,12 +1862,12 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     {move.done ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Scheduled</span>
+                        <span>{t('workspace:desktopPulseHub.scheduled')}</span>
                       </>
                     ) : (
                       <>
                         <CalendarPlus className="w-3.5 h-3.5 text-[#d0d6e0]" />
-                        <span>Schedule</span>
+                        <span>{t('workspace:desktopPulseHub.schedule')}</span>
                       </>
                     )}
                   </button>

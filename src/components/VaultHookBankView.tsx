@@ -43,6 +43,7 @@ import {
   sliceHookBankBatch,
 } from '../utils/hookBankUtils';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface QuickPickSubjectChip {
   id: string;
@@ -132,6 +133,8 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
   externalCategoryFilter,
   onCategoryFilterChange,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategoryState] = useState<VaultHookCategory | 'All'>(() => {
     if (
@@ -541,21 +544,12 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#38bdf8]/30 bg-[#38bdf8]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#38bdf8]">
-                210+ Structural Archetypes
-              </span>
-              <span className="font-mono text-[11px] text-zinc-500">
-                10 Categories · Format-Adaptive · Voice DNA Ready
-              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#38bdf8]/30 bg-[#38bdf8]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[#38bdf8]">{t('explore:vaultHookBank.n210StructuralArchetypes')}{' '}</span>
+              <span className="font-mono text-[11px] text-zinc-500">{t('explore:vaultHookBank.n10CategoriesFormatAdaptiveVoiceDna')}{' '}</span>
             </div>
-            <h2 className="mt-2 text-lg font-semibold tracking-tight text-zinc-100 sm:text-xl">
-              Vault Hook Bank & Subject Adaptation Engine
-            </h2>
-            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-zinc-400">
-              Search 210 proven fill-in-the-blank hook frameworks across 10 psychological triggers.
-              Select up to 5 templates and click <span className="text-zinc-200 font-medium">Adapt</span> to rewrite every{' '}
-              <span className="font-mono text-[#38bdf8]">[BRACKETED]</span> variable into ready-to-shoot lines for your subject, production format, and Voice DNA.
-            </p>
+            <h2 className="mt-2 text-lg font-semibold tracking-tight text-zinc-100 sm:text-xl">{t('explore:vaultHookBank.vaultHookBankSubjectAdaptationEngine')}{' '}</h2>
+            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-zinc-400">{t('explore:vaultHookBank.search210ProvenFillInThe')}{' '}<span className="text-zinc-200 font-medium">{t('explore:vaultHookBank.adapt')}</span>{' '}{t('explore:vaultHookBank.toRewriteEvery')}{' '}
+              <span className="font-mono text-[#38bdf8]">{t('explore:vaultHookBank.bracketed')}</span>{' '}{t('explore:vaultHookBank.variableIntoReadyToShootLines')}{' '}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -569,8 +563,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                 data-testid="vault-adapt-selected-btn"
                 className="inline-flex items-center gap-2 rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8] px-4 py-2.5 text-xs font-semibold text-[#0B0C0E] transition hover:bg-[#7dd3fc]"
               >
-                <Wand2 className="h-3.5 w-3.5" />
-                Adapt Selected ({selectedHookIds.length}/5)
+                <Wand2 className="h-3.5 w-3.5" />{t('explore:vaultHookBank.adaptSelected')}{selectedHookIds.length}/5)
               </button>
             )}
             <button
@@ -580,9 +573,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
               data-testid="vault-add-custom-hook-btn"
               className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/[0.10] bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-100 transition hover:border-white/[0.18] hover:bg-white/[0.08] cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5 text-[#38bdf8] shrink-0" />
-              + Add Custom Hook
-            </button>
+              <Plus className="h-3.5 w-3.5 text-[#38bdf8] shrink-0" />{t('explore:vaultHookBank.addCustomHook')}{' '}</button>
           </div>
         </div>
 
@@ -594,7 +585,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search 210+ hooks by template wording, psychology tag (e.g. Chiaroscuro, Time Compression), or ID..."
+              placeholder={t('explore:vaultHookBank.search210HooksByTemplateWording')}
               data-testid="vault-hook-search-input"
               className="w-full rounded-xl border border-white/[0.08] bg-[#0B0C0E] py-2.5 pl-10 pr-9 text-base md:text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#38bdf8]/50 focus:outline-none"
             />
@@ -603,7 +594,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                 type="button"
                 onClick={() => setSearchQuery('')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
-                aria-label="Clear hook search"
+                aria-label={t('explore:vaultHookBank.clearHookSearch')}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -640,8 +631,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                   : 'border-white/[0.08] bg-[#0B0C0E] text-zinc-400 hover:border-white/[0.14] hover:text-zinc-200'
               }`}
             >
-              <Bookmark className="h-3 w-3" />
-              Saved / Custom ({countSavedOrCustomHooks(savedHookIds, customHooks, allHooks)})
+              <Bookmark className="h-3 w-3" />{t('explore:vaultHookBank.savedCustom')}{countSavedOrCustomHooks(savedHookIds, customHooks, allHooks)})
             </button>
           </div>
         </div>
@@ -657,8 +647,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                 ? 'border-white/25 bg-white/[0.10] text-white'
                 : 'border-white/[0.06] bg-[#0B0C0E] text-zinc-400 hover:border-white/[0.14] hover:text-zinc-200'
             }`}
-          >
-            All Categories ({allHooks.length})
+          >{t('explore:vaultHookBank.allCategories')}{allHooks.length})
           </button>
           {VAULT_HOOK_CATEGORIES.map((category, idx) => {
             const active = selectedCategory === category;
@@ -688,8 +677,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 text-xs text-zinc-400">
           <Filter className="h-3.5 w-3.5 text-zinc-500" />
-          <span>
-            Showing <strong className="font-mono text-zinc-100">{visibleHooks.length}</strong> of{' '}
+          <span>{t('explore:vaultHookBank.showing')}{' '}<strong className="font-mono text-zinc-100">{visibleHooks.length}</strong>{' '}{t('explore:vaultHookBank.of')}{' '}
             <strong className="font-mono text-zinc-200">{filteredHooks.length}</strong>{' '}
             {filteredHooks.length === allHooks.length
               ? 'hook structures'
@@ -708,24 +696,19 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                 setSearchQuery('');
               }}
               className="ml-2 text-[11px] text-[#38bdf8] underline-offset-2 hover:underline"
-            >
-              Reset filters
-            </button>
+            >{t('explore:vaultHookBank.resetFilters')}{' '}</button>
           )}
         </div>
 
         {selectedHookIds.length > 0 && (
           <div className="flex items-center gap-3 text-xs">
             <span className="text-zinc-400">
-              {selectedHookIds.length} selected for batch adaptation
-            </span>
+              {selectedHookIds.length}{' '}{t('explore:vaultHookBank.selectedForBatchAdaptation')}{' '}</span>
             <button
               type="button"
               onClick={() => setSelectedHookIds([])}
               className="text-zinc-500 hover:text-zinc-300"
-            >
-              Clear selection
-            </button>
+            >{t('explore:vaultHookBank.clearSelection')}{' '}</button>
           </div>
         )}
       </div>
@@ -733,10 +716,8 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
       {/* Hook Cards Grid */}
       {filteredHooks.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.08] bg-[#121417] p-12 text-center">
-          <p className="text-sm font-medium text-zinc-200">No hook templates match your current filter</p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Try clearing your search query or switching back to All Categories & All Formats.
-          </p>
+          <p className="text-sm font-medium text-zinc-200">{t('explore:vaultHookBank.noHookTemplatesMatchYourCurrent')}</p>
+          <p className="mt-1 text-xs text-zinc-500">{t('explore:vaultHookBank.tryClearingYourSearchQueryOr')}{' '}</p>
         </div>
       ) : (
         <>
@@ -767,7 +748,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleSelectHook(hook.id)}
-                          title="Select for batch adaptation (up to 5)"
+                          title={t('explore:vaultHookBank.selectForBatchAdaptationUpTo')}
                           className={`inline-flex h-5 w-5 items-center justify-center rounded border text-[10px] transition cursor-pointer shrink-0 ${
                             isSelected
                               ? 'border-[#38bdf8] bg-[#38bdf8] text-[#0B0C0E]'
@@ -801,7 +782,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteCustomHook(hook.id)}
-                          title="Delete custom hook"
+                          title={t('explore:vaultHookBank.deleteCustomHook')}
                           className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -849,7 +830,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopyText(hook.id, hook.template)}
-                      title="Copy raw template"
+                      title={t('explore:vaultHookBank.copyRawTemplate')}
                       className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0B0C0E] px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:border-white/[0.16] hover:text-white"
                     >
                       {isCopied ? (
@@ -866,9 +847,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                       data-testid={`vault-adapt-hook-btn-${hook.id}`}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-[#38bdf8]/35 bg-[#38bdf8]/15 px-3 py-1.5 text-[11px] font-semibold text-[#F3F4F6] transition hover:border-[#38bdf8] hover:bg-[#38bdf8] hover:text-[#0B0C0E]"
                     >
-                      <Wand2 className="h-3 w-3" />
-                      Adapt
-                    </button>
+                      <Wand2 className="h-3 w-3" />{t('explore:vaultHookBank.adapt')}{' '}</button>
                   </div>
                 </div>
               </div>
@@ -886,16 +865,14 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
               data-testid="vault-hook-load-more-btn"
               onClick={() => setVisibleCount((prev) => prev + HOOK_BANK_PAGE_SIZE)}
               className="inline-flex items-center gap-2 rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-4 py-2 text-xs font-semibold text-[#7dd3fc] hover:bg-[#38bdf8]/25 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Load More Hooks (Showing {visibleHooks.length} of {filteredHooks.length})
+            >{t('explore:vaultHookBank.loadMoreHooksShowing')}{' '}{visibleHooks.length}{' '}{t('explore:vaultHookBank.of')}{' '}{filteredHooks.length})
             </button>
             <button
               type="button"
               data-testid="vault-hook-show-all-btn"
               onClick={() => setVisibleCount(filteredHooks.length)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#111419]/90 px-3.5 py-2 text-xs font-medium text-zinc-300 hover:text-white hover:border-white/[0.18] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Show All ({filteredHooks.length})
+            >{t('explore:vaultHookBank.showAll')}{filteredHooks.length})
             </button>
           </div>
         )}
@@ -914,23 +891,19 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Add Custom Hook Template"
+              aria-label={t('explore:vaultHookBank.addCustomHookTemplate')}
               className={`relative w-full max-w-lg rounded-2xl border border-white/[0.10] bg-[#121417] p-6 text-zinc-100 shadow-2xl ${LAYER_CLASS.MODAL_DIALOG}`}
               onClick={(e) => e.stopPropagation()}
               data-testid="vault-add-custom-hook-modal"
             >
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
                 <div>
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-[#38bdf8]">
-                    Personal Hook Vault
-                  </span>
-                  <h3 className="mt-0.5 text-base font-semibold text-zinc-100">
-                    Add Custom Hook Template
-                  </h3>
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-[#38bdf8]">{t('explore:vaultHookBank.personalHookVault')}{' '}</span>
+                  <h3 className="mt-0.5 text-base font-semibold text-zinc-100">{t('explore:vaultHookBank.addCustomHookTemplate')}{' '}</h3>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close add custom hook modal"
+                  aria-label={t('explore:vaultHookBank.closeAddCustomHookModal')}
                   onClick={closeAddModal}
                   className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
                 >
@@ -940,14 +913,12 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
 
               <form onSubmit={handleCreateCustomHook} className="mt-4 space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300">
-                    Hook Template (use <span className="font-mono text-[#38bdf8]">[BRACKETS]</span> for adaptable variables)
-                  </label>
+                  <label className="block text-xs font-medium text-zinc-300">{t('explore:vaultHookBank.hookTemplateUse')}{' '}<span className="font-mono text-[#38bdf8]">{t('explore:vaultHookBank.brackets')}</span>{' '}{t('explore:vaultHookBank.forAdaptableVariables')}{' '}</label>
                   <textarea
                     rows={3}
                     value={newHookTemplate}
                     onChange={(e) => setNewHookTemplate(e.target.value)}
-                    placeholder="e.g., How I light [SMALL SPACE / GYM] in [N] minutes using only [SINGLE KEY LIGHT]."
+                    placeholder={t('explore:vaultHookBank.eGHowILightSmall')}
                     required
                     data-testid="custom-hook-template-input"
                     className="mt-1.5 w-full rounded-xl border border-white/[0.10] bg-[#0B0C0E] p-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#38bdf8]/50 focus:outline-none"
@@ -956,7 +927,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-300">Category</label>
+                    <label className="block text-xs font-medium text-zinc-300">{t('explore:vaultHookBank.category')}</label>
                     <ObsidianSelect
                       size="sm"
                       ariaLabel="Hook category"
@@ -971,23 +942,19 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-zinc-300">
-                      Psychology Trigger Tag
-                    </label>
+                    <label className="block text-xs font-medium text-zinc-300">{t('explore:vaultHookBank.psychologyTriggerTag')}{' '}</label>
                     <input
                       type="text"
                       value={newHookPsychologyTag}
                       onChange={(e) => setNewHookPsychologyTag(e.target.value)}
-                      placeholder="e.g., Visual Contrast"
+                      placeholder={t('explore:vaultHookBank.eGVisualContrast')}
                       className="mt-1.5 w-full rounded-xl border border-white/[0.10] bg-[#0B0C0E] px-3 py-2 text-xs text-zinc-100 focus:border-[#38bdf8]/50 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300">
-                    Compatible Production Formats
-                  </label>
+                  <label className="block text-xs font-medium text-zinc-300">{t('explore:vaultHookBank.compatibleProductionFormats')}{' '}</label>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {ADAPT_FORMAT_OPTIONS.map((fmt) => {
                       const checked = newHookFormats.includes(fmt.id);
@@ -1020,16 +987,12 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                     type="button"
                     onClick={closeAddModal}
                     className="rounded-xl border border-white/[0.08] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
-                  >
-                    Cancel
-                  </button>
+                  >{t('explore:vaultHookBank.cancel')}{' '}</button>
                   <button
                     type="submit"
                     data-testid="save-custom-hook-submit-btn"
                     className="rounded-xl bg-[#38bdf8] px-4 py-2 text-xs font-semibold text-[#0B0C0E] hover:bg-[#7dd3fc]"
-                  >
-                    Save to Hook Bank
-                  </button>
+                  >{t('explore:vaultHookBank.saveToHookBank')}{' '}</button>
                 </div>
               </form>
             </div>
@@ -1049,7 +1012,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Adapt Structural Hooks into Ready-to-Shoot Variations"
+              aria-label={t('explore:vaultHookBank.adaptStructuralHooksIntoReadyTo')}
               className={`relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.10] bg-[#121417] text-zinc-100 shadow-2xl ${LAYER_CLASS.MODAL_DIALOG}`}
               onClick={(e) => e.stopPropagation()}
               data-testid="vault-adapt-hook-modal"
@@ -1069,19 +1032,19 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                           : 'border-white/[0.10] bg-white/[0.04] text-zinc-400'
                       }`}
                     >
-                      {useVoiceDna ? 'Voice DNA: ON' : 'Neutral Mode'}
+                      {useVoiceDna
+                        ? t('explore:vaultHookBank.voiceDnaOn')
+                        : t('explore:vaultHookBank.neutralMode')}
                     </span>
                     <span className="rounded border border-white/[0.08] bg-[#0B0C0E] px-2 py-0.5 font-mono text-[10px] text-zinc-400">
-                      {adaptTargetHooks.length} {adaptTargetHooks.length === 1 ? 'Template' : 'Templates'}
+                      {t('explore:vaultHookBank.templatesCount', { count: adaptTargetHooks.length })}
                     </span>
                   </div>
-                  <h3 className="mt-0.5 text-base font-semibold text-zinc-100">
-                    Adapt Structural Hooks into Ready-to-Shoot Variations
-                  </h3>
+                  <h3 className="mt-0.5 text-base font-semibold text-zinc-100">{t('explore:vaultHookBank.adaptStructuralHooksIntoReadyTo')}{' '}</h3>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close hook adapt modal"
+                  aria-label={t('explore:vaultHookBank.closeHookAdaptModal')}
                   onClick={closeAdaptModal}
                   className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
                 >
@@ -1093,9 +1056,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
               <div className="flex-1 space-y-5 overflow-y-auto p-6">
                 {/* Selected Source Templates Preview */}
                 <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#0B0C0E] p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                    Selected Structural Archetypes
-                  </div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">{t('explore:vaultHookBank.selectedStructuralArchetypes')}{' '}</div>
                   {adaptTargetHooks.map((h) => (
                     <div
                       key={h.id}
@@ -1113,20 +1074,18 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                   {/* Subject Input + Quick-Pick Chips */}
                   <div className="lg:col-span-7">
-                    <label className="block text-xs font-medium text-zinc-300">
-                      1. Target Subject / Video Concept
-                    </label>
+                    <label className="block text-xs font-medium text-zinc-300">{t('explore:vaultHookBank.n1TargetSubjectVideoConcept')}{' '}</label>
                     <input
                       type="text"
                       value={adaptSubject}
                       onChange={(e) => setAdaptSubject(e.target.value)}
-                      placeholder="e.g., Your core topic, product, or common beginner mistake..."
+                      placeholder={t('explore:vaultHookBank.eGYourCoreTopicProduct')}
                       data-testid="vault-adapt-subject-input"
                       className="mt-1.5 w-full rounded-xl border border-white/[0.10] bg-[#0B0C0E] px-3.5 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#38bdf8]/50 focus:outline-none"
                     />
                     {quickPickSubjects.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-zinc-500">Quick-pick:</span>
+                        <span className="font-mono text-[10px] text-zinc-500">{t('explore:vaultHookBank.quickPick')}</span>
                         {quickPickSubjects.slice(0, 5).map((chip) => (
                           <button
                             key={chip.id}
@@ -1150,12 +1109,8 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                   <div className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#0B0C0E] p-3.5 lg:col-span-5">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <div className="text-xs font-medium text-zinc-200">
-                          Apply Creator Voice DNA
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">
-                          Grounds wording in your saved tone, pacing, gear, and taboo words.
-                        </p>
+                        <div className="text-xs font-medium text-zinc-200">{t('explore:vaultHookBank.applyCreatorVoiceDna')}{' '}</div>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{t('explore:vaultHookBank.groundsWordingInYourSavedTone')}{' '}</p>
                       </div>
                       <button
                         type="button"
@@ -1181,9 +1136,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
 
                 {/* Production Format Selector */}
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300">
-                    2. Target Production Format (100% Format-Adaptive)
-                  </label>
+                  <label className="block text-xs font-medium text-zinc-300">{t('explore:vaultHookBank.n2TargetProductionFormat100Format')}{' '}</label>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     {ADAPT_FORMAT_OPTIONS.map((fmt) => {
                       const active = adaptFormat === fmt.id;
@@ -1295,20 +1248,17 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
 
                                   <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5 text-[11px] text-zinc-400">
                                     <div>
-                                      <span className="font-mono text-[10px] text-zinc-500">
-                                        ON-SCREEN:{' '}
+                                      <span className="font-mono text-[10px] text-zinc-500">{t('explore:vaultHookBank.onScreen')}{' '}
                                       </span>
                                       <span className="text-zinc-200">{v.onScreenText}</span>
                                     </div>
                                     <div>
-                                      <span className="font-mono text-[10px] text-zinc-500">
-                                        VISUAL:{' '}
+                                      <span className="font-mono text-[10px] text-zinc-500">{t('explore:vaultHookBank.visual')}{' '}
                                       </span>
                                       <span>{v.visualDirection}</span>
                                     </div>
                                     <div>
-                                      <span className="font-mono text-[10px] text-zinc-500">
-                                        AUDIO / FOLEY:{' '}
+                                      <span className="font-mono text-[10px] text-zinc-500">{t('explore:vaultHookBank.audioFoley')}{' '}
                                       </span>
                                       <span>{v.audioCue}</span>
                                     </div>
@@ -1349,9 +1299,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                                     data-testid={`adapted-send-to-board-${vIdx}`}
                                     className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#0B0C0E] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/[0.18]"
                                   >
-                                    <Send className="h-3 w-3 text-[#38bdf8]" />
-                                    Send to Board
-                                  </button>
+                                    <Send className="h-3 w-3 text-[#38bdf8]" />{t('explore:vaultHookBank.sendToBoard')}{' '}</button>
 
                                   <button
                                     type="button"
@@ -1371,9 +1319,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                                     data-testid={`adapted-open-in-studio-${vIdx}`}
                                     className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#38bdf8]/30 bg-[#38bdf8]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#F3F4F6] transition hover:border-[#38bdf8]"
                                   >
-                                    <Film className="h-3 w-3 text-[#38bdf8]" />
-                                    Production Studio
-                                  </button>
+                                    <Film className="h-3 w-3 text-[#38bdf8]" />{t('explore:vaultHookBank.productionStudio')}{' '}</button>
 
                                   <button
                                     type="button"
@@ -1381,9 +1327,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                                     data-testid={`adapted-save-to-vault-${vIdx}`}
                                     className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.08] bg-[#0B0C0E] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/[0.18]"
                                   >
-                                    <Layers className="h-3 w-3 text-zinc-400" />
-                                    Save to Vault
-                                  </button>
+                                    <Layers className="h-3 w-3 text-zinc-400" />{t('explore:vaultHookBank.saveToVault')}{' '}</button>
                                 </div>
                               </div>
                             );

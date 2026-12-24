@@ -2877,7 +2877,11 @@ export function createReelsFeedRouter(routerOpts?: {
           typeof body.nicheSignature === 'string' && body.nicheSignature.trim()
             ? body.nicheSignature.trim().slice(0, 120)
             : undefined;
-        const analyzed = await analyzeOnboardingRadarProfile(analysisInput);
+        const uiLanguage = getRequestUiLanguage(req);
+        const analyzed = await analyzeOnboardingRadarProfile({
+          ...analysisInput,
+          uiLanguage,
+        } as typeof analysisInput & { uiLanguage: typeof uiLanguage });
         invalidateForYouFeedCache({ userId, profileId });
         await upsertUserRadarProfile({
           user_id: userId,
@@ -3586,6 +3590,7 @@ export function createReelsFeedRouter(routerOpts?: {
             : null;
         const forceLayer1 = body.forceLayer1 === true;
 
+        const uiLanguage = getRequestUiLanguage(req);
         const { result } = await withCredits(
           req,
           'reel_deep_analyze',
@@ -3597,6 +3602,7 @@ export function createReelsFeedRouter(routerOpts?: {
               isGuest,
               creatorDna,
               forceLayer1,
+              uiLanguage,
             }),
           {
             res,
@@ -4497,17 +4503,23 @@ export function createReelsFeedRouter(routerOpts?: {
           unknown
         >;
         const force = body.force === true;
+        const uiLanguage = getRequestUiLanguage(req);
         const userId = getAuthenticatedUserId(req);
         // Single-flight coalescing: if Vault background Layer 1 is already analyzing this shortcode,
         // wait briefly for it to persist ai_breakdown/deep_analysis_json instead of starting a duplicate Gemini call.
         if (!force) {
-          await awaitInFlightVaultAnalysisForShortcode(shortcode, { timeoutMs: 12_000 }).catch(
-            () => null
-          );
-          // Smart Cache Guard: check DB cache FIRST -> return cached analysis for 0 credits!
+          if (uiLanguage === 'en') {
+            await awaitInFlightVaultAnalysisForShortcode(shortcode, { timeoutMs: 12_000 }).catch(
+              () => null
+            );
+          }
+          // Smart Cache Guard: check language-isolated cache FIRST -> return cached analysis for 0 credits!
           const cachedResult = await checkCachedReelBreakdown(
             shortcode,
-            routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+            {
+              ...(routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : {}),
+              uiLanguage,
+            }
           );
           if (cachedResult) {
             const tierCtx = await resolveRadarTierContext(req);
@@ -4539,13 +4551,14 @@ export function createReelsFeedRouter(routerOpts?: {
               shortcode,
               {
                 force,
+                uiLanguage,
               },
               routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
             ),
           {
             res,
             store: resolveCreditStore(),
-            metadata: { route: 'POST /api/reels/:shortcode/analyze', shortcode, force },
+            metadata: { route: 'POST /api/reels/:shortcode/analyze', shortcode, force, uiLanguage },
           }
         );
         const breakdownCreditEligible = !reservation.ownerBypass;

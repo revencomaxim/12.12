@@ -4,7 +4,10 @@ import type {
   IdeaNotePriority,
   ScriptBlueprint,
 } from '../types/script';
-import { getScriptStage } from './workflowUtils';
+import { getScriptStage } from './workflowUtils.ts';
+import { getIntlLocale } from '../i18n/formatters.ts';
+import type { TranslationParams } from '../i18n/i18nEngine.ts';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
 
 export const WEEKLY_POST_TARGET_STORAGE_KEY = 'youtumax_weekly_post_target_v1';
 export const DEFAULT_WEEKLY_POST_TARGET = 3;
@@ -54,30 +57,27 @@ export interface TodayFocusItem {
   script?: ScriptBlueprint;
 }
 
-const DAY_SHORTS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const DAY_LONGS = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-const MONTH_SHORTS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+export type WeeklyPlanTranslator = (
+  key: string,
+  params?: TranslationParams,
+  fallback?: string
+) => string;
+
+function trPlan(
+  t: WeeklyPlanTranslator | undefined,
+  key: string,
+  fallback: string,
+  params?: TranslationParams
+): string {
+  if (t) {
+    const out = t(key, params, fallback);
+    if (out && out !== key) return out;
+  }
+  if (!params) return fallback;
+  return fallback.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (m, k: string) =>
+    Object.prototype.hasOwnProperty.call(params, k) ? String(params[k]) : m
+  );
+}
 
 export function formatLocalDateKey(date: Date): string {
   const y = date.getFullYear();
@@ -89,13 +89,21 @@ export function formatLocalDateKey(date: Date): string {
 /**
  * Returns the 7 local days (Monday -> Sunday) for `baseDate` shifted by `weekOffset` weeks.
  */
-export function getWeekDaysForOffset(baseDate: Date = new Date(), weekOffset = 0): WeekDaySlot[] {
+export function getWeekDaysForOffset(
+  baseDate: Date = new Date(),
+  weekOffset = 0,
+  uiLanguage: UiLanguage | string = 'en'
+): WeekDaySlot[] {
   const todayMidnight = new Date(
     baseDate.getFullYear(),
     baseDate.getMonth(),
     baseDate.getDate()
   );
   const todayKey = formatLocalDateKey(todayMidnight);
+  const bcp47 = getIntlLocale(uiLanguage);
+  const shortDayFmt = new Intl.DateTimeFormat(bcp47, { weekday: 'short' });
+  const longDayFmt = new Intl.DateTimeFormat(bcp47, { weekday: 'long' });
+  const shortMonthFmt = new Intl.DateTimeFormat(bcp47, { month: 'short' });
 
   // Convert JS Sun=0..Sat=6 to Mon=0..Sun=6
   const jsDay = todayMidnight.getDay();
@@ -111,10 +119,10 @@ export function getWeekDaysForOffset(baseDate: Date = new Date(), weekOffset = 0
     const key = formatLocalDateKey(d);
     slots.push({
       dateKey: key,
-      dayShort: DAY_SHORTS[i],
-      dayLong: DAY_LONGS[i],
+      dayShort: shortDayFmt.format(d),
+      dayLong: longDayFmt.format(d),
       dayNum: d.getDate(),
-      monthShort: MONTH_SHORTS[d.getMonth()],
+      monthShort: shortMonthFmt.format(d),
       isToday: key === todayKey,
       isPast: key < todayKey,
       dayIndex: i,
@@ -159,28 +167,29 @@ export function writeWeeklyPostTarget(target: number): number {
 export function computeWeeklyConsistencySummary(
   tasks: CalendarPlanItem[],
   weekDays: WeekDaySlot[],
-  weeklyPostTarget = DEFAULT_WEEKLY_POST_TARGET
+  weeklyPostTarget = DEFAULT_WEEKLY_POST_TARGET,
+  t?: WeeklyPlanTranslator
 ): WeeklyConsistencySummary {
   const target = Math.max(1, Math.min(7, Math.round(weeklyPostTarget)));
   const weekKeySet = new Set(weekDays.map((d) => d.dateKey));
   const todaySlot = weekDays.find((d) => d.isToday);
   const todayKey = todaySlot?.dateKey ?? null;
 
-  const weekTasks = tasks.filter((t) => weekKeySet.has(t.dateKey));
-  const posts = weekTasks.filter((t) => t.category === 'post');
-  const films = weekTasks.filter((t) => t.category === 'film');
+  const weekTasks = tasks.filter((tItem) => weekKeySet.has(tItem.dateKey));
+  const posts = weekTasks.filter((tItem) => tItem.category === 'post');
+  const films = weekTasks.filter((tItem) => tItem.category === 'film');
 
   const postsScheduled = posts.length;
-  const postsCompleted = posts.filter((t) => t.completed).length;
+  const postsCompleted = posts.filter((tItem) => tItem.completed).length;
   const filmsScheduled = films.length;
-  const filmsCompleted = films.filter((t) => t.completed).length;
+  const filmsCompleted = films.filter((tItem) => tItem.completed).length;
   const totalScheduled = weekTasks.length;
-  const totalCompleted = weekTasks.filter((t) => t.completed).length;
+  const totalCompleted = weekTasks.filter((tItem) => tItem.completed).length;
 
-  const activeDaysCount = new Set(weekTasks.map((t) => t.dateKey)).size;
-  const todayTasks = todayKey ? weekTasks.filter((t) => t.dateKey === todayKey) : [];
-  const todayPendingCount = todayTasks.filter((t) => !t.completed).length;
-  const todayDoneCount = todayTasks.filter((t) => t.completed).length;
+  const activeDaysCount = new Set(weekTasks.map((tItem) => tItem.dateKey)).size;
+  const todayTasks = todayKey ? weekTasks.filter((tItem) => tItem.dateKey === todayKey) : [];
+  const todayPendingCount = todayTasks.filter((tItem) => !tItem.completed).length;
+  const todayDoneCount = todayTasks.filter((tItem) => tItem.completed).length;
 
   // Consistency score blends scheduled coverage (40%) + completed execution (60%)
   const scheduledCoverage = Math.min(1, postsScheduled / target);
@@ -195,15 +204,33 @@ export function computeWeeklyConsistencySummary(
       ? 0
       : Math.min(100, Math.round(scheduledCoverage * 40 + executionRatio * 60));
 
-  let statusHeadline = 'Your weekly plan is open';
-  let statusSubline = `Schedule ${target} posts this week so you always know what to film next.`;
+  let statusHeadline = trPlan(t, 'explore:weeklyPlan.summary.openHeadline', 'Your weekly plan is open');
+  let statusSubline = trPlan(
+    t,
+    'explore:weeklyPlan.summary.openSubline',
+    'Schedule {{target}} posts this week so you always know what to film next.',
+    { target }
+  );
 
   if (postsCompleted >= target) {
-    statusHeadline = 'Weekly posting goal hit';
-    statusSubline = `${postsCompleted}/${target} posts completed — consistency streak locked in.`;
+    statusHeadline = trPlan(t, 'explore:weeklyPlan.summary.goalHitHeadline', 'Weekly posting goal hit');
+    statusSubline = trPlan(
+      t,
+      'explore:weeklyPlan.summary.goalHitSubline',
+      '{{completed}}/{{target}} posts completed — consistency streak locked in.',
+      { completed: postsCompleted, target }
+    );
   } else if (todayPendingCount > 0) {
-    const firstPending = todayTasks.find((t) => !t.completed);
-    const verb =
+    const firstPending = todayTasks.find((tItem) => !tItem.completed);
+    const verbKey =
+      firstPending?.category === 'film'
+        ? 'explore:weeklyPlan.verbs.film'
+        : firstPending?.category === 'post'
+          ? 'explore:weeklyPlan.verbs.post'
+          : firstPending?.category === 'edit'
+            ? 'explore:weeklyPlan.verbs.edit'
+            : 'explore:weeklyPlan.verbs.complete';
+    const verbFallback =
       firstPending?.category === 'film'
         ? 'Film'
         : firstPending?.category === 'post'
@@ -211,14 +238,40 @@ export function computeWeeklyConsistencySummary(
           : firstPending?.category === 'edit'
             ? 'Edit'
             : 'Complete';
-    statusHeadline = `${verb} today: ${todayPendingCount} ${todayPendingCount === 1 ? 'task' : 'tasks'} queued`;
-    statusSubline = `${postsCompleted}/${target} posts done · ${filmsScheduled} film ${filmsScheduled === 1 ? 'session' : 'sessions'} planned this week.`;
+    const verb = trPlan(t, verbKey, verbFallback);
+    statusHeadline = trPlan(
+      t,
+      'explore:weeklyPlan.summary.pendingTodayHeadline',
+      `${verb} today: ${todayPendingCount} ${todayPendingCount === 1 ? 'task' : 'tasks'} queued`,
+      { verb, count: todayPendingCount }
+    );
+    statusSubline = trPlan(
+      t,
+      'explore:weeklyPlan.summary.pendingTodaySubline',
+      `${postsCompleted}/${target} posts done · ${filmsScheduled} film ${filmsScheduled === 1 ? 'session' : 'sessions'} planned this week.`,
+      { completed: postsCompleted, target, count: filmsScheduled }
+    );
   } else if (todayDoneCount > 0) {
-    statusHeadline = 'Today is done';
-    statusSubline = `${todayDoneCount} completed today · ${Math.max(0, target - postsCompleted)} posts left to hit your weekly target.`;
+    statusHeadline = trPlan(t, 'explore:weeklyPlan.summary.todayDoneHeadline', 'Today is done');
+    statusSubline = trPlan(
+      t,
+      'explore:weeklyPlan.summary.todayDoneSubline',
+      '{{done}} completed today · {{remaining}} posts left to hit your weekly target.',
+      { done: todayDoneCount, remaining: Math.max(0, target - postsCompleted) }
+    );
   } else if (totalScheduled > 0) {
-    statusHeadline = `${totalScheduled} studio ${totalScheduled === 1 ? 'block' : 'blocks'} planned this week`;
-    statusSubline = `${postsScheduled}/${target} post slots filled across ${activeDaysCount} ${activeDaysCount === 1 ? 'day' : 'days'}.`;
+    statusHeadline = trPlan(
+      t,
+      'explore:weeklyPlan.summary.plannedBlocksHeadline',
+      `${totalScheduled} studio ${totalScheduled === 1 ? 'block' : 'blocks'} planned this week`,
+      { count: totalScheduled }
+    );
+    statusSubline = trPlan(
+      t,
+      'explore:weeklyPlan.summary.plannedBlocksSubline',
+      `${postsScheduled}/${target} post slots filled across ${activeDaysCount} ${activeDaysCount === 1 ? 'day' : 'days'}.`,
+      { scheduled: postsScheduled, target, count: activeDaysCount }
+    );
   }
 
   return {
@@ -244,9 +297,10 @@ export function computeWeeklyConsistencySummary(
 export function pickTodayFocusItem(
   tasks: CalendarPlanItem[],
   scripts: ScriptBlueprint[],
-  todayDateKey: string
+  todayDateKey: string,
+  t?: WeeklyPlanTranslator
 ): TodayFocusItem {
-  const todayPending = tasks.filter((t) => t.dateKey === todayDateKey && !t.completed);
+  const todayPending = tasks.filter((tItem) => tItem.dateKey === todayDateKey && !tItem.completed);
   const categoryOrder: Record<CalendarPlanCategory, number> = {
     post: 0,
     film: 1,
@@ -265,28 +319,37 @@ export function pickTodayFocusItem(
       : undefined;
     const actionVerb =
       top.category === 'film'
-        ? 'Film Today'
+        ? trPlan(t, 'explore:weeklyPlan.focus.filmToday', 'Film Today')
         : top.category === 'post'
-          ? 'Post Today'
+          ? trPlan(t, 'explore:weeklyPlan.focus.postToday', 'Post Today')
           : top.category === 'edit'
-            ? 'Edit Today'
+            ? trPlan(t, 'explore:weeklyPlan.focus.editToday', 'Edit Today')
             : top.category === 'script'
-              ? 'Write Today'
-              : 'Today’s Task';
+              ? trPlan(t, 'explore:weeklyPlan.focus.writeToday', 'Write Today')
+              : trPlan(t, 'explore:weeklyPlan.focus.todaysTask', 'Today’s Task');
     return {
       kind: 'task',
       headline: `${actionVerb}: ${top.title}`,
       subline:
         top.notes ||
         (linked
-          ? `Linked script ready (${linked.targetLength || '~35s'}) — jump straight into Studio or Teleprompter.`
-          : 'Check this off once finished to keep your weekly posting streak alive.'),
+          ? trPlan(
+              t,
+              'explore:weeklyPlan.focus.linkedScriptReady',
+              'Linked script ready ({{length}}) — jump straight into Studio or Teleprompter.',
+              { length: linked.targetLength || '~35s' }
+            )
+          : trPlan(
+              t,
+              'explore:weeklyPlan.focus.checkOffStreak',
+              'Check this off once finished to keep your weekly posting streak alive.'
+            )),
       ctaLabel:
         top.category === 'film' && linked
-          ? 'Open Teleprompter'
+          ? trPlan(t, 'explore:weeklyPlan.focus.openTeleprompter', 'Open Teleprompter')
           : linked
-            ? 'Open Script'
-            : 'Mark Done',
+            ? trPlan(t, 'explore:weeklyPlan.focus.openScript', 'Open Script')
+            : trPlan(t, 'explore:weeklyPlan.focus.markDone', 'Mark Done'),
       task: top,
       script: linked,
     };
@@ -294,28 +357,52 @@ export function pickTodayFocusItem(
 
   const activeScripts = scripts.filter((s) => !s.archived && getScriptStage(s) !== 'posted');
   const scheduledScriptIds = new Set(
-    tasks.filter((t) => t.dateKey >= todayDateKey && t.linkedScriptId).map((t) => t.linkedScriptId)
+    tasks.filter((tItem) => tItem.dateKey >= todayDateKey && tItem.linkedScriptId).map((tItem) => tItem.linkedScriptId)
   );
   const readyScript = activeScripts.find((s) => !scheduledScriptIds.has(s.id));
 
   if (readyScript) {
     const stage = getScriptStage(readyScript);
-    const nextAction =
-      stage === 'edited' ? 'Post' : stage === 'shot' ? 'Edit' : 'Film';
+    const nextActionKey =
+      stage === 'edited'
+        ? 'explore:weeklyPlan.verbs.post'
+        : stage === 'shot'
+          ? 'explore:weeklyPlan.verbs.edit'
+          : 'explore:weeklyPlan.verbs.film';
+    const nextActionFallback = stage === 'edited' ? 'Post' : stage === 'shot' ? 'Edit' : 'Film';
+    const nextAction = trPlan(t, nextActionKey, nextActionFallback);
     return {
       kind: 'unscheduled_script',
-      headline: `Ready to ${nextAction.toLowerCase()}: ${readyScript.title}`,
-      subline: 'Put this script on today’s schedule so it moves out of drafts and onto your channel.',
-      ctaLabel: `Schedule ${nextAction} Today`,
+      headline: trPlan(
+        t,
+        'explore:weeklyPlan.focus.readyToAction',
+        `Ready to ${nextAction.toLowerCase()}: ${readyScript.title}`,
+        { action: nextAction.toLowerCase(), title: readyScript.title }
+      ),
+      subline: trPlan(
+        t,
+        'explore:weeklyPlan.focus.putOnSchedule',
+        'Put this script on today’s schedule so it moves out of drafts and onto your channel.'
+      ),
+      ctaLabel: trPlan(
+        t,
+        'explore:weeklyPlan.focus.scheduleActionToday',
+        `Schedule ${nextAction} Today`,
+        { action: nextAction }
+      ),
       script: readyScript,
     };
   }
 
   return {
     kind: 'empty',
-    headline: 'Nothing scheduled for today yet',
-    subline: 'Use 1-Click Auto-Plan to map out your filming and posting days for the whole week.',
-    ctaLabel: 'Auto-Plan My Week',
+    headline: trPlan(t, 'explore:weeklyPlan.focus.emptyHeadline', 'Nothing scheduled for today yet'),
+    subline: trPlan(
+      t,
+      'explore:weeklyPlan.focus.emptySubline',
+      'Use 1-Click Auto-Plan to map out your filming and posting days for the whole week.'
+    ),
+    ctaLabel: trPlan(t, 'explore:weeklyPlan.focus.autoPlanCta', 'Auto-Plan My Week'),
   };
 }
 

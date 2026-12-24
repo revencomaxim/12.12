@@ -38,6 +38,7 @@ import {
   type VisualLayoutMode,
   type VisualSlide,
 } from './types';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 export type InspectorTab = 'taste' | 'grade' | 'graphics' | 'type';
 
@@ -114,6 +115,8 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
   onUpdateText,
   onDeleteText,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const brandPack = buildBrandKitTastePack(visualKit);
   const slotCount = getPhotoSlotCount(slide.layoutMode);
 
@@ -149,7 +152,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
       {/* Inspector Tab Bar */}
       <div
         role="tablist"
-        aria-label="Visual Studio tool pillars"
+        aria-label={tVis('visual:inspector.visualStudioToolPillars')}
         className="grid grid-cols-4 border-b border-white/[0.08] bg-[#0C1016] p-1 gap-1"
       >
         {tabs.map((tab) => {
@@ -186,16 +189,11 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
             {/* Media Slots */}
             <section className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                  Photo &amp; Layout ({slotCount} {slotCount === 1 ? 'Slot' : 'Slots'})
+                <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.photoAmpLayout')}{tVis('visual:plurals.slots', { count: slotCount })})
                 </h3>
                 <span className="text-[10px] font-mono text-[#6F8090] text-right">
-                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
-                    Drop or Cmd+V
-                  </span>
-                  <span className="md:hidden [@media(pointer:coarse)]:inline">
-                    Tap Frame to Upload or Paste
-                  </span>
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">{tVis('visual:inspector.dropOrCmdV')}</span>
+                  <span className="md:hidden [@media(pointer:coarse)]:inline">{tVis('visual:inspector.tapFrameToUploadOr')}</span>
                 </span>
               </div>
 
@@ -231,8 +229,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-2.5 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono text-[#9FB0BF] truncate">
-                          Frame {idx + 1}
+                        <span className="text-[11px] font-mono text-[#9FB0BF] truncate">{tVis('visual:inspector.frame')}{idx + 1}
                           {slot?.label ? ` · ${slot.label}` : ''}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -256,10 +253,10 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                             data-testid={`vs-pick-image-note-slot-${idx}`}
                             onClick={() => onOpenImageNotesPicker(idx)}
                             className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md bg-[#131B24] hover:bg-[#1C2836] border border-white/[0.09] text-xs md:text-[11px] font-medium text-[#B8C7D6] cursor-pointer"
-                            title="Pick from Image Notes"
+                            title={tVis('visual:inspector.pickFromImageNotes')}
                           >
                             <FolderHeart className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#2BB3C0]" />
-                            <span>Notes</span>
+                            <span>{tVis('visual:inspector.notes')}</span>
                           </button>
                           {hasPhoto && (
                             <button
@@ -278,7 +275,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         <div className="grid grid-cols-3 gap-2 pt-0.5">
                           <label className="space-y-0.5">
                             <span className="flex justify-between text-[10px] font-mono text-[#7F90A0]">
-                              <span>Zoom</span>
+                              <span>{tVis('visual:inspector.zoom')}</span>
                               <span>{(slot.zoom || 1).toFixed(2)}x</span>
                             </span>
                             <input
@@ -295,7 +292,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           </label>
                           <label className="space-y-0.5">
                             <span className="flex justify-between text-[10px] font-mono text-[#7F90A0]">
-                              <span>Pan X</span>
+                              <span>{tVis('visual:inspector.panX')}</span>
                               <span>{Math.round((slot.offsetX || 0) * 100)}</span>
                             </span>
                             <input
@@ -312,7 +309,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           </label>
                           <label className="space-y-0.5">
                             <span className="flex justify-between text-[10px] font-mono text-[#7F90A0]">
-                              <span>Pan Y</span>
+                              <span>{tVis('visual:inspector.panY')}</span>
                               <span>{Math.round((slot.offsetY || 0) * 100)}</span>
                             </span>
                             <input
@@ -338,10 +335,8 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
             {/* Creator DNA Brand Kit */}
             <section className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                  Creator DNA Kit
-                </h3>
-                <span className="text-[10px] font-mono text-[#22c55e]">Auto-synced</span>
+                <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.creatorDnaKit')}</h3>
+                <span className="text-[10px] font-mono text-[#22c55e]">{tVis('visual:inspector.autoSynced')}</span>
               </div>
               <button
                 type="button"
@@ -374,9 +369,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
             {/* 6 Universal Taste Packs */}
             <section className="space-y-2">
-              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                6 Universal Taste Packs
-              </h3>
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.k6UniversalTastePacks')}</h3>
               <div className="grid grid-cols-1 gap-1.5">
                 {UNIVERSAL_TASTE_PACKS.map((pack) => {
                   const selected = slide.tastePackId === pack.id;
@@ -419,16 +412,14 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
         {activeTab === 'grade' && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                Color, Tone &amp; Film Engine
-              </h3>
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.colorToneAmpFilmEngine')}</h3>
               <button
                 type="button"
                 onClick={onResetGrade}
                 className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2.5 md:px-1.5 text-xs md:text-[11px] text-[#9EB0C0] hover:text-[#F5F7FA] cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                <span>Neutral</span>
+                <span>{tVis('visual:inspector.neutral')}</span>
               </button>
             </div>
 
@@ -471,9 +462,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
         {activeTab === 'graphics' && (
           <div className="space-y-4">
             <section className="space-y-2">
-              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                Add Precision Vector Overlay
-              </h3>
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.addPrecisionVectorOverlay')}</h3>
               <div className="grid grid-cols-2 gap-1.5">
                 {GRAPHIC_OVERLAY_CATALOG.map((item) => (
                   <button
@@ -497,13 +486,10 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
             {/* Active Graphic Layers */}
             <section className="space-y-2">
-              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                Active Overlays ({slide.graphics.length})
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.activeOverlays')}{slide.graphics.length})
               </h3>
               {slide.graphics.length === 0 ? (
-                <p className="text-xs text-[#738494] bg-[#0B0F14] border border-white/[0.06] rounded-lg p-3">
-                  Tap any overlay above to layer crisp HUD brackets, hairlines, arrows, or film borders.
-                </p>
+                <p className="text-xs text-[#738494] bg-[#0B0F14] border border-white/[0.06] rounded-lg p-3">{tVis('visual:inspector.tapAnyOverlayAboveTo')}</p>
               ) : (
                 <div className="space-y-1.5">
                   {slide.graphics.map((gfx) => {
@@ -531,7 +517,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            aria-label="Toggle visibility"
+                            aria-label={tVis('visual:inspector.toggleVisibility')}
                             onClick={(e) => {
                               e.stopPropagation();
                               onUpdateGraphic(gfx.id, { visible: !gfx.visible });
@@ -546,7 +532,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           </button>
                           <button
                             type="button"
-                            aria-label="Delete overlay"
+                            aria-label={tVis('visual:inspector.deleteOverlay')}
                             onClick={(e) => {
                               e.stopPropagation();
                               onDeleteGraphic(gfx.id);
@@ -567,9 +553,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
             {selectedGraphic && (
               <section className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-3 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                    Customize Selected
-                  </span>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">{tVis('visual:inspector.customizeSelected')}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -582,13 +566,13 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     }`}
                   >
                     <FlipHorizontal2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                    <span>Flip H</span>
+                    <span>{tVis('visual:inspector.flipH')}</span>
                   </button>
                 </div>
 
                 {/* Color swatches */}
                 <div className="space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Color</span>
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">{tVis('visual:inspector.color')}</span>
                   <div className="flex flex-wrap items-center gap-1 md:gap-1.5">
                     {colorSwatches.map((hex) => (
                       <button
@@ -614,7 +598,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 {/* Editable label/sublabel for HUD, Timestamp, Callout, Stat Bar, Film, Polaroid */}
                 {selectedGraphic.label !== undefined && (
                   <label className="block space-y-1">
-                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Label</span>
+                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">{tVis('visual:inspector.label')}</span>
                     <input
                       type="text"
                       value={selectedGraphic.label || ''}
@@ -628,9 +612,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
                 {selectedGraphic.sublabel !== undefined && (
                   <label className="block space-y-1">
-                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">
-                      Secondary Text
-                    </span>
+                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">{tVis('visual:inspector.secondaryText')}</span>
                     <input
                       type="text"
                       value={selectedGraphic.sublabel || ''}
@@ -645,7 +627,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 {selectedGraphic.kind === 'stat-bar' && (
                   <label className="block space-y-1">
                     <div className="flex justify-between text-[11px] font-mono text-[#90A2B2]">
-                      <span>Metric Fill</span>
+                      <span>{tVis('visual:inspector.metricFill')}</span>
                       <span>{selectedGraphic.metricValue ?? 84}%</span>
                     </div>
                     <input
@@ -668,7 +650,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="space-y-1">
                     <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
-                      <span>Scale</span>
+                      <span>{tVis('visual:inspector.scale')}</span>
                       <span>{selectedGraphic.scale.toFixed(2)}x</span>
                     </div>
                     <input
@@ -686,7 +668,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
                   <label className="space-y-1">
                     <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
-                      <span>Opacity</span>
+                      <span>{tVis('visual:inspector.opacity')}</span>
                       <span>{Math.round(selectedGraphic.opacity * 100)}%</span>
                     </div>
                     <input
@@ -704,8 +686,8 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
                   <label className="space-y-1">
                     <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
-                      <span>Stroke</span>
-                      <span>{selectedGraphic.strokeWidth}px</span>
+                      <span>{tVis('visual:inspector.stroke')}</span>
+                      <span>{selectedGraphic.strokeWidth}{tVis('visual:inspector.px')}</span>
                     </div>
                     <input
                       type="range"
@@ -724,7 +706,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
                   <label className="space-y-1">
                     <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
-                      <span>Rotate</span>
+                      <span>{tVis('visual:inspector.rotate')}</span>
                       <span>{selectedGraphic.rotation}°</span>
                     </div>
                     <input
@@ -750,9 +732,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
           <div className="space-y-4">
             {/* Add text role buttons */}
             <section className="space-y-2">
-              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                Add Typography Layer
-              </h3>
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.addTypographyLayer')}</h3>
               <div className="grid grid-cols-2 gap-1.5">
                 {(
                   [
@@ -777,8 +757,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
             {/* Layer Selector */}
             <section className="space-y-1.5">
-              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
-                Text Layers ({slide.texts.length})
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">{tVis('visual:inspector.textLayers')}{slide.texts.length})
               </h3>
               {slide.texts.map((layer) => {
                 const isSelected = selectedText?.id === layer.id;
@@ -801,7 +780,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        aria-label="Toggle text layer visibility"
+                        aria-label={tVis('visual:inspector.toggleTextLayerVisibility')}
                         onClick={(e) => {
                           e.stopPropagation();
                           onUpdateText(layer.id, { visible: !layer.visible });
@@ -816,7 +795,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       </button>
                       <button
                         type="button"
-                        aria-label="Delete text layer"
+                        aria-label={tVis('visual:inspector.deleteTextLayer')}
                         onClick={(e) => {
                           e.stopPropagation();
                           onDeleteText(layer.id);
@@ -835,7 +814,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
             {selectedText && (
               <section className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-3 space-y-3">
                 <label className="block space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Copy</span>
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">{tVis('visual:inspector.copy')}</span>
                   <textarea
                     rows={2}
                     data-testid="vs-active-text-input"
@@ -846,7 +825,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Font</span>
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">{tVis('visual:inspector.font')}</span>
                   <select
                     data-testid="vs-font-select"
                     value={selectedText.fontId}
@@ -899,9 +878,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
-                  >
-                    AA
-                  </button>
+                  >{tVis('visual:inspector.aa')}</button>
                   <button
                     type="button"
                     onClick={() =>
@@ -912,9 +889,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
-                  >
-                    Shadow
-                  </button>
+                  >{tVis('visual:inspector.shadow')}</button>
                   <button
                     type="button"
                     onClick={() =>
@@ -925,9 +900,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
-                  >
-                    Outline
-                  </button>
+                  >{tVis('visual:inspector.outline')}</button>
                   <button
                     type="button"
                     onClick={() =>
@@ -940,14 +913,12 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         ? 'bg-[#38bdf8]/20 border-[#38bdf8] text-[#7dd3fc]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
                     }`}
-                  >
-                    Pill
-                  </button>
+                  >{tVis('visual:inspector.pill')}</button>
                 </div>
 
                 {/* Color swatches */}
                 <div className="space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Text Color</span>
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">{tVis('visual:inspector.textColor')}</span>
                   <div className="flex flex-wrap items-center gap-1 md:gap-1.5">
                     {colorSwatches.map((hex) => (
                       <button
@@ -972,9 +943,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
 
                 {selectedText.pillBackground && (
                   <div className="space-y-1">
-                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">
-                      Pill Background
-                    </span>
+                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">{tVis('visual:inspector.pillBackground')}</span>
                     <div className="flex flex-wrap items-center gap-1 md:gap-1.5">
                       {colorSwatches.map((hex) => (
                         <button
@@ -1001,7 +970,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 <div className="grid grid-cols-3 gap-2">
                   <label className="space-y-0.5">
                     <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
-                      <span>Size</span>
+                      <span>{tVis('visual:inspector.size')}</span>
                       <span>{selectedText.fontSize}</span>
                     </div>
                     <input
@@ -1018,7 +987,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                   </label>
                   <label className="space-y-0.5">
                     <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
-                      <span>Track</span>
+                      <span>{tVis('visual:inspector.track')}</span>
                       <span>{selectedText.letterSpacing}</span>
                     </div>
                     <input
@@ -1037,7 +1006,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                   </label>
                   <label className="space-y-0.5">
                     <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
-                      <span>Lead</span>
+                      <span>{tVis('visual:inspector.lead')}</span>
                       <span>{selectedText.lineHeight.toFixed(2)}</span>
                     </div>
                     <input

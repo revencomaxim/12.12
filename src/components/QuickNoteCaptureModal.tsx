@@ -44,6 +44,7 @@ import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type QuickNoteDestination = 'vault' | 'board';
 
@@ -117,6 +118,8 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
   onClose,
   onSaveNote,
 }) => {
+  useRequireNamespace('explore');
+  const { t: tUi } = useLanguage();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<IdeaNoteCategory>('film-idea');
@@ -576,19 +579,15 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               <h2
                 id="quick-note-modal-title"
                 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F6] leading-tight"
-              >
-                Quick Note
-              </h2>
-              <p className="text-xs text-[#8CA0AB] mt-0.5">
-                Snap a photo, drop a screenshot, or jot an idea
-                {formatCaptureDeviceLabel(activeCaptureDevice)
+              >{tUi('explore:quickNoteCapture.quickNote')}{' '}</h2>
+              <p className="text-xs text-[#8CA0AB] mt-0.5">{tUi('explore:quickNoteCapture.snapAPhotoDropAScreenshot')}{' '}{formatCaptureDeviceLabel(activeCaptureDevice)
                   ? ` · ${formatCaptureDeviceLabel(activeCaptureDevice)}`
                   : ''}
               </p>
             </div>
             <button
               type="button"
-              aria-label="Close quick note capture"
+              aria-label={tUi('explore:quickNoteCapture.closeQuickNoteCapture')}
               onClick={onClose}
               className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-white/[0.06] rounded-lg cursor-pointer transition-colors"
             >
@@ -616,7 +615,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                 className="min-h-[44px] px-3 py-2 rounded-lg border border-white/[0.1] bg-[#161B22] hover:border-[#38bdf8]/60 hover:bg-[#1C222B] text-xs sm:text-sm font-semibold text-[#F1F5F6] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Camera className="w-4 h-4 text-[#38bdf8] shrink-0" />
-                <span>Take Photo</span>
+                <span>{tUi('explore:quickNoteCapture.takePhoto')}</span>
               </button>
               <button
                 type="button"
@@ -625,14 +624,14 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                 className="min-h-[44px] px-3 py-2 rounded-lg border border-white/[0.1] bg-[#161B22] hover:border-[#2BB3C0]/60 hover:bg-[#1C222B] text-xs sm:text-sm font-semibold text-[#F1F5F6] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <ImageIcon className="w-4 h-4 text-[#2BB3C0] shrink-0" />
-                <span className="truncate">Library / Screenshot</span>
+                <span className="truncate">{tUi('explore:quickNoteCapture.libraryScreenshot')}</span>
               </button>
             </div>
 
             {!hasAnyImages && (
               <p className="text-[11px] text-[#7D939E] text-center flex items-center justify-center gap-1.5">
                 <Upload className="w-3 h-3 shrink-0" />
-                <span>No text required — save photo-only notes or paste (⌘V) / drag screenshots here</span>
+                <span>{tUi('explore:quickNoteCapture.noTextRequiredSavePhotoOnly')}</span>
               </p>
             )}
 
@@ -654,7 +653,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                   >
                     <img
                       src={img.previewUrl}
-                      alt="Quick Note preview"
+                      alt={tUi('explore:quickNoteCapture.quickNotePreview')}
                       className={
                         draftImages.length === 1
                           ? 'w-full max-h-56 object-contain bg-[#07090C]'
@@ -665,7 +664,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                     {/* Single-tap Remove */}
                     <button
                       type="button"
-                      aria-label="Remove image"
+                      aria-label={tUi('explore:quickNoteCapture.removeImage')}
                       onClick={() => removeDraftImage(img.id)}
                       className="absolute top-2 right-2 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-full bg-black/75 hover:bg-black text-white border border-white/20 cursor-pointer transition-colors"
                     >
@@ -677,13 +676,13 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                       {img.status === 'uploading' && (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/80 border border-white/15 text-[11px] font-medium text-[#F1F5F6]">
                           <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" />
-                          <span>Uploading image...</span>
+                          <span>{tUi('explore:quickNoteCapture.uploadingImage')}</span>
                         </span>
                       )}
                       {img.status === 'ready' && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 border border-emerald-500/40 text-[11px] font-medium text-emerald-300">
                           <CheckCircle2 className="w-3 h-3" />
-                          <span>Ready</span>
+                          <span>{tUi('explore:quickNoteCapture.ready')}</span>
                         </span>
                       )}
                     </div>
@@ -701,7 +700,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                           className="shrink-0 min-h-[34px] px-2.5 py-1 rounded-md bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           <RefreshCw className="w-3 h-3" />
-                          <span>Retry Upload</span>
+                          <span>{tUi('explore:quickNoteCapture.retryUpload')}</span>
                         </button>
                       </div>
                     )}
@@ -716,8 +715,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
             <label
               htmlFor="quick-note-title-input"
               className="text-xs font-medium text-[#8CA0AB]"
-            >
-              Title <span className="text-[#5B707B]">(optional)</span>
+            >{tUi('explore:quickNoteCapture.title')}{' '}<span className="text-[#5B707B]">{tUi('explore:quickNoteCapture.optional')}</span>
             </label>
             <input
               id="quick-note-title-input"
@@ -767,7 +765,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                 className="flex items-center gap-2 px-3 py-2 text-xs text-[#FCA5A5] bg-[#EF4444]/10 border border-[#EF4444]/35 rounded-md"
               >
                 <Mic className="w-3.5 h-3.5 shrink-0 text-[#F87171]" />
-                <span>Listening... speak your idea, then tap stop to transcribe.</span>
+                <span>{tUi('explore:quickNoteCapture.listeningSpeakYourIdeaThenTap')}</span>
               </div>
             )}
 
@@ -777,7 +775,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                 className="flex items-center gap-2 px-3 py-2 text-xs text-[#7DE3ED] bg-[#2BB3C0]/10 border border-[#2BB3C0]/35 rounded-md"
               >
                 <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[#2BB3C0]" />
-                <span>Transcribing your voice note...</span>
+                <span>{tUi('explore:quickNoteCapture.transcribingYourVoiceNote')}</span>
               </div>
             )}
 
@@ -826,11 +824,11 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
           {/* Destination Chooser (Notes vs AI Agent Board) */}
           <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#0B0D10] p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#A2B3BC]">Save to</span>
-              <span className="text-[11px] font-mono text-[#6D828D]">Choose destination</span>
+              <span className="text-xs font-medium text-[#A2B3BC]">{tUi('explore:quickNoteCapture.saveTo')}</span>
+              <span className="text-[11px] font-mono text-[#6D828D]">{tUi('explore:quickNoteCapture.chooseDestination')}</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Note destination">
+            <div className="grid grid-cols-2 gap-2" role="tablist" aria-label={tUi('explore:quickNoteCapture.noteDestination')}>
               <button
                 type="button"
                 role="tab"
@@ -842,9 +840,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                     ? 'bg-[#38bdf8]/15 border-[#38bdf8] text-[#38bdf8]'
                     : 'bg-[#111419] border-white/[0.08] text-[#94A3B8] hover:text-[#F1F5F6]'
                 }`}
-              >
-                Notes
-              </button>
+              >{tUi('explore:quickNoteCapture.notes')}{' '}</button>
               <button
                 type="button"
                 role="tab"
@@ -859,7 +855,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                 }`}
               >
                 <Layers className="w-3.5 h-3.5 shrink-0" />
-                <span>AI Agent Board</span>
+                <span>{tUi('explore:quickNoteCapture.aiAgentBoard')}</span>
               </button>
             </div>
 
@@ -870,7 +866,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <span className="block text-[11px] text-[#8CA0AB]">Board</span>
+                    <span className="block text-[11px] text-[#8CA0AB]">{tUi('explore:quickNoteCapture.board')}</span>
                     <ObsidianSelect
                       ariaLabel="Target AI Agent Board"
                       data-testid="quick-note-board-select"
@@ -884,13 +880,13 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <span className="block text-[11px] text-[#8CA0AB]">Group</span>
+                    <span className="block text-[11px] text-[#8CA0AB]">{tUi('explore:quickNoteCapture.group')}</span>
                     <ObsidianSelect
                       ariaLabel="Target board group"
                       data-testid="quick-note-group-select"
                       value={selectedGroupId}
                       onChange={setSelectedGroupId}
-                      placeholder="Ungrouped"
+                      placeholder={tUi('explore:quickNoteCapture.ungrouped')}
                       options={[
                         ...(resolvedBoard.groups || []).map((g) => ({
                           value: g.id,
@@ -923,7 +919,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
           {/* Optional Tags */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#8CA0AB]">Tags (optional)</span>
+              <span className="text-xs font-medium text-[#8CA0AB]">{tUi('explore:quickNoteCapture.tagsOptional')}</span>
               {onToggleAutoTag && (
                 <button
                   type="button"
@@ -964,7 +960,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               <div className="inline-flex items-center gap-1 flex-1 min-w-[110px]">
                 <input
                   type="text"
-                  aria-label="Add tag"
+                  aria-label={tUi('explore:quickNoteCapture.addTag')}
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -973,7 +969,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                       addManualTag();
                     }
                   }}
-                  placeholder="+ Add #tag"
+                  placeholder={tUi('explore:quickNoteCapture.addTag2')}
                   className="w-full min-h-[32px] px-2 py-1 text-base sm:text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-transparent focus:outline-none"
                 />
                 {tagInput.trim() && (
@@ -982,9 +978,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                     onClick={addManualTag}
                     className="shrink-0 px-2 py-1 rounded bg-[#2BB3C0] text-[#070B0E] text-[11px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" />
-                    Add
-                  </button>
+                    <Plus className="w-3 h-3" />{tUi('explore:quickNoteCapture.add')}{' '}</button>
                 )}
               </div>
             </div>
@@ -992,7 +986,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
 
           {/* 1-tap Category selector */}
           <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-[#8CA0AB]">Category</span>
+            <span className="block text-xs font-medium text-[#8CA0AB]">{tUi('explore:quickNoteCapture.category')}</span>
             <div className="flex flex-wrap gap-1.5">
               {CATEGORIES.map((cat) => (
                 <button
@@ -1013,8 +1007,8 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
 
           {/* 1-tap Importance selector */}
           <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-[#8CA0AB]">Importance</span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Note importance">
+            <span className="block text-xs font-medium text-[#8CA0AB]">{tUi('explore:quickNoteCapture.importance')}</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={tUi('explore:quickNoteCapture.noteImportance')}>
               {PRIORITIES.map((prio) => (
                 <button
                   key={prio}
@@ -1041,7 +1035,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-[#8CA0AB]">
                 <Bell className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <span>Remind me automatically</span>
+                <span>{tUi('explore:quickNoteCapture.remindMeAutomatically')}</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {REMINDER_OPTIONS.map((opt) => (
@@ -1066,7 +1060,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               {reminderChoice === 'custom' && (
                 <input
                   type="datetime-local"
-                  aria-label="Custom reminder date and time"
+                  aria-label={tUi('explore:quickNoteCapture.customReminderDateAndTime')}
                   value={customDateTime}
                   onChange={(e) => setCustomDateTime(e.target.value)}
                   className="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-mono text-[#F1F5F6] bg-[#0B0D10] border border-white/[0.1] rounded-md focus:outline-none focus:border-sky-500/70"
@@ -1085,9 +1079,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
         {/* Pinned Footer Actions */}
         <div className="shrink-0 px-5 sm:px-6 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] sm:pb-5 border-t border-white/[0.08] bg-[#111419] space-y-2">
           {!canSave && !isUploadingAny && (
-            <p className="text-[11px] text-[#8CA0AB]">
-              Add a title, note text, or photo to save.
-            </p>
+            <p className="text-[11px] text-[#8CA0AB]">{tUi('explore:quickNoteCapture.addATitleNoteTextOr')}{' '}</p>
           )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <button
@@ -1100,12 +1092,12 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               {isUploadingAny ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Uploading...</span>
+                  <span>{tUi('explore:quickNoteCapture.uploading')}</span>
                 </>
               ) : (
                 <>
                   <Check className="w-4 h-4" />
-                  <span>Save Note</span>
+                  <span>{tUi('explore:quickNoteCapture.saveNote')}</span>
                 </>
               )}
             </button>
@@ -1118,18 +1110,16 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/40 disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               <Sparkles className="w-4 h-4 shrink-0" />
-              <span>Save &amp; Send to AI Agent</span>
+              <span>{tUi('explore:quickNoteCapture.saveSendToAiAgent')}</span>
             </button>
           </div>
           <div className="hidden sm:flex items-center justify-between text-[11px] font-mono text-[#6D828D]">
-            <span>⌘/Ctrl + Enter to save · ⌘V to paste screenshot</span>
+            <span>{tUi('explore:quickNoteCapture.ctrlEnterToSaveVTo')}</span>
             <button
               type="button"
               onClick={onClose}
               className="text-[#94A3B8] hover:text-[#F1F5F6] cursor-pointer"
-            >
-              Cancel
-            </button>
+            >{tUi('explore:quickNoteCapture.cancel')}{' '}</button>
           </div>
         </div>
       </div>

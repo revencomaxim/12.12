@@ -17,6 +17,7 @@ import {
   nudgePhotoPan,
   stepPhotoZoom,
 } from '../utils/carouselDisplacementUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface ImageToolsToolbarProps {
   design: CarouselSlideDesign;
@@ -37,6 +38,8 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
   onNudgePan,
   onRequestUploadPhoto,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [showToneControls, setShowToneControls] = useState(false);
 
   const adj: CarouselImageAdjustments = design.imageAdjustments ?? DEFAULT_IMAGE_ADJUSTMENTS;
@@ -76,8 +79,8 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
           <button
             type="button"
             data-testid="image-zoom-out-btn"
-            aria-label="Zoom out slide photo"
-            title="Zoom Out (-10%)"
+            aria-label={t('visual:imageTools.zoomOutSlidePhoto')}
+            title={t('visual:imageTools.zoomOut10')}
             disabled={!hasPhoto || design.photoZoom <= 1}
             onClick={() =>
               onUpdateDesign((prev) => ({
@@ -93,7 +96,7 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
           <input
             type="range"
             data-testid="image-zoom-slider"
-            aria-label="Slide photo zoom level"
+            aria-label={t('visual:imageTools.slidePhotoZoomLevel')}
             min={1}
             max={2}
             step={0.05}
@@ -111,8 +114,8 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
           <button
             type="button"
             data-testid="image-zoom-in-btn"
-            aria-label="Zoom in slide photo"
-            title="Zoom In (+10%)"
+            aria-label={t('visual:imageTools.zoomInSlidePhoto')}
+            title={t('visual:imageTools.zoomIn10')}
             disabled={!hasPhoto || design.photoZoom >= 2}
             onClick={() =>
               onUpdateDesign((prev) => ({
@@ -138,13 +141,13 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
           <div
             className="inline-flex items-center rounded border border-[#24353F] bg-[#080D11] p-0.5"
             role="group"
-            aria-label="Pan image position"
+            aria-label={t('visual:imageTools.panImagePosition')}
           >
             <button
               type="button"
               data-testid="image-pan-left-btn"
-              aria-label="Pan photo left"
-              title="Pan Left"
+              aria-label={t('visual:imageTools.panPhotoLeft')}
+              title={t('visual:imageTools.panLeft')}
               disabled={!hasPhoto}
               onClick={() => {
                 if (onNudgePan) {
@@ -163,8 +166,8 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
             <button
               type="button"
               data-testid="image-pan-up-btn"
-              aria-label="Pan photo up"
-              title="Pan Up"
+              aria-label={t('visual:imageTools.panPhotoUp')}
+              title={t('visual:imageTools.panUp')}
               disabled={!hasPhoto}
               onClick={() => {
                 if (onNudgePan) {
@@ -183,8 +186,8 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
             <button
               type="button"
               data-testid="image-pan-down-btn"
-              aria-label="Pan photo down"
-              title="Pan Down"
+              aria-label={t('visual:imageTools.panPhotoDown')}
+              title={t('visual:imageTools.panDown')}
               disabled={!hasPhoto}
               onClick={() => {
                 if (onNudgePan) {
@@ -203,8 +206,8 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
             <button
               type="button"
               data-testid="image-pan-right-btn"
-              aria-label="Pan photo right"
-              title="Pan Right"
+              aria-label={t('visual:imageTools.panPhotoRight')}
+              title={t('visual:imageTools.panRight')}
               disabled={!hasPhoto}
               onClick={() => {
                 if (onNudgePan) {
@@ -228,7 +231,7 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
             aria-pressed={isPhotoPanMode}
             disabled={!hasPhoto}
             onClick={onTogglePhotoPanMode}
-            title="Drag directly on the slide canvas to reframe the photo"
+            title={t('visual:imageTools.dragDirectlyOnTheSlide')}
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border cursor-pointer disabled:opacity-35 ${
               isPhotoPanMode
                 ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
@@ -236,7 +239,7 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
             }`}
           >
             <Hand className="w-3 h-3" />
-            <span>Pan</span>
+            <span>{t('visual:imageTools.pan')}</span>
           </button>
 
           <button
@@ -252,15 +255,15 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
             }`}
           >
             <SlidersHorizontal className="w-3 h-3" />
-            <span>Adjust</span>
+            <span>{t('visual:imageTools.adjust')}</span>
           </button>
 
           {hasCropChanges && (
             <button
               type="button"
               data-testid="image-reset-crop-btn"
-              aria-label="Reset photo zoom and pan"
-              title="Reset zoom and pan"
+              aria-label={t('visual:imageTools.resetPhotoZoomAndPan')}
+              title={t('visual:imageTools.resetZoomAndPan')}
               onClick={() =>
                 onUpdateDesign((prev) => ({
                   ...prev,
@@ -297,13 +300,13 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
         >
           <div>
             <div className="flex justify-between text-[10px] text-[#8CA0AB] mb-0.5">
-              <span>Brightness</span>
+              <span>{t('visual:imageTools.brightness')}</span>
               <span className="font-mono tabular-nums text-[#D7E2E7]">{adj.brightness}%</span>
             </div>
             <input
               type="range"
               data-testid="image-brightness-slider"
-              aria-label="Image brightness"
+              aria-label={t('visual:imageTools.imageBrightness')}
               min={50}
               max={150}
               step={2}
@@ -315,13 +318,13 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
 
           <div>
             <div className="flex justify-between text-[10px] text-[#8CA0AB] mb-0.5">
-              <span>Contrast</span>
+              <span>{t('visual:imageTools.contrast')}</span>
               <span className="font-mono tabular-nums text-[#D7E2E7]">{adj.contrast}%</span>
             </div>
             <input
               type="range"
               data-testid="image-contrast-slider"
-              aria-label="Image contrast"
+              aria-label={t('visual:imageTools.imageContrast')}
               min={50}
               max={150}
               step={2}
@@ -333,13 +336,13 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
 
           <div>
             <div className="flex justify-between text-[10px] text-[#8CA0AB] mb-0.5">
-              <span>Saturation</span>
+              <span>{t('visual:imageTools.saturation')}</span>
               <span className="font-mono tabular-nums text-[#D7E2E7]">{adj.saturation}%</span>
             </div>
             <input
               type="range"
               data-testid="image-saturation-slider"
-              aria-label="Image saturation"
+              aria-label={t('visual:imageTools.imageSaturation')}
               min={0}
               max={180}
               step={5}
@@ -351,13 +354,13 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
 
           <div>
             <div className="flex justify-between text-[10px] text-[#8CA0AB] mb-0.5">
-              <span>Soft Blur</span>
-              <span className="font-mono tabular-nums text-[#D7E2E7]">{adj.blur}px</span>
+              <span>{t('visual:imageTools.softBlur')}</span>
+              <span className="font-mono tabular-nums text-[#D7E2E7]">{adj.blur}{t('visual:imageTools.px')}</span>
             </div>
             <input
               type="range"
               data-testid="image-blur-slider"
-              aria-label="Image blur"
+              aria-label={t('visual:imageTools.imageBlur')}
               min={0}
               max={12}
               step={0.5}
@@ -374,9 +377,7 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
                 data-testid="image-reset-tone-btn"
                 onClick={() => updateAdjustments(DEFAULT_IMAGE_ADJUSTMENTS)}
                 className="text-[10px] font-mono text-[#2BB3C0] hover:text-[#7DE3ED] cursor-pointer"
-              >
-                Reset Image Tone
-              </button>
+              >{t('visual:imageTools.resetImageTone')}</button>
             </div>
           )}
         </div>

@@ -47,6 +47,7 @@ import {
   MIN_CANVAS_ZOOM,
   STORYBOARD_LANES,
 } from '../utils/storyboardCanvasUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type StoryboardCanvasMode = 'select' | 'pan' | CanvasDrawTool;
 
@@ -83,6 +84,8 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
   payloadKb,
   maxPayloadKb,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   return (
     <div className="space-y-3" data-testid="storyboard-boards-dock-panel">
       <div className="flex flex-wrap items-center gap-2">
@@ -93,10 +96,10 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
           />
           <input
             type="text"
-            aria-label="Search production boards"
+            aria-label={t('visual:storyboardDock.searchProductionBoards')}
             value={boardSearch}
             onChange={(e) => onChangeBoardSearch(e.target.value)}
-            placeholder="Search boards..."
+            placeholder={t('visual:storyboardDock.searchBoards')}
             className="w-full min-h-[38px] sm:min-h-0 pl-8 pr-2.5 py-1.5 text-base sm:text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
           />
         </div>
@@ -121,9 +124,7 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
               onClick={onCreateFromPickedScript}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
-              Build from Script
-            </button>
+              <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.buildFromScript')}</button>
           </div>
         )}
 
@@ -133,9 +134,7 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
           onClick={onCreateBlankBoard}
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap shrink-0"
         >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          Blank Board
-        </button>
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.blankBoard')}</button>
 
         {onOpenSceneDirector && (
           <button
@@ -144,25 +143,19 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
             onClick={onOpenSceneDirector}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#0D1418] hover:bg-[#162129] border border-[#2A3B45] hover:border-[#F1F5F6] rounded cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-            3D Scene Map
-          </button>
+            <Compass className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.k3dSceneMap')}</button>
         )}
 
         <span
-          title="Synced cloud board size budget"
+          title={t('visual:storyboardDock.syncedCloudBoardSizeBudget')}
           className={`ml-auto font-mono text-[11px] tabular-nums whitespace-nowrap ${
             payloadKb > maxPayloadKb * 0.85 ? 'text-[#7dd3fc]' : 'text-[#6D828D]'
           }`}
-        >
-          Sync {payloadKb}KB / {maxPayloadKb}KB
-        </span>
+        >{t('visual:storyboardDock.sync')}{payloadKb}{t('visual:storyboardDock.kb')}{' '}{maxPayloadKb}{t('visual:storyboardDock.kb2')}</span>
       </div>
 
       {boards.length === 0 ? (
-        <p className="py-4 text-xs text-[#7D939E] text-center border border-[#1A2830] rounded-md bg-[#070B0E]">
-          No boards match. Create a blank board or build one from a script.
-        </p>
+        <p className="py-4 text-xs text-[#7D939E] text-center border border-[#1A2830] rounded-md bg-[#070B0E]">{t('visual:storyboardDock.noBoardsMatchCreateA')}</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {boards.map((board) => {
@@ -185,8 +178,7 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
                   className="flex-1 min-w-0 text-left cursor-pointer"
                 >
                   <div className="text-[10px] font-mono tabular-nums text-[#2BB3C0]">
-                    {board.canvasItems.length} cards · {linksCount} links
-                  </div>
+                    {board.canvasItems.length}{' '}{t('visual:storyboardDock.cards')}{' '}{linksCount}{t('visual:storyboardDock.links')}</div>
                   <div
                     className={`text-xs leading-snug truncate mt-0.5 ${
                       isSel ? 'font-semibold text-[#F1F5F6]' : 'text-[#C2D0D7]'
@@ -228,6 +220,8 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
   onTriggerImageUpload,
   onActivateCalloutMode,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   return (
     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" data-testid="storyboard-add-dock-panel">
       <button
@@ -240,8 +234,8 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
           <StickyNote className="w-4 h-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">+ Memo</div>
-          <div className="text-[10px] text-[#7D939E] truncate">Director note</div>
+          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">{t('visual:storyboardDock.memo')}</div>
+          <div className="text-[10px] text-[#7D939E] truncate">{t('visual:storyboardDock.directorNote')}</div>
         </div>
       </button>
 
@@ -255,8 +249,8 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
           <Clock className="w-4 h-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">+ Shot Cue</div>
-          <div className="text-[10px] text-[#7D939E] truncate">Lens &amp; timing</div>
+          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">{t('visual:storyboardDock.shotCue')}</div>
+          <div className="text-[10px] text-[#7D939E] truncate">{t('visual:storyboardDock.lensAmpTiming')}</div>
         </div>
       </button>
 
@@ -270,8 +264,8 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
           <CheckSquare className="w-4 h-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">+ Checklist</div>
-          <div className="text-[10px] text-[#7D939E] truncate">Shoot prep</div>
+          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">{t('visual:storyboardDock.checklist')}</div>
+          <div className="text-[10px] text-[#7D939E] truncate">{t('visual:storyboardDock.shootPrep')}</div>
         </div>
       </button>
 
@@ -285,8 +279,8 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
           <ImagePlus className="w-4 h-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">+ Photo</div>
-          <div className="text-[10px] text-[#7D939E] truncate">Upload still</div>
+          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">{t('visual:storyboardDock.photo')}</div>
+          <div className="text-[10px] text-[#7D939E] truncate">{t('visual:storyboardDock.uploadStill')}</div>
         </div>
       </button>
 
@@ -300,8 +294,8 @@ export const StoryboardAddDockPanel: React.FC<StoryboardAddDockPanelProps> = ({
           <TypeIcon className="w-4 h-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">+ Callout</div>
-          <div className="text-[10px] text-[#7D939E] truncate">Pin text tag</div>
+          <div className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">{t('visual:storyboardDock.callout')}</div>
+          <div className="text-[10px] text-[#7D939E] truncate">{t('visual:storyboardDock.pinTextTag')}</div>
         </div>
       </button>
     </div>
@@ -327,6 +321,8 @@ export const StoryboardDrawDockPanel: React.FC<StoryboardDrawDockPanelProps> = (
   drawingsCount,
   onClearDrawings,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const tools: Array<{
     id: StoryboardCanvasMode;
     label: string;
@@ -347,7 +343,7 @@ export const StoryboardDrawDockPanel: React.FC<StoryboardDrawDockPanelProps> = (
       <div
         className="flex flex-wrap items-center gap-1.5"
         role="toolbar"
-        aria-label="Canvas drawing tools"
+        aria-label={t('visual:storyboardDock.canvasDrawingTools')}
       >
         {tools.map(({ id, label, icon: Icon }) => (
           <button
@@ -370,9 +366,7 @@ export const StoryboardDrawDockPanel: React.FC<StoryboardDrawDockPanelProps> = (
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#18252D]">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">
-            Ink Color
-          </span>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">{t('visual:storyboardDock.inkColor')}</span>
           <div className="flex items-center gap-2 px-2 py-1 bg-[#070B0E] border border-[#1E2E37] rounded-md">
             {activeSwatches.map((hex) => (
               <button
@@ -393,13 +387,12 @@ export const StoryboardDrawDockPanel: React.FC<StoryboardDrawDockPanelProps> = (
 
         <button
           type="button"
-          aria-label="Clear canvas connectors and drawings"
+          aria-label={t('visual:storyboardDock.clearCanvasConnectorsAndDrawings')}
           disabled={drawingsCount === 0}
           onClick={onClearDrawings}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#FCA5A5] bg-[#1F1215] hover:bg-[#2B171B] border border-[#F87171]/35 rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
         >
-          <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
-          Clear Ink &amp; Links ({drawingsCount})
+          <Eraser className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.clearInkAmpLinks')}{drawingsCount})
         </button>
       </div>
     </div>
@@ -437,6 +430,8 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
   onUndo,
   onRedo,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="storyboard-layout-dock-panel">
       <button
@@ -445,9 +440,7 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
         onClick={onTidyGrid}
         className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer whitespace-nowrap"
       >
-        <LayoutGrid className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-        Tidy Grid
-      </button>
+        <LayoutGrid className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />{t('visual:storyboardDock.tidyGrid')}</button>
 
       <button
         type="button"
@@ -467,7 +460,7 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
       <button
         type="button"
         aria-pressed={snapToGrid}
-        aria-label="Toggle grid snap"
+        aria-label={t('visual:storyboardDock.toggleGridSnap')}
         onClick={onToggleSnapToGrid}
         className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border cursor-pointer whitespace-nowrap ${
           snapToGrid
@@ -475,15 +468,14 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
             : 'bg-[#0D1418] text-[#A2B3BC] border-[#24353F] hover:text-[#F1F5F6]'
         }`}
       >
-        <Grid className="w-3.5 h-3.5" aria-hidden="true" />
-        Snap {snapToGrid ? 'On' : 'Off'}
+        <Grid className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.snap')}{snapToGrid ? 'On' : 'Off'}
       </button>
 
       <div className="flex items-center gap-1 px-1.5 py-1 bg-[#070B0E] border border-[#1E2E37] rounded-md">
         <button
           type="button"
           data-testid="zoom-out-btn"
-          aria-label="Zoom out"
+          aria-label={t('visual:storyboardDock.zoomOut')}
           onClick={() =>
             onZoomStep(zoom <= 0.5 ? Math.max(MIN_CANVAS_ZOOM, zoom - 0.1) : zoom - 0.15)
           }
@@ -494,7 +486,7 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
         <button
           type="button"
           data-testid="zoom-reset-btn"
-          title="Reset zoom to 100%"
+          title={t('visual:storyboardDock.resetZoomTo100')}
           onClick={() => onZoomStep(1)}
           className="text-xs font-mono tabular-nums w-12 text-center text-[#E2EBEE] hover:text-[#2BB3C0] cursor-pointer"
         >
@@ -503,7 +495,7 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
         <button
           type="button"
           data-testid="zoom-in-btn"
-          aria-label="Zoom in"
+          aria-label={t('visual:storyboardDock.zoomIn')}
           onClick={() =>
             onZoomStep(zoom < 0.5 ? zoom + 0.1 : Math.min(MAX_CANVAS_ZOOM, zoom + 0.2))
           }
@@ -514,35 +506,29 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
         <button
           type="button"
           data-testid="zoom-fit-btn"
-          aria-label="Fit all cards inside canvas grid"
+          aria-label={t('visual:storyboardDock.fitAllCardsInsideCanvas')}
           onClick={onFitView}
           className="px-2 py-1 text-[11px] font-mono text-[#2BB3C0] hover:bg-[#13222B] rounded cursor-pointer whitespace-nowrap"
-        >
-          Fit All
-        </button>
+        >{t('visual:storyboardDock.fitAll')}</button>
       </div>
 
       <div className="flex items-center gap-1 ml-auto">
         <button
           type="button"
-          aria-label="Undo canvas change"
+          aria-label={t('visual:storyboardDock.undoCanvasChange')}
           disabled={!canUndo}
           onClick={onUndo}
           className="inline-flex items-center gap-1 px-2.5 py-2 text-xs text-[#C2D0D7] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
         >
-          <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-          Undo
-        </button>
+          <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.undo')}</button>
         <button
           type="button"
-          aria-label="Redo canvas change"
+          aria-label={t('visual:storyboardDock.redoCanvasChange')}
           disabled={!canRedo}
           onClick={onRedo}
           className="inline-flex items-center gap-1 px-2.5 py-2 text-xs text-[#C2D0D7] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
         >
-          <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
-          Redo
-        </button>
+          <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.redo')}</button>
       </div>
     </div>
   );
@@ -563,6 +549,8 @@ export const StoryboardBeatsDockPanel: React.FC<StoryboardBeatsDockPanelProps> =
   visibleBeatMatchCount,
   onSelectBeatFilter,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   return (
     <div className="space-y-2.5" data-testid="beat-filters-bar">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -575,8 +563,7 @@ export const StoryboardBeatsDockPanel: React.FC<StoryboardBeatsDockPanelProps> =
               ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
               : 'bg-[#0D1418] text-[#A2B3BC] border-[#24353F] hover:text-[#F1F5F6]'
           }`}
-        >
-          All Beats ({items.length})
+        >{t('visual:storyboardDock.allBeats')}{items.length})
         </button>
         {STORYBOARD_LANES.map((lane) => {
           const count = beatCounts.get(lane.id) || 0;
@@ -615,8 +602,7 @@ export const StoryboardBeatsDockPanel: React.FC<StoryboardBeatsDockPanelProps> =
                 ? 'bg-[#13222B] text-[#F1F5F6] border-[#2BB3C0]'
                 : 'bg-[#0D1418] text-[#A2B3BC] border-[#24353F] hover:text-[#F1F5F6]'
             }`}
-          >
-            Unassigned ({beatCounts.get('unsorted') || 0})
+          >{t('visual:storyboardDock.unassigned')}{beatCounts.get('unsorted') || 0})
           </button>
         )}
       </div>
@@ -661,6 +647,8 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
   onExportNle,
   onCopyShotList,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const isWhite = boardTheme === 'white';
 
   return (
@@ -712,7 +700,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer whitespace-nowrap"
           >
             <CheckSquare className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            <span>Copy Sheet</span>
+            <span>{t('visual:storyboardDock.copySheet')}</span>
           </button>
         )}
 
@@ -753,16 +741,14 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
         <label
           htmlFor="storyboard-subtitle-dock-input"
           className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E] whitespace-nowrap"
-        >
-          Look Notes
-        </label>
+        >{t('visual:storyboardDock.lookNotes')}</label>
         <input
           id="storyboard-subtitle-dock-input"
           type="text"
-          aria-label="Production board subtitle"
+          aria-label={t('visual:storyboardDock.productionBoardSubtitle')}
           value={subtitle}
           onChange={(e) => onChangeSubtitle(e.target.value)}
-          placeholder="Project subtitle, camera package, or look notes..."
+          placeholder={t('visual:storyboardDock.projectSubtitleCameraPackageOr')}
           className="flex-1 min-w-0 px-2.5 py-1.5 text-xs text-[#E2EBEE] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
         />
       </div>

@@ -86,6 +86,8 @@ import {
   loadVisualProjectFromLocalStorage,
   saveVisualProjectToLocalStorage,
 } from './visualStudioStorage';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
+import { sanitizeDownloadFilename } from '../../utils/visualI18nUtils.ts';
 
 export interface VisualStoryStudioViewProps {
   userId: string;
@@ -114,6 +116,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   onConsumeIncomingProject,
   onOpenCarouselStudio,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const [project, setProject] = useState<VisualProjectState>(() => {
     if (incomingProject && Array.isArray(incomingProject.slides) && incomingProject.slides.length > 0) {
       return incomingProject;
@@ -887,11 +891,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
         quality: 0.94,
       });
       const ext = format === 'jpeg' ? 'jpg' : 'png';
-      const slug = (activeSlide.title || 'visual-frame')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 40);
+      const slug = sanitizeDownloadFilename(activeSlide.title, 'story', 40);
       triggerDelayedBlobDownload(
         blob,
         `youtumax-${slug || 'story'}-${width}x${height}.${ext}`
@@ -1204,21 +1204,19 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 data-testid="vs-open-carousels-btn"
                 onClick={onOpenCarouselStudio}
                 className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-[11px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
-                title="Back to Carousel Studio"
+                title={tVis('visual:storyStudio.backToCarouselStudio')}
               >
                 <ArrowLeft className="w-3 h-3" />
-                <span>Carousels</span>
+                <span>{tVis('visual:storyStudio.carousels')}</span>
               </button>
             )}
-            <h1 className="text-sm font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap">
-              Visual Studio
-            </h1>
+            <h1 className="text-sm font-semibold tracking-tight text-[#f7f8f8] whitespace-nowrap">{tVis('visual:storyStudio.visualStudio')}</h1>
           </div>
 
           {/* 9:16 vs 4:5 Aspect Ratio Toggle */}
           <div
             role="group"
-            aria-label="Canvas aspect ratio"
+            aria-label={tVis('visual:storyStudio.canvasAspectRatio')}
             className="inline-flex items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5"
           >
             {(['9:16', '4:5'] as const).map((ratio) => (
@@ -1244,8 +1242,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              aria-label="Undo"
-              title="Undo (Cmd/Ctrl+Z)"
+              aria-label={tVis('visual:storyStudio.undo')}
+              title={tVis('visual:storyStudio.undoCmdCtrlZ')}
               disabled={historyPast.length === 0}
               onClick={handleUndo}
               className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#191a1f] border border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] disabled:opacity-35 cursor-pointer"
@@ -1254,8 +1252,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Redo"
-              title="Redo (Cmd/Ctrl+Shift+Z)"
+              aria-label={tVis('visual:storyStudio.redo')}
+              title={tVis('visual:storyStudio.redoCmdCtrlShiftZ')}
               disabled={historyFuture.length === 0}
               onClick={handleRedo}
               className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#191a1f] border border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] disabled:opacity-35 cursor-pointer"
@@ -1264,8 +1262,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Hold Original"
-              title="Hold to compare raw original photo"
+              aria-label={tVis('visual:storyStudio.holdOriginal')}
+              title={tVis('visual:storyStudio.holdToCompareRawOriginal')}
               data-testid="vs-compare-original-btn"
               onPointerDown={() => setCompareOriginal(true)}
               onPointerUp={() => setCompareOriginal(false)}
@@ -1278,12 +1276,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               }`}
             >
               <Eye className="w-4 h-4 md:w-3.5 md:h-3.5" />
-              <span className="hidden sm:inline">Hold Original</span>
-              <span className="sm:hidden">Original</span>
+              <span className="hidden sm:inline">{tVis('visual:storyStudio.holdOriginal')}</span>
+              <span className="sm:hidden">{tVis('visual:storyStudio.original')}</span>
             </button>
             <button
               type="button"
-              aria-label="Toggle Safe Zones"
+              aria-label={tVis('visual:storyStudio.toggleSafeZones')}
               data-testid="vs-safe-zones-toggle"
               onClick={() => setShowSafeZones((v) => !v)}
               className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer whitespace-nowrap ${
@@ -1291,15 +1289,15 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                   ? 'bg-red-500/15 border-red-400/50 text-red-200'
                   : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
               }`}
-              title="Toggle Instagram Safe-Zone guide (never included in export)"
+              title={tVis('visual:storyStudio.toggleInstagramSafeZoneGuide')}
             >
               <Shield className="w-3.5 h-3.5" />
-              <span>Safe Zones</span>
+              <span>{tVis('visual:storyStudio.safeZones')}</span>
             </button>
             <button
               type="button"
-              aria-label="Reset active slide"
-              title="Reset active slide"
+              aria-label={tVis('visual:storyStudio.resetActiveSlide')}
+              title={tVis('visual:storyStudio.resetActiveSlide')}
               onClick={() => {
                 const fresh = createInitialSlide(
                   project.activeSlideIndex,
@@ -1321,7 +1319,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            aria-label="AI Art Director"
+            aria-label={tVis('visual:storyStudio.aiArtDirector')}
             data-testid="vs-ai-art-director-btn"
             disabled={isRunningAiDirector}
             onClick={() => void handleRunAiArtDirector()}
@@ -1332,13 +1330,13 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             ) : (
               <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" />
             )}
-            <span>AI Art Director</span>
+            <span>{tVis('visual:storyStudio.aiArtDirector')}</span>
             <span className="font-mono text-[10px] text-[#7DD3FC]/80 tabular-nums">1 cr</span>
           </button>
 
           <button
             type="button"
-            aria-label="Save to Notes"
+            aria-label={tVis('visual:storyStudio.saveToNotes')}
             data-testid="vs-save-image-notes-btn"
             disabled={isSavingNote}
             onClick={() => void handleSaveToImageNotes()}
@@ -1349,12 +1347,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             ) : (
               <BookmarkPlus className="w-3.5 h-3.5 text-[#94A3B8]" />
             )}
-            <span>Save to Notes</span>
+            <span>{tVis('visual:storyStudio.saveToNotes')}</span>
           </button>
 
           <button
             type="button"
-            aria-label="Pin to Board"
+            aria-label={tVis('visual:storyStudio.pinToBoard')}
             data-testid="vs-pin-strategy-board-btn"
             disabled={isPinningBoard}
             onClick={() => void handlePinToStrategyBoard()}
@@ -1365,12 +1363,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             ) : (
               <Pin className="w-3.5 h-3.5 text-[#94A3B8]" />
             )}
-            <span>Pin to Board</span>
+            <span>{tVis('visual:storyStudio.pinToBoard')}</span>
           </button>
 
           <button
             type="button"
-            aria-label="Export PNG"
+            aria-label={tVis('visual:storyStudio.exportPng')}
             data-testid="vs-export-png-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('png')}
@@ -1381,30 +1379,28 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             ) : (
               <Download className="w-4 h-4 md:w-3.5 md:h-3.5" />
             )}
-            <span className="md:hidden">Export</span>
-            <span className="hidden md:inline">Export PNG</span>
+            <span className="md:hidden">{tVis('visual:storyStudio.export')}</span>
+            <span className="hidden md:inline">{tVis('visual:storyStudio.exportPng')}</span>
           </button>
 
           <button
             type="button"
-            aria-label="Export JPG"
+            aria-label={tVis('visual:storyStudio.exportJpg')}
             data-testid="vs-export-jpg-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('jpeg')}
             className="hidden md:inline-flex items-center justify-center px-2 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-[11px] font-mono text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer disabled:opacity-50"
-          >
-            JPG
-          </button>
+          >{tVis('visual:storyStudio.jpg')}</button>
 
           <button
             type="button"
-            aria-label="Export and Actions"
+            aria-label={tVis('visual:storyStudio.exportAndActions')}
             data-testid="vs-mobile-actions-btn"
             onClick={() => setMobileActionsSheetOpen(true)}
             className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#191a1f] border border-white/[0.12] text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap"
           >
             <MoreHorizontal className="w-4 h-4 text-[#d0d6e0]" />
-            <span>Actions</span>
+            <span>{tVis('visual:storyStudio.actions')}</span>
           </button>
         </div>
       </header>
@@ -1444,7 +1440,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             <div className="space-y-0.5">
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>AI Art Director · Vertex AI Direction</span>
+                <span>{tVis('visual:storyStudio.aiArtDirectorVertexAi')}</span>
               </div>
               {aiError ? (
                 <p className="text-xs text-red-300">{aiError}</p>
@@ -1459,13 +1455,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                   data-testid="vs-apply-ai-direction-btn"
                   onClick={() => applyAiDirectionVisuals(aiDirection)}
                   className="px-2.5 py-1 rounded-md bg-[#2BB3C0] text-[#071014] text-xs font-bold cursor-pointer"
-                >
-                  Apply Pack ({aiDirection.recommendedPack}) + Scrim {aiDirection.recommendedScrim}%
+                >{tVis('visual:storyStudio.applyPack')}{aiDirection.recommendedPack}{tVis('visual:storyStudio.scrim')}{' '}{aiDirection.recommendedScrim}%
                 </button>
               )}
               <button
                 type="button"
-                aria-label="Dismiss AI Art Director panel"
+                aria-label={tVis('visual:storyStudio.dismissAiArtDirectorPanel')}
                 onClick={() => {
                   setAiDirection(null);
                   setAiError(null);
@@ -1486,7 +1481,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                   onClick={() => applyHookToHeadline(hook)}
                   className="text-left p-2 rounded-lg bg-[#0A1016] hover:bg-[#131E29] border border-white/[0.08] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer"
                 >
-                  <div className="text-[10px] font-mono text-[#7E92A4]">Hook {i + 1} · Tap to apply</div>
+                  <div className="text-[10px] font-mono text-[#7E92A4]">{tVis('visual:storyStudio.hook')}{' '}{i + 1}{' '}{tVis('visual:storyStudio.tapToApply')}</div>
                   <div className="text-xs text-[#F1F5F9] font-medium mt-0.5">{hook}</div>
                 </button>
               ))}
@@ -1495,7 +1490,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 onClick={() => applyCtaSuggestion(aiDirection.ctaSuggestion)}
                 className="text-left p-2 rounded-lg bg-[#141A12] hover:bg-[#1B2418] border border-[#38bdf8]/35 hover:border-[#38bdf8] transition-colors cursor-pointer"
               >
-                <div className="text-[10px] font-mono text-[#38bdf8]">CTA Pill · Tap to apply</div>
+                <div className="text-[10px] font-mono text-[#38bdf8]">{tVis('visual:storyStudio.ctaPillTapToApply')}</div>
                 <div className="text-xs text-[#F5F7FA] font-semibold mt-0.5">
                   {aiDirection.ctaSuggestion}
                 </div>
@@ -1547,7 +1542,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-[#0B0E11]/88 backdrop-blur-md border border-white/[0.14] rounded-lg px-2.5 py-1.5 shadow-lg">
                   <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#F5F7FA] hover:text-[#38bdf8] cursor-pointer whitespace-nowrap">
                     <ImagePlus className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    <span>Upload Photo</span>
+                    <span>{tVis('visual:storyStudio.uploadPhoto')}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -1567,16 +1562,16 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2BB3C0] hover:text-[#67E8F9] cursor-pointer whitespace-nowrap"
                   >
                     <FolderHeart className="w-3.5 h-3.5" />
-                    <span>Image Notes</span>
+                    <span>{tVis('visual:storyStudio.imageNotes')}</span>
                   </button>
                 </div>
               )}
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-[11px] text-[#7D8F9F] font-mono">
-              <span>Drag text &amp; graphics directly on canvas</span>
+              <span>{tVis('visual:storyStudio.dragTextAmpGraphicsDirectly')}</span>
               <span className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline">Drop photo or Cmd+V to import</span>
+              <span className="hidden sm:inline">{tVis('visual:storyStudio.dropPhotoOrCmdV')}</span>
             </div>
           </div>
 
@@ -1587,8 +1582,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           >
             <div className="flex items-center gap-1.5 pr-2 border-r border-white/[0.08] shrink-0">
               <LayoutGrid className="w-3.5 h-3.5 text-[#8a8f98]" />
-              <span className="text-[11px] font-mono tabular-nums uppercase tracking-wider text-[#8a8f98]">
-                Deck ({project.slides.length})
+              <span className="text-[11px] font-mono tabular-nums uppercase tracking-wider text-[#8a8f98]">{tVis('visual:storyStudio.deck')}{project.slides.length})
               </span>
             </div>
 
@@ -1654,8 +1648,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 <div className="inline-flex items-center rounded-lg bg-[#0C1016] border border-white/[0.08] p-0.5">
                   <button
                     type="button"
-                    aria-label="Move active slide left"
-                    title="Move active slide left"
+                    aria-label={tVis('visual:storyStudio.moveActiveSlideLeft')}
+                    title={tVis('visual:storyStudio.moveActiveSlideLeft')}
                     data-testid="vs-move-slide-left-btn"
                     disabled={project.activeSlideIndex <= 0}
                     onClick={() => handleMoveActiveSlide(-1)}
@@ -1665,8 +1659,8 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    aria-label="Move active slide right"
-                    title="Move active slide right"
+                    aria-label={tVis('visual:storyStudio.moveActiveSlideRight')}
+                    title={tVis('visual:storyStudio.moveActiveSlideRight')}
                     data-testid="vs-move-slide-right-btn"
                     disabled={project.activeSlideIndex >= project.slides.length - 1}
                     onClick={() => handleMoveActiveSlide(1)}
@@ -1678,12 +1672,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               )}
               <button
                 type="button"
-                title="Duplicate active slide"
+                title={tVis('visual:storyStudio.duplicateActiveSlide')}
                 onClick={handleDuplicateSlide}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] text-[11px] text-[#B6C5D3] cursor-pointer whitespace-nowrap"
               >
                 <Copy className="w-3 h-3" />
-                <span className="hidden sm:inline">Duplicate</span>
+                <span className="hidden sm:inline">{tVis('visual:storyStudio.duplicate')}</span>
               </button>
               <button
                 type="button"
@@ -1692,7 +1686,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Slide</span>
+                <span>{tVis('visual:storyStudio.slide')}</span>
               </button>
             </div>
           </section>
@@ -1785,7 +1779,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Pick from Image Notes"
+          aria-label={tVis('visual:storyStudio.pickFromImageNotes')}
           className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setNotesPickerSlot(null);
@@ -1795,13 +1789,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FolderHeart className="w-4 h-4 text-[#2BB3C0]" />
-                <h2 className="text-sm font-bold text-[#F5F7FA]">
-                  Pick from Image Notes (Frame {notesPickerSlot + 1})
+                <h2 className="text-sm font-bold text-[#F5F7FA]">{tVis('visual:storyStudio.pickFromImageNotesFrame')}{notesPickerSlot + 1})
                 </h2>
               </div>
               <button
                 type="button"
-                aria-label="Close Image Notes picker"
+                aria-label={tVis('visual:storyStudio.closeImageNotesPicker')}
                 onClick={() => setNotesPickerSlot(null)}
                 className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 rounded hover:bg-white/[0.08] text-[#9EB0C0] cursor-pointer"
               >
@@ -1813,14 +1806,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               {isLoadingNotes ? (
                 <div className="py-12 flex items-center justify-center gap-2 text-xs text-[#8A9AA8]">
                   <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
-                  <span>Loading saved Image Notes...</span>
+                  <span>{tVis('visual:storyStudio.loadingSavedImageNotes')}</span>
                 </div>
               ) : imageNotesList.length === 0 ? (
                 <div className="py-12 text-center space-y-1">
-                  <p className="text-sm font-medium text-[#E2E8F0]">No Image Notes yet</p>
-                  <p className="text-xs text-[#7E90A0]">
-                    Save screenshots or photos in Image Notes to reuse them here without CORS issues.
-                  </p>
+                  <p className="text-sm font-medium text-[#E2E8F0]">{tVis('visual:storyStudio.noImageNotesYet')}</p>
+                  <p className="text-xs text-[#7E90A0]">{tVis('visual:storyStudio.saveScreenshotsOrPhotosIn')}</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1864,7 +1855,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
         open={mobileActionsSheetOpen}
         onClose={() => setMobileActionsSheetOpen(false)}
         overlayId="vs-mobile-actions-sheet"
-        title="Export & Studio Actions"
+        title={tVis('visual:storyStudio.exportStudioActions')}
         subtitle={`${exportDims.width}×${exportDims.height} · ${project.aspectRatio}`}
         testId="vs-mobile-actions-sheet"
       >
@@ -1872,7 +1863,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           {onOpenCarouselStudio && (
             <button
               type="button"
-              aria-label="Open Carousel Studio"
+              aria-label={tVis('visual:storyStudio.openCarouselStudio')}
               data-testid="vs-sheet-open-carousels-btn"
               onClick={() => {
                 setMobileActionsSheetOpen(false);
@@ -1882,15 +1873,15 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             >
               <span className="inline-flex items-center gap-2.5">
                 <ArrowLeft className="w-4 h-4 text-[#38bdf8]" />
-                <span>Open Carousel Studio</span>
+                <span>{tVis('visual:storyStudio.openCarouselStudio')}</span>
               </span>
-              <span className="text-[11px] text-[#8A9AA8]">Copy &amp; Slides</span>
+              <span className="text-[11px] text-[#8A9AA8]">{tVis('visual:storyStudio.copyAmpSlides')}</span>
             </button>
           )}
 
           <button
             type="button"
-            aria-label="AI Art Director"
+            aria-label={tVis('visual:storyStudio.aiArtDirector')}
             data-testid="vs-sheet-ai-art-director-btn"
             disabled={isRunningAiDirector}
             onClick={() => {
@@ -1905,14 +1896,14 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               ) : (
                 <Sparkles className="w-4 h-4 text-[#2BB3C0]" />
               )}
-              <span>AI Art Director</span>
+              <span>{tVis('visual:storyStudio.aiArtDirector')}</span>
             </span>
-            <span className="text-[11px] font-mono text-[#7DD3FC] tabular-nums">1 cr · 1-Tap Polish</span>
+            <span className="text-[11px] font-mono text-[#7DD3FC] tabular-nums">{tVis('visual:storyStudio.k1Cr1TapPolish')}</span>
           </button>
 
           <button
             type="button"
-            aria-label="Save to Notes"
+            aria-label={tVis('visual:storyStudio.saveToNotes')}
             data-testid="vs-sheet-save-notes-btn"
             disabled={isSavingNote}
             onClick={() => {
@@ -1927,14 +1918,14 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               ) : (
                 <BookmarkPlus className="w-4 h-4 text-[#2BB3C0]" />
               )}
-              <span>Save to Notes</span>
+              <span>{tVis('visual:storyStudio.saveToNotes')}</span>
             </span>
-            <span className="text-[11px] text-[#8A9AA8]">Image Notes</span>
+            <span className="text-[11px] text-[#8A9AA8]">{tVis('visual:storyStudio.imageNotes')}</span>
           </button>
 
           <button
             type="button"
-            aria-label="Pin to Board"
+            aria-label={tVis('visual:storyStudio.pinToBoard')}
             data-testid="vs-sheet-pin-board-btn"
             disabled={isPinningBoard}
             onClick={() => {
@@ -1949,15 +1940,15 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               ) : (
                 <Pin className="w-4 h-4 text-[#38bdf8]" />
               )}
-              <span>Pin to Board</span>
+              <span>{tVis('visual:storyStudio.pinToBoard')}</span>
             </span>
-            <span className="text-[11px] text-[#8A9AA8]">Strategy Board</span>
+            <span className="text-[11px] text-[#8A9AA8]">{tVis('visual:storyStudio.strategyBoard')}</span>
           </button>
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button
               type="button"
-              aria-label="Export PNG"
+              aria-label={tVis('visual:storyStudio.exportPng')}
               data-testid="vs-sheet-export-png-btn"
               disabled={isExporting}
               onClick={() => {
@@ -1967,11 +1958,11 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               className="min-h-[48px] px-3 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
-              <span>Export PNG</span>
+              <span>{tVis('visual:storyStudio.exportPng')}</span>
             </button>
             <button
               type="button"
-              aria-label="Export JPG"
+              aria-label={tVis('visual:storyStudio.exportJpg')}
               data-testid="vs-sheet-export-jpg-btn"
               disabled={isExporting}
               onClick={() => {
@@ -1981,14 +1972,14 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               className="min-h-[48px] px-3 rounded-xl bg-[#161F2A] border border-white/[0.12] text-[#E2E8F0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-4 h-4 text-[#38bdf8]" />
-              <span>Export JPG</span>
+              <span>{tVis('visual:storyStudio.exportJpg')}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/[0.08]">
             <button
               type="button"
-              aria-label="Toggle Safe Zones"
+              aria-label={tVis('visual:storyStudio.toggleSafeZones')}
               data-testid="vs-sheet-safe-zones-btn"
               onClick={() => {
                 setShowSafeZones((v) => !v);
@@ -2005,7 +1996,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Reset active slide"
+              aria-label={tVis('visual:storyStudio.resetActiveSlide')}
               data-testid="vs-sheet-reset-slide-btn"
               onClick={() => {
                 const fresh = createInitialSlide(
@@ -2020,7 +2011,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               className="min-h-[44px] px-3 rounded-xl bg-[#0C1016] border border-white/[0.1] text-xs font-medium text-[#CBD5E1] inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Reset Slide</span>
+              <span>{tVis('visual:storyStudio.resetSlide')}</span>
             </button>
           </div>
         </div>

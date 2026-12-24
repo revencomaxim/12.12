@@ -4,6 +4,7 @@ import type { ProductionBoard, TimelineCuePoint, TimelineCueType } from '../type
 import { findActiveAtSecond, formatSecondsCompact } from '../utils/storyboardUtils';
 import { StoryboardFrameVisual } from './StoryboardFrameVisual';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface StoryboardTimelineBarProps {
   board: ProductionBoard;
@@ -28,6 +29,8 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
   onChangeCues,
   onSelectFrame,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const rulerRef = useRef<HTMLDivElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedCueId, setSelectedCueId] = useState<string | null>(
@@ -101,7 +104,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
 
   return (
     <section
-      aria-label="Second-by-second timeline scrubber and cue schedule"
+      aria-label={t('visual:storyboardTimeline.secondBySecondTimelineScrubber')}
       data-testid="storyboard-timeline-bar"
       className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-4 space-y-4"
     >
@@ -115,19 +118,15 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
           >
             {isPlaying ? (
               <>
-                <Square className="w-3.5 h-3.5" aria-hidden="true" />
-                Pause
-              </>
+                <Square className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardTimeline.pause')}</>
             ) : (
               <>
-                <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                Play Preview
-              </>
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardTimeline.playPreview')}</>
             )}
           </button>
           <button
             type="button"
-            aria-label="Reset timeline playhead to zero"
+            aria-label={t('visual:storyboardTimeline.resetTimelinePlayheadToZero')}
             onClick={() => {
               setIsPlaying(false);
               onSeekSecond(0);
@@ -141,8 +140,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
             <span className="text-xs text-[#6D828D]">/ {formatSecondsCompact(totalSec)}</span>
           </div>
           {activeFrame && (
-            <span className="hidden sm:inline text-xs font-mono text-[#2BB3C0]">
-              · Beat {activeFrame.beatIndex + 1}: {activeFrame.section} ({activeFrame.shotType})
+            <span className="hidden sm:inline text-xs font-mono text-[#2BB3C0]">{t('visual:storyboardTimeline.beat')}{activeFrame.beatIndex + 1}: {activeFrame.section} ({activeFrame.shotType})
             </span>
           )}
         </div>
@@ -153,8 +151,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
           onClick={handleAddCueAtPlayhead}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7DE3ED] bg-[#10242A] hover:bg-[#153139] border border-[#2BB3C0]/50 rounded cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          Add Reference Point @ {formatSecondsCompact(currentSecond)}
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardTimeline.addReferencePoint')}{formatSecondsCompact(currentSecond)}
         </button>
       </div>
 
@@ -174,8 +171,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
             </div>
           )}
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-              Live @ {formatSecondsCompact(currentSecond)}
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">{t('visual:storyboardTimeline.live')}{formatSecondsCompact(currentSecond)}
             </div>
             <div className="text-xs font-semibold text-[#F1F5F6] line-clamp-2">
               {activeFrame?.section || 'No beat at playhead'}
@@ -184,8 +180,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
               {activeCues[0]?.actionNote || activeFrame?.visualCue || 'Scrub ruler to inspect cues'}
             </div>
             {(activeCues[0]?.onScreenText || activeFrame?.onScreenText) && (
-              <div className="text-[10px] font-mono text-[#38bdf8] truncate">
-                TXT: {activeCues[0]?.onScreenText || activeFrame?.onScreenText}
+              <div className="text-[10px] font-mono text-[#38bdf8] truncate">{t('visual:storyboardTimeline.txt')}{activeCues[0]?.onScreenText || activeFrame?.onScreenText}
               </div>
             )}
           </div>
@@ -294,7 +289,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
           {selectedCue && (
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-[#090F13] border border-[#1E2E37] rounded-md p-2.5 items-end">
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">Start (s)</label>
+                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">{t('visual:storyboardTimeline.startS')}</label>
                 <input
                   type="number"
                   step={0.5}
@@ -310,7 +305,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">End (s)</label>
+                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">{t('visual:storyboardTimeline.endS')}</label>
                 <input
                   type="number"
                   step={0.5}
@@ -326,7 +321,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">Type</label>
+                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">{t('visual:storyboardTimeline.type')}</label>
                 <ObsidianSelect
                   ariaLabel="Cue Type"
                   size="sm"
@@ -346,9 +341,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
                 />
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">
-                  Action / Reference Cue
-                </label>
+                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">{t('visual:storyboardTimeline.actionReferenceCue')}</label>
                 <input
                   type="text"
                   value={selectedCue.actionNote}
@@ -357,21 +350,19 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">
-                  On-Screen Text
-                </label>
+                <label className="block text-[10px] font-mono text-[#7D939E] mb-1">{t('visual:storyboardTimeline.onScreenText')}</label>
                 <input
                   type="text"
                   value={selectedCue.onScreenText}
                   onChange={(e) => handleUpdateCue(selectedCue.id, { onScreenText: e.target.value })}
-                  placeholder="OVERLAY TEXT"
+                  placeholder={t('visual:storyboardTimeline.overlayText')}
                   className="w-full px-2 py-1 text-xs font-mono text-[#38bdf8] bg-[#0D1418] border border-[#24353F] rounded"
                 />
               </div>
               <div className="sm:col-span-1 flex justify-end">
                 <button
                   type="button"
-                  aria-label="Delete selected reference point"
+                  aria-label={t('visual:storyboardTimeline.deleteSelectedReferencePoint')}
                   onClick={() => {
                     const next = board.timelineCues.filter((c) => c.id !== selectedCue.id);
                     onChangeCues(next);

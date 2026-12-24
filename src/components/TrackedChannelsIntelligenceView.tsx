@@ -35,6 +35,9 @@ import { useReelVideoPlayback } from '../hooks/useReelVideoPlayback';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
 import { saveCachedTrackedOutliers } from '../utils/directorGuidanceEngine';
 import { resolveVideoRadarThumbPlan } from '../utils/videoRadarThumbCache';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatCompactNumber, formatRelativeTime } from '../i18n/formatters';
+import type { UiLanguage } from '../i18n/supportedLanguages';
 
 export const TRACKED_CHANNELS_SYNC_EVENT = 'youtumax:tracked-channels-updated';
 
@@ -43,24 +46,20 @@ export interface TrackedChannelsIntelligenceViewProps {
   userPulseReels?: UserPulseReelLike[] | null;
 }
 
-function formatCompactViews(num: number): string {
+function formatCompactViews(num: number, lang: UiLanguage = 'en'): string {
   if (!Number.isFinite(num) || num <= 0) return '—';
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  if (num >= 1_000) return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
-  return String(Math.round(num));
+  return formatCompactNumber(num, lang);
 }
 
-function formatRelativeUpdated(iso?: string | null): string {
-  if (!iso) return 'Live';
+function formatRelativeUpdated(
+  iso: string | null | undefined,
+  lang: UiLanguage,
+  liveLabel: string
+): string {
+  if (!iso) return liveLabel;
   const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return 'Live';
-  const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60_000));
-  if (diffMin < 2) return 'Just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDays = Math.floor(diffHr / 24);
-  return `${diffDays}d ago`;
+  if (!Number.isFinite(ms)) return liveLabel;
+  return formatRelativeTime(ms, lang);
 }
 
 function resolveReelThumb(reel: GlobalReelItem): string | null {
@@ -101,6 +100,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
   compact = false,
   testIdPrefix,
 }) => {
+  const { t, language } = useLanguage();
   const handle = normalizeInstagramHandle(reel.creator_handle);
   const thumbPlan = useMemo(
     () =>
@@ -246,7 +246,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
 
           {(isResolving || (!videoReady && !videoError)) && (
             <div
-              aria-label="Buffering video"
+              aria-label={t('explore:trackedChannels.bufferingVideo')}
               className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#08090a]/45"
             >
               <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#08090a]/80 border border-white/[0.2]">
@@ -270,7 +270,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
                   className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-white/[0.14] bg-[#191a1f] text-[11px] font-medium text-[#f7f8f8] hover:border-white/[0.26] cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  <span>Retry</span>
+                  <span>{t('explore:trackedChannels.retry')}</span>
                 </button>
                 <a
                   href={instagramPermalink}
@@ -295,11 +295,11 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
                   e.stopPropagation();
                   onStopPlay();
                 }}
-                aria-label="Pause video"
+                aria-label={t('explore:trackedChannels.pauseVideo')}
                 className="pointer-events-auto inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] px-2.5 rounded-full bg-[#08090a]/80 border border-white/[0.2] text-[11px] font-medium text-[#ffffff] hover:bg-[#08090a] cursor-pointer"
               >
                 <Pause className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
-                {!compact && <span>Pause</span>}
+                {!compact && <span>{t('explore:trackedChannels.pause')}</span>}
               </button>
               <button
                 type="button"
@@ -381,7 +381,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
             {multiplier.toFixed(1)}x
           </span>
           <span className="rounded-md bg-[#08090a]/85 border border-white/[0.12] px-2 py-0.5 font-mono text-[10.5px] text-[#f7f8f8] tabular-nums">
-            {formatCompactViews(Number(reel.views || 0))}
+            {formatCompactViews(Number(reel.views || 0), language)}
           </span>
         </div>
       )}
@@ -408,6 +408,8 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
   onAdaptInStudio,
   userPulseReels,
 }) => {
+  useRequireNamespace('explore');
+  const { t: tUi, language: uiLanguage } = useLanguage();
   const [creators, setCreators] = useState<GlobalCreatorItem[]>([]);
   const [trackedHandles, setTrackedHandles] = useState<string[]>([]);
   const [reels, setReels] = useState<GlobalReelItem[]>([]);
@@ -548,7 +550,10 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
     }
     return trackedHandles.map((handle) => {
       const creator = byHandle.get(handle);
-      const audit = computeTrackedChannelAudit<GlobalReelItem>(handle, reels);
+      const audit = computeTrackedChannelAudit<GlobalReelItem>(handle, reels, {
+        uiLanguage,
+        t: (key, params) => tUi(key, params),
+      });
       return {
         handle,
         displayName: creator?.full_name || creator?.display_name || `@${handle}`,
@@ -558,7 +563,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
         audit,
       };
     });
-  }, [trackedHandles, creators, reels]);
+  }, [trackedHandles, creators, reels, uiLanguage, tUi]);
 
   const activeAudit = useMemo(() => {
     if (!selectedHandle) return null;
@@ -567,8 +572,12 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
   }, [selectedHandle, trackedCreatorCards]);
 
   const crossChannelSuggestions = useMemo(
-    () => computeCrossChannelSuggestions<GlobalReelItem>(trackedHandles, reels, userPulseReels),
-    [trackedHandles, reels, userPulseReels]
+    () =>
+      computeCrossChannelSuggestions<GlobalReelItem>(trackedHandles, reels, userPulseReels, {
+        uiLanguage,
+        t: (key, params) => tUi(key, params),
+      }),
+    [trackedHandles, reels, userPulseReels, uiLanguage, tUi]
   );
 
   const watchlistFeedReels = useMemo(() => {
@@ -718,9 +727,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-white/[0.09]">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#f7f8f8]">
-              Tracked Channels
-            </h1>
+            <h1 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#f7f8f8]">{tUi('explore:trackedChannels.trackedChannels')}{' '}</h1>
             <span
               data-testid="tracked-auto-status-pill"
               className="inline-flex items-center gap-1.5 rounded-full border border-[#22c55e]/30 bg-[#22c55e]/12 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#22c55e]"
@@ -733,12 +740,16 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
               />
               {autoSyncStatus === 'syncing'
                 ? 'Updating in background…'
-                : `Auto-updated · ${formatRelativeUpdated(lastUpdatedAt)}`}
+                : tUi('explore:trackedChannels.autoUpdatedAt', {
+                    when: formatRelativeUpdated(
+                      lastUpdatedAt,
+                      uiLanguage,
+                      tUi('explore:trackedChannels.live')
+                    ),
+                  })}
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#8a8f98]">
-            Competitor breakouts, 1-screen channel X-rays, and cross-channel plays — updated automatically in the background.
-          </p>
+          <p className="text-xs sm:text-sm text-[#8a8f98]">{tUi('explore:trackedChannels.competitorBreakouts1ScreenChannelX')}{' '}</p>
         </div>
 
         {/* Inline + Track Creator Input (mobile >= 44px & >= 16px input) */}
@@ -751,8 +762,8 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
             data-testid="tracked-add-handle-input"
             value={newHandleInput}
             onChange={(e) => setNewHandleInput(e.target.value)}
-            placeholder="Track @handle or Reel URL"
-            aria-label="Track Instagram creator handle"
+            placeholder={tUi('explore:trackedChannels.trackHandleOrReelUrl')}
+            aria-label={tUi('explore:trackedChannels.trackInstagramCreatorHandle')}
             className="flex-1 min-w-0 min-h-[44px] md:min-h-[38px] rounded-xl border border-white/[0.09] bg-[#191a1f] px-3.5 py-2 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#38bdf8] focus:outline-none"
           />
           <button
@@ -766,7 +777,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
             ) : (
               <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            <span>Track</span>
+            <span>{tUi('explore:trackedChannels.track')}</span>
           </button>
         </form>
       </div>
@@ -777,7 +788,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
           <button
             type="button"
             onClick={() => setStatusNotice(null)}
-            aria-label="Dismiss notice"
+            aria-label={tUi('explore:trackedChannels.dismissNotice')}
             className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] -my-2 md:my-0 text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -788,7 +799,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
       {loading ? (
         <div className="rounded-2xl border border-white/[0.09] bg-[#111215] p-10 flex items-center justify-center gap-2.5 text-xs font-mono text-[#8a8f98]">
           <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" aria-hidden="true" />
-          <span>Loading competitor intelligence…</span>
+          <span>{tUi('explore:trackedChannels.loadingCompetitorIntelligence')}</span>
         </div>
       ) : trackedHandles.length === 0 ? (
         <div
@@ -798,34 +809,26 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
           <div className="mx-auto w-11 h-11 rounded-xl border border-white/[0.09] bg-[#191a1f] flex items-center justify-center">
             <Users className="w-5 h-5 text-[#d0d6e0]" aria-hidden="true" />
           </div>
-          <h2 className="text-base font-semibold text-[#f7f8f8]">
-            Build your competitor watchlist
-          </h2>
-          <p className="text-xs sm:text-sm text-[#8a8f98] max-w-md mx-auto">
-            Add 2–5 creators in your niche above or click <span className="text-[#f7f8f8] font-medium">+ Track</span> on any VideoRadar card. YouTuMax automatically tracks their breakouts and surfaces remixable plays.
-          </p>
+          <h2 className="text-base font-semibold text-[#f7f8f8]">{tUi('explore:trackedChannels.buildYourCompetitorWatchlist')}{' '}</h2>
+          <p className="text-xs sm:text-sm text-[#8a8f98] max-w-md mx-auto">{tUi('explore:trackedChannels.add25CreatorsInYour')}{' '}<span className="text-[#f7f8f8] font-medium">{tUi('explore:trackedChannels.track2')}</span>{' '}{tUi('explore:trackedChannels.onAnyVideoradarCardYoutumaxAutomatically')}{' '}</p>
         </div>
       ) : (
         <>
           {/* 1. Cross-Channel "Try This Next" Suggestions */}
           {crossChannelSuggestions.length > 0 && (
             <section
-              aria-label="Try This Next suggestions"
+              aria-label={tUi('explore:trackedChannels.tryThisNextSuggestions')}
               data-testid="tracked-try-this-next-section"
               className="space-y-3"
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
-                  <h2 className="text-sm font-semibold text-[#f7f8f8]">
-                    Try This Next
-                  </h2>
-                  <span className="rounded-md border border-[#8b5cf6]/30 bg-[#8b5cf6]/12 px-2 py-0.5 font-mono text-[10px] font-medium text-[#a78bfa]">
-                    Cross-Channel Plays
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
+                  <h2 className="text-sm font-semibold text-[#f7f8f8]">{tUi('explore:trackedChannels.tryThisNext')}{' '}</h2>
+                  <span className="rounded-md border border-[#8b5cf6]/30 bg-[#8b5cf6]/12 px-2 py-0.5 font-mono text-[10px] font-medium text-[#a78bfa]">{tUi('explore:trackedChannels.crossChannelPlays')}{' '}</span>
                 </div>
                 <span className="text-[11px] font-mono text-[#8a8f98]">
-                  Across {trackedHandles.length} tracked {trackedHandles.length === 1 ? 'creator' : 'creators'}
+                  {tUi('explore:trackedChannels.acrossTrackedCreators', { count: trackedHandles.length })}
                 </span>
               </div>
 
@@ -860,7 +863,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                       onClick={() => onAdaptInStudio(sug.exampleReel)}
                       className="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer"
                     >
-                      <span>Remix into Project</span>
+                      <span>{tUi('explore:trackedChannels.remixIntoProject')}</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </article>
@@ -870,12 +873,11 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
           )}
 
           {/* 2. Tracked Creators Roster Strip */}
-          <section aria-label="Tracked creators watchlist" className="space-y-3">
+          <section aria-label={tUi('explore:trackedChannels.trackedCreatorsWatchlist')} className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-[#f7f8f8]">
-                  Tracked Creators ({trackedCreatorCards.length})
+                <h2 className="text-sm font-semibold text-[#f7f8f8]">{tUi('explore:trackedChannels.trackedCreators')}{trackedCreatorCards.length})
                 </h2>
               </div>
               {selectedHandle && (
@@ -885,7 +887,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                   onClick={() => setSelectedHandle(null)}
                   className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[30px] px-2.5 rounded-lg border border-white/[0.12] bg-[#191a1f] text-xs text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer"
                 >
-                  <span>Show all creators</span>
+                  <span>{tUi('explore:trackedChannels.showAllCreators')}</span>
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
@@ -933,20 +935,17 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                             @{card.handle}
                           </span>
                           <span className="inline-flex items-center gap-0.5 rounded-full border border-[#22c55e]/30 bg-[#22c55e]/12 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#22c55e] shrink-0">
-                            <Check className="w-2.5 h-2.5" aria-hidden="true" />
-                            Tracked
-                          </span>
+                            <Check className="w-2.5 h-2.5" aria-hidden="true" />{tUi('explore:trackedChannels.tracked2')}{' '}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10.5px] text-[#8a8f98] tabular-nums">
-                          <span>{card.audit.reelCount} reels</span>
+                          <span>{card.audit.reelCount}{' '}{tUi('explore:trackedChannels.reels')}</span>
                           <span>·</span>
-                          <span>Med {formatCompactViews(card.audit.medianViews)}</span>
+                          <span>{tUi('explore:trackedChannels.med')}{' '}{formatCompactViews(card.audit.medianViews, uiLanguage)}</span>
                           {card.audit.maxOutlierMultiplier >= 2 && (
                             <>
                               <span>·</span>
                               <span className="text-[#22c55e] font-semibold">
-                                {card.audit.maxOutlierMultiplier.toFixed(1)}x top
-                              </span>
+                                {card.audit.maxOutlierMultiplier.toFixed(1)}{tUi('explore:trackedChannels.xTop')}{' '}</span>
                             </>
                           )}
                         </div>
@@ -972,7 +971,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                         className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-2 -my-2 md:my-0 rounded-md text-[11px] text-[#8a8f98] hover:text-[#fb7185] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Untrack</span>
+                        <span>{tUi('explore:trackedChannels.untrack')}</span>
                       </button>
                     </div>
                   </div>
@@ -991,24 +990,27 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-md border border-[#38bdf8]/30 bg-[#38bdf8]/12 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#38bdf8]">
-                      Channel X-Ray Audit
-                    </span>
+                    <span className="rounded-md border border-[#38bdf8]/30 bg-[#38bdf8]/12 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#38bdf8]">{tUi('explore:trackedChannels.channelXRayAudit')}{' '}</span>
                     <h2 className="text-base font-semibold text-[#f7f8f8]">
                       @{activeAudit.handle}
                     </h2>
                   </div>
-                  <p className="text-xs text-[#8a8f98]">
-                    Computed from {activeAudit.audit.reelCount} cached Reels ·{' '}
+                  <p className="text-xs text-[#8a8f98]">{tUi('explore:trackedChannels.computedFrom')}{' '}{activeAudit.audit.reelCount}{' '}{tUi('explore:trackedChannels.cachedReels')}{' '}
                     {activeAudit.lastSyncedAt
-                      ? `Auto-updated ${formatRelativeUpdated(activeAudit.lastSyncedAt)}`
+                      ? tUi('explore:trackedChannels.autoUpdatedShort', {
+                          when: formatRelativeUpdated(
+                            activeAudit.lastSyncedAt,
+                            uiLanguage,
+                            tUi('explore:trackedChannels.live')
+                          ),
+                        })
                       : 'Queued for background sync'}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedHandle(null)}
-                  aria-label="Close Channel X-Ray"
+                  aria-label={tUi('explore:trackedChannels.closeChannelXRay')}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-lg border border-white/[0.09] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
@@ -1018,17 +1020,13 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
               {/* 4 Key Audit Metrics */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3">
-                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                    Median Views
-                  </div>
+                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">{tUi('explore:trackedChannels.medianViews')}{' '}</div>
                   <div className="mt-1 text-lg font-semibold text-[#f7f8f8] tabular-nums">
-                    {formatCompactViews(activeAudit.audit.medianViews)}
+                    {formatCompactViews(activeAudit.audit.medianViews, uiLanguage)}
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3">
-                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                    Breakout Ratio (2x+)
-                  </div>
+                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">{tUi('explore:trackedChannels.breakoutRatio2x')}{' '}</div>
                   <div className="mt-1 text-lg font-semibold text-[#22c55e] tabular-nums">
                     {activeAudit.audit.breakoutRatioPct}%{' '}
                     <span className="text-xs font-normal text-[#8a8f98]">
@@ -1037,9 +1035,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3">
-                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                    Winning Format
-                  </div>
+                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">{tUi('explore:trackedChannels.winningFormat')}{' '}</div>
                   <div className="mt-1 text-sm font-semibold text-[#38bdf8] truncate">
                     {(() => {
                       const cleanWinningFormat = formatVideoFormatBadgeLabel(
@@ -1056,9 +1052,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/[0.09] bg-[#08090a] p-3">
-                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">
-                    Sweet-Spot Duration
-                  </div>
+                  <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#8a8f98]">{tUi('explore:trackedChannels.sweetSpotDuration')}{' '}</div>
                   <div className="mt-1 text-sm font-semibold text-[#38bdf8] flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{activeAudit.audit.sweetSpotDuration || '—'}</span>
@@ -1069,7 +1063,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
               {/* Recurring Hook Patterns */}
               {activeAudit.audit.recurringHooks.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-mono text-[#8a8f98]">Recurring hooks:</span>
+                  <span className="text-[11px] font-mono text-[#8a8f98]">{tUi('explore:trackedChannels.recurringHooks')}</span>
                   {activeAudit.audit.recurringHooks.map((hook) => (
                     <span
                       key={hook}
@@ -1084,9 +1078,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
               {/* Top Winning Reels for this Creator */}
               {activeAudit.audit.topBreakoutReels.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#d0d6e0]">
-                    Top Winning Reels
-                  </div>
+                  <div className="text-xs font-semibold text-[#d0d6e0]">{tUi('explore:trackedChannels.topWinningReels')}{' '}</div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {activeAudit.audit.topBreakoutReels.map((item) => {
                       const xrayPlayKey = `xray:${item.reel.shortcode}`;
@@ -1118,8 +1110,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                                   {item.multiplier.toFixed(1)}x
                                 </span>
                                 <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums">
-                                  {formatCompactViews(item.views)} views
-                                </span>
+                                  {formatCompactViews(item.views, uiLanguage)}{' '}{tUi('explore:trackedChannels.views')}{' '}</span>
                                 {cleanFormatLabel && (
                                   <span className="rounded border border-[#38bdf8]/30 bg-[#38bdf8]/12 px-1.5 py-0.5 text-[10px] font-medium text-[#38bdf8] truncate max-w-[130px]">
                                     {cleanFormatLabel}
@@ -1136,7 +1127,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                                 onClick={() => onAdaptInStudio(item.reel)}
                                 className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[32px] px-3 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold shrink-0 cursor-pointer"
                               >
-                                <span>Remix</span>
+                                <span>{tUi('explore:trackedChannels.remix')}</span>
                                 <ArrowRight className="w-3 h-3" aria-hidden="true" />
                               </button>
                               {item.reel.permalink && (
@@ -1162,17 +1153,16 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
           )}
 
           {/* 4. Watchlist Breakout Feed (Outliers 2x+ vs Latest Posts) */}
-          <section aria-label="Watchlist breakout feed" className="space-y-3">
+          <section aria-label={tUi('explore:trackedChannels.watchlistBreakoutFeed')} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-[#22c55e]" aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-[#f7f8f8]">
-                  Watchlist Feed {selectedHandle ? `· @${selectedHandle}` : ''}
+                <h2 className="text-sm font-semibold text-[#f7f8f8]">{tUi('explore:trackedChannels.watchlistFeed')}{' '}{selectedHandle ? `· @${selectedHandle}` : ''}
                 </h2>
               </div>
               <div
                 role="tablist"
-                aria-label="Watchlist feed sort"
+                aria-label={tUi('explore:trackedChannels.watchlistFeedSort')}
                 className="inline-flex items-center p-1 rounded-xl border border-white/[0.09] bg-[#111215] gap-1"
               >
                 <button
@@ -1186,9 +1176,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                       ? 'bg-[#ffffff] text-[#08090a]'
                       : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
-                >
-                  Outliers (2x+)
-                </button>
+                >{tUi('explore:trackedChannels.outliers2x')}{' '}</button>
                 <button
                   type="button"
                   role="tab"
@@ -1200,16 +1188,12 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                       ? 'bg-[#ffffff] text-[#08090a]'
                       : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
-                >
-                  Latest Posts
-                </button>
+                >{tUi('explore:trackedChannels.latestPosts')}{' '}</button>
               </div>
             </div>
 
             {watchlistFeedReels.length === 0 ? (
-              <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-8 text-center text-xs text-[#8a8f98]">
-                Reels for your tracked creators are syncing in the background and will appear here automatically.
-              </div>
+              <div className="rounded-xl border border-white/[0.09] bg-[#111215] p-8 text-center text-xs text-[#8a8f98]">{tUi('explore:trackedChannels.reelsForYourTrackedCreatorsAre')}{' '}</div>
             ) : (
               <div
                 data-testid="tracked-watchlist-feed-grid"
@@ -1263,7 +1247,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                           onClick={() => onAdaptInStudio(reel)}
                           className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer"
                         >
-                          <span>Remix into Project</span>
+                          <span>{tUi('explore:trackedChannels.remixIntoProject')}</span>
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         {reel.permalink && (

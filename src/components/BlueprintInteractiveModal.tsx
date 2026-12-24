@@ -27,6 +27,7 @@ import type {
   BlueprintDnaPreviewResponse,
   BlueprintReferenceClipExample,
 } from '../types/scriptBrief';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface BlueprintInteractiveModalProps {
   blueprint: ProvenScriptBlueprint | null;
@@ -89,6 +90,8 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
   onClose,
   onAdaptBlueprint,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
   );
@@ -265,7 +268,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
         {/* View Mode Switch */}
         <div
           role="group"
-          aria-label="Blueprint view layout"
+          aria-label={t('visual:blueprintModal.blueprintViewLayout')}
           className="inline-flex rounded-lg bg-[#0B0E11] border border-white/[0.08] p-1 gap-1 self-start w-full sm:w-auto"
         >
           <button
@@ -280,7 +283,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Scrubber</span>
+            <span>{t('visual:blueprintModal.scrubber')}</span>
           </button>
           <button
             type="button"
@@ -294,14 +297,14 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
             }`}
           >
             <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Full Overview</span>
+            <span>{t('visual:blueprintModal.fullOverview')}</span>
           </button>
         </div>
 
         {/* Live Example vs My DNA Toggle */}
         <div
           role="group"
-          aria-label="Script preview source"
+          aria-label={t('visual:blueprintModal.scriptPreviewSource')}
           className="inline-flex rounded-lg bg-[#0B0E11] border border-white/[0.08] p-1 gap-1 w-full sm:w-auto"
         >
           <button
@@ -315,7 +318,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
                 : 'text-[#94A3B8] hover:text-white'
             }`}
           >
-            <span>Original Example</span>
+            <span>{t('visual:blueprintModal.originalExample')}</span>
           </button>
           <button
             type="button"
@@ -347,16 +350,15 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
           {isLoadingDnaPreview ? (
             <div className="flex items-center gap-2 text-[#7dd3fc]">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" aria-hidden="true" />
-              <span>Translating beats into your Creator DNA, gear &amp; niche...</span>
+              <span>{t('visual:blueprintModal.translatingBeatsIntoYourCreator')}</span>
             </div>
           ) : dnaPreview ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[#7dd3fc]">
-                  DNA Topic Concept: {dnaPreview.topicExample}
+                <span className="font-semibold text-[#7dd3fc]">{t('visual:blueprintModal.dnaTopicConcept')}{dnaPreview.topicExample}
                 </span>
                 {dnaPreview.cached && (
-                  <span className="font-mono text-[10px] text-[#94A3B8]">Instant DNA cache</span>
+                  <span className="font-mono text-[10px] text-[#94A3B8]">{t('visual:blueprintModal.instantDnaCache')}</span>
                 )}
               </div>
               <p className="text-[#CBD5E1] leading-snug">{dnaPreview.whyItFitsYourDna}</p>
@@ -370,16 +372,14 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
       {/* Interactive Proportional Beat Timeline Scrubber */}
       <div className="rounded-xl bg-[#0B0E11] border border-white/[0.08] p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-            Proportional Timeline Scrubber · {blueprint.idealLengthLabel} Target
-          </div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">{t('visual:blueprintModal.proportionalTimelineScrubber')}{blueprint.idealLengthLabel}{t('visual:blueprintModal.target')}</div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               data-testid="blueprint-beat-prev-btn"
               disabled={selectedBeatIdx <= 0}
               onClick={() => setSelectedBeatIdx((prev) => Math.max(0, prev - 1))}
-              aria-label="Previous beat"
+              aria-label={t('visual:blueprintModal.previousBeat')}
               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] rounded-md bg-[#141A22] border border-white/[0.08] text-[#CBD5E1] hover:text-white disabled:opacity-35 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
@@ -394,7 +394,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
               onClick={() =>
                 setSelectedBeatIdx((prev) => Math.min(blueprint.beats.length - 1, prev + 1))
               }
-              aria-label="Next beat"
+              aria-label={t('visual:blueprintModal.nextBeat')}
               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-[30px] rounded-md bg-[#141A22] border border-white/[0.08] text-[#CBD5E1] hover:text-white disabled:opacity-35 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -406,7 +406,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
         <div
           className="flex items-stretch gap-1.5 w-full"
           role="tablist"
-          aria-label="Blueprint beat timeline nodes"
+          aria-label={t('visual:blueprintModal.blueprintBeatTimelineNodes')}
         >
           {blueprint.beats.map((beat, idx) => {
             const palette = BEAT_COLOR_CLASSES[beat.roleColor] || BEAT_COLOR_CLASSES.amber;
@@ -446,8 +446,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
         <div data-testid="blueprint-scrubber-detail" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className={`font-mono text-xs font-semibold ${beatPalette.text}`}>
-                Beat {activeBeat.index} of {blueprint.beats.length}
+              <span className={`font-mono text-xs font-semibold ${beatPalette.text}`}>{t('visual:blueprintModal.beat')}{activeBeat.index}{' '}{t('visual:blueprintModal.of')}{' '}{blueprint.beats.length}
               </span>
               <span className="text-[#64748B]" aria-hidden="true">
                 ·
@@ -457,8 +456,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
               </h4>
             </div>
             <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
-              {activeBeat.timeRange} ({activeBeat.durationPct}% runtime)
-            </span>
+              {activeBeat.timeRange} ({activeBeat.durationPct}{t('visual:blueprintModal.runtime')}</span>
           </div>
 
           {/* 4 Focused Cards */}
@@ -475,9 +473,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
                     : 'Spoken Script Line'}
                 </span>
               </div>
-              <p className="text-sm text-[#F8FAFC] leading-relaxed font-medium">
-                &ldquo;{displayedSpoken}&rdquo;
-              </p>
+              <p className="text-sm text-[#F8FAFC] leading-relaxed font-medium">{t('visual:blueprintModal.ldquo')}{displayedSpoken}{t('visual:blueprintModal.rdquo')}</p>
             </div>
 
             {/* 2. Visual / Camera Direction */}
@@ -487,7 +483,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
             >
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38BDF8]">
                 <Video className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Visual / Camera Direction</span>
+                <span>{t('visual:blueprintModal.visualCameraDirection')}</span>
               </div>
               <p className="text-xs sm:text-[13px] text-[#CBD5E1] leading-relaxed">
                 {displayedVisual}
@@ -501,7 +497,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
             >
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#A78BFA]">
                 <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>SFX / Cut Cue</span>
+                <span>{t('visual:blueprintModal.sfxCutCue')}</span>
               </div>
               <p className="text-xs sm:text-[13px] text-[#CBD5E1] leading-relaxed">
                 {activeBeat.sfxCutCue}
@@ -515,7 +511,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
             >
               <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#34D399]">
                 <Brain className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Why Viewers Don&apos;t Swipe</span>
+                <span>{t('visual:blueprintModal.whyViewersDonAposT')}</span>
               </div>
               <p className="text-xs sm:text-[13px] text-[#CBD5E1] leading-relaxed">
                 {activeBeat.retentionPsychology}
@@ -547,8 +543,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
                     }}
                     className="inline-flex items-center gap-2 text-left cursor-pointer hover:underline"
                   >
-                    <span className={`font-mono text-xs font-semibold ${palette.text}`}>
-                      Beat {beat.index} · {beat.timeRange}
+                    <span className={`font-mono text-xs font-semibold ${palette.text}`}>{t('visual:blueprintModal.beat')}{beat.index} · {beat.timeRange}
                     </span>
                     <span className="text-sm font-bold text-[#F8FAFC]">{beat.label}</span>
                   </button>
@@ -556,16 +551,14 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
                     {beat.durationPct}%
                   </span>
                 </div>
-                <p className="text-xs sm:text-[13px] text-[#F1F5F9] leading-relaxed">
-                  &ldquo;{adapted?.spokenLine || beat.spokenExample}&rdquo;
-                </p>
+                <p className="text-xs sm:text-[13px] text-[#F1F5F9] leading-relaxed">{t('visual:blueprintModal.ldquo')}{adapted?.spokenLine || beat.spokenExample}{t('visual:blueprintModal.rdquo')}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11.5px] text-[#94A3B8]">
                   <div>
-                    <span className="text-[#38BDF8] font-medium">Shot: </span>
+                    <span className="text-[#38BDF8] font-medium">{t('visual:blueprintModal.shot')}{' '}</span>
                     {adapted?.visualShot || beat.visualShot}
                   </div>
                   <div>
-                    <span className="text-[#34D399] font-medium">Why it holds: </span>
+                    <span className="text-[#34D399] font-medium">{t('visual:blueprintModal.whyItHolds')}{' '}</span>
                     {beat.retentionPsychology}
                   </div>
                 </div>
@@ -583,7 +576,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#F8FAFC]">
             <Film className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-            <span>Watch Real Reference Clip</span>
+            <span>{t('visual:blueprintModal.watchRealReferenceClip')}</span>
           </div>
           <span className="text-[11px] font-mono text-[#64748B]">
             {isLoadingClips
@@ -626,7 +619,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
                       <button
                         type="button"
                         onClick={() => setActiveClipShortcode(null)}
-                        aria-label="Close inline clip preview"
+                        aria-label={t('visual:blueprintModal.closeInlineClipPreview')}
                         className="absolute top-2 right-2 min-w-[36px] min-h-[36px] rounded-full bg-black/75 text-white inline-flex items-center justify-center cursor-pointer"
                       >
                         <X className="w-4 h-4" aria-hidden="true" />
@@ -700,9 +693,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
 
       {/* Sticky 1-Tap Adapt Footer */}
       <div className="sticky bottom-0 -mx-1 px-1 pt-3 pb-1 bg-gradient-to-t from-[#0D1117] via-[#0D1117]/95 to-transparent flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 border-t border-white/[0.06]">
-        <div className="text-[11px] text-[#94A3B8] hidden sm:block">
-          Hydrates length, format, angle &amp; {blueprint.beats.length} beat prompts automatically.
-        </div>
+        <div className="text-[11px] text-[#94A3B8] hidden sm:block">{t('visual:blueprintModal.hydratesLengthFormatAngleAmp')}{blueprint.beats.length}{t('visual:blueprintModal.beatPromptsAutomatically')}</div>
         <button
           type="button"
           data-testid="adapt-blueprint-studio-btn"
@@ -710,7 +701,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
           className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] transition-colors cursor-pointer shrink-0"
         >
           <Sparkles className="w-4 h-4" aria-hidden="true" />
-          <span>Adapt This Blueprint in Studio &rarr;</span>
+          <span>{t('visual:blueprintModal.adaptThisBlueprintInStudio')}</span>
         </button>
       </div>
     </div>
@@ -755,7 +746,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
           <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-white/[0.08] bg-[#10141A] shrink-0">
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#38bdf8]">
-                <span>#{String(blueprint.order).padStart(2, '0')} PROVEN ARCHITECTURE</span>
+                <span>#{String(blueprint.order).padStart(2, '0')}{' '}{t('visual:blueprintModal.provenArchitecture')}</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-[#CBD5E1]">{blueprint.goalCategory}</span>
                 <span aria-hidden="true">·</span>
@@ -782,7 +773,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
               type="button"
               data-testid="close-blueprint-interactive-btn"
               onClick={onClose}
-              aria-label="Close blueprint interactive lab"
+              aria-label={t('visual:blueprintModal.closeBlueprintInteractiveLab')}
               className="w-9 h-9 rounded-lg bg-[#161D26] hover:bg-[#1E2936] border border-white/[0.08] text-[#94A3B8] hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />

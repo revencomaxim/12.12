@@ -111,7 +111,8 @@ import type {
   PulseTimelineWindow,
 } from '../utils/instagramPulseUtils';
 import { AgentDiscoveryPanels, type RightDockPanelKind } from './AgentDiscoveryPanels';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatShortDate } from '../i18n/formatters';
 import {
   AgentGuidedTourOverlay,
   AgentHistoryDrawer,
@@ -370,6 +371,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   creatorMemory,
   onApplyBrainPreferencesUpdate,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi } = useLanguage();
   const { language } = useLanguage();
   const [localSection, setLocalSection] = useState<BoardWorkspaceSection>('canvas');
   const rawSection = externalActiveSection ?? localSection;
@@ -1431,7 +1434,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 {activeBrand.name.slice(0, 2).toUpperCase()}
               </span>
               <select
-                aria-label="Active Brand Workspace"
+                aria-label={tUi('board:workspace.activeBrandWorkspace')}
                 value={activeBrand.id}
                 onChange={(e) => onSelectBrand(e.target.value)}
                 className="bg-transparent text-base md:text-xs font-semibold text-[var(--ab-text)] focus:outline-none truncate flex-1 cursor-pointer"
@@ -1446,7 +1449,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           )}
           <button
             type="button"
-            aria-label="Close boards drawer"
+            aria-label={tUi('board:workspace.closeBoardsDrawer')}
             onClick={() => setMobileSidebarOpen(false)}
             className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer shrink-0"
           >
@@ -1602,7 +1605,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-80" />
                   </button>
                 ) : (
-                  <nav className="space-y-0.5" aria-label="YouTuMax Agent Navigation">
+                  <nav className="space-y-0.5" aria-label={tUi('board:workspace.youtumaxAgentNavigation')}>
                     {navItems.map((item) => {
                       const Icon = item.icon;
                       const active = section === item.id;
@@ -1769,7 +1772,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            title="Archive board"
+                            title={tUi('board:workspace.archiveBoard')}
                             aria-label={`Archive ${b.title}`}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1781,7 +1784,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            title="Move board to Trash"
+                            title={tUi('board:workspace.moveBoardToTrash')}
                             aria-label={`Delete ${b.title}`}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1812,12 +1815,12 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             {themeMode === 'dark' ? (
               <>
                 <Sun className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                {(!sidebarCollapsed || mobileSidebarOpen) && <span>Light Whiteboard</span>}
+                {(!sidebarCollapsed || mobileSidebarOpen) && <span>{tUi('board:workspace.lightWhiteboard')}</span>}
               </>
             ) : (
               <>
                 <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                {(!sidebarCollapsed || mobileSidebarOpen) && <span>Dark Studio</span>}
+                {(!sidebarCollapsed || mobileSidebarOpen) && <span>{tUi('board:workspace.darkStudio')}</span>}
               </>
             )}
           </button>
@@ -1836,18 +1839,18 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             <button
               type="button"
               data-testid="ai-board-mobile-menu-btn"
-              aria-label="Toggle Boards drawer"
+              aria-label={tUi('board:workspace.toggleBoardsDrawer')}
               aria-expanded={mobileSidebarOpen}
               onClick={() => setMobileSidebarOpen((open) => !open)}
               className="min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
             >
               <Menu className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Boards</span>
+              <span className="hidden sm:inline">{tUi('board:workspace.boards')}</span>
             </button>
             {section === 'canvas' && activeBoard ? (
               <input
-                aria-label="Board title"
+                aria-label={tUi('board:workspace.boardTitle')}
                 value={activeBoard.title}
                 onChange={(e) =>
                   onUpdateBoard(activeBoard.id, (prev) => ({
@@ -1866,7 +1869,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   className="min-h-[44px] px-2.5 rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#38bdf8] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Canvas</span>
+                  <span>{tUi('board:workspace.canvas')}</span>
                 </button>
                 <span className="font-semibold text-sm truncate text-[var(--ab-text)]">
                   {sectionLabelMap[section] || section}
@@ -1903,22 +1906,22 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             <button
               type="button"
               data-testid="mr-header-studio-btn"
-              aria-label="Repurpose Content"
-              title="Repurpose Content"
+              aria-label={tUi('board:workspace.repurposeContent')}
+              title={tUi('board:workspace.repurposeContent')}
               onClick={() => setSection(section === 'studio' ? 'canvas' : 'studio')}
               className="min-h-[44px] min-w-[44px] sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-[#0B0E11] cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--ab-accent)' }}
             >
               <Wand2 className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Repurpose</span>
+              <span className="hidden sm:inline">{tUi('board:workspace.repurpose')}</span>
             </button>
 
             <button
               type="button"
               data-testid="mobile-board-actions-btn"
-              aria-label="Board Actions"
+              aria-label={tUi('board:workspace.boardActions')}
               aria-expanded={mobileBoardActionsOpen}
-              title="Board Actions"
+              title={tUi('board:workspace.boardActions')}
               onClick={() => setMobileBoardActionsOpen(true)}
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer transition-colors"
               style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
@@ -1965,7 +1968,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 }`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Canvas</span>
+                <span>{tUi('board:workspace.canvas')}</span>
               </button>
             )}
 
@@ -1992,8 +1995,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               <button
                 type="button"
                 data-testid="aiboard-top-search-btn"
-                title="Search cards on this board"
-                aria-label="Search board cards"
+                title={tUi('board:workspace.searchCardsOnThisBoard')}
+                aria-label={tUi('board:workspace.searchBoardCards')}
                 onClick={() => setCanvasSearchToggleReq((n) => n + 1)}
                 className={`group w-8 h-8 rounded-xl inline-flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
                   isLightTheme
@@ -2041,8 +2044,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               <button
                 type="button"
                 data-testid="aiboard-floating-more-btn"
-                title="Board actions & settings"
-                aria-label="More board options"
+                title={tUi('board:workspace.boardActionsSettings')}
+                aria-label={tUi('board:workspace.moreBoardOptions')}
                 aria-expanded={floatingOverflowOpen}
                 aria-haspopup="menu"
                 onClick={() => setFloatingOverflowOpen((o) => !o)}
@@ -2073,11 +2076,9 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           : 'bg-white/[0.04] border-white/[0.08]'
                       }`}
                     >
-                      <div className="text-[10px] font-mono uppercase tracking-wider opacity-60 mb-0.5">
-                        Active Board
-                      </div>
+                      <div className="text-[10px] font-mono uppercase tracking-wider opacity-60 mb-0.5">{tUi('board:workspace.activeBoard')}{' '}</div>
                       <input
-                        aria-label="Board title"
+                        aria-label={tUi('board:workspace.boardTitle')}
                         value={activeBoard.title}
                         onChange={(e) =>
                           onUpdateBoard(activeBoard.id, (prev) => ({
@@ -2104,7 +2105,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     }`}
                   >
                     <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    <span>New Board</span>
+                    <span>{tUi('board:workspace.newBoard')}</span>
                   </button>
 
                   {activeBoard && (
@@ -2136,7 +2137,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     }`}
                   >
                     <Share2 className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Share Board</span>
+                    <span>{tUi('board:workspace.shareBoard')}</span>
                   </button>
 
                   {section === 'canvas' && (
@@ -2155,7 +2156,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         }`}
                       >
                         <FileText className="w-3.5 h-3.5 text-sky-400" />
-                        <span>Board Notes</span>
+                        <span>{tUi('board:workspace.boardNotes')}</span>
                         <span className="ml-auto font-mono text-[10px] opacity-55">N</span>
                       </button>
 
@@ -2173,7 +2174,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         }`}
                       >
                         <History className="w-3.5 h-3.5 text-indigo-400" />
-                        <span>Version History</span>
+                        <span>{tUi('board:workspace.versionHistory')}</span>
                       </button>
                     </>
                   )}
@@ -2190,7 +2191,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     }`}
                   >
                     <Star className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Save Template</span>
+                    <span>{tUi('board:workspace.saveTemplate')}</span>
                   </button>
 
                   <button
@@ -2205,7 +2206,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     }`}
                   >
                     <Download className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Export MD</span>
+                    <span>{tUi('board:workspace.exportMd')}</span>
                   </button>
 
                   <button
@@ -2220,7 +2221,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
-                    <span>5-Step Content System</span>
+                    <span>{tUi('board:workspace.n5StepContentSystem')}</span>
                   </button>
 
                   <button
@@ -2235,7 +2236,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     }`}
                   >
                     <Search className="w-3.5 h-3.5 opacity-70" />
-                    <span>Quick Switcher</span>
+                    <span>{tUi('board:workspace.quickSwitcher')}</span>
                     <span className="ml-auto font-mono text-[10px] opacity-55">⌘K</span>
                   </button>
 
@@ -2274,7 +2275,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>Move Board to Trash</span>
+                        <span>{tUi('board:workspace.moveBoardToTrash2')}</span>
                       </button>
                     </>
                   )}
@@ -2447,12 +2448,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div className="space-y-1.5">
-                  <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
-                    Start Your First Strategy Board
-                  </h2>
-                  <p className="text-xs text-[#94A3B8] leading-relaxed">
-                    Collect saved videos, notes, links, and scripts on one visual board so AI can help turn them into fresh hooks and content plans.
-                  </p>
+                  <h2 className="font-display text-xl font-bold text-[#F1F5F6]">{tUi('board:workspace.startYourFirstStrategyBoard')}{' '}</h2>
+                  <p className="text-xs text-[#94A3B8] leading-relaxed">{tUi('board:workspace.collectSavedVideosNotesLinksAnd')}{' '}</p>
                 </div>
                 <button
                   type="button"
@@ -2460,9 +2457,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   onClick={() => handleCreateBlankBoard(selectedFolderId || undefined)}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" />
-                  New Strategy Board
-                </button>
+                  <Plus className="w-4 h-4" />{tUi('board:workspace.newStrategyBoard')}{' '}</button>
               </div>
             </div>
           )}
@@ -2587,18 +2582,14 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-violet-400" />
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-sky-400">
-                        Learn How to Use YouTuMax Agent ({AGENT_TUTORIAL_COURSES.length} Interactive Workflows)
-                      </h2>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-sky-400">{tUi('board:workspace.learnHowToUseYoutumaxAgent')}{AGENT_TUTORIAL_COURSES.length}{' '}{tUi('board:workspace.interactiveWorkflows')}{' '}</h2>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setGuidedTourOpen(true)}
                         className="text-xs font-semibold text-cyan-400 hover:underline cursor-pointer"
-                      >
-                        Start Guided Tour
-                      </button>
+                      >{tUi('board:workspace.startGuidedTour')}{' '}</button>
                       <button
                         type="button"
                         onClick={() => setShowLearnRow((v) => !v)}
@@ -2646,12 +2637,9 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 {/* Boards Header & Controls */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">
-                      Your Strategy Boards ({visibleDashboardBoards.length})
+                    <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">{tUi('board:workspace.yourStrategyBoards')}{visibleDashboardBoards.length})
                     </h1>
-                    <p className="text-xs text-[var(--ab-muted)] mt-0.5">
-                      Spatial strategy workspaces synced across your YouTuMax account.
-                    </p>
+                    <p className="text-xs text-[var(--ab-muted)] mt-0.5">{tUi('board:workspace.spatialStrategyWorkspacesSyncedAcrossYour')}{' '}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -2659,16 +2647,14 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                       onClick={handleLaunchFiveStepSystem}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 text-cyan-300 text-xs font-semibold cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5" /> 5-Step System
-                    </button>
+                      <Sparkles className="w-3.5 h-3.5" />{' '}{tUi('board:workspace.n5StepSystem')}{' '}</button>
                     <button
                       type="button"
                       onClick={() => handleCreateBlankBoard(selectedFolderId || undefined)}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
                       style={{ backgroundColor: 'var(--ab-accent)' }}
                     >
-                      <Plus className="w-4 h-4" /> New Board
-                    </button>
+                      <Plus className="w-4 h-4" />{' '}{tUi('board:workspace.newBoard')}{' '}</button>
                   </div>
                 </div>
 
@@ -2701,14 +2687,14 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     <input
                       value={boardsSearchQuery}
                       onChange={(e) => setBoardsSearchQuery(e.target.value)}
-                      placeholder="Filter boards by title or topic..."
+                      placeholder={tUi('board:workspace.filterBoardsByTitleOrTopic')}
                       className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs focus:outline-none focus:border-[var(--ab-accent)]"
                     />
                   </div>
                   <div className="ml-auto inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--ab-border)]" style={{ backgroundColor: 'var(--ab-surface)' }}>
                     <button
                       type="button"
-                      aria-label="Grid view"
+                      aria-label={tUi('board:workspace.gridView')}
                       onClick={() => setBoardsLayout('grid')}
                       className={`p-1.5 rounded-lg cursor-pointer ${
                         boardsLayout === 'grid' ? 'bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]' : 'text-[var(--ab-muted)]'
@@ -2718,7 +2704,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      aria-label="List view"
+                      aria-label={tUi('board:workspace.listView')}
                       onClick={() => setBoardsLayout('list')}
                       className={`p-1.5 rounded-lg cursor-pointer ${
                         boardsLayout === 'list' ? 'bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]' : 'text-[var(--ab-muted)]'
@@ -2842,7 +2828,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  title="Save board as reusable template"
+                                  title={tUi('board:workspace.saveBoardAsReusableTemplate')}
                                   aria-label={`Save ${b.title} as template`}
                                   onClick={() => {
                                     const tpl = createCustomTemplateFromBoard(b);
@@ -2855,7 +2841,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  title="Move board to Trash"
+                                  title={tUi('board:workspace.moveBoardToTrash')}
                                   aria-label={`Move ${b.title} to Trash`}
                                   onClick={() => handleSoftDeleteBoard(b.id)}
                                   className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-red-400 hover:bg-rose-500/10 cursor-pointer"
@@ -2870,8 +2856,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
                         <div className="flex items-center justify-between pt-2 border-t border-[var(--ab-border)] text-[11px] font-mono text-[var(--ab-muted)]">
                           <span>
-                            {bBrand?.name || resolvedBrandName} · {b.nodes.length} nodes · {b.groups.length} groups
-                          </span>
+                            {bBrand?.name || resolvedBrandName} · {b.nodes.length}{' '}{tUi('board:workspace.nodes')}{' '}{b.groups.length}{' '}{tUi('board:workspace.groups')}{' '}</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -2879,9 +2864,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                               setSection('canvas');
                             }}
                             className="min-h-[44px] md:min-h-0 px-2 md:px-0 inline-flex items-center text-[var(--ab-accent)] font-semibold hover:underline cursor-pointer"
-                          >
-                            Open →
-                          </button>
+                          >{tUi('board:workspace.open')}{' '}</button>
                         </div>
                       </div>
                     );
@@ -2899,18 +2882,14 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             >
               <div className="max-w-4xl mx-auto space-y-4">
                 <div>
-                  <h1 className="text-xl font-display font-bold">Deleted Boards ({trashedBoards.length})</h1>
-                  <p className="text-xs text-[var(--ab-muted)] mt-0.5">
-                    Restore accidentally trashed boards or purge them permanently.
-                  </p>
+                  <h1 className="text-xl font-display font-bold">{tUi('board:workspace.deletedBoards')}{trashedBoards.length})</h1>
+                  <p className="text-xs text-[var(--ab-muted)] mt-0.5">{tUi('board:workspace.restoreAccidentallyTrashedBoardsOrPurge')}{' '}</p>
                 </div>
                 {trashedBoards.length === 0 ? (
                   <div
                     className="rounded-2xl border border-dashed border-[var(--ab-border)] p-8 text-center text-xs text-[var(--ab-muted)]"
                     style={{ backgroundColor: 'var(--ab-surface)' }}
-                  >
-                    Trash is empty. Any board moved to Trash from the Boards dashboard appears here.
-                  </div>
+                  >{tUi('board:workspace.trashIsEmptyAnyBoardMoved')}{' '}</div>
                 ) : (
                   <div className="space-y-2.5">
                     {trashedBoards.map((b) => (
@@ -2922,7 +2901,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         <div className="min-w-0">
                           <div className="text-sm font-semibold truncate">{b.title}</div>
                           <div className="text-[11px] text-[var(--ab-muted)] font-mono">
-                            {b.nodes.length} nodes · Deleted {b.deletedAt ? new Date(b.deletedAt).toLocaleDateString() : 'recently'}
+                            {b.nodes.length}{' '}{tUi('board:workspace.nodesDeleted')}{' '}{b.deletedAt ? formatShortDate(b.deletedAt, language) : tUi('board:workspace.recently')}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -2931,15 +2910,13 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                             onClick={() => handleRestoreBoard(b.id)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 text-xs font-semibold cursor-pointer"
                           >
-                            <RotateCcw className="w-3.5 h-3.5" /> Restore
-                          </button>
+                            <RotateCcw className="w-3.5 h-3.5" />{' '}{tUi('board:workspace.restore')}{' '}</button>
                           <button
                             type="button"
                             onClick={() => onDeleteBoard(b.id)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 text-rose-300 text-xs font-semibold cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" /> Purge
-                          </button>
+                            <Trash2 className="w-3.5 h-3.5" />{' '}{tUi('board:workspace.purge')}{' '}</button>
                         </div>
                       </div>
                     ))}
@@ -3044,7 +3021,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {isMdViewport && desktopAgentOpen && renderEmbeddedAgentChat && (
             <aside
               data-testid="studio-embedded-ai-agent-pane"
-              aria-label="Studio AI Agent"
+              aria-label={tUi('board:workspace.studioAiAgent')}
               className={`hidden md:flex w-[390px] xl:w-[430px] shrink-0 border-l border-white/[0.08] bg-[#0B0E11] flex-col min-h-0 overflow-hidden ${
                 section === 'canvas' && !isBoardFullscreen ? 'md:pt-[64px]' : ''
               }`}
@@ -3187,7 +3164,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       <MobileSheet
         open={mobileBoardActionsOpen}
         onClose={() => setMobileBoardActionsOpen(false)}
-        title="Board Actions"
+        title={tUi('board:workspace.boardActions')}
         subtitle={activeBoard?.title || 'Strategy Board'}
         overlayId="board-actions-sheet"
         testId="mobile-board-actions-sheet"
@@ -3195,9 +3172,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       >
         <div className="p-3 space-y-4">
           <div className="space-y-1">
-            <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#7D8C96]">
-              Workspace & Utilities
-            </div>
+            <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#7D8C96]">{tUi('board:workspace.workspaceUtilities')}{' '}</div>
             <button
               type="button"
               data-testid="mobile-board-action-all-boards"
@@ -3205,7 +3180,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <LayoutGrid className="w-4 h-4 text-[#38bdf8] shrink-0" />
-              <span>All Boards</span>
+              <span>{tUi('board:workspace.allBoards')}</span>
             </button>
             <button
               type="button"
@@ -3216,7 +3191,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <Wand2 className="w-4 h-4 text-[#38bdf8] shrink-0" />
-              <span>Repurpose</span>
+              <span>{tUi('board:workspace.repurpose')}</span>
             </button>
             <button
               type="button"
@@ -3230,7 +3205,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <Search className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span>Search Board Cards</span>
+              <span>{tUi('board:workspace.searchBoardCards2')}</span>
             </button>
             <button
               type="button"
@@ -3245,7 +3220,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <FileText className="w-4 h-4 text-sky-400 shrink-0" />
-              <span>Board Notes</span>
+              <span>{tUi('board:workspace.boardNotes')}</span>
             </button>
             <button
               type="button"
@@ -3260,7 +3235,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <History className="w-4 h-4 text-indigo-400 shrink-0" />
-              <span>Version History</span>
+              <span>{tUi('board:workspace.versionHistory')}</span>
             </button>
             <button
               type="button"
@@ -3269,7 +3244,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" />
-              <span>5-Step Content System</span>
+              <span>{tUi('board:workspace.n5StepContentSystem')}</span>
             </button>
             <button
               type="button"
@@ -3278,7 +3253,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <LayoutList className="w-4 h-4 text-[#9FB0BA] shrink-0" />
-              <span>Quick Switcher</span>
+              <span>{tUi('board:workspace.quickSwitcher')}</span>
             </button>
             <button
               type="button"
@@ -3287,7 +3262,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-sky-400 shrink-0" />
-              <span>Share Board</span>
+              <span>{tUi('board:workspace.shareBoard')}</span>
             </button>
             <button
               type="button"
@@ -3296,7 +3271,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <Star className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Save as Template</span>
+              <span>{tUi('board:workspace.saveAsTemplate')}</span>
             </button>
             <button
               type="button"
@@ -3305,15 +3280,13 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <Download className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span>Export Markdown</span>
+              <span>{tUi('board:workspace.exportMarkdown')}</span>
             </button>
           </div>
 
           {activeBoard && (
             <div className="space-y-1 pt-2 border-t border-white/[0.08]">
-              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#7D8C96]">
-                Board Settings
-              </div>
+              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#7D8C96]">{tUi('board:workspace.boardSettings')}{' '}</div>
               <button
                 type="button"
                 data-testid="mobile-board-action-pin"
@@ -3360,9 +3333,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
           {activeBoard && (
             <div className="space-y-1 pt-2 border-t border-white/[0.08]">
-              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-rose-400/80">
-                Danger Zone
-              </div>
+              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-rose-400/80">{tUi('board:workspace.dangerZone')}{' '}</div>
               <button
                 type="button"
                 data-testid="mobile-board-action-delete"
@@ -3370,7 +3341,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Delete Board</span>
+                <span>{tUi('board:workspace.deleteBoard')}</span>
               </button>
             </div>
           )}
@@ -3381,7 +3352,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
       <MobileSheet
         open={mobileLibrarySheetOpen}
         onClose={() => setMobileLibrarySheetOpen(false)}
-        title="Add from Library"
+        title={tUi('board:workspace.addFromLibrary')}
         subtitle="Drop saved assets & templates onto this board"
         overlayId="board-library-sheet"
         testId="mobile-board-library-sheet"
@@ -3396,7 +3367,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               value={mobileLibrarySearch}
               onChange={(e) => setMobileLibrarySearch(e.target.value)}
               placeholder={`Search ${mobileLibraryTab}...`}
-              aria-label="Search library"
+              aria-label={tUi('board:workspace.searchLibrary')}
               className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-white/[0.1] bg-[#0B0E11] text-sm text-[#E9EEF2] placeholder:text-[#667885] focus:outline-none focus:border-[#38bdf8]"
             />
           </div>
@@ -3404,7 +3375,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {/* 5 Category Tabs */}
           <div
             role="tablist"
-            aria-label="Library categories"
+            aria-label={tUi('board:workspace.libraryCategories')}
             className="grid grid-cols-5 gap-1 p-1 rounded-xl border border-white/[0.08] bg-[#0B0E11]"
           >
             {(
@@ -3452,9 +3423,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               );
               if (items.length === 0) {
                 return (
-                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">
-                    No saved Vault items match your search.
-                  </div>
+                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">{tUi('board:workspace.noSavedVaultItemsMatchYour')}{' '}</div>
                 );
               }
               return (
@@ -3479,8 +3448,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         </div>
                       </div>
                       <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
-                        <Plus className="w-3.5 h-3.5" /> Add
-                      </span>
+                        <Plus className="w-3.5 h-3.5" />{' '}{tUi('board:workspace.add')}{' '}</span>
                     </button>
                   ))}
                 </div>
@@ -3496,9 +3464,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               );
               if (items.length === 0) {
                 return (
-                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">
-                    No Quick Notes found. Capture a spark from the + button first.
-                  </div>
+                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">{tUi('board:workspace.noQuickNotesFoundCaptureA')}{' '}</div>
                 );
               }
               return (
@@ -3523,8 +3489,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         </div>
                       </div>
                       <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
-                        <Plus className="w-3.5 h-3.5" /> Add
-                      </span>
+                        <Plus className="w-3.5 h-3.5" />{' '}{tUi('board:workspace.add')}{' '}</span>
                     </button>
                   ))}
                 </div>
@@ -3542,9 +3507,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 );
               if (items.length === 0) {
                 return (
-                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">
-                    No scripts match your search.
-                  </div>
+                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">{tUi('board:workspace.noScriptsMatchYourSearch')}{' '}</div>
                 );
               }
               return (
@@ -3572,8 +3535,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         </div>
                       </div>
                       <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
-                        <Plus className="w-3.5 h-3.5" /> Add
-                      </span>
+                        <Plus className="w-3.5 h-3.5" />{' '}{tUi('board:workspace.add')}{' '}</span>
                     </button>
                   ))}
                 </div>
@@ -3620,8 +3582,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           }}
                           className="flex-1 min-h-[44px] px-3 rounded-xl border border-white/[0.1] bg-[#0B0E11] text-xs font-semibold text-[#E9EEF2] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" /> Add Card
-                        </button>
+                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />{' '}{tUi('board:workspace.addCard')}{' '}</button>
                         <button
                           type="button"
                           onClick={() => {
@@ -3630,8 +3591,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                           }}
                           className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <Sparkles className="w-3.5 h-3.5" /> Run AI
-                        </button>
+                          <Sparkles className="w-3.5 h-3.5" />{' '}{tUi('board:workspace.runAi')}{' '}</button>
                       </div>
                     </div>
                   ))}
@@ -3658,8 +3618,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                     }}
                     className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#38bdf8] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Star className="w-4 h-4" /> Save Current Board as Template
-                  </button>
+                    <Star className="w-4 h-4" />{' '}{tUi('board:workspace.saveCurrentBoardAsTemplate')}{' '}</button>
                 )}
                 {allTemplates.map((tpl) => (
                   <button
@@ -3680,9 +3639,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                         {tpl.description}
                       </div>
                     </div>
-                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">
-                      Use
-                    </span>
+                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 text-[#38bdf8] text-[11px] font-semibold">{tUi('board:workspace.use')}{' '}</span>
                   </button>
                 ))}
               </div>
@@ -3755,7 +3712,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
             >
               <Star className="w-4 h-4 text-emerald-400" />
-              <span>Save as Template</span>
+              <span>{tUi('board:workspace.saveAsTemplate')}</span>
             </button>
             <div className="my-1 h-px bg-white/[0.08]" />
             <button
@@ -3768,7 +3725,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Move Board to Trash</span>
+              <span>{tUi('board:workspace.moveBoardToTrash2')}</span>
             </button>
           </div>
         )}

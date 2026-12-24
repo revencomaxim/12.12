@@ -3,6 +3,7 @@ import { RefreshCw, Trash2 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { subscribeEcosystemEvent } from '../utils/ecosystemBus';
 import { invalidateProactiveNudgeClientCache } from '../utils/proactiveNudgesClient';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface HeartLoopRuleView {
   id: string;
@@ -66,6 +67,8 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
   autoSyncedScriptsCount = 0,
   lastAutoSyncSummary = null,
 }) => {
+  useRequireNamespace('workspace');
+  const { t: tWs } = useLanguage();
   const [rules, setRules] = useState<HeartLoopRuleView[]>([]);
   const [counts, setCounts] = useState<HeartLoopCounts>({
     totalActiveRules: 0,
@@ -189,7 +192,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
 
   return (
     <section
-      aria-label="Learned Style Playbook"
+      aria-label={tWs('workspace:heartLoop.learnedStylePlaybook')}
       data-testid="heart-loop-panel"
       className="rounded-2xl border border-white/[0.08] bg-[#11151B] p-4 sm:p-5 space-y-4"
     >
@@ -197,35 +200,28 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-[#94A3B8] tabular-nums">
-            <span className="uppercase tracking-[0.09em] text-[#a78bfa] font-medium">
-              Learned Style Playbook
-            </span>
+            <span className="uppercase tracking-[0.09em] text-[#a78bfa] font-medium">{tWs('workspace:heartLoop.learnedStylePlaybook')}</span>
             <span className="hidden sm:inline text-white/25" aria-hidden="true">
               ·
             </span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span>{counts.totalActiveRules} Active Patterns</span>
+              <span>{counts.totalActiveRules}{' '}{tWs('workspace:heartLoop.activePatterns')}</span>
               <span className="text-white/25" aria-hidden="true">
                 ·
               </span>
-              <span>{counts.goldenExemplars} Top Examples</span>
+              <span>{counts.goldenExemplars}{' '}{tWs('workspace:heartLoop.topExamples')}</span>
               {autoSyncedScriptsCount > 0 && (
                 <>
                   <span className="text-white/25" aria-hidden="true">
                     ·
                   </span>
-                  <span>{autoSyncedScriptsCount} Synced Reels</span>
+                  <span>{autoSyncedScriptsCount}{' '}{tWs('workspace:heartLoop.syncedReels')}</span>
                 </>
               )}
             </div>
           </div>
-          <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-            Patterns Guiding Your Studio
-          </h2>
-          <p className="text-xs text-[#94A3B8] leading-relaxed max-w-2xl">
-            Verified post-publish results, Instagram Pulse matches, and your script edits automatically
-            sharpen future scripts, carousels, and brainstorm ideas.
-          </p>
+          <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">{tWs('workspace:heartLoop.patternsGuidingYourStudio')}</h2>
+          <p className="text-xs text-[#94A3B8] leading-relaxed max-w-2xl">{tWs('workspace:heartLoop.verifiedPostPublishResultsInstagram')}</p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -255,7 +251,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
               className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span>Refresh</span>
+            <span>{tWs('workspace:heartLoop.refresh')}</span>
           </button>
         </div>
       </div>
@@ -272,7 +268,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
       {/* Segmented Filter Control */}
       <div
         role="tablist"
-        aria-label="Filter active Brain rules"
+        aria-label={tWs('workspace:heartLoop.filterActiveBrainRules')}
         className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#0B0E13] border border-white/[0.07]"
       >
         {FILTER_TABS.map((tab) => {
@@ -346,13 +342,13 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
                     <span className="text-white/25" aria-hidden="true">
                       ·
                     </span>
-                    <span>{confidencePct}% strength</span>
+                    <span>{confidencePct}{tWs('workspace:heartLoop.strength')}</span>
                     {rule.pinned && (
                       <>
                         <span className="text-white/25" aria-hidden="true">
                           ·
                         </span>
-                        <span className="text-[#38bdf8]">Pinned</span>
+                        <span className="text-[#38bdf8]">{tWs('workspace:heartLoop.pinned')}</span>
                       </>
                     )}
                     {typeof rule.evidenceCount === 'number' && rule.evidenceCount > 1 && (
@@ -360,7 +356,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
                         <span className="text-white/25" aria-hidden="true">
                           ·
                         </span>
-                        <span>Confirmed {rule.evidenceCount}×</span>
+                        <span>{tWs('workspace:heartLoop.confirmed')}{' '}{rule.evidenceCount}×</span>
                       </>
                     )}
                   </div>
@@ -368,8 +364,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
                     {rule.ruleText}
                   </p>
                   {rule.antiPattern && (
-                    <p className="text-[11px] text-[#94A3B8] leading-snug">
-                      Avoid: {rule.antiPattern}
+                    <p className="text-[11px] text-[#94A3B8] leading-snug">{tWs('workspace:heartLoop.avoid')}{rule.antiPattern}
                     </p>
                   )}
                 </div>

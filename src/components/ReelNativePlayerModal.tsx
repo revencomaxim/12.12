@@ -66,6 +66,7 @@ import {
   lockWorkspaceBackgroundScroll,
   shouldCommitSwipeMinimize,
 } from '../utils/videoDetailsSheetUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface ReelNativePlayerModalProps {
   reel: GlobalReelItem | null;
@@ -189,6 +190,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   onToggleMoreLikeThis,
   onShowToast,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [activeReel, setActiveReel] = useState<GlobalReelItem | null>(reel);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [thumbFailed, setThumbFailed] = useState<boolean>(false);
@@ -1234,8 +1237,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   type="button"
                   data-testid="minimize-analyzer-modal"
                   onClick={triggerMinimize}
-                  aria-label="Minimize video details"
-                  title="Minimize"
+                  aria-label={t('explore:reelPlayerModal.minimizeVideoDetails')}
+                  title={t('explore:reelPlayerModal.minimize')}
                   className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
                   <ChevronDown className="w-4 h-4" />
@@ -1244,8 +1247,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   id="close-analyzer-modal-mobile"
                   type="button"
                   onClick={handleCloseCleanly}
-                  aria-label="Close Reel analyzer"
-                  title="Close"
+                  aria-label={t('explore:reelPlayerModal.closeReelAnalyzer')}
+                  title={t('explore:reelPlayerModal.close')}
                   className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -1277,12 +1280,12 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     {effectiveCreatorTracked ? (
                       <>
                         <Check className="w-3 h-3" />
-                        <span>Tracking</span>
+                        <span>{t('explore:reelPlayerModal.tracking')}</span>
                       </>
                     ) : (
                       <>
                         <UserPlus className="w-3 h-3" />
-                        <span>+ Track</span>
+                        <span>{t('explore:reelPlayerModal.track')}</span>
                       </>
                     )}
                   </button>
@@ -1356,8 +1359,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               type="button"
               data-testid="minimize-analyzer-modal-desktop"
               onClick={triggerMinimize}
-              aria-label="Minimize video details"
-              title="Minimize"
+              aria-label={t('explore:reelPlayerModal.minimizeVideoDetails')}
+              title={t('explore:reelPlayerModal.minimize')}
               className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <ChevronDown className="w-4 h-4" />
@@ -1366,8 +1369,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               id="close-analyzer-modal"
               type="button"
               onClick={handleCloseCleanly}
-              aria-label="Close Reel analyzer"
-              title="Close"
+              aria-label={t('explore:reelPlayerModal.closeReelAnalyzer')}
+              title={t('explore:reelPlayerModal.close')}
               className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -1385,7 +1388,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         >
           {/* Left Column (~42% width on lg+): Dark Cinema Screening Pane */}
           <section
-            aria-label="Reel video player"
+            aria-label={t('explore:reelPlayerModal.reelVideoPlayer')}
             className="lg:col-span-5 bg-[#0B0E11] border-b lg:border-b-0 lg:border-r border-[#222B35] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shrink-0 lg:min-h-0 lg:overflow-hidden"
           >
             {/* Framed 9:16 Portrait Video Player (eliminates wide side black bars on Reels) */}
@@ -1465,7 +1468,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 <button
                   type="button"
                   onClick={handlePosterPlayClick}
-                  aria-label="Play Reel video"
+                  aria-label={t('explore:reelPlayerModal.playReelVideo')}
                   className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-2 bg-[#07090C]/30 hover:bg-[#07090C]/20 transition-colors cursor-pointer"
                 >
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0B0E11]/85 border border-white/20 text-[#F8FAFC] shadow-xl backdrop-blur-md">
@@ -1476,9 +1479,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     )}
                   </span>
                   {(isBuffering || isRecoveringStream || isResolvingStream) && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#0B0E11]/80 border border-white/10 font-mono text-[10px] uppercase tracking-[0.06em] text-[#D4D4D8]">
-                      Loading video
-                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#0B0E11]/80 border border-white/10 font-mono text-[10px] uppercase tracking-[0.06em] text-[#D4D4D8]">{t('explore:reelPlayerModal.loadingVideo')}{' '}</span>
                   )}
                 </button>
               )}
@@ -1510,18 +1511,14 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         }}
                         className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#222B35] bg-[#13181E] px-3 py-1.5 text-[12px] font-medium text-[#F3F5F7] hover:border-[#38bdf8] transition-colors cursor-pointer"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        Retry stream
-                      </button>
+                        <RefreshCw className="h-3.5 w-3.5" />{t('explore:reelPlayerModal.retryStream')}{' '}</button>
                     )}
                     <a
                       href={safePermalink}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#38bdf8] px-3 py-1.5 text-[12px] font-medium text-[#0B0E11] hover:opacity-90 transition-opacity"
-                    >
-                      Open on Instagram
-                      <ExternalLink className="h-3.5 w-3.5" />
+                    >{t('explore:reelPlayerModal.openOnInstagram')}{' '}<ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   </div>
                 </div>
@@ -1533,14 +1530,14 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
             <div className="pt-2.5 border-t border-[#222B35] grid grid-cols-4 gap-2 font-mono text-[11px] tabular-nums shrink-0">
               <div className="flex flex-col gap-0.5">
                 <span className="text-[#8D99A6] flex items-center gap-1">
-                  <span>VIEWS</span>
+                  <span>{t('explore:reelPlayerModal.views')}</span>
                   <button
                     type="button"
                     onClick={() => void handleRefreshStats()}
                     disabled={isRefreshingStats}
                     data-testid="reel-player-refresh-stats-btn"
-                    aria-label="Refresh live stats"
-                    title="Refresh live views, likes, comments & outlier score from Instagram"
+                    aria-label={t('explore:reelPlayerModal.refreshLiveStats')}
+                    title={t('explore:reelPlayerModal.refreshLiveViewsLikesCommentsOutlier')}
                     className="text-[#8D99A6] hover:text-[#38bdf8] inline-flex items-center disabled:opacity-50 cursor-pointer"
                   >
                     <RefreshCw
@@ -1553,7 +1550,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 </span>
               </div>
               <div className="flex flex-col gap-0.5">
-                <span className="text-[#8D99A6]">LIKES</span>
+                <span className="text-[#8D99A6]">{t('explore:reelPlayerModal.likes')}</span>
                 <span className="text-[#F3F5F7] font-medium">
                   {(activeReel.likes ?? 0) <= 0 && (activeReel.comments ?? 0) <= 0
                     ? '—'
@@ -1561,7 +1558,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 </span>
               </div>
               <div className="flex flex-col gap-0.5">
-                <span className="text-[#8D99A6]">COMMENTS</span>
+                <span className="text-[#8D99A6]">{t('explore:reelPlayerModal.comments')}</span>
                 <span className="text-[#F3F5F7] font-medium">
                   {(activeReel.likes ?? 0) <= 0 && (activeReel.comments ?? 0) <= 0
                     ? '—'
@@ -1569,7 +1566,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 </span>
               </div>
               <div className="flex flex-col gap-0.5 text-right">
-                <span className="text-[#8D99A6]">ENG</span>
+                <span className="text-[#8D99A6]">{t('explore:reelPlayerModal.eng')}</span>
                 <span className="text-[#38bdf8] font-medium">
                   {formatEngagementPercent(
                     activeReel.engagement_rate,
@@ -1584,7 +1581,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
 
           {/* Right Column (~58% width on lg+): Structured Intelligence & Transfer Workspace */}
           <section
-            aria-label="In-popup Reel intelligence"
+            aria-label={t('explore:reelPlayerModal.inPopupReelIntelligence')}
             className="lg:col-span-7 bg-[#13181E] flex flex-col lg:min-h-0 lg:overflow-hidden"
           >
             {/* Title + Link-to-Agent + Prev/Next + Desktop Keyboard Hints */}
@@ -1621,7 +1618,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     <button
                       type="button"
                       onClick={onNavigatePrev}
-                      aria-label="Previous Reel"
+                      aria-label={t('explore:reelPlayerModal.previousReel')}
                       className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-[#0B0E11] transition-colors cursor-pointer"
                     >
                       <ArrowLeft className="w-4 h-4" />
@@ -1631,7 +1628,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     <button
                       type="button"
                       onClick={onNavigateNext}
-                      aria-label="Next Reel"
+                      aria-label={t('explore:reelPlayerModal.nextReel')}
                       className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-[#0B0E11] transition-colors cursor-pointer"
                     >
                       <ArrowRight className="w-4 h-4" />
@@ -1639,9 +1636,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   )}
                 </div>
               </div>
-              <p className="hidden md:flex font-mono text-[11px] text-[#8D99A6]">
-                ←/→ Prev/Next · A Analyze · B Board · H Save Hook · T Track · E Copy Prompt
-              </p>
+              <p className="hidden md:flex font-mono text-[11px] text-[#8D99A6]">{t('explore:reelPlayerModal.prevNextAAnalyzeBBoard')}{' '}</p>
             </div>
 
             {/* Clean Horizontal Tabs + Save/Analyze Controls */}
@@ -1649,7 +1644,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               <div
                 className="flex items-center gap-4 sm:gap-5 overflow-x-auto scrollbar-none"
                 role="tablist"
-                aria-label="Reel intelligence tabs"
+                aria-label={t('explore:reelPlayerModal.reelIntelligenceTabs')}
               >
                 {(
                   [
@@ -1733,7 +1728,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   type="button"
                   onClick={() => setActionNotice(null)}
                   className="text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-                  aria-label="Dismiss notice"
+                  aria-label={t('explore:reelPlayerModal.dismissNotice')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1752,9 +1747,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       {/* Block 1: HOOK FORMULA */}
                       <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3.5 flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                            HOOK FORMULA
-                          </span>
+                          <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.hookFormula')}{' '}</span>
                           <button
                             type="button"
                             onClick={handleSaveHookToVault}
@@ -1775,21 +1768,15 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
 
                       {/* Block 2: CONTRAST MECHANISM / VISUAL SYSTEM */}
                       <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3.5 flex flex-col gap-2">
-                        <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                          CONTRAST MECHANISM
-                        </span>
+                        <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.contrastMechanism')}{' '}</span>
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-baseline pt-2 border-t border-[#222B35]">
-                          <span className="sm:col-span-4 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                            STORY &amp; FRAMING
-                          </span>
+                          <span className="sm:col-span-4 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.storyFraming')}{' '}</span>
                           <span className="sm:col-span-8 font-body text-[13px] leading-[19px] text-[#8D99A6]">
                             {savedBreakdown.storyStructure || 'Contrast-led opening arc.'}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-baseline pt-2 border-t border-[#222B35]">
-                          <span className="sm:col-span-4 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#38bdf8]">
-                            VISUAL &amp; EDITING EDGE
-                          </span>
+                          <span className="sm:col-span-4 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#38bdf8]">{t('explore:reelPlayerModal.visualEditingEdge')}{' '}</span>
                           <span className="sm:col-span-8 font-body text-[13px] leading-[19px] text-[#F3F5F7]">
                             {savedBreakdown.visualLightingEditingStyle ||
                               'Immediate visual pattern interrupt in frame one.'}
@@ -1799,9 +1786,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
 
                       {/* Block 3: WHY IT OUTPERFORMED */}
                       <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3.5 flex flex-col gap-2">
-                        <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                          WHY IT OUTPERFORMED
-                        </span>
+                        <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.whyItOutperformed')}{' '}</span>
                         <ul className="flex flex-col gap-1.5 font-body text-[13px] leading-[19px] text-[#F3F5F7] list-disc pl-4">
                           {splitBullets(savedBreakdown.whyItOutperformed).map((bullet, idx) => (
                             <li key={idx}>{bullet}</li>
@@ -1812,9 +1797,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       {/* Block 4: REUSABLE TAKEAWAY */}
                       {savedBreakdown.reusableTakeaway ? (
                         <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3.5 flex flex-col gap-1.5">
-                          <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                            REUSABLE TAKEAWAY
-                          </span>
+                          <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.reusableTakeaway')}{' '}</span>
                           <p className="font-body text-[13px] leading-[19px] text-[#F3F5F7]">
                             {savedBreakdown.reusableTakeaway}
                           </p>
@@ -1822,7 +1805,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       ) : null}
                     </>
                   ) : isAnalyzingVideo ? (
-                    <div className="space-y-3" aria-busy="true" aria-label="Analyzing Reel">
+                    <div className="space-y-3" aria-busy="true" aria-label={t('explore:reelPlayerModal.analyzingReel')}>
                       {[1, 2, 3].map((block) => (
                         <div
                           key={block}
@@ -1837,12 +1820,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   ) : (
                     <div className="bg-[#0B0E11] border border-dashed border-[#222B35] rounded-[10px] p-6 text-center flex flex-col items-center justify-center">
                       <Wand2 className="h-7 w-7 text-[#38bdf8] mb-2.5" />
-                      <p className="text-[14px] font-semibold text-[#F3F5F7]">
-                        Ready to Dissect This Reel
-                      </p>
-                      <p className="mt-1 text-[13px] text-[#8D99A6] max-w-sm">
-                        Generate and cache the structured hook formula, contrast mechanism, beat sheet, and reusable takeaway. Cached analyses reopen for 0 cr.
-                      </p>
+                      <p className="text-[14px] font-semibold text-[#F3F5F7]">{t('explore:reelPlayerModal.readyToDissectThisReel')}{' '}</p>
+                      <p className="mt-1 text-[13px] text-[#8D99A6] max-w-sm">{t('explore:reelPlayerModal.generateAndCacheTheStructuredHook')}{' '}</p>
                       <button
                         type="button"
                         data-testid="analyze-video-button"
@@ -1851,7 +1830,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
                       >
                         <Wand2 className="h-3.5 w-3.5" />
-                        <span>Deep Breakdown</span>
+                        <span>{t('explore:reelPlayerModal.deepBreakdown')}</span>
                         <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#0B0E11]/80 tabular-nums">
                           2 cr
                         </span>
@@ -1893,8 +1872,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                               {parsed.text}
                             </span>
                             {parsed.cue ? (
-                              <span className="font-body text-[11px] leading-[16px] text-[#8D99A6] break-words">
-                                Cue: {parsed.cue}
+                              <span className="font-body text-[11px] leading-[16px] text-[#8D99A6] break-words">{t('explore:reelPlayerModal.cue')}{' '}{parsed.cue}
                               </span>
                             ) : null}
                           </div>
@@ -1936,9 +1914,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 <div className="flex flex-col gap-3" data-testid="reel-transcript-caption-panel">
                   <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-4 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                        SPOKEN TRANSCRIPT
-                      </span>
+                      <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.spokenTranscript')}{' '}</span>
                       <div className="flex items-center gap-1.5">
                         {!activeReel.transcript?.trim() && (
                           <button
@@ -1971,9 +1947,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   </div>
 
                   <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-4 space-y-2">
-                    <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                      INSTAGRAM CAPTION
-                    </span>
+                    <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.instagramCaption')}{' '}</span>
                     <p className="font-body text-[13px] leading-[20px] text-[#8D99A6] whitespace-pre-wrap">
                       {activeReel.caption?.trim() || 'No caption provided on this Reel.'}
                     </p>
@@ -1988,7 +1962,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 <button
                   type="button"
                   data-testid="modal-more-actions-button"
-                  aria-label="More actions"
+                  aria-label={t('explore:reelPlayerModal.moreActions')}
                   aria-haspopup="menu"
                   aria-expanded={moreMenuOpen}
                   onClick={() => setMoreMenuOpen((prev) => !prev)}
@@ -2016,7 +1990,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         className="w-full flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-left text-[12px] font-medium text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {isSendingToBoard && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
-                        <span>Send to AI Agent Board</span>
+                        <span>{t('explore:reelPlayerModal.sendToAiAgentBoard')}</span>
                       </button>
                     )}
 
@@ -2028,7 +2002,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       onClick={() => setMoreMenuOpen(false)}
                       className="w-full flex items-center justify-between gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors"
                     >
-                      <span>Open on Instagram</span>
+                      <span>{t('explore:reelPlayerModal.openOnInstagram')}</span>
                       <ExternalLink className="w-3.5 h-3.5 shrink-0 text-[#8D99A6]" />
                     </a>
 
@@ -2068,11 +2042,11 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     {isAnalyzingVideo ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#38bdf8]" />
-                        <span>Analyzing…</span>
+                        <span>{t('explore:reelPlayerModal.analyzing')}</span>
                       </>
                     ) : savedBreakdown ? (
                       <>
-                        <span>View Breakdown</span>
+                        <span>{t('explore:reelPlayerModal.viewBreakdown')}</span>
                         <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-[#123138] text-[#7DE3ED] tabular-nums">
                           0 cr
                         </span>
@@ -2080,7 +2054,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     ) : (
                       <>
                         <Wand2 className="w-3.5 h-3.5 shrink-0 text-[#38bdf8]" />
-                        <span>Deep Breakdown</span>
+                        <span>{t('explore:reelPlayerModal.deepBreakdown')}</span>
                         <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white/[0.08] text-[#CBD5E1] tabular-nums">
                           2 cr
                         </span>
@@ -2098,7 +2072,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] font-body text-[12px] font-semibold transition-colors duration-[120ms] cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      <span>Adapt Script</span>
+                      <span>{t('explore:reelPlayerModal.adaptScript')}</span>
                       <span
                         data-testid="modal-adapt-credit-badge"
                         className="rounded px-1 py-0.5 font-mono text-[10px] font-bold bg-black/15 text-[#0B0E11]/85 tabular-nums"
@@ -2110,9 +2084,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       <span
                         data-testid="modal-breakdown-credited-hint"
                         className="text-[10px] font-medium text-emerald-400 leading-none whitespace-nowrap"
-                      >
-                        2 cr breakdown credited
-                      </span>
+                      >{t('explore:reelPlayerModal.n2CrBreakdownCredited')}{' '}</span>
                     )}
                   </div>
                 )}

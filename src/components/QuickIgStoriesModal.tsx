@@ -50,6 +50,7 @@ import {
 import type { PersistedQuickStorySequence } from '../utils/agentWorkspaceSnapshot';
 import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 import { StoryStudioFrameCard } from './StoryStudioFrameCard';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface QuickIgStoriesModalProps {
   open: boolean;
@@ -130,6 +131,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
   initialSelectedStoryId = null,
   onSaveGeneratedStory,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const [activeTab, setActiveTab] = useState<QuickIgStoryTab>('daily');
   const [frameCount, setFrameCount] = useState<QuickIgStoryFrameCount>(5);
   const [selectedGoal, setSelectedGoal] = useState<StorySequenceGoalId>('daily_engagement');
@@ -657,8 +660,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     id="quick-ig-stories-title"
                     className="text-base font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
                   >
-                    <span className="md:hidden">Quick IG Stories</span>
-                    <span className="hidden md:inline">Story Studio</span>
+                    <span className="md:hidden">{tVis('visual:quickIgStories.quickIgStories')}</span>
+                    <span className="hidden md:inline">{tVis('visual:quickIgStories.storyStudio')}</span>
                   </h2>
                   {creatorDna.brandName && (
                     <span
@@ -690,14 +693,14 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#38bdf8] hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <span>Open in Brainstorm</span>
+                <span>{tVis('visual:quickIgStories.openInBrainstorm')}</span>
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 data-testid="quick-ig-stories-close"
                 onClick={onClose}
-                aria-label="Close Story Studio"
+                aria-label={tVis('visual:quickIgStories.closeStoryStudio')}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -709,7 +712,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
           <div className="flex justify-center">
             <div
               role="tablist"
-              aria-label="Story Studio modes"
+              aria-label={tVis('visual:quickIgStories.storyStudioModes')}
               className="inline-flex items-center gap-1 p-1 rounded-full bg-[#111419]/90 border border-white/[0.08] max-w-full"
             >
               <button
@@ -733,9 +736,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold shadow-sm'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
-              >
-                Daily Story Sparks
-              </button>
+              >{tVis('visual:quickIgStories.dailyStorySparks')}</button>
               <button
                 type="button"
                 role="tab"
@@ -757,9 +758,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold shadow-sm'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
                 }`}
-              >
-                Repurpose to Stories
-              </button>
+              >{tVis('visual:quickIgStories.repurposeToStories')}</button>
             </div>
           </div>
         </div>
@@ -773,9 +772,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <label
                   htmlFor="quick-ig-daily-input"
                   className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
-                >
-                  Story Topic or Today&apos;s Spark
-                </label>
+                >{tVis('visual:quickIgStories.storyTopicOrTodayApos')}</label>
                 <input
                   id="quick-ig-daily-input"
                   ref={dailyInputRef}
@@ -789,16 +786,14 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                       void runGeneration();
                     }
                   }}
-                  placeholder="What are you sharing today? (leave blank for an instant DNA-grounded arc)"
+                  placeholder={tVis('visual:quickIgStories.whatAreYouSharingToday')}
                   className="w-full h-10 px-3.5 rounded-xl bg-[#111419]/90 border border-white/[0.09] focus:border-[#38bdf8]/60 text-sm text-[#F8FAFC] placeholder:text-[#64748B] outline-none transition-colors"
                 />
               </div>
 
               {/* Mobile (< 768px) Preserved Compact Angle Picker */}
               <div className="md:hidden space-y-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                  Pick a Story Angle
-                </div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">{tVis('visual:quickIgStories.pickAStoryAngle')}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_IG_STORY_ANGLES.map((angle) => {
                     const active = selectedAngleId === angle.id;
@@ -821,8 +816,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   })}
                 </div>
                 {activeAngleMeta.usesSavedCta && savedCtas.length > 0 && (
-                  <p className="text-[11px] text-[#38bdf8]/90">
-                    Pulling from your Creator DNA CTA: {savedCtas[0]}
+                  <p className="text-[11px] text-[#38bdf8]/90">{tVis('visual:quickIgStories.pullingFromYourCreatorDna')}{savedCtas[0]}
                   </p>
                 )}
               </div>
@@ -833,9 +827,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <label
                   htmlFor="quick-ig-source-select"
                   className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
-                >
-                  Pick Content to Repurpose
-                </label>
+                >{tVis('visual:quickIgStories.pickContentToRepurpose')}</label>
                 <ObsidianSelect
                   id="quick-ig-source-select"
                   data-testid="quick-ig-source-select"
@@ -846,7 +838,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     setErrorMessage(null);
                   }}
                   options={selectOptions}
-                  placeholder="Select script, carousel, note, or paste text..."
+                  placeholder={tVis('visual:quickIgStories.selectScriptCarouselNoteOr')}
                 />
               </div>
 
@@ -855,9 +847,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   <label
                     htmlFor="quick-ig-paste-input"
                     className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
-                  >
-                    Paste Script, Note, or Rough Draft
-                  </label>
+                  >{tVis('visual:quickIgStories.pasteScriptNoteOrRough')}</label>
                   <textarea
                     id="quick-ig-paste-input"
                     ref={pasteTextareaRef}
@@ -865,7 +855,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     rows={3}
                     value={pastedText}
                     onChange={(e) => setPastedText(e.target.value)}
-                    placeholder="Paste any script excerpt, transcript, or raw idea to turn into tap-through Stories..."
+                    placeholder={tVis('visual:quickIgStories.pasteAnyScriptExcerptTranscript')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#111419]/90 border border-white/[0.09] focus:border-[#38bdf8]/60 text-sm text-[#F8FAFC] placeholder:text-[#64748B] outline-none resize-y transition-colors"
                   />
                 </div>
@@ -887,9 +877,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
 
               {/* Mobile (< 768px) Preserved Purpose Selector */}
               <div className="md:hidden">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-2">
-                  Story Purpose
-                </div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-2">{tVis('visual:quickIgStories.storyPurpose')}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_IG_STORY_PURPOSES.map((purpose) => {
                     const active = selectedPurposeId === purpose.id;
@@ -926,9 +914,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <label
                   htmlFor="story-studio-goal-select"
                   className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
-                >
-                  Sequence Goal
-                </label>
+                >{tVis('visual:quickIgStories.sequenceGoal')}</label>
                 <ObsidianSelect
                   id="story-studio-goal-select"
                   data-testid="story-studio-goal-select"
@@ -948,10 +934,10 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               </div>
 
               <div className="col-span-5">
-                <div className="text-xs font-medium text-[#CBD5E1] mb-1.5">Frames</div>
+                <div className="text-xs font-medium text-[#CBD5E1] mb-1.5">{tVis('visual:quickIgStories.frames')}</div>
                 <div
                   role="group"
-                  aria-label="Story frame count"
+                  aria-label={tVis('visual:quickIgStories.storyFrameCount')}
                   className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0B0D10]/90 border border-white/[0.08]"
                 >
                   {STORY_FRAME_COUNTS.map((opt) => {
@@ -969,8 +955,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                             : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                         }`}
                       >
-                        {opt.value} Frames
-                      </button>
+                        {opt.value}{tVis('visual:quickIgStories.frames')}</button>
                     );
                   })}
                 </div>
@@ -980,7 +965,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
             {/* Row 2: Visual Mix Segmented Control */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="text-xs font-medium text-[#CBD5E1]">Visual Mix</span>
+                <span className="text-xs font-medium text-[#CBD5E1]">{tVis('visual:quickIgStories.visualMix')}</span>
                 <label className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -989,12 +974,12 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     onChange={(e) => setIncludeStickers(e.target.checked)}
                     className="accent-[#38bdf8] rounded cursor-pointer"
                   />
-                  <span>Native IG stickers (1–3)</span>
+                  <span>{tVis('visual:quickIgStories.nativeIgStickers13')}</span>
                 </label>
               </div>
               <div
                 role="group"
-                aria-label="Visual mix"
+                aria-label={tVis('visual:quickIgStories.visualMix2')}
                 className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0B0D10]/90 border border-white/[0.08]"
               >
                 {STORY_VISUAL_MIXES.map((mix) => {
@@ -1030,9 +1015,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <label
                   htmlFor="story-studio-tone-select"
                   className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
-                >
-                  Tone &amp; Pacing
-                </label>
+                >{tVis('visual:quickIgStories.toneAmpPacing')}</label>
                 <ObsidianSelect
                   id="story-studio-tone-select"
                   data-testid="story-studio-tone-select"
@@ -1047,9 +1030,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <label
                   htmlFor="story-studio-cta-select"
                   className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
-                >
-                  CTA Mode
-                </label>
+                >{tVis('visual:quickIgStories.ctaMode')}</label>
                 <ObsidianSelect
                   id="story-studio-cta-select"
                   data-testid="story-studio-cta-select"
@@ -1065,9 +1046,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   <label
                     htmlFor="story-studio-pillar-select"
                     className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
-                  >
-                    Niche Pillar
-                  </label>
+                  >{tVis('visual:quickIgStories.nichePillar')}</label>
                   <ObsidianSelect
                     id="story-studio-pillar-select"
                     data-testid="story-studio-pillar-select"
@@ -1106,8 +1085,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   className="w-full h-9 px-3 rounded-xl bg-[#0B0D10]/90 border border-white/[0.1] focus:border-[#38bdf8]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
                 />
                 {savedCtas.length > 0 && (
-                  <p className="mt-1 text-[11px] text-[#94A3B8] truncate">
-                    Saved Creator DNA CTA: {savedCtas[0]}
+                  <p className="mt-1 text-[11px] text-[#94A3B8] truncate">{tVis('visual:quickIgStories.savedCreatorDnaCta')}{savedCtas[0]}
                   </p>
                 )}
               </div>
@@ -1119,7 +1097,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
             {/* Mobile-only 3/5 frame toggle (preserves < 768px layout) */}
             <div
               role="group"
-              aria-label="Mobile Story frame count"
+              aria-label={tVis('visual:quickIgStories.mobileStoryFrameCount')}
               className="md:hidden inline-flex items-center gap-1 p-1 rounded-xl bg-[#111419]/90 border border-white/[0.08]"
             >
               {([3, 5] as const).map((count) => {
@@ -1136,15 +1114,12 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                         : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                     }`}
                   >
-                    {count} Frames
-                  </button>
+                    {count}{tVis('visual:quickIgStories.frames')}</button>
                 );
               })}
             </div>
 
-            <div className="hidden md:block text-xs text-[#94A3B8]">
-              Powered by Creator Brain · Gear &amp; taboo rules enforced
-            </div>
+            <div className="hidden md:block text-xs text-[#94A3B8]">{tVis('visual:quickIgStories.poweredByCreatorBrainGear')}</div>
 
             <button
               type="button"
@@ -1188,8 +1163,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               data-testid="quick-ig-saved-stories-bar"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#94A3B8]">
-                  Saved Story Drafts ({savedStories.length})
+                <span className="text-xs font-medium text-[#94A3B8]">{tVis('visual:quickIgStories.savedStoryDrafts')}{savedStories.length})
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1231,7 +1205,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8]">
                     <span>{sequence.vibe}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{sequence.frames.length} frames</span>
+                    <span className="tabular-nums">{sequence.frames.length}{' '}{tVis('visual:quickIgStories.frames2')}</span>
                     {sequence.pillarNiche && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -1247,7 +1221,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   data-testid="story-posting-cadence-note"
                   className="rounded-xl bg-[#111419]/70 border border-white/[0.08] px-3.5 py-2 text-xs text-[#CBD5E1]"
                 >
-                  <span className="font-medium text-[#94A3B8] mr-1.5">Posting cadence:</span>
+                  <span className="font-medium text-[#94A3B8] mr-1.5">{tVis('visual:quickIgStories.postingCadence')}</span>
                   <span>{sequence.postingCadenceNote}</span>
                 </div>
               )}
@@ -1286,12 +1260,12 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 {copiedAll ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-emerald-300">Copied All Frames</span>
+                    <span className="text-emerald-300">{tVis('visual:quickIgStories.copiedAllFrames')}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    <span>Copy All Frames</span>
+                    <span>{tVis('visual:quickIgStories.copyAllFrames')}</span>
                   </>
                 )}
               </button>
@@ -1305,12 +1279,12 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 {savedToNotesFeedback ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-emerald-300">Saved to Notes</span>
+                    <span className="text-emerald-300">{tVis('visual:quickIgStories.savedToNotes')}</span>
                   </>
                 ) : (
                   <>
                     <BookmarkPlus className="w-3.5 h-3.5 text-[#22D3EE]" />
-                    <span>Save to Notes</span>
+                    <span>{tVis('visual:quickIgStories.saveToNotes')}</span>
                   </>
                 )}
               </button>
@@ -1324,12 +1298,12 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 {scheduledTodayFeedback ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-emerald-300">Scheduled Today</span>
+                    <span className="text-emerald-300">{tVis('visual:quickIgStories.scheduledToday')}</span>
                   </>
                 ) : (
                   <>
                     <CalendarPlus className="w-3.5 h-3.5 text-[#34D399]" />
-                    <span>Schedule Today</span>
+                    <span>{tVis('visual:quickIgStories.scheduleToday')}</span>
                   </>
                 )}
               </button>
@@ -1343,7 +1317,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-[#38bdf8]/40 text-xs font-semibold text-[#7dd3fc] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
-              <span>Regenerate All</span>
+              <span>{tVis('visual:quickIgStories.regenerateAll')}</span>
             </button>
           </div>
         )}

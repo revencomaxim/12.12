@@ -12,6 +12,7 @@ import {
 import { useBillingWallet } from '../contexts/BillingWalletContext';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
 import { formatAdminMarginDisplay } from '../utils/billingEvents';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AdminTelemetryReport {
   periodDays: number;
@@ -66,6 +67,8 @@ function formatCompactTokens(n: number): string {
 }
 
 export const AdminBillingTelemetryCard: React.FC = () => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const wallet = useBillingWallet();
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [report, setReport] = useState<AdminTelemetryReport | null>(null);
@@ -145,11 +148,9 @@ export const AdminBillingTelemetryCard: React.FC = () => {
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8f98]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#22c55e]" />
-            <span>Owner Only · Live Unit Economics</span>
+            <span>{t('workspace:adminBilling.ownerOnlyLiveUnitEconomics')}</span>
           </div>
-          <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">
-            Live Margin &amp; API Cost Telemetry
-          </h2>
+          <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">{t('workspace:adminBilling.liveMarginAmpApiCost')}</h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -177,7 +178,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#d0d6e0] ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>{t('workspace:adminBilling.refresh')}</span>
           </button>
         </div>
       </div>
@@ -193,7 +194,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
-            <span>Est. Active MRR</span>
+            <span>{t('workspace:adminBilling.estActiveMrr')}</span>
             <Euro className="w-3.5 h-3.5 text-[#34d399]" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
@@ -206,39 +207,37 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           </div>
           {subs && totalPaidSubs > 0 && (
             <div className="text-[10px] font-mono text-[#64748B] truncate">
-              S:{subs.starterMonthly}m/{subs.starterYearly}y · P:{subs.proMonthly}m/{subs.proYearly}y ·
-              St:{subs.studioMonthly}m/{subs.studioYearly}y
+              S:{subs.starterMonthly}m/{subs.starterYearly}{t('workspace:adminBilling.yP')}{subs.proMonthly}m/{subs.proYearly}{t('workspace:adminBilling.ySt')}{subs.studioMonthly}m/{subs.studioYearly}y
             </div>
           )}
         </div>
 
         <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
-            <span>Total API Spend ({days}d)</span>
+            <span>{t('workspace:adminBilling.totalApiSpend')}{days}d)</span>
             <Cpu className="w-3.5 h-3.5 text-cyan-400" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {display.apiCostEurLabel}
           </div>
           <div className="text-[11px] font-mono tabular-nums text-[#94A3B8]">
-            {display.apiCostUsdLabel} USD (Vertex + ScrapeCreators)
-          </div>
+            {display.apiCostUsdLabel}{t('workspace:adminBilling.usdVertexScrapecreators')}</div>
         </div>
 
         <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
-            <span>Est. Stripe Fees</span>
+            <span>{t('workspace:adminBilling.estStripeFees')}</span>
             <Activity className="w-3.5 h-3.5 text-[#38bdf8]" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {display.stripeFeesLabel}
           </div>
-          <div className="text-[11px] text-[#94A3B8]">2.9% + €0.25/mo est.</div>
+          <div className="text-[11px] text-[#94A3B8]">{t('workspace:adminBilling.k29025Mo')}</div>
         </div>
 
         <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#94A3B8]">
-            <span>Live Gross Margin</span>
+            <span>{t('workspace:adminBilling.liveGrossMargin')}</span>
             <Percent className="w-3.5 h-3.5 text-emerald-300" />
           </div>
           <div className={`text-xl font-semibold font-mono tabular-nums ${marginColorClass}`}>
@@ -252,24 +251,20 @@ export const AdminBillingTelemetryCard: React.FC = () => {
 
       {/* Empty-State Notice */}
       {report && display.isEmptySpend && (report.spendByAction ?? []).length === 0 ? (
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-xs text-[#94A3B8]">
-          €0.00 spend · No paid subscribers or metered API events recorded in the last {days} days yet.
-        </div>
+        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-xs text-[#94A3B8]">{t('workspace:adminBilling.k000SpendNoPaid')}{days}{t('workspace:adminBilling.daysYet')}</div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Table 1: Spend by Tool / Action */}
           <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 min-w-0">
-            <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">
-              Spend by Tool / Action
-            </div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">{t('workspace:adminBilling.spendByToolAction')}</div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse min-w-[320px]">
                 <thead>
                   <tr className="border-b border-white/[0.08] text-[10.5px] font-mono text-[#64748B]">
-                    <th className="py-1.5 pr-2 font-medium">Action</th>
-                    <th className="py-1.5 px-2 font-medium text-right">Calls</th>
-                    <th className="py-1.5 px-2 font-medium text-right">Credits</th>
-                    <th className="py-1.5 pl-2 font-medium text-right">Est. USD</th>
+                    <th className="py-1.5 pr-2 font-medium">{t('workspace:adminBilling.action')}</th>
+                    <th className="py-1.5 px-2 font-medium text-right">{t('workspace:adminBilling.calls')}</th>
+                    <th className="py-1.5 px-2 font-medium text-right">{t('workspace:adminBilling.credits')}</th>
+                    <th className="py-1.5 pl-2 font-medium text-right">{t('workspace:adminBilling.estUsd')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05] font-mono tabular-nums">
@@ -285,9 +280,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                   ))}
                   {(!report || (report.spendByAction ?? []).length === 0) && (
                     <tr>
-                      <td colSpan={4} className="py-3 text-center text-[#64748B]">
-                        No metered actions yet
-                      </td>
+                      <td colSpan={4} className="py-3 text-center text-[#64748B]">{t('workspace:adminBilling.noMeteredActionsYet')}</td>
                     </tr>
                   )}
                 </tbody>
@@ -297,17 +290,15 @@ export const AdminBillingTelemetryCard: React.FC = () => {
 
           {/* Table 2: Spend by AI Model */}
           <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 min-w-0">
-            <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">
-              Spend by AI Model
-            </div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">{t('workspace:adminBilling.spendByAiModel')}</div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse min-w-[340px]">
                 <thead>
                   <tr className="border-b border-white/[0.08] text-[10.5px] font-mono text-[#64748B]">
-                    <th className="py-1.5 pr-2 font-medium">Model</th>
-                    <th className="py-1.5 px-2 font-medium text-right">Calls</th>
-                    <th className="py-1.5 px-2 font-medium text-right">In / Cache / Out</th>
-                    <th className="py-1.5 pl-2 font-medium text-right">Est. USD</th>
+                    <th className="py-1.5 pr-2 font-medium">{t('workspace:adminBilling.model')}</th>
+                    <th className="py-1.5 px-2 font-medium text-right">{t('workspace:adminBilling.calls')}</th>
+                    <th className="py-1.5 px-2 font-medium text-right">{t('workspace:adminBilling.inCacheOut')}</th>
+                    <th className="py-1.5 pl-2 font-medium text-right">{t('workspace:adminBilling.estUsd')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05] font-mono tabular-nums">
@@ -326,9 +317,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                   ))}
                   {(!report || (report.spendByModel ?? []).length === 0) && (
                     <tr>
-                      <td colSpan={4} className="py-3 text-center text-[#64748B]">
-                        No model telemetry yet
-                      </td>
+                      <td colSpan={4} className="py-3 text-center text-[#64748B]">{t('workspace:adminBilling.noModelTelemetryYet')}</td>
                     </tr>
                   )}
                 </tbody>
@@ -340,16 +329,16 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           <div className="lg:col-span-2 rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-2.5 min-w-0">
             <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[#94A3B8]">
               <Users className="w-3.5 h-3.5 text-[#38bdf8]" />
-              <span>Top Cost Users ({days}d)</span>
+              <span>{t('workspace:adminBilling.topCostUsers')}{days}d)</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse min-w-[340px]">
                 <thead>
                   <tr className="border-b border-white/[0.08] text-[10.5px] font-mono text-[#64748B]">
-                    <th className="py-1.5 pr-2 font-medium">User</th>
-                    <th className="py-1.5 px-2 font-medium">Plan</th>
-                    <th className="py-1.5 px-2 font-medium text-right">Credits Burned</th>
-                    <th className="py-1.5 pl-2 font-medium text-right">Est. USD</th>
+                    <th className="py-1.5 pr-2 font-medium">{t('workspace:adminBilling.user')}</th>
+                    <th className="py-1.5 px-2 font-medium">{t('workspace:adminBilling.plan')}</th>
+                    <th className="py-1.5 px-2 font-medium text-right">{t('workspace:adminBilling.creditsBurned')}</th>
+                    <th className="py-1.5 pl-2 font-medium text-right">{t('workspace:adminBilling.estUsd')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05] font-mono tabular-nums">
@@ -367,9 +356,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
                   ))}
                   {(!report || (report.topCostUsers ?? []).length === 0) && (
                     <tr>
-                      <td colSpan={4} className="py-3 text-center text-[#64748B]">
-                        No user spend recorded yet
-                      </td>
+                      <td colSpan={4} className="py-3 text-center text-[#64748B]">{t('workspace:adminBilling.noUserSpendRecordedYet')}</td>
                     </tr>
                   )}
                 </tbody>

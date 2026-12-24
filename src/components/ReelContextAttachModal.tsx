@@ -33,6 +33,7 @@ import { computeVideoFileSha256 } from '../utils/videoCompressionUtils';
 import { normalizeVisualBlueprintResult } from '../utils/visualBlueprintUtils';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 type AttachTabId = 'link_script' | 'upload_video' | 'manual_summary';
 
@@ -58,6 +59,8 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
   onClose,
   onAttachAndDissect,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<AttachTabId>('link_script');
   const [scriptSearch, setScriptSearch] = useState('');
   const [selectedScriptId, setSelectedScriptId] = useState<string>('');
@@ -388,9 +391,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
               </div>
               <div className="min-w-0 space-y-1">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[#38bdf8]">
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                  Attach Reel Context Before Dissecting
-                </span>
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />{t('explore:reelContextAttach.attachReelContextBeforeDissecting')}{' '}</span>
                 <h2
                   id="reel-context-modal-title"
                   className="text-base font-semibold text-[#F1F5F6] leading-snug line-clamp-1"
@@ -410,7 +411,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                       data-testid="reel-context-modal-open-reel"
                       className="inline-flex items-center gap-1 text-[#2BB3C0] hover:text-[#6EE7F0] font-medium"
                     >
-                      <span>Open Reel</span>
+                      <span>{t('explore:reelContextAttach.openReel')}</span>
                       <ExternalLink className="w-3 h-3" aria-hidden="true" />
                     </a>
                   )}
@@ -422,7 +423,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
               type="button"
               disabled={isSubmitting || isAnalyzingVideo}
               onClick={onClose}
-              aria-label="Close modal"
+              aria-label={t('explore:reelContextAttach.closeModal')}
               className="p-1.5 rounded-lg text-[#8CA0AB] hover:text-white hover:bg-[#17242C] transition-colors cursor-pointer disabled:opacity-40"
             >
               <X className="w-4 h-4" />
@@ -431,9 +432,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
 
           {/* 3-option mode selector */}
           <div className="px-5 pt-4 space-y-3">
-            <p className="text-xs text-[#9BB0BC] leading-relaxed">
-              This Reel only has view metrics so far. Attach its real script, video clip, or spoken hook once — it saves to your cloud library, updates the Reel&apos;s title permanently, and immediately runs an accurate dissection.
-            </p>
+            <p className="text-xs text-[#9BB0BC] leading-relaxed">{t('explore:reelContextAttach.thisReelOnlyHasViewMetrics')}{' '}</p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="tablist">
               {(
@@ -501,7 +500,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                     type="text"
                     value={scriptSearch}
                     onChange={(e) => setScriptSearch(e.target.value)}
-                    placeholder="Search your Vault scripts by title, hook, or caption..."
+                    placeholder={t('explore:reelContextAttach.searchYourVaultScriptsByTitle')}
                     data-testid="reel-context-script-search"
                     className="w-full pl-9 pr-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
                   />
@@ -509,10 +508,8 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
 
                 {filteredScripts.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[#24353F] bg-[#090F13] p-5 text-center space-y-1.5">
-                    <p className="text-xs font-medium text-[#D7E2E7]">No matching Vault scripts found.</p>
-                    <p className="text-[11px] text-[#7D939E]">
-                      Switch to &quot;Upload Reel Video&quot; or &quot;Paste Hook / Summary&quot; to attach context directly.
-                    </p>
+                    <p className="text-xs font-medium text-[#D7E2E7]">{t('explore:reelContextAttach.noMatchingVaultScriptsFound')}</p>
+                    <p className="text-[11px] text-[#7D939E]">{t('explore:reelContextAttach.switchToUploadReelVideoOr')}{' '}</p>
                   </div>
                 ) : (
                   <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
@@ -606,17 +603,12 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                     <div className="space-y-1">
                       <p className="text-xs font-semibold text-[#F1F5F6]">{videoFile.name}</p>
                       <p className="text-[11px] font-mono text-[#7D939E]">
-                        {formatFileSizeLabel(videoFile.size)} · Ready for Gemini multimodal analysis
-                      </p>
+                        {formatFileSizeLabel(videoFile.size)}{' '}{t('explore:reelContextAttach.readyForGeminiMultimodalAnalysis')}{' '}</p>
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-[#E6EFF3]">
-                        Drop your Reel video (.mp4 / .mov) here or click to browse
-                      </p>
-                      <p className="text-[11px] text-[#7D939E]">
-                        Gemini will analyze its real opening hook, visual pacing, and spoken transcript before dissecting.
-                      </p>
+                      <p className="text-xs font-semibold text-[#E6EFF3]">{t('explore:reelContextAttach.dropYourReelVideoMp4Mov')}{' '}</p>
+                      <p className="text-[11px] text-[#7D939E]">{t('explore:reelContextAttach.geminiWillAnalyzeItsRealOpening')}{' '}</p>
                     </div>
                   )}
                 </div>
@@ -649,15 +641,13 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                   <label
                     htmlFor="reel-context-custom-title"
                     className="block text-[11px] font-semibold text-[#9BB0BC] mb-1"
-                  >
-                    Display Title (optional — auto-derived from your hook if blank)
-                  </label>
+                  >{t('explore:reelContextAttach.displayTitleOptionalAutoDerivedFrom')}{' '}</label>
                   <input
                     id="reel-context-custom-title"
                     type="text"
                     value={customTitleDraft}
                     onChange={(e) => setCustomTitleDraft(e.target.value)}
-                    placeholder="e.g., One-Light Bedroom Cinematography Trick"
+                    placeholder={t('explore:reelContextAttach.eGOneLightBedroomCinematography')}
                     className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
@@ -665,16 +655,14 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                   <label
                     htmlFor="reel-context-summary-input"
                     className="block text-[11px] font-semibold text-[#9BB0BC] mb-1"
-                  >
-                    Spoken Hook / Quick Summary
-                  </label>
+                  >{t('explore:reelContextAttach.spokenHookQuickSummary')}{' '}</label>
                   <textarea
                     id="reel-context-summary-input"
                     rows={5}
                     value={summaryText}
                     onChange={(e) => setSummaryText(e.target.value)}
                     data-testid="reel-context-summary-textarea"
-                    placeholder="Paste the opening 0-3s spoken hook or summarize what this Reel showed and why viewers stayed..."
+                    placeholder={t('explore:reelContextAttach.pasteTheOpening03sSpoken')}
                     className="w-full px-3 py-2.5 text-xs leading-relaxed text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
@@ -699,9 +687,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
               disabled={isSubmitting || isAnalyzingVideo}
               onClick={onClose}
               className="px-3.5 py-2 rounded-lg text-xs font-medium text-[#9BB0BC] hover:text-white transition-colors cursor-pointer disabled:opacity-40"
-            >
-              Cancel
-            </button>
+            >{t('explore:reelContextAttach.cancel')}{' '}</button>
 
             {activeTab === 'link_script' && (
               <button
@@ -716,7 +702,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                <span>Link Script &amp; Dissect</span>
+                <span>{t('explore:reelContextAttach.linkScriptDissect')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -752,7 +738,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                <span>Save Summary &amp; Dissect</span>
+                <span>{t('explore:reelContextAttach.saveSummaryDissect')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}

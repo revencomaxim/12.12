@@ -1,5 +1,6 @@
 import React from 'react';
 import { SceneShot, SceneVibeId } from '../types/script';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface SceneShotFramingVisualProps {
   shot: SceneShot;
@@ -14,6 +15,8 @@ export const SceneShotFramingVisual: React.FC<SceneShotFramingVisualProps> = ({
   vibe,
   showAiStill,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   if (showAiStill && shot.aiConceptImageDataUrl) {
     return (
       <div className="relative w-full aspect-[9/16] rounded-xl overflow-hidden border border-zinc-700 bg-black">
@@ -118,9 +121,7 @@ export const SceneShotFramingVisual: React.FC<SceneShotFramingVisualProps> = ({
             <path d="M40 245 C42 182 62 162 90 162 C118 162 138 182 140 245" fill="#18181b" stroke="#a1a1aa" strokeWidth="1.4" />
             {/* Eye-line box */}
             <rect x="46" y="76" width="88" height="68" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeDasharray="4 3" />
-            <text x="50" y="72" fill="#ffffff" fontSize="7" fontFamily="monospace">
-              EYE-LINE LOCK
-            </text>
+            <text x="50" y="72" fill="#ffffff" fontSize="7" fontFamily="monospace">{t('visual:sceneShotFraming.eyeLineLock')}</text>
           </g>
         ) : isWide ? (
           <g>
@@ -140,9 +141,7 @@ export const SceneShotFramingVisual: React.FC<SceneShotFramingVisualProps> = ({
           <g>
             <rect x="16" y="0" width="12" height="320" fill="#050507" stroke="#52525b" strokeWidth="1" />
             <rect x="152" y="0" width="12" height="320" fill="#050507" stroke="#52525b" strokeWidth="1" />
-            <text x="90" y="28" textAnchor="middle" fill="#ffffff" fontSize="7.5" fontFamily="monospace">
-              FOREGROUND FRAME-THROUGH
-            </text>
+            <text x="90" y="28" textAnchor="middle" fill="#ffffff" fontSize="7.5" fontFamily="monospace">{t('visual:sceneShotFraming.foregroundFrameThrough')}</text>
           </g>
         )}
         {isImpossible && hasStackPlates && (

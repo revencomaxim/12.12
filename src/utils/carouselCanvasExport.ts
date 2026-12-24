@@ -25,6 +25,10 @@ import {
   computeScaledBlurRadiusPx,
   hasActiveImageAdjustments,
 } from './canvasImageFilter';
+import {
+  buildUnicodeSafeCanvasFont,
+  splitOversizedTokenForCanvas,
+} from './visualI18nUtils.ts';
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -335,8 +339,7 @@ function buildFontString(
   weight: number,
   italic: boolean
 ): string {
-  const style = italic ? 'italic ' : '';
-  return `${style}${weight} ${Math.round(sizePx)}px "${family}", sans-serif`;
+  return buildUnicodeSafeCanvasFont(family, sizePx, weight, italic);
 }
 
 function measureWithTracking(
@@ -473,13 +476,30 @@ function drawTextLayer(
       ctx.font = font;
 
       for (const part of parts) {
-        words.push({
-          text: part,
-          accent: seg.accent,
-          font,
-          color,
-          width: measureWithTracking(ctx, part, seg.accent ? 0 : trackingPx),
-        });
+        const tokenTrack = seg.accent ? 0 : trackingPx;
+        const measuredW = measureWithTracking(ctx, part, tokenTrack);
+        if (!/^\s+$/.test(part) && measuredW > maxBoxWidth && maxBoxWidth > 20) {
+          const chunks = splitOversizedTokenForCanvas(part, maxBoxWidth, (s) =>
+            measureWithTracking(ctx, s, tokenTrack)
+          );
+          for (const chunk of chunks) {
+            words.push({
+              text: chunk,
+              accent: seg.accent,
+              font,
+              color,
+              width: measureWithTracking(ctx, chunk, tokenTrack),
+            });
+          }
+        } else {
+          words.push({
+            text: part,
+            accent: seg.accent,
+            font,
+            color,
+            width: measuredW,
+          });
+        }
       }
     }
 

@@ -22,6 +22,7 @@ import {
 } from '../utils/dmInboxHooksModel';
 import type { DmTailoredConceptItem } from './InstagramDmInboxView';
 import { VAULT_HOOK_CATEGORIES, type VaultHookCategory } from '../data/vaultHookBank';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface DmHooksLibraryPanelProps {
   hooks: ReusableIdeaHookItem[];
@@ -79,6 +80,8 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
   onOpenConceptInStudio,
   savedVaultTextsLower,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<ReusableHookSourceFilter>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -137,14 +140,14 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search saved hooks, winning ideas, DM templates..."
+              placeholder={t('workspace:dmHooks.searchSavedHooksWinningIdeas')}
               data-testid="dm-hooks-search-input"
               className="w-full min-h-[42px] pl-9 pr-9 rounded-xl bg-[#0B0C0E] border border-white/[0.1] focus:border-[#38bdf8] text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 outline-none"
             />
             {query && (
               <button
                 type="button"
-                aria-label="Clear hook search"
+                aria-label={t('workspace:dmHooks.clearHookSearch')}
                 onClick={() => setQuery('')}
                 className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08] absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
               >
@@ -160,7 +163,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold transition-colors cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Save Hook / Idea</span>
+            <span>{t('workspace:dmHooks.saveHookIdea')}</span>
           </button>
         </div>
 
@@ -187,8 +190,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
             })}
           </div>
           <span className="text-[11px] font-mono text-zinc-500">
-            {filteredHooks.length} {filteredHooks.length === 1 ? 'hook' : 'hooks'} ready
-          </span>
+            {t('workspace:plurals.hooks', { count: filteredHooks.length })}{t('workspace:dmHooks.ready')}</span>
         </div>
 
         {/* Inline Quick-Save Hook Form */}
@@ -202,7 +204,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
               type="text"
               value={newHookText}
               onChange={(e) => setNewHookText(e.target.value)}
-              placeholder='Paste a winning hook or idea (e.g. "Stop filming intros longer than 2 seconds")'
+              placeholder={t('workspace:dmHooks.pasteAWinningHookOr')}
               data-testid="dm-hooks-new-text-input"
               required
               className="md:col-span-6 min-h-[42px] px-3 rounded-xl bg-[#0B0C0E] border border-white/[0.12] focus:border-[#38bdf8] text-xs sm:text-sm text-white placeholder-zinc-500 outline-none"
@@ -210,7 +212,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
             <select
               value={newHookCategory}
               onChange={(e) => setNewHookCategory(e.target.value as VaultHookCategory)}
-              aria-label="Hook category"
+              aria-label={t('workspace:dmHooks.hookCategory')}
               className="md:col-span-3 min-h-[42px] px-2.5 rounded-xl bg-[#0B0C0E] border border-white/[0.12] focus:border-[#38bdf8] text-xs text-zinc-200 outline-none"
             >
               {VAULT_HOOK_CATEGORIES.map((cat) => (
@@ -224,7 +226,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                 type="text"
                 value={newHookTag}
                 onChange={(e) => setNewHookTag(e.target.value)}
-                placeholder="Tag (optional)"
+                placeholder={t('workspace:dmHooks.tagOptional')}
                 className="flex-1 min-w-0 min-h-[42px] px-2.5 rounded-xl bg-[#0B0C0E] border border-white/[0.12] focus:border-[#38bdf8] text-xs text-white placeholder-zinc-500 outline-none"
               />
               <button
@@ -232,9 +234,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                 data-testid="dm-hooks-save-new-btn"
                 disabled={newHookText.trim().length < 4}
                 className="min-h-[42px] px-3.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold cursor-pointer disabled:opacity-40 shrink-0"
-              >
-                Save
-              </button>
+              >{t('workspace:dmHooks.save')}</button>
             </div>
           </form>
         )}
@@ -265,18 +265,14 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                 setSourceFilter('all');
               }}
               className="mt-1 inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-xs font-medium text-zinc-200 cursor-pointer"
-            >
-              Reset Filters
-            </button>
+            >{t('workspace:dmHooks.resetFilters')}</button>
           ) : (
             <button
               type="button"
               onClick={() => setShowAddForm(true)}
               className="mt-1 inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              Save First Hook
-            </button>
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />{t('workspace:dmHooks.saveFirstHook')}</button>
           )}
         </div>
       ) : (
@@ -333,9 +329,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-zinc-100 leading-relaxed break-words">
-                    &ldquo;{item.text}&rdquo;
-                  </p>
+                  <p className="text-xs sm:text-sm text-zinc-100 leading-relaxed break-words">{t('workspace:dmHooks.ldquo')}{item.text}{t('workspace:dmHooks.rdquo')}</p>
 
                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
                     <span className="truncate max-w-full">{item.category}</span>
@@ -345,9 +339,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-zinc-400 hover:text-[#38bdf8]"
-                      >
-                        Source
-                        <ExternalLink className="w-2.5 h-2.5" />
+                      >{t('workspace:dmHooks.source')}<ExternalLink className="w-2.5 h-2.5" />
                       </a>
                     )}
                   </div>
@@ -370,7 +362,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                       className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-[11px] font-semibold cursor-pointer"
                     >
                       <Film className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>Use in Studio</span>
+                      <span>{t('workspace:dmHooks.useInStudio')}</span>
                     </button>
                     <button
                       type="button"
@@ -385,7 +377,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                       className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-[11px] font-medium cursor-pointer"
                     >
                       <Send className="w-3 h-3 text-[#38bdf8] shrink-0" aria-hidden="true" />
-                      <span>To Board</span>
+                      <span>{t('workspace:dmHooks.toBoard')}</span>
                     </button>
                   </div>
 
@@ -399,12 +391,12 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                       {isCopied ? (
                         <>
                           <Check className="w-3 h-3 text-emerald-400" />
-                          <span className="text-emerald-300">Copied</span>
+                          <span className="text-emerald-300">{t('workspace:dmHooks.copied')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3 h-3 text-zinc-400" />
-                          <span>Copy Hook</span>
+                          <span>{t('workspace:dmHooks.copyHook')}</span>
                         </>
                       )}
                     </button>
@@ -418,12 +410,12 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                       {isInVault ? (
                         <>
                           <Check className="w-3 h-3 text-[#38bdf8]" />
-                          <span>In Vault</span>
+                          <span>{t('workspace:dmHooks.inVault')}</span>
                         </>
                       ) : (
                         <>
                           <Bookmark className="w-3 h-3" />
-                          <span>Save to Vault</span>
+                          <span>{t('workspace:dmHooks.saveToVault')}</span>
                         </>
                       )}
                     </button>

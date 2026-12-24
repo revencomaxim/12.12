@@ -18,6 +18,7 @@ import {
   computeRotationalCardStyle,
   normalizeWheelDeltaToHorizontalPx,
 } from '../utils/folderWheelUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface AiBoardFoldersWheelProps {
   folders: AiBoardFolder[];
@@ -53,6 +54,8 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
   isBoardFullscreen = false,
   embeddedInBottomBar = false,
 }) => {
+  useRequireNamespace('board');
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -313,9 +316,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
           <div className="flex items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2 min-w-0">
               <FolderOpen className="w-4 h-4 text-[#38bdf8] shrink-0" />
-              <span className="text-xs font-semibold tracking-tight truncate">
-                Board Folders
-              </span>
+              <span className="text-xs font-semibold tracking-tight truncate">{t('board:foldersWheel.boardFolders')}{' '}</span>
               <span className="text-[11px] font-mono tabular-nums opacity-60">
                 {folders.length}
               </span>
@@ -323,8 +324,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                 <span
                   data-testid="aiboard-folders-wheel-indicator"
                   className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono tabular-nums opacity-65 ml-1"
-                >
-                  · Scroll wheel to browse · {focusedIdx} / {folderCards.length}
+                >{t('board:foldersWheel.scrollWheelToBrowse')}{' '}{focusedIdx} / {folderCards.length}
                 </span>
               )}
             </div>
@@ -335,7 +335,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                   <button
                     type="button"
                     data-testid="aiboard-folders-scroll-left"
-                    aria-label="Scroll folders left"
+                    aria-label={t('board:foldersWheel.scrollFoldersLeft')}
                     disabled={!canScrollLeft}
                     onClick={() => kickScrollGlide(-(CARD_WIDTH_PX + CARD_GAP_PX) * 1.4)}
                     className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer disabled:opacity-25 disabled:cursor-default transition-colors ${
@@ -347,7 +347,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                   <button
                     type="button"
                     data-testid="aiboard-folders-scroll-right"
-                    aria-label="Scroll folders right"
+                    aria-label={t('board:foldersWheel.scrollFoldersRight')}
                     disabled={!canScrollRight}
                     onClick={() => kickScrollGlide((CARD_WIDTH_PX + CARD_GAP_PX) * 1.4)}
                     className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer disabled:opacity-25 disabled:cursor-default transition-colors ${
@@ -369,11 +369,11 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                 }`}
               >
                 <FolderPlus className="w-3.5 h-3.5" />
-                <span>New Folder</span>
+                <span>{t('board:foldersWheel.newFolder')}</span>
               </button>
               <button
                 type="button"
-                aria-label="Close folders tray"
+                aria-label={t('board:foldersWheel.closeFoldersTray')}
                 onClick={() => setOpen(false)}
                 className={`w-7 h-7 rounded-lg flex items-center justify-center opacity-65 hover:opacity-100 cursor-pointer transition-colors ${
                   isLightTheme ? 'hover:bg-slate-900/8' : 'hover:bg-white/[0.08]'
@@ -400,16 +400,14 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                 data-testid="aiboard-new-folder-input"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder="Folder name (e.g. Q3 Launches, Client Reels)..."
+                placeholder={t('board:foldersWheel.folderNameEGQ3Launches')}
                 className="flex-1 bg-transparent text-xs focus:outline-none placeholder:opacity-50"
               />
               <button
                 type="submit"
                 disabled={!newFolderName.trim()}
                 className="px-2.5 py-1 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-[11px] font-semibold cursor-pointer disabled:opacity-40"
-              >
-                Create
-              </button>
+              >{t('board:foldersWheel.create')}{' '}</button>
               <button
                 type="button"
                 onClick={() => {
@@ -417,7 +415,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                   setNewFolderName('');
                 }}
                 className="p-1 opacity-60 hover:opacity-100 cursor-pointer"
-                aria-label="Cancel folder creation"
+                aria-label={t('board:foldersWheel.cancelFolderCreation')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -523,7 +521,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                             />
                             <button
                               type="button"
-                              aria-label="Save folder name"
+                              aria-label={t('board:foldersWheel.saveFolderName')}
                               onClick={() => handleSubmitRename(item.id!)}
                               className="p-0.5 text-[#38bdf8] cursor-pointer"
                             >
@@ -544,7 +542,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                             <button
                               type="button"
                               aria-label={`Rename ${item.name}`}
-                              title="Rename folder"
+                              title={t('board:foldersWheel.renameFolder')}
                               onClick={() => {
                                 setRenamingFolderId(item.id);
                                 setRenameValue(item.name);
@@ -558,7 +556,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                             <button
                               type="button"
                               aria-label={`Delete ${item.name}`}
-                              title="Delete folder"
+                              title={t('board:foldersWheel.deleteFolder')}
                               onClick={() => {
                                 if (selectedFolderId === item.id) onSelectFolder(null);
                                 onDeleteFolder(item.id!);
@@ -581,7 +579,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                           {item.boards[0].title}
                         </div>
                       ) : (
-                        <div className="text-[11px] opacity-40 italic">Empty folder</div>
+                        <div className="text-[11px] opacity-40 italic">{t('board:foldersWheel.emptyFolder')}</div>
                       )}
                     </div>
                   </div>
@@ -600,7 +598,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                 }`}
               >
                 <FolderPlus className="w-4 h-4" />
-                <span className="text-[11px] font-medium">New Folder</span>
+                <span className="text-[11px] font-medium">{t('board:foldersWheel.newFolder')}</span>
               </button>
             </div>
           </div>
@@ -615,7 +613,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
               {activeFolderObj ? activeFolderObj.name : 'All Boards'}:
             </span>
             {focusedFolderBoards.length === 0 ? (
-              <span className="text-[11px] opacity-45 italic">No boards in this folder yet</span>
+              <span className="text-[11px] opacity-45 italic">{t('board:foldersWheel.noBoardsInThisFolderYet')}</span>
             ) : (
               focusedFolderBoards.slice(0, 12).map((b) => {
                 const isCurrent = b.id === activeBoardId;
@@ -656,7 +654,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
               }`}
             >
               <Plus className="w-3 h-3" />
-              <span>New Board</span>
+              <span>{t('board:foldersWheel.newBoard')}</span>
             </button>
           </div>
         </div>
@@ -667,7 +665,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
         <button
           type="button"
           data-testid="aiboard-folders-launcher-btn"
-          aria-label="Open board folders"
+          aria-label={t('board:foldersWheel.openBoardFolders')}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
           className={`h-10 xl:h-11 px-2.5 xl:px-3 rounded-2xl border inline-flex items-center gap-1.5 xl:gap-2 cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]/70 whitespace-nowrap shrink-0 ${
@@ -699,9 +697,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                 ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                 : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
             }`}
-          >
-            Folders &amp; Boards
-          </div>
+          >{t('board:foldersWheel.foldersBoards')}{' '}</div>
         )}
       </div>
     </div>

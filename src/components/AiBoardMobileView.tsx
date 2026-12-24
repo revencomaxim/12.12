@@ -35,6 +35,7 @@ import {
 import type { ProductionFormat } from '../types/script';
 import { getGroupMemberNodeIds, resolveVideoEmbedInfo } from '../utils/aiBoardUtils';
 import { AiBoardChatNode } from './AiBoardChatNode';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type MobileBoardTab = 'chat' | 'sources' | 'canvas';
 
@@ -126,64 +127,73 @@ export const AiBoardMobileSegmentedBar: React.FC<{
   onToggleCopilot,
   useEmbeddedAgentTab = false,
   onOpenMobileLibrary,
-}) => (
-  <div
-    data-testid="ai-board-mobile-tabs"
-    className="md:hidden shrink-0 px-2.5 py-2 border-b border-[var(--ab-border)] flex items-center gap-1.5"
-    style={{ backgroundColor: 'var(--ab-surface)' }}
-  >
-    {(
-      [
-        { id: 'canvas', label: 'Canvas' },
-        { id: 'sources', label: `Sources (${sourceCount})` },
-        { id: 'chat', label: wiredCount > 0 ? `AI Agent (${wiredCount})` : 'AI Agent' },
-      ] as const
-    ).map((tab) => {
-      const active =
-        !useEmbeddedAgentTab && tab.id === 'chat' && onToggleCopilot
-          ? copilotOpen
-          : mobileTab === tab.id;
-      return (
-        <button
-          key={tab.id}
-          type="button"
-          data-testid={`ai-board-mobile-tab-${tab.id}`}
-          onClick={() => {
-            if (!useEmbeddedAgentTab && tab.id === 'chat' && onToggleCopilot) {
-              onToggleCopilot();
-              return;
+}) => {
+  const { t } = useLanguage();
+  return (
+    <div
+      data-testid="ai-board-mobile-tabs"
+      className="md:hidden shrink-0 px-2.5 py-2 border-b border-[var(--ab-border)] flex items-center gap-1.5"
+      style={{ backgroundColor: 'var(--ab-surface)' }}
+    >
+      {(
+        [
+          { id: 'canvas', label: t('board:mobileView.tabCanvas') },
+          { id: 'sources', label: t('board:mobileView.tabSources', { count: sourceCount }) },
+          {
+            id: 'chat',
+            label:
+              wiredCount > 0
+                ? t('board:mobileView.tabAiAgentCount', { count: wiredCount })
+                : t('board:mobileView.tabAiAgent'),
+          },
+        ] as const
+      ).map((tab) => {
+        const active =
+          !useEmbeddedAgentTab && tab.id === 'chat' && onToggleCopilot
+            ? copilotOpen
+            : mobileTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            data-testid={`ai-board-mobile-tab-${tab.id}`}
+            onClick={() => {
+              if (!useEmbeddedAgentTab && tab.id === 'chat' && onToggleCopilot) {
+                onToggleCopilot();
+                return;
+              }
+              onChangeMobileTab(tab.id);
+            }}
+            className={`flex-1 min-w-0 min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap truncate active:scale-[0.97] ${
+              active
+                ? 'border-[var(--ab-accent)] text-[#0B0E11]'
+                : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
+            }`}
+            style={
+              active
+                ? { backgroundColor: 'var(--ab-accent)' }
+                : { backgroundColor: 'var(--ab-surface-elevated)' }
             }
-            onChangeMobileTab(tab.id);
-          }}
-          className={`flex-1 min-w-0 min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap truncate active:scale-[0.97] ${
-            active
-              ? 'border-[var(--ab-accent)] text-[#0B0E11]'
-              : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-          }`}
-          style={
-            active
-              ? { backgroundColor: 'var(--ab-accent)' }
-              : { backgroundColor: 'var(--ab-surface-elevated)' }
-          }
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+      {onOpenMobileLibrary && (
+        <button
+          type="button"
+          data-testid="ai-board-mobile-library-quick-btn"
+          aria-label={t('board:mobileView.addFromLibrary')}
+          title={t('board:mobileView.addFromLibraryFull')}
+          onClick={onOpenMobileLibrary}
+          className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 text-[#38bdf8] hover:bg-[#38bdf8]/20 inline-flex items-center justify-center gap-1 text-xs font-semibold cursor-pointer active:scale-[0.97]"
         >
-          {tab.label}
+          <Library className="w-4 h-4 shrink-0" />
         </button>
-      );
-    })}
-    {onOpenMobileLibrary && (
-      <button
-        type="button"
-        data-testid="ai-board-mobile-library-quick-btn"
-        aria-label="Add from Library"
-        title="Add from Library (Vault, Notes, Scripts, Prompts, Templates)"
-        onClick={onOpenMobileLibrary}
-        className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 text-[#38bdf8] hover:bg-[#38bdf8]/20 inline-flex items-center justify-center gap-1 text-xs font-semibold cursor-pointer active:scale-[0.97]"
-      >
-        <Library className="w-4 h-4 shrink-0" />
-      </button>
-    )}
-  </div>
-);
+      )}
+    </div>
+  );
+};
 
 export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
   board,
@@ -232,6 +242,8 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
   embeddedAgentChat,
   onOpenMobileLibrary,
 }) => {
+  useRequireNamespace('board');
+  const { t } = useLanguage();
   const [playingNodeId, setPlayingNodeId] = useState<string | null>(null);
   const chatNodes = board.nodes.filter((n) => n.kind === 'chat');
   const primaryChat = chatNodes[0] || null;
@@ -277,7 +289,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
               style={{ backgroundColor: node.accentColor }}
             />
             <input
-              aria-label="Card title"
+              aria-label={t('board:mobileView.cardTitle')}
               value={node.title}
               onChange={(e) => onUpdateNode(node.id, { title: e.target.value })}
               className="bg-transparent text-base sm:text-sm font-semibold text-[var(--ab-text)] focus:outline-none truncate flex-1 min-w-0"
@@ -319,9 +331,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                     className="min-h-[44px] px-3 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] inline-flex items-center gap-1.5 cursor-pointer"
                     style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                   >
-                    <Square className="w-3 h-3 fill-current" />
-                    Stop video
-                  </button>
+                    <Square className="w-3 h-3 fill-current" />{t('board:mobileView.stopVideo')}{' '}</button>
                 </div>
               );
             }
@@ -347,9 +357,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                     onClick={() => setPlayingNodeId(node.id)}
                     className="absolute bottom-2.5 right-2.5 min-h-[44px] px-3 py-1.5 rounded-xl bg-black/80 hover:bg-[var(--ab-accent)] text-white border border-white/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    Play Live
-                  </button>
+                    <Play className="w-3.5 h-3.5 fill-current" />{t('board:mobileView.playLive')}{' '}</button>
                 )}
               </div>
             );
@@ -399,11 +407,11 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
           )}
 
           <textarea
-            aria-label="Card content"
+            aria-label={t('board:mobileView.cardContent')}
             value={node.content}
             onChange={(e) => onUpdateNode(node.id, { content: e.target.value })}
             rows={node.kind === 'output' ? 5 : 3}
-            placeholder="Write or paste context..."
+            placeholder={t('board:mobileView.writeOrPasteContext')}
             className="w-full resize-y bg-[var(--ab-surface-subtle)] rounded-xl border border-[var(--ab-border)] px-3 py-2 text-base sm:text-xs leading-relaxed text-[var(--ab-text)] placeholder:text-[var(--ab-muted)] focus:outline-none focus:border-[var(--ab-accent)]"
           />
 
@@ -449,9 +457,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <GitBranch className="w-3.5 h-3.5" />
-              )}
-              Mindmap
-            </button>
+              )}{t('board:mobileView.mindmap')}{' '}</button>
           )}
           {node.kind === 'output' && (
             <>
@@ -460,22 +466,19 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 onClick={() => onSendToScriptStudio(node.title, node.content)}
                 className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs font-medium text-[var(--ab-text)] inline-flex items-center gap-1"
               >
-                <Film className="w-3.5 h-3.5" /> Script
-              </button>
+                <Film className="w-3.5 h-3.5" />{' '}{t('board:mobileView.script')}{' '}</button>
               <button
                 type="button"
                 onClick={() => onSendToCarouselStudio(node.title, node.content)}
                 className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs font-medium text-[var(--ab-text)] inline-flex items-center gap-1"
               >
-                <Layers className="w-3.5 h-3.5" /> Carousel
-              </button>
+                <Layers className="w-3.5 h-3.5" />{' '}{t('board:mobileView.carousel')}{' '}</button>
               <button
                 type="button"
                 onClick={() => onOpenRepurposeWithText(node.title, node.content)}
                 className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs font-medium text-[var(--ab-text)] inline-flex items-center gap-1"
               >
-                <Repeat2 className="w-3.5 h-3.5" /> Repurpose
-              </button>
+                <Repeat2 className="w-3.5 h-3.5" />{' '}{t('board:mobileView.repurpose')}{' '}</button>
             </>
           )}
           <div className="ml-auto flex items-center gap-1">
@@ -553,9 +556,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
               className="shrink-0 px-3 py-2 border-b border-[var(--ab-border)] flex items-center gap-1.5 overflow-x-auto"
               style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
             >
-              <span className="text-[11px] font-mono uppercase text-[var(--ab-muted)] shrink-0 mr-0.5">
-                Wire:
-              </span>
+              <span className="text-[11px] font-mono uppercase text-[var(--ab-muted)] shrink-0 mr-0.5">{t('board:mobileView.wire')}{' '}</span>
               {board.groups.map((grp) => {
                 const wired = isSourceWiredToPrimary(grp.id, 'group');
                 return (
@@ -630,19 +631,15 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
               <MessageSquare className="w-8 h-8 text-[var(--ab-accent)]" />
-              <div className="text-base font-semibold">No AI Chat on this board yet</div>
-              <p className="text-xs text-[var(--ab-muted)] max-w-xs">
-                Add an AI Chat node wired into {activeBrand.name} Voice DNA and your board sources.
-              </p>
+              <div className="text-base font-semibold">{t('board:mobileView.noAiChatOnThisBoard')}</div>
+              <p className="text-xs text-[var(--ab-muted)] max-w-xs">{t('board:mobileView.addAnAiChatNodeWired')}{' '}{activeBrand.name}{' '}{t('board:mobileView.voiceDnaAndYourBoardSources')}{' '}</p>
               <button
                 type="button"
                 onClick={onAddChatNode}
                 className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold text-white inline-flex items-center gap-2 cursor-pointer"
                 style={{ backgroundColor: 'var(--ab-accent)' }}
               >
-                <MessageSquarePlus className="w-4 h-4" />
-                Add {activeBrand.name} AI Chat
-              </button>
+                <MessageSquarePlus className="w-4 h-4" />{t('board:mobileView.add')}{' '}{activeBrand.name}{' '}{t('board:mobileView.aiChat')}{' '}</button>
             </div>
           )}
             </>
@@ -662,11 +659,9 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <Library className="w-4 h-4 shrink-0" />
-                  <span className="truncate">+ Add from Library</span>
+                  <span className="truncate">{t('board:mobileView.addFromLibrary')}</span>
                 </span>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]/80 shrink-0">
-                  Vault · Notes · Scripts · Templates
-                </span>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]/80 shrink-0">{t('board:mobileView.vaultNotesScriptsTemplates')}{' '}</span>
               </button>
             )}
 
@@ -675,9 +670,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 className="rounded-xl border border-[var(--ab-accent)] px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium"
                 style={{ backgroundColor: 'var(--ab-accent-soft)', color: 'var(--ab-text)' }}
               >
-                <Loader2 className="w-4 h-4 animate-spin text-[var(--ab-accent)] shrink-0" />
-                Gemini is analyzing your uploaded file (PDF, audio, or image)...
-              </div>
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--ab-accent)] shrink-0" />{t('board:mobileView.geminiIsAnalyzingYourUploadedFile')}{' '}</div>
             )}
 
             {/* Groups + Member Cards */}
@@ -695,13 +688,13 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <input
-                        aria-label="Group title"
+                        aria-label={t('board:mobileView.groupTitle')}
                         value={group.title}
                         onChange={(e) => onUpdateGroupTitle(group.id, e.target.value)}
                         className="bg-transparent text-base sm:text-sm font-bold text-[var(--ab-text)] focus:outline-none w-full"
                       />
                       <div className="text-[11px] font-mono text-[var(--ab-muted)]">
-                        {members.length} card{members.length === 1 ? '' : 's'} ·{' '}
+                        {t('board:mobileView.cardsCount', { count: members.length })} ·{' '}
                         {wired ? 'Wired to Chat' : 'Not wired'}
                       </div>
                     </div>
@@ -712,8 +705,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                           onClick={() => onAddNoteToGroup(group.id)}
                           className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-text)] inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" /> Note
-                        </button>
+                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />{' '}{t('board:mobileView.note')}{' '}</button>
                       )}
                       {primaryChat && (
                         <button
@@ -747,12 +739,9 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                           onClick={() => onAddNoteToGroup(group.id)}
                           className="min-h-[44px] px-3 py-1.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/10 text-xs font-medium text-[#E9EEF2] inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" /> Add Note
-                        </button>
+                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />{' '}{t('board:mobileView.addNote')}{' '}</button>
                       )}
-                      <span className="text-[11px] text-[var(--ab-muted)]">
-                        Or add a link, voice spark, or media card below.
-                      </span>
+                      <span className="text-[11px] text-[var(--ab-muted)]">{t('board:mobileView.orAddALinkVoiceSpark')}{' '}</span>
                     </div>
                   ) : (
                     <div className="space-y-3">{members.map(renderSourceCard)}</div>
@@ -764,17 +753,14 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
             {/* Ungrouped & Output Cards */}
             {ungroupedNodes.length > 0 && (
               <section className="space-y-3">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)] px-1">
-                  Board Cards & Outputs ({ungroupedNodes.length})
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)] px-1">{t('board:mobileView.boardCardsOutputs')}{ungroupedNodes.length})
                 </div>
                 {ungroupedNodes.map(renderSourceCard)}
               </section>
             )}
 
             {sourceNodes.length === 0 && board.groups.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-[var(--ab-border)] p-6 text-center text-xs text-[var(--ab-muted)]">
-                Add a video link, voice brainstorm, note, PDF/image, or pull from your Library to feed {activeBrand.name} AI Chat.
-              </div>
+              <div className="rounded-2xl border border-dashed border-[var(--ab-border)] p-6 text-center text-xs text-[var(--ab-muted)]">{t('board:mobileView.addAVideoLinkVoiceBrainstorm')}{' '}{activeBrand.name}{' '}{t('board:mobileView.aiChat2')}{' '}</div>
             )}
           </div>
 
@@ -791,8 +777,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 onClick={onOpenMobileLibrary}
                 className="min-h-[44px] px-3 py-2 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/12 text-xs font-semibold text-[#38bdf8] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Library className="w-4 h-4 shrink-0" /> + Library
-              </button>
+                <Library className="w-4 h-4 shrink-0" />{' '}{t('board:mobileView.library')}{' '}</button>
             )}
             <button
               type="button"
@@ -806,30 +791,26 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
               onClick={onAddVoice}
               className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-elevated)] text-xs font-semibold text-[var(--ab-text)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Mic className="w-4 h-4 text-teal-400" /> Voice
-            </button>
+              <Mic className="w-4 h-4 text-teal-400" />{' '}{t('board:mobileView.voice')}{' '}</button>
             <button
               type="button"
               data-testid="ai-board-mobile-add-note-btn"
               onClick={onAddNote}
               className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-elevated)] text-xs font-semibold text-[var(--ab-text)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <StickyNote className="w-4 h-4 text-purple-400" /> Note
-            </button>
+              <StickyNote className="w-4 h-4 text-purple-400" />{' '}{t('board:mobileView.note')}{' '}</button>
             <button
               type="button"
               onClick={onAddMedia}
               className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-elevated)] text-xs font-semibold text-[var(--ab-text)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Upload className="w-4 h-4 text-emerald-400" /> PDF/Media
-            </button>
+              <Upload className="w-4 h-4 text-emerald-400" />{' '}{t('board:mobileView.pdfMedia')}{' '}</button>
             <button
               type="button"
               onClick={onAddGroup}
               className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-elevated)] text-xs font-semibold text-[var(--ab-text)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <FolderPlus className="w-4 h-4 text-sky-400" /> Group
-            </button>
+              <FolderPlus className="w-4 h-4 text-sky-400" />{' '}{t('board:mobileView.group')}{' '}</button>
           </div>
         </div>
       )}

@@ -54,6 +54,8 @@ import {
   resolveCanonicalVideoDurationSec,
 } from '../utils/videoAnalyzerLinkUtils';
 import type { EditingSoftwareOption } from '../types/creatorPersonalization';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { sanitizeDownloadFilename } from '../utils/visualI18nUtils.ts';
 
 interface VisualBlueprintPanelProps {
   analysis: VideoAnalysisResult;
@@ -185,6 +187,8 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
   brandNotes = '',
   hideTopTabs = false,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const normalized = useMemo(() => normalizeVisualBlueprintResult(analysis), [analysis]);
   const scenes = normalized.scenes ?? [];
   const summary = normalized.blueprintSummary!;
@@ -396,13 +400,13 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
 
   const handleExportEdl = () => {
     const project = buildNleProjectFromVideoAnalysis(normalized, 30);
-    const safeSlug = normalized.fileName.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, '_');
+    const safeSlug = sanitizeDownloadFilename(normalized.fileName.replace(/\.[^.]+$/, ''), 'visual-blueprint', 48, '_');
     triggerTextFileDownload(`${safeSlug || 'blueprint'}_YouTuMax.edl`, generateEdl(project), 'text/plain;charset=utf-8');
   };
 
   const handleExportCsv = () => {
     const project = buildNleProjectFromVideoAnalysis(normalized, 30);
-    const safeSlug = normalized.fileName.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, '_');
+    const safeSlug = sanitizeDownloadFilename(normalized.fileName.replace(/\.[^.]+$/, ''), 'visual-blueprint', 48, '_');
     triggerTextFileDownload(
       `${safeSlug || 'blueprint'}_ResolveMarkers.csv`,
       generateResolveCsvMarkers(project),
@@ -442,7 +446,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
       >
         <div
           role="tablist"
-          aria-label="Analysis views"
+          aria-label={t('visual:visualBlueprint.analysisViews')}
           className={`${hideTopTabs ? 'md:hidden ' : ''}inline-flex items-center bg-[#060A0D] border border-[#1E2E37] rounded-lg p-0.5 max-w-full`}
         >
           <button
@@ -458,7 +462,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             }`}
           >
             <Clapperboard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Visual Blueprint</span>
+            <span>{t('visual:visualBlueprint.visualBlueprint')}</span>
             {' '}
             <span
               className={`px-1.5 py-0.25 text-[10px] font-mono tabular-nums rounded ${
@@ -484,7 +488,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             }`}
           >
             <Target className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Critique &amp; Hook</span>
+            <span>{t('visual:visualBlueprint.critiqueAmpHook')}</span>
           </button>
         </div>
 
@@ -513,7 +517,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
               {!isRunning && onDismissNotice && (
                 <button
                   type="button"
-                  aria-label="Dismiss analyzer notice"
+                  aria-label={t('visual:visualBlueprint.dismissAnalyzerNotice')}
                   onClick={onDismissNotice}
                   className="text-[#8CA0AB] hover:text-white shrink-0 cursor-pointer"
                 >
@@ -526,16 +530,13 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
           {isExtractingFrames && frameProgress && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#2BB3C0]/40 bg-[#0A1920] text-[11px] font-mono tabular-nums text-[#7DE3ED]">
               <Loader2 className="w-3 h-3 animate-spin" />
-              <span>
-                Frames {frameProgress.completed}/{frameProgress.total}
+              <span>{t('visual:visualBlueprint.frames')}{frameProgress.completed}/{frameProgress.total}
               </span>
             </span>
           )}
 
           {normalized.cached && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#1E3A34] bg-[#091814] text-[10px] font-mono text-[#6EE7B7]">
-              Cached · 0 AI calls
-            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#1E3A34] bg-[#091814] text-[10px] font-mono text-[#6EE7B7]">{t('visual:visualBlueprint.cached0AiCalls')}</span>
           )}
         </div>
       </div>
@@ -548,13 +549,13 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0B0F15] px-3.5 py-2 text-[11px]"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-300 font-mono">
-              <span>Frames extracted: {extractedFramesCount}</span>
+              <span>{t('visual:visualBlueprint.framesExtracted')}{' '}{extractedFramesCount}</span>
               <span className="text-zinc-600">·</span>
-              <span>Transcript: {hasTranscriptFlag ? 'Yes' : 'No'}</span>
+              <span>{t('visual:visualBlueprint.transcript')}{' '}{hasTranscriptFlag ? 'Yes' : 'No'}</span>
               <span className="text-zinc-600">·</span>
-              <span>Duration: {canonicalDurationLabel}</span>
+              <span>{t('visual:visualBlueprint.duration')}{' '}{canonicalDurationLabel}</span>
               <span className="text-zinc-600">·</span>
-              <span>Source: {normalized.cached ? 'Cached Result' : 'Live Analysis'}</span>
+              <span>{t('visual:visualBlueprint.source')}{' '}{normalized.cached ? 'Cached Result' : 'Live Analysis'}</span>
             </div>
             {isTranscriptOnly && (
               <span
@@ -562,7 +563,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                 className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/12 text-[#7dd3fc] font-semibold text-[11px]"
               >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Partial / Transcript-Only Analysis</span>
+                <span>{t('visual:visualBlueprint.partialTranscriptOnlyAnalysis')}</span>
               </span>
             )}
           </div>
@@ -597,10 +598,10 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     />
                     {activeCutRange && (
                       <div className="absolute top-2 left-2 z-20 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#070B0E]/90 border border-[#38bdf8]/70 text-[10px] font-mono text-[#7dd3fc]">
-                        <span>Loop #{activeCutRange.sceneNumber}</span>
+                        <span>{t('visual:visualBlueprint.loop')}{activeCutRange.sceneNumber}</span>
                         <button
                           type="button"
-                          aria-label="Stop cut loop"
+                          aria-label={t('visual:visualBlueprint.stopCutLoop')}
                           onClick={onStopSceneCut}
                           className="text-white hover:text-[#38bdf8] cursor-pointer"
                         >
@@ -618,9 +619,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       <p className="text-xs font-semibold text-[#E6EFF2] truncate">
                         {normalized.fileName}
                       </p>
-                      <p className="text-[11px] text-[#8CA0AB]">
-                        Attach local MP4/MOV to play cuts &amp; capture sharp frame stills.
-                      </p>
+                      <p className="text-[11px] text-[#8CA0AB]">{t('visual:visualBlueprint.attachLocalMp4MovTo')}</p>
                     </div>
                     <button
                       type="button"
@@ -628,7 +627,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2BB3C0] hover:bg-[#3CC8D6] text-[#060A0D] text-xs font-semibold cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Attach Video for Frames</span>
+                      <span>{t('visual:visualBlueprint.attachVideoForFrames')}</span>
                     </button>
                   </div>
                 )}
@@ -658,14 +657,14 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#1B1717] hover:border-[#F87171]/50 text-[11px] font-medium text-[#C5D4DC] hover:text-[#FCA5A5] cursor-pointer disabled:opacity-45"
                   >
                     <X className="w-3 h-3" />
-                    <span>Clear</span>
+                    <span>{t('visual:visualBlueprint.clear')}</span>
                   </button>
                 )}
 
                 {onHighDetailChange && (
                   <label
                     data-testid="blueprint-high-detail-toggle"
-                    title="Enable High Detail (3fps <=30s / 2fps 31-60s + MEDIA_RESOLUTION_HIGH)"
+                    title={t('visual:visualBlueprint.enableHighDetail3fps30s')}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#13222B] text-[11px] font-medium text-[#D7E2E7] cursor-pointer select-none"
                   >
                     <input
@@ -675,7 +674,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       onChange={(e) => onHighDetailChange(e.target.checked)}
                       className="accent-[#2BB3C0] rounded cursor-pointer"
                     />
-                    <span>High-Detail</span>
+                    <span>{t('visual:visualBlueprint.highDetail')}</span>
                   </label>
                 )}
 
@@ -684,11 +683,11 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     type="button"
                     disabled={isRunning}
                     onClick={onReRunFresh}
-                    title="Re-run fresh analysis (bypass cache)"
+                    title={t('visual:visualBlueprint.reRunFreshAnalysisBypass')}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#13222B] text-[11px] font-medium text-[#D7E2E7] cursor-pointer disabled:opacity-45"
                   >
                     <RefreshCw className="w-3 h-3 text-[#2BB3C0]" />
-                    <span>Re-run</span>
+                    <span>{t('visual:visualBlueprint.reRun')}</span>
                   </button>
                 )}
 
@@ -699,7 +698,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#2BB3C0]/40 bg-[#0A1B22] text-[11px] font-medium text-[#7DE3ED] hover:bg-[#112A35] cursor-pointer"
                   >
                     <Camera className="w-3 h-3" />
-                    <span>Extract Frames</span>
+                    <span>{t('visual:visualBlueprint.extractFrames')}</span>
                   </button>
                 )}
               </div>
@@ -725,36 +724,28 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
               {/* 4 Compact Metric Pills */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
-                    Cuts
-                  </div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">{t('visual:visualBlueprint.cuts')}</div>
                   <div className="text-base font-bold font-mono tabular-nums text-[#F1F5F6] mt-0.5">
                     {summary.totalCuts}
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
-                    Avg Shot
-                  </div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">{t('visual:visualBlueprint.avgShot')}</div>
                   <div className="text-base font-bold font-mono tabular-nums text-[#7DE3ED] mt-0.5">
                     {summary.averageShotLengthSec}s
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
-                    First 3s
-                  </div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">{t('visual:visualBlueprint.first3s')}</div>
                   <div className="text-base font-bold font-mono tabular-nums text-[#7dd3fc] mt-0.5">
-                    {summary.hookCutsFirst3Sec} {summary.hookCutsFirst3Sec === 1 ? 'cut' : 'cuts'}
+                    {t('visual:plurals.cuts', { count: summary.hookCutsFirst3Sec })}
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
-                    Pace
-                  </div>
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">{t('visual:visualBlueprint.pace')}</div>
                   <div
                     title={summary.pacingStyle}
                     className="text-xs font-semibold text-[#F1F5F6] mt-1 truncate"
@@ -767,8 +758,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
               {/* Interactive Proportional Cut Timeline */}
               <div className="rounded-xl border border-white/[0.08] bg-[#090C11] p-2.5 space-y-2 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="font-mono text-[#9BB0BC] tabular-nums">
-                    Cut Timeline · 0:00 → {formatTimestampMMSS(canonicalDurationSec)}
+                  <span className="font-mono text-[#9BB0BC] tabular-nums">{t('visual:visualBlueprint.cutTimeline000')}{formatTimestampMMSS(canonicalDurationSec)}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     {activeSetupGroups.map((group) => (
@@ -841,9 +831,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     <div className="rounded-lg border border-white/[0.08] bg-[#090C11] px-3 py-2 flex items-start gap-2 min-w-0">
                       <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0 mt-0.5" />
                       <p className="text-xs text-zinc-200 leading-snug min-w-0 break-words">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
-                          Look
-                        </span>
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">{t('visual:visualBlueprint.look')}</span>
                         {visualLookText}
                       </p>
                     </div>
@@ -851,9 +839,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     <div className="rounded-lg border border-white/[0.08] bg-[#090C11] px-3 py-2 flex items-start gap-2 min-w-0">
                       <Volume2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0 mt-0.5" />
                       <p className="text-xs text-zinc-200 leading-snug min-w-0 break-words">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">
-                          Audio
-                        </span>
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#38bdf8] mr-1.5">{t('visual:visualBlueprint.audio')}</span>
                         {audioPaceText}
                       </p>
                     </div>
@@ -874,7 +860,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   }`}
                 >
                   <Wand2 className="w-3.5 h-3.5" />
-                  <span>Remix</span>
+                  <span>{t('visual:visualBlueprint.remix')}</span>
                 </button>
 
                 {onImportToBoard && (
@@ -905,7 +891,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                           m === 'chronological' ? 'setup-grouped' : 'chronological'
                         )
                       }
-                      title="Toggle filming order: chronological 1→N vs grouped by camera setup"
+                      title={t('visual:visualBlueprint.toggleFilmingOrderChronological1')}
                       className="px-2 py-1.5 text-[10px] font-mono text-[#7dd3fc] hover:bg-[#24190F] border-r border-[#38bdf8]/35 cursor-pointer whitespace-nowrap"
                     >
                       {filmingOrderMode === 'chronological' ? '1→N' : 'By Setup'}
@@ -917,7 +903,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#060A0D] text-xs font-bold cursor-pointer whitespace-nowrap"
                     >
                       <Clapperboard className="w-3.5 h-3.5" />
-                      <span>Filming Mode</span>
+                      <span>{t('visual:visualBlueprint.filmingMode')}</span>
                     </button>
                   </div>
                 )}
@@ -927,22 +913,22 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     type="button"
                     data-testid="blueprint-export-edl-btn"
                     onClick={handleExportEdl}
-                    title="Export CMX 3600 EDL for DaVinci Resolve / Premiere Pro"
+                    title={t('visual:visualBlueprint.exportCmx3600EdlFor')}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#13222B] text-[11px] font-mono text-[#C5D4DC] hover:text-white cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3 h-3 text-[#2BB3C0]" />
-                    <span>EDL</span>
+                    <span>{t('visual:visualBlueprint.edl')}</span>
                   </button>
                   {editingSoftware === 'DaVinci Resolve' && (
                     <button
                       type="button"
                       data-testid="blueprint-export-csv-btn"
                       onClick={handleExportCsv}
-                      title="Export DaVinci Resolve Timeline Markers CSV"
+                      title={t('visual:visualBlueprint.exportDavinciResolveTimelineMarkers')}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#13222B] text-[11px] font-mono text-[#C5D4DC] hover:text-white cursor-pointer whitespace-nowrap"
                     >
                       <Download className="w-3 h-3 text-[#38bdf8]" />
-                      <span>CSV</span>
+                      <span>{t('visual:visualBlueprint.csv')}</span>
                     </button>
                   )}
                 </div>
@@ -960,7 +946,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       type="text"
                       value={remixConcept}
                       onChange={(e) => setRemixConcept(e.target.value)}
-                      placeholder="Your concept (e.g., Solo cinema lighting breakdown in a tiny bedroom)..."
+                      placeholder={t('visual:visualBlueprint.yourConceptEGSolo')}
                       data-testid="blueprint-remix-input"
                       className="flex-1 min-w-0 px-3 py-1.5 rounded-md bg-[#060B0F] border border-[#24353F] text-xs text-[#F1F5F6] placeholder:text-[#667D8A] focus:outline-none focus:border-[#2BB3C0]"
                     />
@@ -973,12 +959,12 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       {isRemixing ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Remixing...</span>
+                          <span>{t('visual:visualBlueprint.remixing')}</span>
                         </>
                       ) : (
                         <>
                           <Wand2 className="w-3.5 h-3.5" />
-                          <span>Remix Blueprint to My Concept</span>
+                          <span>{t('visual:visualBlueprint.remixBlueprintToMyConcept')}</span>
                         </>
                       )}
                     </button>
@@ -1002,9 +988,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                         ) : (
                           <ChevronDown className="w-3.5 h-3.5" />
                         )}
-                        <span>
-                          Beat-Timed Voiceover ({normalized.remixedVoiceover.length} beats)
-                        </span>
+                        <span>{t('visual:visualBlueprint.beatTimedVoiceover')}{normalized.remixedVoiceover.length}{t('visual:visualBlueprint.beats')}</span>
                       </button>
                       {showVoiceoverScript && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
@@ -1016,7 +1000,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                               <span className="font-mono text-[#2BB3C0] mr-1.5">
                                 #{line.sceneNumber} ({formatTimestampMMSS(line.startSec)})
                               </span>
-                              <span>&ldquo;{line.spokenLine}&rdquo;</span>
+                              <span>{t('visual:visualBlueprint.ldquo')}{line.spokenLine}{t('visual:visualBlueprint.rdquo')}</span>
                             </div>
                           ))}
                         </div>
@@ -1031,12 +1015,10 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
           {/* Storyboard Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#152129]">
             <div className="flex items-center gap-2">
-              <h2 className="text-xs font-mono uppercase tracking-wider text-[#9BB0BC]">
-                Storyboard · {scenes.length} {scenes.length === 1 ? 'Scene' : 'Scenes'}
+              <h2 className="text-xs font-mono uppercase tracking-wider text-[#9BB0BC]">{t('visual:visualBlueprint.storyboard')}{scenes.length} {scenes.length === 1 ? 'Scene' : 'Scenes'}
               </h2>
               {normalized.remixedConcept && (
-                <span className="px-2 py-0.5 rounded bg-[#2BB3C0]/15 border border-[#2BB3C0]/35 text-[10px] font-medium text-[#7DE3ED] truncate max-w-[260px]">
-                  Remixed: {normalized.remixedConcept}
+                <span className="px-2 py-0.5 rounded bg-[#2BB3C0]/15 border border-[#2BB3C0]/35 text-[10px] font-medium text-[#7DE3ED] truncate max-w-[260px]">{t('visual:visualBlueprint.remixed')}{normalized.remixedConcept}
                 </span>
               )}
             </div>
@@ -1106,7 +1088,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       ) : (
                         <div className="flex flex-col items-center justify-center gap-1 text-[#546B78]">
                           <Film className="w-5 h-5" />
-                          <span className="text-[10px] font-mono">Scene {sc.sceneNumber}</span>
+                          <span className="text-[10px] font-mono">{t('visual:visualBlueprint.scene')}{' '}{sc.sceneNumber}</span>
                         </div>
                       )}
 
@@ -1199,7 +1181,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                           onClick={() => toggleSceneDetails(sc.sceneNumber)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#22343F] bg-[#0D171E] hover:bg-[#152530] text-[11px] font-medium text-[#B8CDD6] hover:text-white cursor-pointer whitespace-nowrap shrink-0"
                         >
-                          <span>Details &amp; Remix</span>
+                          <span>{t('visual:visualBlueprint.detailsAmpRemix')}</span>
                           {isExpanded ? (
                             <ChevronUp className="w-3.5 h-3.5 text-[#2BB3C0]" />
                           ) : (
@@ -1211,15 +1193,11 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       {/* ONLY 2 Clean 1-Line Rows: Action + Cut / Audio */}
                       <div className="space-y-1 text-xs">
                         <p className="text-[#E6EFF2] leading-snug break-words">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7DE3ED] mr-1.5">
-                            Action:
-                          </span>{' '}
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7DE3ED] mr-1.5">{t('visual:visualBlueprint.action')}</span>{' '}
                           {actionLine}
                         </p>
                         <p className="text-[#B5C8D1] leading-snug break-words">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7dd3fc] mr-1.5">
-                            Cut / Audio:
-                          </span>{' '}
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7dd3fc] mr-1.5">{t('visual:visualBlueprint.cutAudio')}</span>{' '}
                           {cutAudioLine}
                         </p>
                       </div>
@@ -1231,10 +1209,8 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                             data-testid={`scene-text-badge-${sc.sceneNumber}`}
                             className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#142029] border border-[#283E4C] text-[11px] text-[#E9F2F5] max-w-full"
                           >
-                            <span className="font-mono text-[10px] uppercase text-[#7DE3ED] shrink-0">
-                              Text
-                            </span>
-                            <span className="truncate">&ldquo;{cleanText}&rdquo;</span>
+                            <span className="font-mono text-[10px] uppercase text-[#7DE3ED] shrink-0">{t('visual:visualBlueprint.text')}</span>
+                            <span className="truncate">{t('visual:visualBlueprint.ldquo')}{cleanText}{t('visual:visualBlueprint.rdquo')}</span>
                           </span>
                         </div>
                       )}
@@ -1243,13 +1219,9 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       {showRecreationStrip && !isExpanded && sc.yourRecreation && (
                         <div className="mt-1.5 rounded-lg border border-[#2BB3C0]/35 bg-[#08161D] px-2.5 py-2 space-y-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">
-                              Your Recreation
-                            </span>
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">{t('visual:visualBlueprint.yourRecreation')}</span>
                             {voLine && (
-                              <span className="text-[10px] font-mono text-[#7dd3fc] truncate">
-                                VO: &ldquo;{voLine}&rdquo;
-                              </span>
+                              <span className="text-[10px] font-mono text-[#7dd3fc] truncate">{t('visual:visualBlueprint.voLdquo')}{voLine}{t('visual:visualBlueprint.rdquo')}</span>
                             )}
                           </div>
                           <textarea
@@ -1276,36 +1248,26 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     >
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
                         <div className="rounded-lg border border-[#192831] bg-[#0A1217] p-2.5 space-y-0.5">
-                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">
-                            Lighting &amp; Color
-                          </div>
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">{t('visual:visualBlueprint.lightingAmpColor')}</div>
                           <p className="text-[#DCE6EA] leading-snug break-words">{lightingLine}</p>
                         </div>
 
                         <div className="rounded-lg border border-[#192831] bg-[#0A1217] p-2.5 space-y-0.5">
-                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">
-                            Lens / Depth
-                          </div>
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">{t('visual:visualBlueprint.lensDepth')}</div>
                           <p className="text-[#DCE6EA] leading-snug break-words">
                             {sc.lensAndDepth}
                           </p>
                         </div>
 
                         <div className="rounded-lg border border-[#192831] bg-[#0A1217] p-2.5 space-y-0.5">
-                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#7dd3fc]">
-                            Solo Tip
-                          </div>
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#7dd3fc]">{t('visual:visualBlueprint.soloTip')}</div>
                           <p className="text-[#DCE6EA] leading-snug break-words">{soloTipLine}</p>
                         </div>
                       </div>
 
                       {voLine && (
                         <div className="rounded-lg border border-[#2A2218] bg-[#130E09] px-3 py-2 text-xs text-[#F4E3D1]">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7dd3fc] mr-1.5">
-                            Beat VO
-                          </span>
-                          &ldquo;{voLine}&rdquo;
-                        </div>
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#7dd3fc] mr-1.5">{t('visual:visualBlueprint.beatVo')}</span>{t('visual:visualBlueprint.ldquo')}{voLine}{t('visual:visualBlueprint.rdquo')}</div>
                       )}
 
                       {/* Editable Your Recreation + Custom Ref Still Upload */}
@@ -1314,13 +1276,11 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                           <label
                             htmlFor={`scene-recreation-${sc.sceneNumber}`}
                             className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]"
-                          >
-                            Your Recreation Plan
-                          </label>
+                          >{t('visual:visualBlueprint.yourRecreationPlan')}</label>
                           <div className="flex items-center gap-2">
                             <label className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#24353F] bg-[#0C151B] hover:border-[#2BB3C0] text-[11px] text-[#C5D4DC] hover:text-white cursor-pointer">
                               <ImagePlus className="w-3 h-3 text-[#2BB3C0]" />
-                              <span>Custom Ref Still</span>
+                              <span>{t('visual:visualBlueprint.customRefStill')}</span>
                               <input
                                 type="file"
                                 accept="image/*"
@@ -1350,7 +1310,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                                 className="inline-flex items-center gap-1 text-[11px] text-[#9EB2BC] hover:text-white cursor-pointer"
                               >
                                 <X className="w-3 h-3" />
-                                <span>Reset Frame</span>
+                                <span>{t('visual:visualBlueprint.resetFrame')}</span>
                               </button>
                             )}
                           </div>
@@ -1366,7 +1326,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                               yourRecreation: e.target.value,
                             })
                           }
-                          placeholder="Write your own shot variation, prop swap, or line for this cut..."
+                          placeholder={t('visual:visualBlueprint.writeYourOwnShotVariation')}
                           className="w-full rounded-lg border border-[#1E2E37] bg-[#060B0F] px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B727F] focus:outline-none focus:border-[#2BB3C0]"
                         />
                       </div>
@@ -1385,7 +1345,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             >
               <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#7DE3ED]">
                 <Zap className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <span>Next Moves</span>
+                <span>{t('visual:visualBlueprint.nextMoves')}</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {nextMoveChips.map((chip, idx) => (
@@ -1411,8 +1371,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
           data-testid="blueprint-critique-view"
         >
           <div className="rounded-xl border border-[#1B2B34] bg-[#090F13] p-4 space-y-1.5">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-              Overall Performance Diagnosis · {normalized.fileName} ({canonicalDurationLabel})
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">{t('visual:visualBlueprint.overallPerformanceDiagnosis')}{normalized.fileName} ({canonicalDurationLabel})
             </div>
             <p className="text-sm font-semibold text-[#F1F5F6] leading-relaxed">
               {normalized.overallScoreWhyItWorked}
@@ -1424,7 +1383,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             <div className="rounded-xl border border-[#1F3A30] bg-[#071510] p-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#34D399]">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>What&apos;s Working</span>
+                <span>{t('visual:visualBlueprint.whatAposSWorking')}</span>
               </div>
               <ul className="space-y-1.5 text-xs text-[#D5E6DF]">
                 {critique.whatsWorking.map((item, i) => (
@@ -1438,7 +1397,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             <div className="rounded-xl border border-[#442C1F] bg-[#160F0B] p-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#38bdf8]">
                 <AlertCircle className="w-4 h-4" />
-                <span>What&apos;s Not Working</span>
+                <span>{t('visual:visualBlueprint.whatAposSNotWorking')}</span>
               </div>
               {critique.whatsNotWorking.length > 0 ? (
                 <ul className="space-y-1.5 text-xs text-[#EBDAD0]">
@@ -1449,9 +1408,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-[#A99B93]">
-                  Tight execution — re-run fresh on longer cuts for deeper friction spots.
-                </p>
+                <p className="text-xs text-[#A99B93]">{t('visual:visualBlueprint.tightExecutionReRunFresh')}</p>
               )}
             </div>
 
@@ -1470,34 +1427,32 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   ))}
                 </ol>
               ) : (
-                <p className="text-xs text-[#9EB2BC]">
-                  No critical fix actions flagged for this clip.
-                </p>
+                <p className="text-xs text-[#9EB2BC]">{t('visual:visualBlueprint.noCriticalFixActionsFlagged')}</p>
               )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <div className="rounded-lg border border-[#1C2C35] bg-[#090F13] p-3 space-y-1">
-              <div className="text-[10px] font-mono text-[#2BB3C0]">01 · VISUAL HOOK</div>
+              <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:visualBlueprint.k01VisualHook')}</div>
               <p className="text-xs text-[#E2EBEE] leading-snug">
                 {normalized.hookDeconstruction.visualHook}
               </p>
             </div>
             <div className="rounded-lg border border-[#1C2C35] bg-[#090F13] p-3 space-y-1">
-              <div className="text-[10px] font-mono text-[#2BB3C0]">02 · SPOKEN HOOK</div>
+              <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:visualBlueprint.k02SpokenHook')}</div>
               <p className="text-xs text-[#E2EBEE] leading-snug">
                 {normalized.hookDeconstruction.spokenHook || 'Visual-first opening hook'}
               </p>
             </div>
             <div className="rounded-lg border border-[#1C2C35] bg-[#090F13] p-3 space-y-1">
-              <div className="text-[10px] font-mono text-[#2BB3C0]">03 · ON-SCREEN TEXT</div>
+              <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:visualBlueprint.k03OnScreenText')}</div>
               <p className="text-xs text-[#E2EBEE] leading-snug">
                 {normalized.hookDeconstruction.onScreenTextStyle}
               </p>
             </div>
             <div className="rounded-lg border border-[#1C2C35] bg-[#090F13] p-3 space-y-1">
-              <div className="text-[10px] font-mono text-[#2BB3C0]">04 · AUDIO &amp; SFX</div>
+              <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:visualBlueprint.k04AudioAmpSfx')}</div>
               <p className="text-xs text-[#E2EBEE] leading-snug">
                 {normalized.hookDeconstruction.audioAndSfxHook}
               </p>
@@ -1508,7 +1463,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             <div className="space-y-2.5">
               <div className="flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
                 <Lightbulb className="w-3.5 h-3.5" />
-                <span>Adapted Original Concepts</span>
+                <span>{t('visual:visualBlueprint.adaptedOriginalConcepts')}</span>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                 {normalized.adaptedIdeas.map((idea, idx) => (
@@ -1540,9 +1495,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                             type="button"
                             onClick={() => onSendIdeaToBrainstorm(idea, targetSeconds)}
                             className="px-2.5 py-1.5 rounded border border-[#24353F] bg-[#0D161C] text-[11px] text-[#E2EBEE] hover:border-[#2BB3C0] cursor-pointer"
-                          >
-                            Brainstorm
-                          </button>
+                          >{t('visual:visualBlueprint.brainstorm')}</button>
                         )}
                       </div>
                     )}

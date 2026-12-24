@@ -4,6 +4,7 @@ import { Film, ImagePlus, Loader2, MapPin, Sparkles, Trash2, X } from 'lucide-re
 import { SceneLocation } from '../types/script';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface LocationScannerModalProps {
   ecoMode: boolean;
@@ -105,6 +106,8 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
   onSaveLocation,
   onClose,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [locationName, setLocationName] = useState('');
   const [frames, setFrames] = useState<CapturedFrame[]>([]);
   const [isExtracting, setIsExtracting] = useState(false);
@@ -177,18 +180,14 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
       <div className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl border border-zinc-800 bg-[#0d0d10] overflow-hidden shadow-2xl">
         <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-mono uppercase tracking-[0.15em] text-zinc-400">
-              AI Architectural Location Scanner
-            </p>
-            <h2 className="text-base font-semibold text-white mt-0.5">
-              Map Any New Gym, Studio, Rooftop, or Street
-            </h2>
+            <p className="text-[11px] font-mono uppercase tracking-[0.15em] text-zinc-400">{t('visual:locationScanner.aiArchitecturalLocationScanner')}</p>
+            <h2 className="text-base font-semibold text-white mt-0.5">{t('visual:locationScanner.mapAnyNewGymStudio')}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
-            aria-label="Close location scanner"
+            aria-label={t('visual:locationScanner.closeLocationScanner')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -196,14 +195,12 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
 
         <div className="p-5 overflow-y-auto space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-              Location Name (Brand-Free)
-            </label>
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">{t('visual:locationScanner.locationNameBrandFree')}</label>
             <input
               type="text"
               value={locationName}
               onChange={(e) => setLocationName(e.target.value)}
-              placeholder="e.g., Rooftop Parking Deck, Loft Studio, Outdoor Calisthenics Park"
+              placeholder={t('visual:locationScanner.eGRooftopParkingDeck')}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-zinc-500 focus:outline-none"
             />
           </div>
@@ -211,12 +208,8 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
           <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium text-white">
-                  Upload 1–6 Photos or a Short Walkthrough Video
-                </p>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Video clips automatically extract 5 keyframe angles locally before AI mapping.
-                </p>
+                <p className="text-sm font-medium text-white">{t('visual:locationScanner.upload16PhotosOr')}</p>
+                <p className="text-xs text-zinc-400 mt-0.5">{t('visual:locationScanner.videoClipsAutomaticallyExtract5')}</p>
               </div>
               <label className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-black hover:bg-zinc-200 transition-colors cursor-pointer">
                 {isExtracting ? (
@@ -251,7 +244,7 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
                       type="button"
                       onClick={() => setFrames((prev) => prev.filter((f) => f.id !== frame.id))}
                       className="absolute top-1 right-1 p-1 rounded bg-black/80 text-zinc-300 hover:text-white cursor-pointer"
-                      aria-label="Remove frame"
+                      aria-label={t('visual:locationScanner.removeFrame')}
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -271,15 +264,12 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
             <div className="rounded-xl border border-zinc-700 bg-[#121216] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-wider text-sky-300">
-                    Mapped 3D Floorplan Preview
-                  </p>
+                  <p className="text-xs font-mono uppercase tracking-wider text-sky-300">{t('visual:locationScanner.mapped3dFloorplanPreview')}</p>
                   <h3 className="text-sm font-semibold text-white mt-0.5">
-                    {scannedLocation.name} · {scannedLocation.zones.length} Zones
-                  </h3>
+                    {scannedLocation.name} · {scannedLocation.zones.length}{t('visual:locationScanner.zones')}</h3>
                 </div>
                 <span className="text-xs font-mono text-zinc-400">
-                  {scannedLocation.floors} Floor{scannedLocation.floors > 1 ? 's' : ''}
+                  {scannedLocation.floors}{' '}{t('visual:locationScanner.floor')}{scannedLocation.floors > 1 ? 's' : ''}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -304,7 +294,7 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
         <div className="px-5 py-3.5 border-t border-zinc-800 bg-[#09090b] flex items-center justify-between gap-3">
           <div className="text-xs text-zinc-400 flex items-center gap-1.5">
             <Film className="w-3.5 h-3.5" />
-            <span>Zero branding · Syncs straight to your 3D viewer</span>
+            <span>{t('visual:locationScanner.zeroBrandingSyncsStraightTo')}</span>
           </div>
           <div className="flex items-center gap-2">
             {!scannedLocation ? (
@@ -329,9 +319,7 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
                   onClose();
                 }}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#ffffff] px-4 py-2 text-xs font-semibold text-black hover:bg-[#e5e7eb] transition-colors cursor-pointer"
-              >
-                Save & Open on 3D Map
-              </button>
+              >{t('visual:locationScanner.saveOpenOn3dMap')}</button>
             )}
           </div>
         </div>

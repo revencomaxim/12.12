@@ -1,5 +1,7 @@
 import type { ScriptBlueprint, VideoAnalysisResult } from '../types/script.ts';
 import type { InstagramPulsePost, InstagramReelContextRecord } from './instagramPulseUtils.ts';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
+import { getIntlLocale } from '../i18n/formatters.ts';
 
 export const INSTAGRAM_GRAPH_MEDIA_FIELDS =
   'id,caption,permalink,shortcode,thumbnail_url,media_url,timestamp,media_type,like_count,comments_count';
@@ -138,12 +140,16 @@ export function isRawShortcodeTitle(rawText?: string | null, shortcode?: string 
 /**
  * Formats the Reel's posted timestamp cleanly as "Mon DD, YYYY" (e.g. "Dec 4, 2026").
  */
-export function getReelFormattedPostedDate(reel: ReelLikeInput | null | undefined): string {
+export function getReelFormattedPostedDate(
+  reel: ReelLikeInput | null | undefined,
+  uiLanguage: UiLanguage = 'en'
+): string {
   if (!reel) return '';
 
+  const locale = getIntlLocale(uiLanguage);
   const formatDate = (date: Date): string => {
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -185,7 +191,7 @@ export function cleanCaptionHookLine(caption?: string | null, maxLen = 55): stri
     .split(/\r?\n+/)
     .map((line) =>
       line
-        .replace(/#[A-Za-z0-9_.\u00C0-\u024F]+/g, ' ')
+        .replace(/#[\p{L}\p{N}_.]+/gu, ' ')
         .replace(/@[A-Za-z0-9_.]+/g, ' ')
         .replace(/https?:\/\/\S+/gi, ' ')
         // Strip leading emojis, symbols, bullets, punctuation
@@ -215,7 +221,7 @@ export function cleanCaptionHookLine(caption?: string | null, maxLen = 55): stri
   return `${trimmed.replace(/[,;:\-–—\s]+$/, '')}…`;
 }
 
-function tokenizeForMatching(text: string): string[] {
+export function tokenizeForMatching(text: string): string[] {
   const STOP_WORDS = new Set([
     'the', 'and', 'for', 'your', 'with', 'this', 'that', 'you', 'are', 'from', 'have', 'not',
     'but', 'how', 'why', 'what', 'when', 'where', 'into', 'just', 'like', 'about', 'more',
@@ -225,9 +231,9 @@ function tokenizeForMatching(text: string): string[] {
     new Set(
       (text || '')
         .toLowerCase()
-        .replace(/#[a-z0-9_]+/g, ' ')
-        .replace(/@[a-z0-9_.]+/g, ' ')
-        .replace(/[^a-z0-9ăâîșț]+/g, ' ')
+        .replace(/#[\p{L}\p{N}_]+/gu, ' ')
+        .replace(/@[A-Za-z0-9_.]+/g, ' ')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
         .split(/\s+/)
         .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
     )
@@ -328,7 +334,8 @@ export function findMatchingVaultScript(
  */
 export function getReelDisplayTitle(
   reel: ReelLikeInput | null | undefined,
-  vaultScripts: readonly ScriptBlueprint[] = []
+  vaultScripts: readonly ScriptBlueprint[] = [],
+  uiLanguage: UiLanguage = 'en'
 ): string {
   if (!reel) return 'Top Reel';
 
@@ -361,7 +368,7 @@ export function getReelDisplayTitle(
   }
 
   // 4. Clean date fallback — NEVER raw shortcodes like "REEL DGDYVJWSTA_"
-  const postedDate = getReelFormattedPostedDate(reel);
+  const postedDate = getReelFormattedPostedDate(reel, uiLanguage);
   if (postedDate) {
     return `Top Reel · Posted ${postedDate}`;
   }
@@ -391,7 +398,7 @@ export interface ReelContextEvaluation {
 export function getMeaningfulCaptionText(caption?: string | null): string {
   if (!caption || typeof caption !== 'string') return '';
   return caption
-    .replace(/#[A-Za-z0-9_.\u00C0-\u024F]+/g, ' ')
+    .replace(/#[\p{L}\p{N}_.]+/gu, ' ')
     .replace(/@[A-Za-z0-9_.]+/g, ' ')
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/\s+/g, ' ')

@@ -21,6 +21,7 @@ import {
   CopilotSelectedContext,
   TemplateCategory,
 } from '../types/aiBoard';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AiBoardTemplatesViewProps {
   activeBrand: BrandProfile;
@@ -39,6 +40,8 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
   onStartGuidedTour,
   onSelectCopilotContext,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi } = useLanguage();
   const [search, setSearch] = useState('');
   const [sourceScope, setSourceScope] = useState<'all' | 'official' | 'saved'>('all');
   const [category, setCategory] = useState<'All' | TemplateCategory>('All');
@@ -96,11 +99,9 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
       <div className="max-w-6xl mx-auto space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">
-              Creator Templates ({combinedTemplates.length})
+            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">{tUi('board:templates.creatorTemplates')}{combinedTemplates.length})
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">
-              Proven multi-card workflows across all 11 creator categories, pre-wired for{' '}
+            <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">{tUi('board:templates.provenMultiCardWorkflowsAcrossAll')}{' '}
               {activeBrand.name}.
             </p>
           </div>
@@ -111,13 +112,12 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                 onClick={onStartGuidedTour}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-400 text-xs font-semibold cursor-pointer"
               >
-                <Compass className="w-3.5 h-3.5" /> Try Guided Tour
-              </button>
+                <Compass className="w-3.5 h-3.5" />{' '}{tUi('board:templates.tryGuidedTour')}{' '}</button>
             )}
             <div className="inline-flex rounded-xl border border-[var(--ab-border)] p-0.5 bg-[var(--ab-surface)]">
               <button
                 type="button"
-                aria-label="Grid view"
+                aria-label={tUi('board:templates.gridView')}
                 onClick={() => setViewMode('grid')}
                 className={`p-1.5 rounded-lg cursor-pointer ${
                   viewMode === 'grid' ? 'bg-[var(--ab-accent)] text-white' : 'text-[var(--ab-muted)]'
@@ -127,7 +127,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
               </button>
               <button
                 type="button"
-                aria-label="Table view"
+                aria-label={tUi('board:templates.tableView')}
                 onClick={() => setViewMode('table')}
                 className={`p-1.5 rounded-lg cursor-pointer ${
                   viewMode === 'table' ? 'bg-[var(--ab-accent)] text-white' : 'text-[var(--ab-muted)]'
@@ -141,7 +141,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search templates..."
+                placeholder={tUi('board:templates.searchTemplates')}
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs focus:outline-none focus:border-[var(--ab-accent)]"
               />
             </div>
@@ -205,7 +205,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
 
         {/* Tag Filter Strip */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <span className="text-[11px] font-mono text-[var(--ab-muted)] shrink-0 mr-1">Tags:</span>
+          <span className="text-[11px] font-mono text-[var(--ab-muted)] shrink-0 mr-1">{tUi('board:templates.tags')}</span>
           {allTags.map((tg) => (
             <button
               key={tg}
@@ -231,12 +231,12 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[var(--ab-border)] text-[11px] font-mono uppercase text-[var(--ab-muted)]">
                 <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Tags</th>
-                  <th className="px-4 py-3">Author</th>
-                  <th className="px-4 py-3">Used</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <th className="px-4 py-3">{tUi('board:templates.name')}</th>
+                  <th className="px-4 py-3">{tUi('board:templates.category')}</th>
+                  <th className="px-4 py-3">{tUi('board:templates.tags2')}</th>
+                  <th className="px-4 py-3">{tUi('board:templates.author')}</th>
+                  <th className="px-4 py-3">{tUi('board:templates.used')}</th>
+                  <th className="px-4 py-3 text-right">{tUi('board:templates.action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--ab-border)]">
@@ -270,16 +270,12 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                         type="button"
                         onClick={() => setPreviewTemplate(tpl)}
                         className="text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                      >
-                        Preview
-                      </button>
+                      >{tUi('board:templates.preview')}{' '}</button>
                       <button
                         type="button"
                         onClick={() => onLaunchTemplate(tpl)}
                         className="text-[var(--ab-accent)] font-semibold hover:underline cursor-pointer"
-                      >
-                        Use Template
-                      </button>
+                      >{tUi('board:templates.useTemplate')}{' '}</button>
                     </td>
                   </tr>
                 ))}
@@ -338,9 +334,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                       onClick={() => onLaunchTemplate(tpl)}
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                       style={{ backgroundColor: 'var(--ab-accent)' }}
-                    >
-                      Use Template
-                      <ArrowRight className="w-3.5 h-3.5" />
+                    >{tUi('board:templates.useTemplate')}{' '}<ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <LinkToAgentButton
                       variant="compact"
@@ -362,7 +356,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setPreviewTemplate(tpl)}
-                      title="Preview groups and prompt"
+                      title={tUi('board:templates.previewGroupsAndPrompt')}
                       aria-label={`Preview template ${tpl.title}`}
                       className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-[var(--ab-border)] text-xs text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
                     >
@@ -371,7 +365,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopyPrompt(tpl)}
-                      title="Copy starter prompt"
+                      title={tUi('board:templates.copyStarterPrompt')}
                       className="inline-flex items-center justify-center px-2.5 py-2 rounded-xl border border-[var(--ab-border)] text-xs text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
                     >
                       {copiedId === tpl.id ? (
@@ -415,7 +409,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPreviewTemplate(null)}
-                aria-label="Close template preview"
+                aria-label={tUi('board:templates.closeTemplatePreview')}
                 className="p-1 text-[var(--ab-muted)] hover:text-[var(--ab-text)]"
               >
                 <X className="w-4 h-4" />
@@ -425,17 +419,15 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
               {previewTemplate.description}
             </p>
             <div className="rounded-xl border border-[var(--ab-border)] p-3 bg-[var(--ab-surface-subtle)] space-y-2 text-xs">
-              <div className="font-mono text-[10px] uppercase text-[var(--ab-muted)]">
-                Pre-Wired Starter Architecture
+              <div className="font-mono text-[10px] uppercase text-[var(--ab-muted)]">{tUi('board:templates.preWiredStarterArchitecture')}{' '}</div>
+              <div>
+                <strong>{tUi('board:templates.groups')}</strong> {previewTemplate.groupNames.join(' + ')}
               </div>
               <div>
-                <strong>Groups:</strong> {previewTemplate.groupNames.join(' + ')}
+                <strong>{tUi('board:templates.sampleCard')}</strong> {previewTemplate.sampleCardTitle}
               </div>
               <div>
-                <strong>Sample Card:</strong> {previewTemplate.sampleCardTitle}
-              </div>
-              <div>
-                <strong>Starter Agent Prompt:</strong>
+                <strong>{tUi('board:templates.starterAgentPrompt')}</strong>
                 <div className="mt-1 font-mono text-[11px] text-cyan-300">
                   {previewTemplate.starterPrompt}
                 </div>
@@ -446,9 +438,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                 type="button"
                 onClick={() => setPreviewTemplate(null)}
                 className="px-3.5 py-2 rounded-xl border border-[var(--ab-border)] text-xs font-medium"
-              >
-                Close
-              </button>
+              >{tUi('board:templates.close')}{' '}</button>
               <button
                 type="button"
                 onClick={() => {
@@ -457,8 +447,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
                 style={{ backgroundColor: 'var(--ab-accent)' }}
-              >
-                Use Template <ArrowRight className="w-3.5 h-3.5" />
+              >{tUi('board:templates.useTemplate')}{' '}<ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

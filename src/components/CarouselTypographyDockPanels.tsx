@@ -42,6 +42,8 @@ import {
 } from '../utils/carouselFavoritesUtils';
 import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { buildUnicodeSafeFontStack } from '../utils/visualI18nUtils.ts';
 
 const FONT_CATEGORY_GROUPS: Array<{
   category: 'display' | 'sans' | 'serif' | 'script' | 'mono';
@@ -143,6 +145,8 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
   onOpenVaultModal,
   onResyncSlideCopyFromPlanner,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   useEffect(() => {
     ensureDesignStudioFontsLoaded();
   }, []);
@@ -150,9 +154,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
   const renderLayerSelectorRow = () => (
     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#16232B]">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-          Layer:
-        </span>
+        <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">{tVis('visual:carouselTypography.layer')}</span>
         {activeDesign.textLayers.map((layer, idx) => {
           const isActive = activeLayer?.id === layer.id;
           return (
@@ -178,16 +180,14 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
           onClick={onAddTextLayer}
           className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] rounded cursor-pointer"
         >
-          <Plus className="w-3 h-3 text-[#2BB3C0]" />
-          Add Text
-        </button>
+          <Plus className="w-3 h-3 text-[#2BB3C0]" />{tVis('visual:carouselTypography.addText')}</button>
         <button
           type="button"
           disabled={!activeLayer || activeDesign.textLayers.length >= 8}
           onClick={onDuplicateActiveLayer}
-          aria-label="Duplicate active text layer"
+          aria-label={tVis('visual:carouselTypography.duplicateActiveTextLayer')}
           className="p-1 text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#090F13] border border-[#1E2E37] rounded disabled:opacity-30 cursor-pointer"
-          title="Duplicate layer"
+          title={tVis('visual:carouselTypography.duplicateLayer')}
         >
           <Copy className="w-3 h-3" />
         </button>
@@ -195,9 +195,9 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
           type="button"
           disabled={!activeLayer || activeDesign.textLayers.length <= 1}
           onClick={onDeleteActiveLayer}
-          aria-label="Delete active text layer"
+          aria-label={tVis('visual:carouselTypography.deleteActiveTextLayer')}
           className="p-1 text-[#8CA0AB] hover:text-[#F87171] bg-[#090F13] border border-[#1E2E37] rounded disabled:opacity-30 cursor-pointer"
-          title="Delete layer"
+          title={tVis('visual:carouselTypography.deleteLayer')}
         >
           <Trash2 className="w-3 h-3" />
         </button>
@@ -215,26 +215,20 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
           {/* Copy Editor */}
           <div className="lg:col-span-5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="slide-layer-text" className="text-[11px] font-semibold text-[#A2B3BC]">
-                Overlay Copy
-              </label>
+              <label htmlFor="slide-layer-text" className="text-[11px] font-semibold text-[#A2B3BC]">{tVis('visual:carouselTypography.overlayCopy')}</label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onToggleAccentWrap}
                   className="text-[11px] font-mono text-[#38bdf8] hover:text-[#38bdf8] cursor-pointer"
-                  title="Wrap selected words in *asterisks* for accent font & color"
-                >
-                  *Wrap Accent*
-                </button>
+                  title={tVis('visual:carouselTypography.wrapSelectedWordsInAsterisks')}
+                >{tVis('visual:carouselTypography.wrapAccent')}</button>
                 <button
                   type="button"
                   data-testid="sync-slide-copy-btn"
                   onClick={onResyncSlideCopyFromPlanner}
                   className="text-[11px] text-[#2BB3C0] hover:text-[#66DCE8] cursor-pointer"
-                >
-                  Sync Planner
-                </button>
+                >{tVis('visual:carouselTypography.syncPlanner')}</button>
               </div>
             </div>
             <textarea
@@ -243,7 +237,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
               rows={2}
               value={activeLayer.text}
               onChange={(e) => onUpdateActiveLayer({ text: e.target.value })}
-              placeholder="Type overlay text... Use *word* for script/accent emphasis"
+              placeholder={tVis('visual:carouselTypography.typeOverlayTextUseWord')}
               className="w-full px-2.5 py-1.5 text-xs text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] leading-snug"
             />
             <div className="flex flex-wrap items-center gap-1.5">
@@ -299,7 +293,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
 
               <button
                 type="button"
-                aria-label="Toggle italic"
+                aria-label={tVis('visual:carouselTypography.toggleItalic')}
                 aria-pressed={activeLayer.italic}
                 onClick={() => onUpdateActiveLayer({ italic: !activeLayer.italic })}
                 className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border cursor-pointer ${
@@ -308,9 +302,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                     : 'bg-[#080D11] text-[#8CA0AB] border-[#24353F]'
                 }`}
               >
-                <Italic className="w-3 h-3" />
-                Italic
-              </button>
+                <Italic className="w-3 h-3" />{tVis('visual:carouselTypography.italic')}</button>
             </div>
           </div>
 
@@ -318,12 +310,12 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
           <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5">
             <div>
               <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-0.5">
-                <span>Size</span>
-                <span className="font-mono tabular-nums text-[#D7E2E7]">{activeLayer.fontSize}px</span>
+                <span>{tVis('visual:carouselTypography.size')}</span>
+                <span className="font-mono tabular-nums text-[#D7E2E7]">{activeLayer.fontSize}{tVis('visual:carouselTypography.px')}</span>
               </div>
               <input
                 type="range"
-                aria-label="Font size"
+                aria-label={tVis('visual:carouselTypography.fontSize')}
                 min={20}
                 max={136}
                 step={2}
@@ -334,12 +326,12 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             </div>
             <div>
               <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-0.5">
-                <span>Weight</span>
+                <span>{tVis('visual:carouselTypography.weight')}</span>
                 <span className="font-mono tabular-nums text-[#D7E2E7]">{activeLayer.fontWeight}</span>
               </div>
               <input
                 type="range"
-                aria-label="Font weight"
+                aria-label={tVis('visual:carouselTypography.fontWeight')}
                 min={400}
                 max={800}
                 step={100}
@@ -350,14 +342,14 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             </div>
             <div>
               <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-0.5">
-                <span>Line Height</span>
+                <span>{tVis('visual:carouselTypography.lineHeight')}</span>
                 <span className="font-mono tabular-nums text-[#D7E2E7]">
                   {activeLayer.lineHeight.toFixed(2)}
                 </span>
               </div>
               <input
                 type="range"
-                aria-label="Line height"
+                aria-label={tVis('visual:carouselTypography.lineHeight2')}
                 min={0.95}
                 max={1.75}
                 step={0.05}
@@ -368,14 +360,13 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             </div>
             <div>
               <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-0.5">
-                <span>Tracking</span>
+                <span>{tVis('visual:carouselTypography.tracking')}</span>
                 <span className="font-mono tabular-nums text-[#D7E2E7]">
-                  {activeLayer.letterSpacing.toFixed(2)}em
-                </span>
+                  {activeLayer.letterSpacing.toFixed(2)}{tVis('visual:carouselTypography.em')}</span>
               </div>
               <input
                 type="range"
-                aria-label="Letter spacing"
+                aria-label={tVis('visual:carouselTypography.letterSpacing')}
                 min={-0.05}
                 max={0.22}
                 step={0.01}
@@ -386,14 +377,14 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             </div>
             <div>
               <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-0.5">
-                <span>Drop Shadow</span>
+                <span>{tVis('visual:carouselTypography.dropShadow')}</span>
                 <span className="font-mono tabular-nums text-[#D7E2E7]">
                   {Math.round(activeLayer.shadowStrength * 100)}%
                 </span>
               </div>
               <input
                 type="range"
-                aria-label="Drop shadow strength"
+                aria-label={tVis('visual:carouselTypography.dropShadowStrength')}
                 min={0}
                 max={1}
                 step={0.05}
@@ -403,7 +394,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
               />
             </div>
             <div>
-              <span className="block text-[11px] text-[#8CA0AB] mb-1">Text Backdrop</span>
+              <span className="block text-[11px] text-[#8CA0AB] mb-1">{tVis('visual:carouselTypography.textBackdrop')}</span>
               <div className="inline-flex w-full rounded border border-[#24353F] bg-[#080D11] p-0.5">
                 {(['none', 'frost', 'solid'] as CarouselTextBackdrop[]).map((mode) => (
                   <button
@@ -447,8 +438,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <div className="flex items-center justify-between gap-1 mb-1">
-                <label htmlFor="layer-main-font" className="text-[11px] font-semibold text-[#8CA0AB]">
-                  Main Font ({CAROUSEL_FONT_OPTIONS.length})
+                <label htmlFor="layer-main-font" className="text-[11px] font-semibold text-[#8CA0AB]">{tVis('visual:carouselTypography.mainFont')}{CAROUSEL_FONT_OPTIONS.length})
                 </label>
                 {(() => {
                   const isFav = isCarouselFavorite(favorites, 'fonts', activeLayer.fontFamily);
@@ -500,9 +490,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
 
             <div>
               <div className="flex items-center justify-between gap-1 mb-1">
-                <label htmlFor="layer-accent-font" className="text-[11px] font-semibold text-[#8CA0AB]">
-                  *Accent* Font
-                </label>
+                <label htmlFor="layer-accent-font" className="text-[11px] font-semibold text-[#8CA0AB]">{tVis('visual:carouselTypography.accentFont')}</label>
                 {(() => {
                   const isFav = isCarouselFavorite(favorites, 'fonts', activeLayer.accentFontFamily);
                   return (
@@ -556,16 +544,14 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
         {activeLayer && favoriteFontOptions.length > 0 && (
           <div data-testid="favorite-fonts-strip" className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase text-[#7dd3fc]">
-              <Star className="w-2.5 h-2.5" fill="currentColor" />
-              Fav Fonts:
-            </span>
+              <Star className="w-2.5 h-2.5" fill="currentColor" />{tVis('visual:carouselTypography.favFonts')}</span>
             {favoriteFontOptions.map((f) => (
               <button
                 key={`chip-${f.id}`}
                 type="button"
                 data-testid={`favorite-font-chip-${f.family}`}
                 onClick={() => onUpdateActiveLayer({ fontFamily: f.family })}
-                style={{ fontFamily: `"${f.family}", sans-serif` }}
+                style={{ fontFamily: buildUnicodeSafeFontStack(f.family) }}
                 className={`px-2 py-0.5 text-[11px] rounded border cursor-pointer ${
                   activeLayer.fontFamily === f.family
                     ? 'bg-[#2A1B0E] text-[#7dd3fc] border-[#38bdf8] font-semibold'
@@ -581,9 +567,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
         {/* Top 20 Curated Font Pairings */}
         <div data-testid="social-font-combos-section" className="space-y-2 pt-2 border-t border-[#16232B]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[#F1F5F6]">
-              Top 20 Social Font Pairings
-            </span>
+            <span className="text-[11px] font-semibold text-[#F1F5F6]">{tVis('visual:carouselTypography.top20SocialFontPairings')}</span>
             <div className="flex flex-wrap items-center gap-1">
               {(
                 [
@@ -637,7 +621,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                     <div className="min-w-0">
                       <div
                         className="text-xs font-semibold text-[#F1F5F6] truncate flex items-center gap-1"
-                        style={{ fontFamily: `"${combo.headlineFont}", sans-serif` }}
+                        style={{ fontFamily: buildUnicodeSafeFontStack(combo.headlineFont) }}
                       >
                         {combo.name}
                         {isApplied && <Check className="w-3 h-3 text-[#38bdf8] shrink-0" />}
@@ -674,24 +658,18 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       data-testid={`apply-combo-slide-${combo.id}`}
                       onClick={() => onApplyFontCombination(combo, 'current', true)}
                       className="flex-1 py-0.5 text-[10px] font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#1A2A34] border border-[#24353F] rounded cursor-pointer"
-                    >
-                      Slide
-                    </button>
+                    >{tVis('visual:carouselTypography.slide')}</button>
                     <button
                       type="button"
                       data-testid={`apply-combo-all-${combo.id}`}
                       onClick={() => onApplyFontCombination(combo, 'all', true)}
                       className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
-                    >
-                      All
-                    </button>
+                    >{tVis('visual:carouselTypography.all')}</button>
                     <button
                       type="button"
                       onClick={() => onApplyFontCombination(combo, 'current', false)}
                       className="px-1.5 py-0.5 text-[10px] text-[#8CA0AB] hover:text-[#F1F5F6] border border-[#1E2E37] rounded cursor-pointer"
-                    >
-                      Fonts
-                    </button>
+                    >{tVis('visual:carouselTypography.fonts')}</button>
                   </div>
                 </div>
               );
@@ -725,34 +703,28 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             {activeLayer && (
               <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded bg-[#080D11] border border-[#1A2830]">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] cursor-pointer">
-                    Text
-                    <input
+                  <label className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] cursor-pointer">{tVis('visual:carouselTypography.text')}<input
                       type="color"
                       data-testid="primary-text-color-picker"
-                      aria-label="Primary text color"
+                      aria-label={tVis('visual:carouselTypography.primaryTextColor')}
                       value={activeLayer.color}
                       onChange={(e) => onUpdateActiveLayer({ color: e.target.value })}
                       className="w-5 h-5 rounded border border-[#24353F] bg-transparent cursor-pointer"
                     />
                   </label>
-                  <label className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] cursor-pointer">
-                    Accent
-                    <input
+                  <label className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] cursor-pointer">{tVis('visual:carouselTypography.accent')}<input
                       type="color"
                       data-testid="accent-text-color-picker"
-                      aria-label="Accent text color"
+                      aria-label={tVis('visual:carouselTypography.accentTextColor')}
                       value={activeLayer.accentColor}
                       onChange={(e) => onUpdateActiveLayer({ accentColor: e.target.value })}
                       className="w-5 h-5 rounded border border-[#24353F] bg-transparent cursor-pointer"
                     />
                   </label>
-                  <label className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] cursor-pointer">
-                    Plate
-                    <input
+                  <label className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] cursor-pointer">{tVis('visual:carouselTypography.plate')}<input
                       type="color"
                       data-testid="backdrop-color-picker"
-                      aria-label="Backdrop color"
+                      aria-label={tVis('visual:carouselTypography.backdropColor')}
                       value={activeLayer.backdropColor}
                       onChange={(e) => onUpdateActiveLayer({ backdropColor: e.target.value })}
                       className="w-5 h-5 rounded border border-[#24353F] bg-transparent cursor-pointer"
@@ -764,17 +736,14 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   data-testid="invert-slide-contrast-btn"
                   onClick={onInvertSlideContrast}
                   className="px-2 py-1 text-[10px] font-medium text-[#38bdf8] bg-[#141A1E] hover:bg-[#1C262C] border border-[#24353F] rounded cursor-pointer"
-                >
-                  Invert Contrast
-                </button>
+                >{tVis('visual:carouselTypography.invertContrast')}</button>
               </div>
             )}
 
             {/* Style DNA Brand Palette */}
             <div data-testid="brand-palette-section" className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#38bdf8]">
-                  Style DNA · {brandPalette.profileName}
+                <span className="text-[11px] font-semibold text-[#38bdf8]">{tVis('visual:carouselTypography.styleDna')}{brandPalette.profileName}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -808,16 +777,12 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                         data-testid={`brand-palette-apply-${preset.id}`}
                         onClick={() => onApplyBrandPalette(preset, 'current', true)}
                         className="flex-1 py-0.5 text-[10px] text-[#D7E2E7] bg-[#121D24] border border-[#24353F] rounded cursor-pointer"
-                      >
-                        Slide
-                      </button>
+                      >{tVis('visual:carouselTypography.slide')}</button>
                       <button
                         type="button"
                         onClick={() => onApplyBrandPalette(preset, 'all', true)}
                         className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
-                      >
-                        All
-                      </button>
+                      >{tVis('visual:carouselTypography.all')}</button>
                     </div>
                   </div>
                 ))}
@@ -828,13 +793,11 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             {activeLayer && (
               <div className="space-y-1.5 pt-1.5 border-t border-[#16232B]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[#8CA0AB]">Text Effect</span>
-                  <label className="inline-flex items-center gap-1 text-[10px] text-[#8CA0AB] cursor-pointer">
-                    Tint
-                    <input
+                  <span className="text-[11px] font-semibold text-[#8CA0AB]">{tVis('visual:carouselTypography.textEffect')}</span>
+                  <label className="inline-flex items-center gap-1 text-[10px] text-[#8CA0AB] cursor-pointer">{tVis('visual:carouselTypography.tint')}<input
                       type="color"
                       data-testid="text-effect-color-picker"
-                      aria-label="Text effect color"
+                      aria-label={tVis('visual:carouselTypography.textEffectColor')}
                       value={resolveSmartTextEffectColor(
                         activeLayer,
                         activeLayer.textEffect || 'none',
@@ -874,11 +837,11 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 </div>
                 {(activeLayer.textEffect || 'none') !== 'none' && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-[#8CA0AB] whitespace-nowrap">Strength</span>
+                    <span className="text-[10px] text-[#8CA0AB] whitespace-nowrap">{tVis('visual:carouselTypography.strength')}</span>
                     <input
                       type="range"
                       data-testid="text-effect-strength-slider"
-                      aria-label="Text effect strength"
+                      aria-label={tVis('visual:carouselTypography.textEffectStrength')}
                       min={0.2}
                       max={1}
                       step={0.05}
@@ -901,8 +864,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
           <div className="lg:col-span-7 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold text-[#F1F5F6]">
-                  Color Combinations ({CAROUSEL_COLOR_PALETTES.length})
+                <span className="text-[11px] font-semibold text-[#F1F5F6]">{tVis('visual:carouselTypography.colorCombinations')}{CAROUSEL_COLOR_PALETTES.length})
                 </span>
                 <button
                   type="button"
@@ -949,9 +911,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
               <div
                 data-testid="palette-favorites-empty"
                 className="px-3 py-4 text-center text-[11px] text-[#7D939E] bg-[#080D11] border border-dashed border-[#1E2E37] rounded"
-              >
-                No favorite text color combos yet — tap the star on any combo to pin it here.
-              </div>
+              >{tVis('visual:carouselTypography.noFavoriteTextColorCombos')}</div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {filteredPalettes.map((pal) => {
@@ -1035,9 +995,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 ? 'bg-[#13222B] text-[#7DE3ED] border-[#2BB3C0] font-semibold'
                 : 'bg-[#080D11] text-[#8CA0AB] border-[#1E2E37]'
             }`}
-          >
-            All Styles
-          </button>
+          >{tVis('visual:carouselTypography.allStyles')}</button>
           <button
             type="button"
             data-testid="style-presets-favorites-filter"
@@ -1048,13 +1006,12 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 : 'bg-[#080D11] text-[#8CA0AB] border-[#1E2E37]'
             }`}
           >
-            <Star className="w-3 h-3" fill={stylePresetFavoritesOnly ? 'currentColor' : 'none'} />
-            Favs ({favorites.stylePresets.length})
+            <Star className="w-3 h-3" fill={stylePresetFavoritesOnly ? 'currentColor' : 'none'} />{tVis('visual:carouselTypography.favs')}{favorites.stylePresets.length})
           </button>
 
           {/* Frame Styles inline */}
           <div className="hidden sm:flex items-center gap-1 ml-2 pl-2 border-l border-[#1A2830]">
-            <span className="text-[10px] font-mono text-[#7D939E] mr-0.5">Frame:</span>
+            <span className="text-[10px] font-mono text-[#7D939E] mr-0.5">{tVis('visual:carouselTypography.frame')}</span>
             {CAROUSEL_FRAME_STYLE_OPTIONS.map((fr) => (
               <button
                 key={fr.id}
@@ -1086,9 +1043,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
               onClick={onApplyVisualKit}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#7dd3fc] bg-[#2A1B0E] hover:bg-[#3A2512] border border-[#38bdf8]/50 hover:border-[#38bdf8] rounded cursor-pointer"
             >
-              <Check className="w-3 h-3 text-[#38bdf8]" />
-              Apply Visual Kit
-            </button>
+              <Check className="w-3 h-3 text-[#38bdf8]" />{tVis('visual:carouselTypography.applyVisualKit')}</button>
           )}
           <button
             type="button"
@@ -1096,8 +1051,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             onClick={onApplyStyleToAllSlides}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer"
           >
-            <Layers className="w-3 h-3 text-[#38bdf8]" />
-            Sync to All {deckSlideCount}
+            <Layers className="w-3 h-3 text-[#38bdf8]" />{tVis('visual:carouselTypography.syncToAll')}{deckSlideCount}
           </button>
           <button
             type="button"
@@ -1105,15 +1059,12 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
             onClick={onToggleSaveBrandKitRow}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#7DE3ED] bg-[#10242D] hover:bg-[#16323F] border border-[#2BB3C0]/55 rounded cursor-pointer"
           >
-            <BookmarkPlus className="w-3 h-3 text-[#2BB3C0]" />
-            Save Kit
-          </button>
+            <BookmarkPlus className="w-3 h-3 text-[#2BB3C0]" />{tVis('visual:carouselTypography.saveKit')}</button>
           <button
             type="button"
             onClick={onOpenVaultModal}
             className="px-2.5 py-1 text-[11px] font-medium text-[#2BB3C0] bg-[#080D11] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
-          >
-            + Style Vault ({allReferences.length})
+          >{tVis('visual:carouselTypography.styleVault')}{allReferences.length})
           </button>
         </div>
       </div>
@@ -1125,28 +1076,24 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
         >
           <input
             type="text"
-            aria-label="Custom brand kit name"
+            aria-label={tVis('visual:carouselTypography.customBrandKitName')}
             value={brandKitNameInput}
             onChange={(e) => onChangeBrandKitNameInput(e.target.value)}
-            placeholder="Brand Kit name..."
+            placeholder={tVis('visual:carouselTypography.brandKitName')}
             className="flex-1 min-w-0 px-2.5 py-1 text-xs text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
           />
           <button
             type="submit"
             data-testid="confirm-save-brand-kit-btn"
             className="px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] rounded cursor-pointer"
-          >
-            Save
-          </button>
+          >{tVis('visual:carouselTypography.save')}</button>
         </form>
       )}
 
       {/* Visual Displacement Templates */}
       {displayedVisualTemplates.length > 0 && (
         <div data-testid="visual-templates-section" className="space-y-1.5">
-          <span className="text-[11px] font-semibold text-[#A2B3BC]">
-            Visual Paper &amp; Mid-Fade Templates
-          </span>
+          <span className="text-[11px] font-semibold text-[#A2B3BC]">{tVis('visual:carouselTypography.visualPaperAmpMidFade')}</span>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
             {displayedVisualTemplates.map((tpl) => {
               const isApplied = activeDesign.appliedPresetId === tpl.id;
@@ -1189,17 +1136,13 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       data-testid={`apply-visual-template-slide-${tpl.id}`}
                       onClick={() => onApplyVisualTemplate(tpl, 'current')}
                       className="flex-1 py-0.5 text-[10px] text-[#E2EBEE] bg-[#121D24] border border-[#24353F] rounded cursor-pointer"
-                    >
-                      Slide
-                    </button>
+                    >{tVis('visual:carouselTypography.slide')}</button>
                     <button
                       type="button"
                       data-testid={`apply-visual-template-all-${tpl.id}`}
                       onClick={() => onApplyVisualTemplate(tpl, 'all')}
                       className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
-                    >
-                      All
-                    </button>
+                    >{tVis('visual:carouselTypography.all')}</button>
                   </div>
                 </div>
               );
@@ -1211,9 +1154,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
       {/* Creator Style References & Brand Kits */}
       {displayedStyleRefs.length > 0 && (
         <div className="space-y-1.5 pt-2 border-t border-[#16232B]">
-          <span className="text-[11px] font-semibold text-[#A2B3BC]">
-            Creator Style References &amp; Brand Kits
-          </span>
+          <span className="text-[11px] font-semibold text-[#A2B3BC]">{tVis('visual:carouselTypography.creatorStyleReferencesAmpBrand')}</span>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {displayedStyleRefs.map((ref) => {
               const isApplied = activeDesign.appliedPresetId === ref.id;
@@ -1264,23 +1205,17 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       type="button"
                       onClick={() => onApplyVaultPreset(ref, 'both', 'current')}
                       className="flex-1 py-0.5 text-[10px] text-[#E2EBEE] bg-[#121D24] border border-[#24353F] rounded cursor-pointer"
-                    >
-                      Slide
-                    </button>
+                    >{tVis('visual:carouselTypography.slide')}</button>
                     <button
                       type="button"
                       onClick={() => onApplyVaultPreset(ref, 'both', 'all')}
                       className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
-                    >
-                      All Slides
-                    </button>
+                    >{tVis('visual:carouselTypography.allSlides')}</button>
                     <button
                       type="button"
                       onClick={() => onApplyVaultPreset(ref, 'font', 'all')}
                       className="px-1.5 py-0.5 text-[10px] text-[#8CA0AB] border border-[#1E2E37] rounded cursor-pointer"
-                    >
-                      Fonts
-                    </button>
+                    >{tVis('visual:carouselTypography.fonts')}</button>
                   </div>
                 </div>
               );

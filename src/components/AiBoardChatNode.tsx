@@ -110,6 +110,8 @@ import {
   BrainPreferenceConfirmCard,
   type BrainPreferenceCardState,
 } from './BrainPreferenceConfirmCard';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters';
 
 interface AiBoardChatNodeProps {
   board: AiBoard;
@@ -273,6 +275,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
   creatorMemory = null,
   onApplyBrainPreferencesUpdate,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi, language: uiLanguage } = useLanguage();
   const [draft, setDraft] = useState('');
   const [caretPos, setCaretPos] = useState(0);
   const [activeTool, setActiveTool] = useState<BoardChatToolMode>('chat');
@@ -1123,8 +1127,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
       {!mobileFullScreen && !isFullscreen && (
         <button
           type="button"
-          aria-label="Connect wired source to AI Chat"
-          title="Drop wire here to feed sources into AI Chat"
+          aria-label={tUi('board:chatNode.connectWiredSourceToAiChat')}
+          title={tUi('board:chatNode.dropWireHereToFeedSources')}
           onClick={(e) => {
             e.stopPropagation();
             onCompleteWireToChat(node.id);
@@ -1155,8 +1159,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             <button
               type="button"
-              aria-label="Toggle conversations list"
-              title="Conversations"
+              aria-label={tUi('board:chatNode.toggleConversationsList')}
+              title={tUi('board:chatNode.conversations')}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setShowThreadsSidebar((s) => !s)}
               className={`p-1.5 rounded-lg border cursor-pointer shrink-0 ${
@@ -1182,8 +1186,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   onClick={() => setShowSourcesList((s) => !s)}
                   className="underline decoration-dotted underline-offset-2 hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
                 >
-                  {resolvedContext.sources.length} active
-                  {resolvedContext.wiredGroupTitles.length > 0
+                  {resolvedContext.sources.length}{' '}{tUi('board:chatNode.active')}{' '}{resolvedContext.wiredGroupTitles.length > 0
                     ? ` · ${resolvedContext.wiredGroupTitles.length} groups`
                     : ''}
                   {resolvedContext.pausedCount > 0 ? ` (${resolvedContext.pausedCount} paused)` : ''}
@@ -1194,15 +1197,14 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                     data-testid="chat-wire-all-header-btn"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => onWireAllToChat(node.id)}
-                    title="Wire all groups & cards on this board into AI Agent"
+                    title={tUi('board:chatNode.wireAllGroupsCardsOnThis')}
                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[10px] font-semibold cursor-pointer hover:bg-sky-500/25"
                   >
-                    <Link2 className="w-2.5 h-2.5" />
-                    Wire All (+{resolvedContext.unwiredCount})
+                    <Link2 className="w-2.5 h-2.5" />{tUi('board:chatNode.wireAll')}{resolvedContext.unwiredCount})
                   </button>
                 )}
                 <span>·</span>
-                <span className="text-emerald-400">AI Agent</span>
+                <span className="text-emerald-400">{tUi('board:chatNode.aiAgent')}</span>
               </div>
             </div>
           </div>
@@ -1215,17 +1217,15 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenApiModal(node.id)}
-                title="Open API & Key Manager for this chat"
+                title={tUi('board:chatNode.openApiKeyManagerForThis')}
                 className="px-2 py-1 rounded-lg border border-[var(--ab-border)] text-[10px] font-mono font-bold text-cyan-400 hover:border-cyan-400 cursor-pointer"
-              >
-                API
-              </button>
+              >{tUi('board:chatNode.api')}{' '}</button>
             )}
 
             <button
               type="button"
-              aria-label="Chat settings"
-              title="Chat settings (Sound More Human, Width)"
+              aria-label={tUi('board:chatNode.chatSettings')}
+              title={tUi('board:chatNode.chatSettingsSoundMoreHumanWidth')}
               onClick={() => setShowSettingsPopover((s) => !s)}
               className={`p-1.5 rounded-lg cursor-pointer ${
                 showSettingsPopover
@@ -1240,7 +1240,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               <button
                 type="button"
                 aria-label={isFullscreen ? 'Exit fullscreen chat' : 'Fullscreen chat (F)'}
-                title="Toggle fullscreen (F)"
+                title={tUi('board:chatNode.toggleFullscreenF')}
                 onClick={() => onToggleFullscreen(node.id)}
                 className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
               >
@@ -1251,8 +1251,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             {!mobileFullScreen && onForkChat && (
               <button
                 type="button"
-                aria-label="Fork AI Chat branch"
-                title="Fork chat with all wired sources"
+                aria-label={tUi('board:chatNode.forkAiChatBranch')}
+                title={tUi('board:chatNode.forkChatWithAllWiredSources')}
                 onClick={() => onForkChat(node.id)}
                 className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-accent)] cursor-pointer"
               >
@@ -1263,8 +1263,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             {!mobileFullScreen && !isFullscreen && (
               <button
                 type="button"
-                aria-label="Delete AI Chat node"
-                title="Remove chat node"
+                aria-label={tUi('board:chatNode.deleteAiChatNode')}
+                title={tUi('board:chatNode.removeChatNode')}
                 onClick={() => onDeleteNode(node.id)}
                 className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
               >
@@ -1350,7 +1350,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   size="sm"
                   ariaLabel="Production Format"
                   data-testid="board-chat-format-select"
-                  title="Output Production Format"
+                  title={tUi('board:chatNode.outputProductionFormat')}
                   value={node.chatProductionFormat || 'auto'}
                   onChange={(val) => {
                     onUpdateNode(node.id, {
@@ -1378,7 +1378,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               type="button"
               data-testid="ai-board-chat-add-skill-btn"
               onClick={onOpenSkillTrainer}
-              title="Train & research a custom Specialist Skill"
+              title={tUi('board:chatNode.trainResearchACustomSpecialistSkill')}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
                 activeSkill
                   ? 'border-[#38bdf8]/50 bg-[#38bdf8]/15 text-[#38bdf8]'
@@ -1398,8 +1398,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           >
             <div className="min-w-0 flex items-center gap-1.5">
               <GraduationCap className="w-3 h-3 text-sky-400 shrink-0" />
-              <span className="truncate font-semibold text-sky-300">
-                Active Skill: {activeSkill.name}
+              <span className="truncate font-semibold text-sky-300">{tUi('board:chatNode.activeSkill')}{' '}{activeSkill.name}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -1408,9 +1407,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   type="button"
                   onClick={onOpenSkillTrainer}
                   className="underline text-sky-300 cursor-pointer"
-                >
-                  Edit
-                </button>
+                >{tUi('board:chatNode.edit')}{' '}</button>
               )}
               <button
                 type="button"
@@ -1434,14 +1431,14 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             style={{ backgroundColor: 'var(--ab-surface)' }}
           >
             <div className="flex items-center justify-between font-bold text-[11px] uppercase tracking-wider text-sky-400">
-              <span>Chat Preferences</span>
+              <span>{tUi('board:chatNode.chatPreferences')}</span>
               <button type="button" onClick={() => setShowSettingsPopover(false)}>
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
             <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span>Sound More Human Mode</span>
+              <span>{tUi('board:chatNode.soundMoreHumanMode')}</span>
               <input
                 type="checkbox"
                 checked={settings.soundMoreHuman}
@@ -1449,7 +1446,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               />
             </label>
             <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span>Watch Video Frames (Visual AI)</span>
+              <span>{tUi('board:chatNode.watchVideoFramesVisualAi')}</span>
               <input
                 type="checkbox"
                 checked={settings.watchVideoFrames}
@@ -1457,7 +1454,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               />
             </label>
             <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span>Auto Send After Recording</span>
+              <span>{tUi('board:chatNode.autoSendAfterRecording')}</span>
               <input
                 type="checkbox"
                 checked={settings.autoSendRecording}
@@ -1465,7 +1462,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               />
             </label>
             <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span>View Transcript When Recording</span>
+              <span>{tUi('board:chatNode.viewTranscriptWhenRecording')}</span>
               <input
                 type="checkbox"
                 checked={settings.showTranscriptRecording}
@@ -1475,7 +1472,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
 
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div>
-                <div className="text-[10px] text-[var(--ab-muted)] mb-1">Font Size</div>
+                <div className="text-[10px] text-[var(--ab-muted)] mb-1">{tUi('board:chatNode.fontSize')}</div>
                 <ObsidianSelect
                   size="sm"
                   ariaLabel="Chat font size"
@@ -1492,7 +1489,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                 />
               </div>
               <div>
-                <div className="text-[10px] text-[var(--ab-muted)] mb-1">Message Width</div>
+                <div className="text-[10px] text-[var(--ab-muted)] mb-1">{tUi('board:chatNode.messageWidth')}</div>
                 <ObsidianSelect
                   size="sm"
                   ariaLabel="Message width"
@@ -1513,7 +1510,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             </div>
 
             <div className="pt-1.5 border-t border-[var(--ab-border)] flex justify-between items-center">
-              <span className="text-[10px] text-[var(--ab-muted)]">Reset current thread</span>
+              <span className="text-[10px] text-[var(--ab-muted)]">{tUi('board:chatNode.resetCurrentThread')}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -1534,9 +1531,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   setShowSettingsPopover(false);
                 }}
                 className="px-2 py-1 rounded bg-red-500/15 border border-red-500/35 text-red-300 text-[10px] font-semibold cursor-pointer hover:bg-red-500/25"
-              >
-                Clear Chat
-              </button>
+              >{tUi('board:chatNode.clearChat')}{' '}</button>
             </div>
           </div>
         )}
@@ -1549,9 +1544,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
         >
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-            <span>
-              Wired Sources ({resolvedContext.sources.length} active · {resolvedContext.pausedCount} paused)
-            </span>
+            <span>{tUi('board:chatNode.wiredSources')}{resolvedContext.sources.length}{' '}{tUi('board:chatNode.active2')}{' '}{resolvedContext.pausedCount}{' '}{tUi('board:chatNode.paused')}{' '}</span>
             <div className="flex items-center gap-2">
               {onWireAllToChat && (
                 <button
@@ -1560,17 +1553,13 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   onClick={() => onWireAllToChat(node.id)}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ffffff] text-slate-950 font-sans font-bold text-[10px] cursor-pointer"
                 >
-                  <Link2 className="w-2.5 h-2.5" />
-                  Wire All Board Groups &amp; Cards
-                </button>
+                  <Link2 className="w-2.5 h-2.5" />{tUi('board:chatNode.wireAllBoardGroupsCards')}{' '}</button>
               )}
               <button
                 type="button"
                 onClick={() => setShowSourcesList(false)}
                 className="text-[var(--ab-accent)] hover:underline cursor-pointer"
-              >
-                Close
-              </button>
+              >{tUi('board:chatNode.close')}{' '}</button>
             </div>
           </div>
 
@@ -1607,9 +1596,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           )}
 
           {resolvedContext.sources.length === 0 ? (
-            <p className="text-[var(--ab-muted)] text-xs">
-              Click &quot;Wire All Board Groups &amp; Cards&quot; above or wire any group (My Business, My Voice, Hooks, New Video Ideas, Expert Brain, Inspiration) into the left port.
-            </p>
+            <p className="text-[var(--ab-muted)] text-xs">{tUi('board:chatNode.clickWireAllBoardGroupsCards')}{' '}</p>
           ) : (
             <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
               {resolvedContext.sources.map((src) => (
@@ -1641,8 +1628,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                 onClick={handleCreateThread}
                 className="w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[var(--ab-accent)] text-white text-[11px] font-semibold cursor-pointer"
               >
-                <Plus className="w-3 h-3" /> New Conversation
-              </button>
+                <Plus className="w-3 h-3" />{' '}{tUi('board:chatNode.newConversation')}{' '}</button>
             </div>
             <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
               {threads.map((th) => {
@@ -1683,7 +1669,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                     <div className="hidden group-hover:flex items-center gap-0.5 shrink-0">
                       <button
                         type="button"
-                        title="Rename conversation"
+                        title={tUi('board:chatNode.renameConversation')}
                         onClick={(e) => {
                           e.stopPropagation();
                           setEditingThreadId(th.id);
@@ -1695,7 +1681,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       </button>
                       <button
                         type="button"
-                        title="Duplicate conversation"
+                        title={tUi('board:chatNode.duplicateConversation')}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDuplicateThread(th);
@@ -1707,7 +1693,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       {threads.length > 1 && (
                         <button
                           type="button"
-                          title="Delete conversation"
+                          title={tUi('board:chatNode.deleteConversation')}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeleteThread(th.id);
@@ -1757,7 +1743,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   {msg.imageDataUrl && (
                     <img
                       src={msg.imageDataUrl}
-                      alt="Visual attachment or generated cover"
+                      alt={tUi('board:chatNode.visualAttachmentOrGeneratedCover')}
                       className="w-full rounded-lg mb-2.5 border border-[var(--ab-border)] max-h-60 object-contain"
                     />
                   )}
@@ -1775,9 +1761,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           type="button"
                           onClick={() => setEditingMessageId(null)}
                           className="px-2 py-1 rounded text-[11px] bg-black/20"
-                        >
-                          Cancel
-                        </button>
+                        >{tUi('board:chatNode.cancel')}{' '}</button>
                         <button
                           type="button"
                           onClick={() => {
@@ -1789,9 +1773,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                             }
                           }}
                           className="px-2.5 py-1 rounded text-[11px] font-bold bg-white text-slate-900"
-                        >
-                          Save &amp; Re-Send
-                        </button>
+                        >{tUi('board:chatNode.saveReSend')}{' '}</button>
                       </div>
                     </div>
                   ) : msg.role === 'assistant' ? (
@@ -1803,9 +1785,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   {/* Clickable Extracted Hooks */}
                   {hookChips.length > 0 && (
                     <div className="mt-2.5 pt-2 border-t border-[var(--ab-border)] space-y-1">
-                      <div className="text-[10px] font-mono uppercase text-[var(--ab-muted)]">
-                        Click any hook to copy
-                      </div>
+                      <div className="text-[10px] font-mono uppercase text-[var(--ab-muted)]">{tUi('board:chatNode.clickAnyHookToCopy')}{' '}</div>
                       <div className="flex flex-wrap gap-1">
                         {hookChips.map((hk, hi) => (
                           <button
@@ -1826,9 +1806,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   {msg.landingPageHtml && (
                     <div className="mt-3 pt-2.5 border-t border-[var(--ab-border)] space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono uppercase text-emerald-400">
-                          Landing Page HTML Ready
-                        </span>
+                        <span className="text-[11px] font-mono uppercase text-emerald-400">{tUi('board:chatNode.landingPageHtmlReady')}{' '}</span>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -1847,9 +1825,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                               textareaRef.current?.focus();
                             }}
                             className="px-2 py-1 rounded border border-sky-400/50 text-sky-300 text-[11px] cursor-pointer"
-                          >
-                            Refine Page
-                          </button>
+                          >{tUi('board:chatNode.refinePage')}{' '}</button>
                           <button
                             type="button"
                             onClick={() => handleCopy(`${msg.id}-html`, msg.landingPageHtml!)}
@@ -1864,7 +1840,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                         <iframe
                           sandbox=""
                           srcDoc={msg.landingPageHtml}
-                          title="Landing Page HTML Preview"
+                          title={tUi('board:chatNode.landingPageHtmlPreview')}
                           className="w-full h-72 rounded-xl border border-[var(--ab-border)] bg-[#070B0E]"
                         />
                       )}
@@ -1882,8 +1858,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           className="rounded-lg border border-[var(--ab-border)] p-2.5 text-xs space-y-1"
                           style={{ backgroundColor: 'var(--ab-surface)' }}
                         >
-                          <div className="font-bold text-sky-400 text-[11px] tabular-nums">
-                            Slide {si + 1} · {sl.title}
+                          <div className="font-bold text-sky-400 text-[11px] tabular-nums">{tUi('board:chatNode.slide')}{' '}{si + 1} · {sl.title}
                           </div>
                           <ul className="space-y-0.5 text-[11px] text-[var(--ab-muted)]">
                             {sl.bullets.map((b, bi) => (
@@ -1965,8 +1940,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       className="mt-3 pt-2.5 border-t border-[var(--ab-border)] space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-                          Live Videos Found ({msg.discoveredVideos.length})
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">{tUi('board:chatNode.liveVideosFound')}{msg.discoveredVideos.length})
                         </span>
                         {onDropVideoOnBoard && (
                           <button
@@ -1977,9 +1951,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-white cursor-pointer"
                             style={{ backgroundColor: 'var(--ab-accent)' }}
                           >
-                            <Plus className="w-3 h-3" />
-                            Add All to Inspiration
-                          </button>
+                            <Plus className="w-3 h-3" />{tUi('board:chatNode.addAllToInspiration')}{' '}</button>
                         )}
                       </div>
                       <div className="space-y-1.5">
@@ -2016,18 +1988,14 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                                   }
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold hover:underline cursor-pointer"
                                 >
-                                  <BookmarkPlus className="w-2.5 h-2.5" />
-                                  Save to Vault
-                                </button>
+                                  <BookmarkPlus className="w-2.5 h-2.5" />{tUi('board:chatNode.saveToVault')}{' '}</button>
                                 {onDropVideoOnBoard && (
                                   <button
                                     type="button"
                                     onClick={() => onDropVideoOnBoard(vid)}
                                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--ab-accent-soft)] text-[var(--ab-accent)] text-[10px] font-semibold hover:underline cursor-pointer"
                                   >
-                                    <Plus className="w-2.5 h-2.5" />
-                                    Add to Inspiration
-                                  </button>
+                                    <Plus className="w-2.5 h-2.5" />{tUi('board:chatNode.addToInspiration')}{' '}</button>
                                 )}
                                 <a
                                   href={vid.sourceUrl}
@@ -2035,9 +2003,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                                   rel="noreferrer"
                                   className="inline-flex items-center gap-1 text-[10px] text-[var(--ab-muted)] hover:text-[var(--ab-text)]"
                                 >
-                                  <Play className="w-2.5 h-2.5" />
-                                  Watch
-                                  <ExternalLink className="w-2.5 h-2.5" />
+                                  <Play className="w-2.5 h-2.5" />{tUi('board:chatNode.watch')}{' '}<ExternalLink className="w-2.5 h-2.5" />
                                 </a>
                               </div>
                             </div>
@@ -2058,18 +2024,14 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                         setEditingMessageText(msg.text);
                       }}
                       className="hover:text-[var(--ab-text)] cursor-pointer"
-                    >
-                      Edit &amp; re-send
-                    </button>
+                    >{tUi('board:chatNode.editReSend')}{' '}</button>
                     <button
                       type="button"
                       onClick={() =>
                         commitMessagesForActiveThread(messages.filter((m) => m.id !== msg.id))
                       }
                       className="hover:text-red-400 cursor-pointer"
-                    >
-                      Delete
-                    </button>
+                    >{tUi('board:chatNode.delete')}{' '}</button>
                   </div>
                 )}
 
@@ -2121,9 +2083,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
                     >
-                      <Plus className="w-3 h-3" />
-                      Card
-                    </button>
+                      <Plus className="w-3 h-3" />{tUi('board:chatNode.card')}{' '}</button>
                     {(() => {
                       const extractedMindmap = extractStrategyNodesFromAssistantReply(
                         msg.text,
@@ -2138,7 +2098,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/35 text-[#7dd3fc] hover:bg-[#38bdf8]/20 cursor-pointer whitespace-nowrap font-medium"
                         >
                           <Plus className="w-3 h-3" />
-                          <span>Add Generated Nodes to Board ({extractedMindmap.branches.length})</span>
+                          <span>{tUi('board:chatNode.addGeneratedNodesToBoard')}{extractedMindmap.branches.length})</span>
                         </button>
                       );
                     })()}
@@ -2161,9 +2121,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                         }
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
                       >
-                        <BookmarkPlus className="w-3 h-3" />
-                        Vault
-                      </button>
+                        <BookmarkPlus className="w-3 h-3" />{tUi('board:chatNode.vault')}{' '}</button>
                     )}
                     {(() => {
                       const isMeta = isMetaConfirmationMessage(msg.text);
@@ -2241,9 +2199,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           }
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
                         >
-                          <Layers className="w-3 h-3" />
-                          To Carousel
-                        </button>
+                          <Layers className="w-3 h-3" />{tUi('board:chatNode.toCarousel')}{' '}</button>
                         <button
                           type="button"
                           onClick={() =>
@@ -2255,9 +2211,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           }
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
                         >
-                          <Repeat2 className="w-3 h-3" />
-                          Send to Repurpose
-                        </button>
+                          <Repeat2 className="w-3 h-3" />{tUi('board:chatNode.sendToRepurpose')}{' '}</button>
                       </>
                     )}
                     {onOpenTeleprompter && (
@@ -2273,9 +2227,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                         }
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] text-sky-400 cursor-pointer whitespace-nowrap"
                       >
-                        <Radio className="w-3 h-3" />
-                        Record (Teleprompter)
-                      </button>
+                        <Radio className="w-3 h-3" />{tUi('board:chatNode.recordTeleprompter')}{' '}</button>
                     )}
 
                     {/* 1-5 Star Quality Rating */}
@@ -2308,7 +2260,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                     {messages.length > 1 && (
                       <button
                         type="button"
-                        title="Delete this message"
+                        title={tUi('board:chatNode.deleteThisMessage')}
                         onClick={() =>
                           commitMessagesForActiveThread(messages.filter((m) => m.id !== msg.id))
                         }
@@ -2326,10 +2278,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           {isSending && (
             <div className="flex items-center gap-2 text-xs text-[var(--ab-muted)] py-1">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--ab-accent)]" />
-              <span>
-                Synthesizing {resolvedContext.sources.length} active source
-                {resolvedContext.sources.length === 1 ? '' : 's'}...
-              </span>
+              <span>{tUi('board:chatNode.synthesizingActiveSources', { count: resolvedContext.sources.length })}</span>
             </div>
           )}
 
@@ -2357,8 +2306,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             style={{ backgroundColor: 'var(--ab-surface)' }}
           >
             <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[var(--ab-muted)] border-b border-[var(--ab-border)] flex items-center justify-between">
-              <span>Slash Prompts</span>
-              <span>Enter to insert</span>
+              <span>{tUi('board:chatNode.slashPrompts')}</span>
+              <span>{tUi('board:chatNode.enterToInsert')}</span>
             </div>
             <div className="max-h-56 overflow-y-auto">
               {slashCandidates.map((item, idx) => (
@@ -2421,7 +2370,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           {toolScrollHints.left && (
             <button
               type="button"
-              aria-label="Scroll chat options left"
+              aria-label={tUi('board:chatNode.scrollChatOptionsLeft')}
               data-testid="ai-chat-tools-scroll-left"
               onClick={() => {
                 toolStripRef.current?.scrollBy({ left: -160, behavior: 'smooth' });
@@ -2435,7 +2384,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           <div
             ref={toolStripRef}
             data-testid="ai-chat-tool-strip"
-            title="Click and drag left/right or scroll to browse all tools"
+            title={tUi('board:chatNode.clickAndDragLeftRightOr')}
             onScroll={syncToolScrollHints}
             onWheel={(e) => {
               const el = toolStripRef.current;
@@ -2543,7 +2492,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           {toolScrollHints.right && (
             <button
               type="button"
-              aria-label="Scroll chat options right"
+              aria-label={tUi('board:chatNode.scrollChatOptionsRight')}
               data-testid="ai-chat-tools-scroll-right"
               onClick={() => {
                 toolStripRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
@@ -2561,12 +2510,10 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           <div className="mb-2 flex items-center gap-2 rounded-lg border border-[var(--ab-border)] p-1.5 bg-[var(--ab-surface)]">
             <img
               src={attachmentImageDataUrl}
-              alt="Attached image for multimodal analysis"
+              alt={tUi('board:chatNode.attachedImageForMultimodalAnalysis')}
               className="w-10 h-10 rounded object-cover"
             />
-            <span className="text-[11px] text-[var(--ab-muted)] flex-1">
-              Image attached for visual analysis
-            </span>
+            <span className="text-[11px] text-[var(--ab-muted)] flex-1">{tUi('board:chatNode.imageAttachedForVisualAnalysis')}{' '}</span>
             <button
               type="button"
               onClick={() => setAttachmentImageDataUrl(null)}
@@ -2585,16 +2532,14 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           >
             <span className="inline-flex items-center gap-1.5 truncate">
               <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
-              <span className="truncate">AI Agent panel active — type prompts there</span>
+              <span className="truncate">{tUi('board:chatNode.aiAgentPanelActiveTypePrompts')}</span>
             </span>
             {onFocusCopilot && (
               <button
                 type="button"
                 onClick={onFocusCopilot}
                 className="px-2 py-0.5 rounded-md border border-[#38bdf8]/40 bg-[#38bdf8]/10 text-[#38bdf8] text-[11px] font-semibold hover:bg-[#38bdf8]/20 cursor-pointer shrink-0 active:scale-[0.97]"
-              >
-                Switch here
-              </button>
+              >{tUi('board:chatNode.switchHere')}{' '}</button>
             )}
           </div>
         ) : (
@@ -2604,8 +2549,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
         >
           <button
             type="button"
-            title="Attach image/screenshot for Gemini Vision"
-            aria-label="Attach image to chat"
+            title={tUi('board:chatNode.attachImageScreenshotForGeminiVision')}
+            aria-label={tUi('board:chatNode.attachImageToChat')}
             onClick={() => attachInputRef.current?.click()}
             className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] shrink-0 cursor-pointer"
           >
@@ -2620,7 +2565,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                 ? 'Listening... click to stop recording'
                 : 'Speak prompt directly into AI Agent'
             }
-            aria-label="Voice prompt dictation"
+            aria-label={tUi('board:chatNode.voicePromptDictation')}
             onClick={() => {
               if (isRecordingVoice) {
                 try {
@@ -2665,7 +2610,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                 const rec = new SpeechRec();
                 rec.continuous = false;
                 rec.interimResults = settings.showTranscriptRecording;
-                rec.lang = 'en-US';
+                rec.lang = getIntlLocale(uiLanguage);
                 let latestTranscript = '';
                 rec.onresult = (ev) => {
                   let text = '';
@@ -2720,14 +2665,14 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               setCaretPos((e.target as HTMLTextAreaElement).selectionStart ?? draft.length)
             }
             onKeyDown={handleKeyDown}
-            placeholder="Ask AI Agent with wired sources... (/ prompts, @ sources)"
+            placeholder={tUi('board:chatNode.askAiAgentWithWiredSources')}
             className="flex-1 resize-none whitespace-pre-wrap break-words overflow-x-hidden bg-transparent text-base sm:text-[13px] leading-snug text-[var(--ab-text)] placeholder:text-[var(--ab-muted)] focus:outline-none"
           />
           <button
             type="button"
             disabled={isSending || !draft.trim()}
             onClick={() => void handleSend()}
-            aria-label="Send message to AI Agent"
+            aria-label={tUi('board:chatNode.sendMessageToAiAgent')}
             className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white shrink-0 transition-opacity disabled:opacity-40 cursor-pointer active:scale-[0.97]"
             style={{ backgroundColor: 'var(--ab-accent)' }}
           >
@@ -2753,8 +2698,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               }}
               className="inline-flex items-center gap-1 py-0.5 hover:text-[var(--ab-text)] cursor-pointer"
             >
-              <Wand2 className="w-3 h-3" /> / Prompts
-            </button>
+              <Wand2 className="w-3 h-3" />{' '}{tUi('board:chatNode.prompts')}{' '}</button>
             <button
               type="button"
               onClick={() => {
@@ -2771,19 +2715,18 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               <button
                 type="button"
                 data-testid="chat-done-ready-post-btn"
-                title="Mark done and create a Ready Post card for Repurpose"
+                title={tUi('board:chatNode.markDoneAndCreateAReady')}
                 onClick={() => void handleSend('/done')}
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer font-semibold"
               >
-                <Check className="w-2.5 h-2.5" /> /done · Ready Post
-              </button>
+                <Check className="w-2.5 h-2.5" />{' '}{tUi('board:chatNode.doneReadyPost')}{' '}</button>
             )}
             {settings.soundMoreHuman && (
-              <span className="text-emerald-400">Humanized</span>
+              <span className="text-emerald-400">{tUi('board:chatNode.humanized')}</span>
             )}
           </div>
           <span className="tabular-nums">
-            {resolvedContext.sources.length} active source{resolvedContext.sources.length === 1 ? '' : 's'}
+            {tUi('board:chatNode.activeSourcesCount', { count: resolvedContext.sources.length })}
             {resolvedContext.pausedCount > 0 ? ` · ${resolvedContext.pausedCount} paused` : ''}
           </span>
         </div>
@@ -2793,7 +2736,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
       {!mobileFullScreen && !isFullscreen && (
         <div
           onPointerDown={onStartResize}
-          title="Resize chat card"
+          title={tUi('board:chatNode.resizeChatCard')}
           className="absolute right-1 bottom-1 w-4 h-4 cursor-nwse-resize opacity-40 hover:opacity-100 flex items-end justify-end p-0.5"
         >
           <div className="w-2.5 h-2.5 border-r-2 border-b-2 border-[var(--ab-muted)] rounded-br-sm" />

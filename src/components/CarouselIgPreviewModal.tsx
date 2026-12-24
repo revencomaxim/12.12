@@ -33,6 +33,8 @@ import type { CarouselDeck } from '../utils/carouselUtils';
 import { formatBadgeDisplayLabel } from '../utils/carouselFeaturesUtils';
 import { buildCssImageFilter } from '../utils/carouselDisplacementUtils';
 import { CarouselDisplacementOverlayLayer } from './CarouselDisplacementOverlayLayer';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { buildUnicodeSafeFontStack } from '../utils/visualI18nUtils.ts';
 
 interface CarouselIgPreviewModalProps {
   isOpen: boolean;
@@ -53,6 +55,8 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
   initialSlideIndex = 0,
   creatorHandle,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const displayHandle =
     (creatorHandle || '').replace(/^@/, '').trim() || 'creator';
   const [previewMode, setPreviewMode] = useState<'feed-swipe' | 'profile-grid'>('feed-swipe');
@@ -212,7 +216,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
           }
         >
           <ImagePlus className={compact ? 'w-4 h-4' : 'w-6 h-6'} />
-          {!compact && <span className="text-[11px]">No photo on Slide {slideIndex + 1}</span>}
+          {!compact && <span className="text-[11px]">{tVis('visual:carouselIgPreview.noPhotoOnSlide')}{' '}{slideIndex + 1}</span>}
         </div>
       )}
 
@@ -255,7 +259,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
           >
             <div
               style={{
-                fontFamily: `"${layer.fontFamily}", sans-serif`,
+                fontFamily: buildUnicodeSafeFontStack(layer.fontFamily),
                 fontSize: `${fontSizePx}px`,
                 fontWeight: layer.fontWeight,
                 lineHeight: layer.lineHeight,
@@ -280,7 +284,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                     style={
                       seg.accent
                         ? {
-                            fontFamily: `"${layer.accentFontFamily}", cursive, serif`,
+                            fontFamily: buildUnicodeSafeFontStack(layer.accentFontFamily),
                             color: layer.accentColor,
                             fontSize:
                               layer.accentFontFamily === 'Caveat' ||
@@ -366,7 +370,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
       className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto`}
       role="dialog"
       aria-modal="true"
-      aria-label="Instagram mobile swipe and profile grid preview"
+      aria-label={tVis('visual:carouselIgPreview.instagramMobileSwipeAndProfile')}
       onClick={onClose}
     >
       <div
@@ -380,7 +384,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
             <div
               className="inline-flex rounded-md border border-[#24353F] bg-[#0D1418] p-0.5"
               role="tablist"
-              aria-label="Instagram preview mode"
+              aria-label={tVis('visual:carouselIgPreview.instagramPreviewMode')}
             >
               <button
                 type="button"
@@ -393,9 +397,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                     : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                 }`}
               >
-                <Smartphone className="w-3.5 h-3.5" />
-                Feed Swipe Preview
-              </button>
+                <Smartphone className="w-3.5 h-3.5" />{tVis('visual:carouselIgPreview.feedSwipePreview')}</button>
               <button
                 type="button"
                 role="tab"
@@ -407,9 +409,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                     : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                 }`}
               >
-                <Grid3X3 className="w-3.5 h-3.5" />
-                IG Profile 3×3 Grid
-              </button>
+                <Grid3X3 className="w-3.5 h-3.5" />{tVis('visual:carouselIgPreview.igProfile33Grid')}</button>
             </div>
           </div>
 
@@ -426,21 +426,17 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
               >
                 {isAutoPlaying ? (
                   <>
-                    <Pause className="w-3.5 h-3.5" />
-                    Pause Reel-Play
-                  </>
+                    <Pause className="w-3.5 h-3.5" />{tVis('visual:carouselIgPreview.pauseReelPlay')}</>
                 ) : (
                   <>
-                    <Play className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    Auto-Play Slides
-                  </>
+                    <Play className="w-3.5 h-3.5 text-[#2BB3C0]" />{tVis('visual:carouselIgPreview.autoPlaySlides')}</>
                 )}
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Instagram preview"
+              aria-label={tVis('visual:carouselIgPreview.closeInstagramPreview')}
               className="p-1.5 text-[#8CA0AB] hover:text-[#F1F5F6] rounded cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -507,7 +503,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                 {safeIdx > 0 && (
                   <button
                     type="button"
-                    aria-label="Previous preview slide"
+                    aria-label={tVis('visual:carouselIgPreview.previousPreviewSlide')}
                     onClick={() => navigateSlide(safeIdx - 1)}
                     className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-7 h-7 rounded-full bg-black/65 text-white flex items-center justify-center hover:bg-black/85 cursor-pointer"
                   >
@@ -517,7 +513,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                 {safeIdx < deck.slides.length - 1 && (
                   <button
                     type="button"
-                    aria-label="Next preview slide"
+                    aria-label={tVis('visual:carouselIgPreview.nextPreviewSlide')}
                     onClick={() => navigateSlide(safeIdx + 1)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-7 h-7 rounded-full bg-black/65 text-white flex items-center justify-center hover:bg-black/85 cursor-pointer"
                   >
@@ -611,6 +607,8 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
   onChangeCropMode,
   coverSlot,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [customTiles, setCustomTiles] = useState<string[]>(() => {
     try {
@@ -693,17 +691,13 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
             onClick={() => inputRef.current?.click()}
             className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17262F] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
           >
-            <ImagePlus className="w-3 h-3 text-[#2BB3C0]" />
-            Load My Feed Shots
-          </button>
+            <ImagePlus className="w-3 h-3 text-[#2BB3C0]" />{t('visual:carouselIgPreview.loadMyFeedShots')}</button>
           {customTiles.length > 0 && (
             <button
               type="button"
               onClick={handleClearCustomTiles}
               className="px-2 py-1 text-[10px] text-[#8CA0AB] hover:text-[#F1F5F6] border border-[#1E2E37] rounded cursor-pointer"
-            >
-              Reset
-            </button>
+            >{t('visual:carouselIgPreview.reset')}</button>
           )}
         </div>
         <div className="inline-flex rounded border border-[#24353F] bg-[#080D11] p-0.5">
@@ -715,9 +709,7 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
                 ? 'bg-[#17242C] text-[#F1F5F6] font-semibold'
                 : 'text-[#7D939E]'
             }`}
-          >
-            3:4 Vertical
-          </button>
+          >{t('visual:carouselIgPreview.k34Vertical')}</button>
           <button
             type="button"
             onClick={() => onChangeCropMode('1:1')}
@@ -726,9 +718,7 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
                 ? 'bg-[#17242C] text-[#F1F5F6] font-semibold'
                 : 'text-[#7D939E]'
             }`}
-          >
-            1:1 Square
-          </button>
+          >{t('visual:carouselIgPreview.k11Square')}</button>
         </div>
       </div>
 
@@ -742,11 +732,11 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
               </div>
             </div>
             <div>
-              <div className="text-sm font-semibold text-white">yourhandle</div>
-              <div className="text-[11px] text-[#8E8E8E]">Creator Profile · 3×3 Feed Balance</div>
+              <div className="text-sm font-semibold text-white">{t('visual:carouselIgPreview.yourhandle')}</div>
+              <div className="text-[11px] text-[#8E8E8E]">{t('visual:carouselIgPreview.creatorProfile33Feed')}</div>
             </div>
           </div>
-          <span className="text-[10px] font-mono text-[#2BB3C0]">9 POSTS</span>
+          <span className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:carouselIgPreview.k9Posts')}</span>
         </div>
 
         {/* Full 3x3 IG Feed Grid (Slot #1 = Live Cover, Slots #2-9 = Uploaded real feed or darkroom harmony tiles) */}
@@ -758,9 +748,7 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
             } bg-[#080D11] overflow-hidden ring-2 ring-[#38bdf8]`}
           >
             {coverSlot}
-            <span className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-1.5 py-0.5 text-[7px] font-mono bg-[#38bdf8] text-[#070B0E] font-bold rounded shadow">
-              NEW COVER
-            </span>
+            <span className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-1.5 py-0.5 text-[7px] font-mono bg-[#38bdf8] text-[#070B0E] font-bold rounded shadow">{t('visual:carouselIgPreview.newCover')}</span>
           </div>
 
           {DEFAULT_FEED_TILES.map((tile, idx) => {

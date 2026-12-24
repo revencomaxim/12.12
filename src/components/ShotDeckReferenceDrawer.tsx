@@ -31,6 +31,7 @@ import {
 } from '../utils/shotDeckReferences';
 import { STORYBOARD_LANES } from '../utils/storyboardCanvasUtils';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type InspectorDrawerTab = 'specs' | 'references';
 
@@ -76,6 +77,8 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
   onApplyReferenceLook,
   onPromoteCardToTimelineCue,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const isDock = variant === 'dock';
   const isWhite = !isDock && boardTheme === 'white';
   const [searchQuery, setSearchQuery] = useState('');
@@ -142,12 +145,8 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
               <div className={isDock ? 'flex items-center gap-3 min-w-0' : 'space-y-2'}>
                 <Layers className={`w-6 h-6 text-[#2BB3C0] opacity-75 shrink-0 ${isDock ? '' : 'mx-auto'}`} aria-hidden="true" />
                 <div className={isDock ? 'text-left min-w-0' : 'space-y-1'}>
-                  <p className={`text-xs font-medium ${isWhite ? 'text-[#0F172A]' : 'text-[#E2EBEE]'}`}>
-                    Select a card on the canvas
-                  </p>
-                  <p className={`text-xs leading-relaxed ${isWhite ? 'text-[#64748B]' : 'text-[#7D939E]'}`}>
-                    Tap or click any memo, shot cue, checklist, or pinned reference to inspect its lens, camera move, beat, or size.
-                  </p>
+                  <p className={`text-xs font-medium ${isWhite ? 'text-[#0F172A]' : 'text-[#E2EBEE]'}`}>{tVis('visual:shotDeck.selectACardOnThe')}</p>
+                  <p className={`text-xs leading-relaxed ${isWhite ? 'text-[#64748B]' : 'text-[#7D939E]'}`}>{tVis('visual:shotDeck.tapOrClickAnyMemo')}</p>
                 </div>
               </div>
               <button
@@ -157,9 +156,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   isWhite ? 'bg-[#FFF7ED]' : 'bg-[#16120D]'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                Browse ShotDeck Refs
-              </button>
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />{tVis('visual:shotDeck.browseShotdeckRefs')}</button>
             </div>
           ) : (
             <div
@@ -167,9 +164,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
               data-testid="card-specs-editor"
             >
               <div>
-                <label htmlFor="insp-card-title" className={labelClass}>
-                  Card Title
-                </label>
+                <label htmlFor="insp-card-title" className={labelClass}>{tVis('visual:shotDeck.cardTitle')}</label>
                 <input
                   id="insp-card-title"
                   type="text"
@@ -181,9 +176,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="insp-card-kind" className={labelClass}>
-                    Card Type
-                  </label>
+                  <label htmlFor="insp-card-kind" className={labelClass}>{tVis('visual:shotDeck.cardType')}</label>
                   <ObsidianSelect
                     id="insp-card-kind"
                     size="sm"
@@ -211,9 +204,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 </div>
 
                 <div>
-                  <label htmlFor="insp-card-lane" className={labelClass}>
-                    Story Beat
-                  </label>
+                  <label htmlFor="insp-card-lane" className={labelClass}>{tVis('visual:shotDeck.storyBeat')}</label>
                   <ObsidianSelect
                     id="insp-card-lane"
                     size="sm"
@@ -237,9 +228,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label htmlFor="insp-shot-size" className={labelClass}>
-                    Shot Size
-                  </label>
+                  <label htmlFor="insp-shot-size" className={labelClass}>{tVis('visual:shotDeck.shotSize')}</label>
                   <ObsidianSelect
                     id="insp-shot-size"
                     size="sm"
@@ -258,9 +247,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 </div>
 
                 <div>
-                  <label htmlFor="insp-lens-mm" className={labelClass}>
-                    Lens
-                  </label>
+                  <label htmlFor="insp-lens-mm" className={labelClass}>{tVis('visual:shotDeck.lens')}</label>
                   <ObsidianSelect
                     id="insp-lens-mm"
                     size="sm"
@@ -279,9 +266,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 </div>
 
                 <div>
-                  <label htmlFor="insp-linked-sec" className={labelClass}>
-                    Cue (sec)
-                  </label>
+                  <label htmlFor="insp-linked-sec" className={labelClass}>{tVis('visual:shotDeck.cueSec')}</label>
                   <input
                     id="insp-linked-sec"
                     type="number"
@@ -303,9 +288,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="insp-camera-move" className={labelClass}>
-                    Camera Move
-                  </label>
+                  <label htmlFor="insp-camera-move" className={labelClass}>{tVis('visual:shotDeck.cameraMove')}</label>
                   <ObsidianSelect
                     id="insp-camera-move"
                     size="sm"
@@ -324,9 +307,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 </div>
 
                 <div>
-                  <label htmlFor="insp-lighting-mood" className={labelClass}>
-                    Lighting Mood
-                  </label>
+                  <label htmlFor="insp-lighting-mood" className={labelClass}>{tVis('visual:shotDeck.lightingMood')}</label>
                   <ObsidianSelect
                     id="insp-lighting-mood"
                     size="sm"
@@ -349,9 +330,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
               </div>
 
               <div>
-                <span className={labelClass}>
-                  Card Size (or drag bottom-right corner)
-                </span>
+                <span className={labelClass}>{tVis('visual:shotDeck.cardSizeOrDragBottom')}</span>
                 <div className="grid grid-cols-4 gap-1 mb-2">
                   {[
                     { label: 'Compact', w: 192, h: 144 },
@@ -382,9 +361,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label htmlFor="insp-card-width" className={`block text-[10px] font-mono mb-0.5 ${isWhite ? 'text-[#64748B]' : 'text-[#7D939E]'}`}>
-                      Width (px)
-                    </label>
+                    <label htmlFor="insp-card-width" className={`block text-[10px] font-mono mb-0.5 ${isWhite ? 'text-[#64748B]' : 'text-[#7D939E]'}`}>{tVis('visual:shotDeck.widthPx')}</label>
                     <input
                       id="insp-card-width"
                       data-testid="card-width-input"
@@ -402,9 +379,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                     />
                   </div>
                   <div>
-                    <label htmlFor="insp-card-height" className={`block text-[10px] font-mono mb-0.5 ${isWhite ? 'text-[#64748B]' : 'text-[#7D939E]'}`}>
-                      Height (px)
-                    </label>
+                    <label htmlFor="insp-card-height" className={`block text-[10px] font-mono mb-0.5 ${isWhite ? 'text-[#64748B]' : 'text-[#7D939E]'}`}>{tVis('visual:shotDeck.heightPx')}</label>
                     <input
                       id="insp-card-height"
                       data-testid="card-height-input"
@@ -425,9 +400,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
               </div>
 
               <div>
-                <span className={labelClass}>
-                  Card Color Marker
-                </span>
+                <span className={labelClass}>{tVis('visual:shotDeck.cardColorMarker')}</span>
                 <div className="flex items-center gap-2">
                   {CARD_COLORS.map((hex) => (
                     <button
@@ -449,9 +422,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
               </div>
 
               <div>
-                <label htmlFor="insp-card-body" className={labelClass}>
-                  Director Notes
-                </label>
+                <label htmlFor="insp-card-body" className={labelClass}>{tVis('visual:shotDeck.directorNotes')}</label>
                 <textarea
                   id="insp-card-body"
                   rows={3}
@@ -465,9 +436,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
               <div className={`pt-2 border-t space-y-2 ${isWhite ? 'border-[#E2E8F0]' : 'border-[#1A2830]'}`}>
                 <div className="flex items-center justify-between">
                   <span className={`text-[11px] font-medium inline-flex items-center gap-1 ${isWhite ? 'text-[#334155]' : 'text-[#A2B3BC]'}`}>
-                    <CheckSquare className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                    Action Checklist
-                  </span>
+                    <CheckSquare className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />{tVis('visual:shotDeck.actionChecklist')}</span>
                 </div>
                 {(selectedCard.checklistItems || []).map((task) => (
                   <div key={task.id} className="flex items-center gap-2">
@@ -510,10 +479,10 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 <form onSubmit={handleAddChecklistTask} className="flex items-center gap-1.5">
                   <input
                     type="text"
-                    aria-label="Add checklist item"
+                    aria-label={tVis('visual:shotDeck.addChecklistItem')}
                     value={newTaskText}
                     onChange={(e) => setNewTaskText(e.target.value)}
-                    placeholder="Add prep step..."
+                    placeholder={tVis('visual:shotDeck.addPrepStep')}
                     className={`flex-1 min-w-0 px-2 py-1 text-xs border rounded focus:outline-none focus:border-[#2BB3C0] ${
                       isWhite
                         ? 'text-[#0F172A] bg-[#F8FAFC] border-[#CBD5E1]'
@@ -528,9 +497,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                         : 'text-[#E2EBEE] bg-[#13222B] border-[#2BB3C0]/45'
                     }`}
                   >
-                    <Plus className="w-3 h-3" aria-hidden="true" />
-                    Add
-                  </button>
+                    <Plus className="w-3 h-3" aria-hidden="true" />{tVis('visual:shotDeck.add')}</button>
                 </form>
               </div>
 
@@ -541,8 +508,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                     onClick={() => onPromoteCardToTimelineCue(selectedCard)}
                     className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49C7D4] rounded cursor-pointer whitespace-nowrap"
                   >
-                    <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                    Add to Shoot Timeline @{selectedCard.linkedSecond ?? 0}s
+                    <Pin className="w-3.5 h-3.5" aria-hidden="true" />{tVis('visual:shotDeck.addToShootTimeline')}{selectedCard.linkedSecond ?? 0}s
                   </button>
                 </div>
               )}
@@ -558,10 +524,10 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
               />
               <input
                 type="text"
-                aria-label="Search ShotDeck references"
+                aria-label={tVis('visual:shotDeck.searchShotdeckReferences')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search shot, lens, mood, B-roll..."
+                placeholder={tVis('visual:shotDeck.searchShotLensMoodB')}
                 className={`w-full pl-8 pr-2.5 py-1.5 text-xs border rounded focus:outline-none focus:border-[#2BB3C0] ${
                   isWhite
                     ? 'text-[#0F172A] placeholder:text-[#94A3B8] bg-[#F8FAFC] border-[#CBD5E1]'
@@ -572,9 +538,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
 
             {/* Shot Size Filter Row */}
             <div className="space-y-1.5">
-              <div className={`text-[11px] font-medium ${isWhite ? 'text-[#475569]' : 'text-[#7D939E]'}`}>
-                Shot Size
-              </div>
+              <div className={`text-[11px] font-medium ${isWhite ? 'text-[#475569]' : 'text-[#7D939E]'}`}>{tVis('visual:shotDeck.shotSize')}</div>
               <div className="flex flex-wrap gap-1">
                 <button
                   type="button"
@@ -588,9 +552,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                         ? 'bg-[#F8FAFC] text-[#475569] border-[#CBD5E1] hover:text-[#0F172A]'
                         : 'bg-[#070B0E] text-[#8CA0AB] border-[#1E2E37] hover:text-[#E2EBEE]'
                   }`}
-                >
-                  All
-                </button>
+                >{tVis('visual:shotDeck.all')}</button>
                 {SHOT_DECK_SHOT_FILTERS.map((sz) => (
                   <button
                     key={sz}
@@ -615,9 +577,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
             {/* Mood & Lens Dropdowns */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="shotdeck-mood-filter" className={labelClass}>
-                  Lighting Mood
-                </label>
+                <label htmlFor="shotdeck-mood-filter" className={labelClass}>{tVis('visual:shotDeck.lightingMood')}</label>
                 <ObsidianSelect
                   id="shotdeck-mood-filter"
                   size="sm"
@@ -631,9 +591,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 />
               </div>
               <div>
-                <label htmlFor="shotdeck-lens-filter" className={labelClass}>
-                  Lens
-                </label>
+                <label htmlFor="shotdeck-lens-filter" className={labelClass}>{tVis('visual:shotDeck.lens')}</label>
                 <ObsidianSelect
                   id="shotdeck-lens-filter"
                   size="sm"
@@ -651,12 +609,11 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
             </div>
 
             <div className="text-[11px] font-mono tabular-nums text-[#7D939E]">
-              {filteredRefs.length} reference plates
-            </div>
+              {filteredRefs.length}{tVis('visual:shotDeck.referencePlates')}</div>
 
             {filteredRefs.length === 0 ? (
               <div className="py-8 text-center space-y-2 border border-[#1A2830] rounded-md bg-[#090F13]">
-                <p className="text-xs text-[#8CA0AB]">No plates match these filters.</p>
+                <p className="text-xs text-[#8CA0AB]">{tVis('visual:shotDeck.noPlatesMatchTheseFilters')}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -666,9 +623,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                     setLensFilter('ALL');
                   }}
                   className="px-2.5 py-1 text-xs text-[#2BB3C0] hover:underline cursor-pointer"
-                >
-                  Reset Filters
-                </button>
+                >{tVis('visual:shotDeck.resetFilters')}</button>
               </div>
             ) : (
               <div className={isDock ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5' : 'space-y-3'}>
@@ -692,7 +647,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                         <span className={`text-[11px] font-mono tabular-nums ${isWhite ? 'text-[#475569]' : 'text-[#8CA0AB]'}`}>
                           {plate.shotSize} · {plate.lensMm} · {plate.cameraMove} · {plate.keyToFillRatio}
                         </span>
-                        <div className="flex items-center gap-1 shrink-0" aria-label="Color palette">
+                        <div className="flex items-center gap-1 shrink-0" aria-label={tVis('visual:shotDeck.colorPalette')}>
                           {plate.paletteHexes.map((hex) => (
                             <span
                               key={hex}
@@ -717,9 +672,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                           onClick={() => onPinReferencePlate(plate)}
                           className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                         >
-                          <Pin className="w-3 h-3" aria-hidden="true" />
-                          Pin to Canvas
-                        </button>
+                          <Pin className="w-3 h-3" aria-hidden="true" />{tVis('visual:shotDeck.pinToCanvas')}</button>
                         {(selectedCard || hasActiveFrame) && (
                           <button
                             type="button"
@@ -729,9 +682,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                                 ? 'text-[#0E7490] bg-[#E0F2FE] hover:bg-[#BAE6FD] border-[#0E7490]/45'
                                 : 'text-[#2BB3C0] bg-[#10242A] hover:bg-[#153139] border-[#2BB3C0]/45'
                             }`}
-                          >
-                            Apply Look
-                          </button>
+                          >{tVis('visual:shotDeck.applyLook')}</button>
                         )}
                       </div>
                     </div>
@@ -747,7 +698,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
   if (isDock) {
     return (
       <div
-        aria-label="Storyboard card inspector and ShotDeck references"
+        aria-label={tVis('visual:shotDeck.storyboardCardInspectorAndShotdeck')}
         data-testid="storyboard-inspector-drawer"
       >
         {innerBody}
@@ -757,7 +708,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
 
   return (
     <aside
-      aria-label="Storyboard card inspector and ShotDeck references"
+      aria-label={tVis('visual:shotDeck.storyboardCardInspectorAndShotdeck')}
       data-testid="storyboard-inspector-drawer"
       className={`shrink-0 border flex flex-col overflow-hidden transition-colors ${
         focusMode
@@ -778,7 +729,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
             isWhite ? 'bg-white border-[#CBD5E1]' : 'bg-[#070B0E] border-[#1E2E37]'
           }`}
           role="tablist"
-          aria-label="Inspector sections"
+          aria-label={tVis('visual:shotDeck.inspectorSections')}
         >
           <button
             type="button"
@@ -797,7 +748,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
             }`}
           >
             <Camera className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            <span>Card Specs</span>
+            <span>{tVis('visual:shotDeck.cardSpecs')}</span>
           </button>
           <button
             type="button"
@@ -816,13 +767,13 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
             }`}
           >
             <Film className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-            <span>ShotDeck Refs</span>
+            <span>{tVis('visual:shotDeck.shotdeckRefs')}</span>
           </button>
         </div>
 
         <button
           type="button"
-          aria-label="Close inspector drawer"
+          aria-label={tVis('visual:shotDeck.closeInspectorDrawer')}
           onClick={onClose}
           className={`p-1.5 rounded cursor-pointer shrink-0 ${
             isWhite

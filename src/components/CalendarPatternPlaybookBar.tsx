@@ -26,6 +26,7 @@ import {
   type CalendarCadencePattern,
   type InstantiatedCalendarTaskPayload,
 } from '../utils/notesCalendarTemplates';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface CalendarPatternPlaybookBarProps {
   selectedDateKey: string;
@@ -58,6 +59,8 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
   onApplyTaskBatch,
   onOpenNotesTab,
 }) => {
+  useRequireNamespace('explore');
+  const { t, language } = useLanguage();
   const [expanded, setExpanded] = useState(true);
   const [activeTab, setActiveTab] = useState<PlaybookTab>('patterns');
   const [selectedPatternId, setSelectedPatternId] = useState<string>(
@@ -86,8 +89,9 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
         viewYear,
         viewMonth,
         todayKey,
+        uiLanguage: language,
       }),
-    [calendarTasks, notes, scripts, viewYear, viewMonth, todayKey]
+    [calendarTasks, notes, scripts, viewYear, viewMonth, todayKey, language]
   );
 
   const previewTasks = useMemo(
@@ -100,20 +104,26 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
 
   const handleApplyActivePattern = () => {
     if (!activePattern) return;
+    const displayDate = formatDisplayDate(selectedDateKey, todayKey, language);
     if (previewTasks.length === 0) {
       setFeedbackMessage(
-        `"${activePattern.name}" is already scheduled starting ${formatDisplayDate(selectedDateKey, todayKey)}.`
+        t('explore:calendarPlaybook.alreadyScheduled', { name: activePattern.name, date: displayDate })
       );
       return;
     }
     onApplyTaskBatch(previewTasks, activePattern.name);
     setFeedbackMessage(
-      `Applied "${activePattern.name}" (${previewTasks.length} ${previewTasks.length === 1 ? 'step' : 'steps'}) starting ${formatDisplayDate(selectedDateKey, todayKey)}.`
+      t('explore:calendarPlaybook.appliedPattern', {
+        name: activePattern.name,
+        count: previewTasks.length,
+        date: displayDate,
+      })
     );
   };
 
   const handleSaveCurrentAsPattern = (e: React.FormEvent) => {
     e.preventDefault();
+    const displayDate = formatDisplayDate(selectedDateKey, todayKey, language);
     const created = createCustomCalendarPatternFromTasks({
       name: savePatternName,
       anchorDateKey: selectedDateKey,
@@ -123,8 +133,8 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
     if (!created) {
       setFeedbackMessage(
         saveSpanDays === 1
-          ? `Add at least 1 task on ${formatDisplayDate(selectedDateKey, todayKey)} before saving a day pattern.`
-          : `No tasks found in the 7 days starting ${formatDisplayDate(selectedDateKey, todayKey)}.`
+          ? t('explore:calendarPlaybook.addTaskBeforeSave', { date: displayDate })
+          : t('explore:calendarPlaybook.noTasksIn7Days', { date: displayDate })
       );
       return;
     }
@@ -132,11 +142,13 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
     setSelectedPatternId(created.id);
     setSavePatternName('');
     setActiveTab('patterns');
-    setFeedbackMessage(`Saved reusable pattern "${created.name}" (${created.cadenceLabel}).`);
+    setFeedbackMessage(
+      t('explore:calendarPlaybook.savedPattern', { name: created.name, cadence: created.cadenceLabel })
+    );
   };
 
   const handleSlotNoteSingle = (note: IdeaNote) => {
-    const cleanTitle = stripMarkdownPlainText(note.title) || note.title || 'Scheduled Note';
+    const cleanTitle = stripMarkdownPlainText(note.title) || note.title || t('explore:calendarPlaybook.scheduledNote');
     onApplyTaskBatch(
       [
         {
@@ -152,23 +164,32 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
       ],
       cleanTitle
     );
-    setFeedbackMessage(`Slotted "${cleanTitle}" onto ${formatDisplayDate(selectedDateKey, todayKey)}.`);
+    setFeedbackMessage(
+      t('explore:calendarPlaybook.slottedNote', {
+        title: cleanTitle,
+        date: formatDisplayDate(selectedDateKey, todayKey, language),
+      })
+    );
   };
 
   const handleSlotNoteSprint = (note: IdeaNote) => {
     const sprintPayloads = buildNoteProductionSprintTasks(note, selectedDateKey);
-    const cleanTitle = stripMarkdownPlainText(note.title) || note.title || 'Idea Sprint';
+    const cleanTitle = stripMarkdownPlainText(note.title) || note.title || t('explore:calendarPlaybook.ideaSprint');
     onApplyTaskBatch(sprintPayloads, `3-Day Sprint · ${cleanTitle}`);
     setFeedbackMessage(
-      `Scheduled 3-Day Sprint (${selectedDateKey} to ${addDaysToDateKey(selectedDateKey, 2)}) for "${cleanTitle}".`
+      t('explore:calendarPlaybook.scheduledSprint', {
+        start: selectedDateKey,
+        end: addDaysToDateKey(selectedDateKey, 2),
+        title: cleanTitle,
+      })
     );
   };
 
-  const anchorDisplay = formatDisplayDate(selectedDateKey, todayKey);
+  const anchorDisplay = formatDisplayDate(selectedDateKey, todayKey, language);
 
   return (
     <section
-      aria-label="Reusable cadence patterns and Quick Notes queue"
+      aria-label={t('explore:calendarPlaybook.reusableCadencePatternsAndQuickNotes')}
       data-testid="calendar-pattern-playbook"
       className="bg-[#111419] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4 min-w-0"
     >
@@ -177,15 +198,10 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
         <div className="min-w-0 space-y-0.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <Repeat className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-            <h3 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-              Reusable Cadence Patterns &amp; Quick Notes Queue
-            </h3>
+            <h3 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">{t('explore:calendarPlaybook.reusableCadencePatternsQuickNotesQueue')}{' '}</h3>
           </div>
-          <p className="text-xs font-mono tabular-nums text-[#8C9AA6] truncate">
-            Anchor: {anchorDisplay}
-            {' · '}
-            Month mix: {insights.monthCategoryCounts.script} script · {insights.monthCategoryCounts.film} film · {insights.monthCategoryCounts.edit} edit · {insights.monthCategoryCounts.post} post
-            {insights.bestCompletionWeekday
+          <p className="text-xs font-mono tabular-nums text-[#8C9AA6] truncate">{t('explore:calendarPlaybook.anchor')}{' '}{anchorDisplay}
+            {' · '}{t('explore:calendarPlaybook.monthMix')}{' '}{insights.monthCategoryCounts.script}{' '}{t('explore:calendarPlaybook.script')}{' '}{insights.monthCategoryCounts.film}{' '}{t('explore:calendarPlaybook.film')}{' '}{insights.monthCategoryCounts.edit}{' '}{t('explore:calendarPlaybook.edit')}{' '}{insights.monthCategoryCounts.post}{' '}{t('explore:calendarPlaybook.post')}{' '}{insights.bestCompletionWeekday
               ? ` · Strongest day: ${insights.bestCompletionWeekday}`
               : ''}
           </p>
@@ -213,7 +229,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
               role="tablist"
-              aria-label="Calendar playbook mode"
+              aria-label={t('explore:calendarPlaybook.calendarPlaybookMode')}
               className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0A0D12] border border-white/[0.08] overflow-x-auto scrollbar-none max-w-full"
             >
               {(
@@ -341,8 +357,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                       className="inline-flex items-center justify-center gap-1.5 min-h-[42px] md:min-h-[36px] px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-xs font-semibold text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>
-                        Apply {previewTasks.length > 0 ? `${previewTasks.length} Steps` : 'Pattern'} to {selectedDateKey === todayKey ? 'Today' : selectedDateKey}
+                      <span>{t('explore:calendarPlaybook.apply')}{' '}{previewTasks.length > 0 ? `${previewTasks.length} Steps` : 'Pattern'}{' '}{t('explore:calendarPlaybook.to')}{' '}{selectedDateKey === todayKey ? 'Today' : selectedDateKey}
                       </span>
                     </button>
                   </div>
@@ -360,8 +375,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                             <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono tabular-nums text-[#8C9AA6]">
                               <span className={catMeta.textClass}>{catMeta.label}</span>
                               <span aria-hidden="true">·</span>
-                              <span>
-                                Day +{step.dayOffset} ({formatDisplayDate(targetKey, todayKey)})
+                              <span>{t('explore:calendarPlaybook.day')}{step.dayOffset} ({formatDisplayDate(targetKey, todayKey, language)})
                               </span>
                             </div>
                             <p className="text-xs font-medium text-[#E2E8F0] mt-0.5">
@@ -383,12 +397,8 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
               {insights.unscheduledPriorityNotes.length === 0 ? (
                 <div className="p-4 rounded-xl border border-dashed border-white/[0.1] bg-[#0A0D12] flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-[#E2E8F0]">
-                      All active Quick Notes are scheduled or cleared
-                    </p>
-                    <p className="text-xs text-[#8C9AA6]">
-                      Drop a fresh hook or 3-beat concept in Quick Notes to slot it directly onto your calendar.
-                    </p>
+                    <p className="text-sm font-medium text-[#E2E8F0]">{t('explore:calendarPlaybook.allActiveQuickNotesAreScheduled')}{' '}</p>
+                    <p className="text-xs text-[#8C9AA6]">{t('explore:calendarPlaybook.dropAFreshHookOr3')}{' '}</p>
                   </div>
                   <button
                     type="button"
@@ -396,7 +406,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                     className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-xs font-semibold text-[#0B0D10] cursor-pointer whitespace-nowrap"
                   >
                     <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Open Quick Notes</span>
+                    <span>{t('explore:calendarPlaybook.openQuickNotes')}</span>
                   </button>
                 </div>
               ) : (
@@ -412,9 +422,9 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                         <div className="space-y-1 min-w-0">
                           <div className="text-[11px] font-mono text-[#8C9AA6] truncate">
                             {note.priority === 'important' ? (
-                              <span className="text-[#38bdf8] font-semibold">Important</span>
+                              <span className="text-[#38bdf8] font-semibold">{t('explore:calendarPlaybook.important')}</span>
                             ) : (
-                              <span>Quick Note</span>
+                              <span>{t('explore:calendarPlaybook.quickNote')}</span>
                             )}
                             {' · '}
                             <span>{note.category}</span>
@@ -437,7 +447,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                             className="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[30px] px-3 py-1 rounded-lg bg-[#151B22] hover:bg-[#1C242E] border border-white/[0.1] hover:border-[#38bdf8]/50 text-xs font-medium text-[#F1F5F6] cursor-pointer whitespace-nowrap"
                           >
                             <CalendarPlus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                            <span>Slot on {selectedDateKey === todayKey ? 'Today' : selectedDateKey}</span>
+                            <span>{t('explore:calendarPlaybook.slotOn')}{' '}{selectedDateKey === todayKey ? 'Today' : selectedDateKey}</span>
                           </button>
                           <button
                             type="button"
@@ -446,7 +456,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                             className="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[30px] px-3 py-1 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/45 text-xs font-semibold text-[#7dd3fc] cursor-pointer whitespace-nowrap"
                           >
                             <Layers className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                            <span>3-Day Sprint</span>
+                            <span>{t('explore:calendarPlaybook.n3DaySprint')}</span>
                           </button>
                         </div>
                       </div>
@@ -465,31 +475,25 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
               className="rounded-xl border border-white/[0.08] bg-[#0A0D12] p-4 space-y-3"
             >
               <div className="space-y-0.5">
-                <h4 className="text-sm font-semibold text-[#F8FAFC]">
-                  Save your calendar structure as a reusable pattern
-                </h4>
-                <p className="text-xs text-[#8C9AA6]">
-                  Captures tasks starting from <span className="font-mono text-[#E2E8F0]">{anchorDisplay}</span> with relative day offsets so you can re-apply your winning schedule to any future week.
-                </p>
+                <h4 className="text-sm font-semibold text-[#F8FAFC]">{t('explore:calendarPlaybook.saveYourCalendarStructureAsA')}{' '}</h4>
+                <p className="text-xs text-[#8C9AA6]">{t('explore:calendarPlaybook.capturesTasksStartingFrom')}{' '}<span className="font-mono text-[#E2E8F0]">{anchorDisplay}</span>{' '}{t('explore:calendarPlaybook.withRelativeDayOffsetsSoYou')}{' '}</p>
               </div>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <label htmlFor="custom-calendar-pattern-name" className="sr-only">
-                  Pattern name
-                </label>
+                <label htmlFor="custom-calendar-pattern-name" className="sr-only">{t('explore:calendarPlaybook.patternName')}{' '}</label>
                 <input
                   id="custom-calendar-pattern-name"
                   type="text"
                   data-testid="calendar-save-pattern-name-input"
                   value={savePatternName}
                   onChange={(e) => setSavePatternName(e.target.value)}
-                  placeholder="e.g., My Tue-Thu-Sun Reel Week"
+                  placeholder={t('explore:calendarPlaybook.eGMyTueThuSun')}
                   className="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#111419] border border-white/[0.12] focus:border-[#38bdf8] text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none"
                 />
 
                 <div
                   role="group"
-                  aria-label="Capture window"
+                  aria-label={t('explore:calendarPlaybook.captureWindow')}
                   className="inline-flex items-center p-1 rounded-lg bg-[#111419] border border-white/[0.08] shrink-0"
                 >
                   <button
@@ -500,9 +504,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                         ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                         : 'text-[#8C9AA6] hover:text-[#F8FAFC]'
                     }`}
-                  >
-                    Selected Day
-                  </button>
+                  >{t('explore:calendarPlaybook.selectedDay')}{' '}</button>
                   <button
                     type="button"
                     onClick={() => setSaveSpanDays(7)}
@@ -511,9 +513,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                         ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                         : 'text-[#8C9AA6] hover:text-[#F8FAFC]'
                     }`}
-                  >
-                    7-Day Week
-                  </button>
+                  >{t('explore:calendarPlaybook.n7DayWeek')}{' '}</button>
                 </div>
 
                 <button
@@ -522,7 +522,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                   className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-xs font-semibold text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Save Pattern</span>
+                  <span>{t('explore:calendarPlaybook.savePattern')}</span>
                 </button>
               </div>
             </form>

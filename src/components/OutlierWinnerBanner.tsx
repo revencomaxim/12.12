@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { PulseOutlierInsight } from '../utils/copilotAgentUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface OutlierWinnerBannerProps {
   insight: PulseOutlierInsight;
@@ -28,6 +29,8 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
   onPlayVideo,
   onDissect,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [imgError, setImgError] = useState(false);
   const isWinner = insight.kind === 'winner';
   const showThumb = Boolean(insight.thumbnailUrl && !imgError);
@@ -129,7 +132,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
             type="button"
             onClick={onPlayVideo}
             data-testid="pulse-outlier-play-btn"
-            title="Play Reel in YouTuMax HD Player"
+            title={t('explore:outlierWinnerBanner.playReelInYoutumaxHdPlayer')}
             aria-label={`Play Reel: ${insight.displayTitle}`}
             className="shrink-0 focus:outline-none focus:ring-2 focus:ring-[#34D399]/60 rounded-lg cursor-pointer"
           >
@@ -141,7 +144,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             data-testid="pulse-outlier-thumb-link"
-            title="Open Reel on Instagram"
+            title={t('explore:outlierWinnerBanner.openReelOnInstagram')}
             aria-label={`Open Reel: ${insight.displayTitle}`}
             className="shrink-0 focus:outline-none focus:ring-2 focus:ring-[#34D399]/60 rounded-lg"
           >
@@ -202,7 +205,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
             data-testid="pulse-outlier-open-reel-btn"
             className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] hover:text-white transition-colors whitespace-nowrap"
           >
-            <span>Open Reel</span>
+            <span>{t('explore:outlierWinnerBanner.openReel')}</span>
             <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </a>
         )}

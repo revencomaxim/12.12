@@ -29,6 +29,7 @@ import {
 } from '../utils/carouselPhotoUtils';
 import type { ImageSyncSummary } from '../utils/syncEngineUtils';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface CarouselSlidesDockPanelProps {
   deck: CarouselDeck;
@@ -123,6 +124,8 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
   setDropEdge,
   recentlyMovedSlideId,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const activeSlide = deck.slides[safeSlideIdx];
 
   return (
@@ -130,8 +133,8 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
       {/* Row 1: Slide Count, Upload in Order, Transitions, Play & Panoramic */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-1" role="group" aria-label="Slide count selector 1 to 15">
-            <span className="text-[10px] font-mono text-[#7D939E]">Count</span>
+          <div className="flex items-center gap-1" role="group" aria-label={t('visual:carouselSlidesDock.slideCountSelector1To')}>
+            <span className="text-[10px] font-mono text-[#7D939E]">{t('visual:carouselSlidesDock.count')}</span>
             {CAROUSEL_SLIDE_PRESETS.map((n) => (
               <button
                 key={n}
@@ -167,8 +170,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
             onClick={onRequestBulkUpload}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#F1F5F6] bg-[#14232C] hover:bg-[#1B2F3B] border border-[#2BB3C0]/60 rounded cursor-pointer whitespace-nowrap"
           >
-            <Upload className="w-3 h-3 text-[#2BB3C0]" />
-            Upload Photos ({uploadedCount}/{deck.slides.length})
+            <Upload className="w-3 h-3 text-[#2BB3C0]" />{t('visual:carouselSlidesDock.uploadPhotos')}{uploadedCount}/{deck.slides.length})
           </button>
 
           {imageSyncSummary && (
@@ -200,9 +202,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                     onClick={onSyncImagesNow}
                     className="ml-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-semibold text-[#070B0E] bg-[#2BB3C0] rounded cursor-pointer"
                   >
-                    <RefreshCw className={`w-2.5 h-2.5 ${isSyncingImages ? 'animate-spin' : ''}`} />
-                    Sync
-                  </button>
+                    <RefreshCw className={`w-2.5 h-2.5 ${isSyncingImages ? 'animate-spin' : ''}`} />{t('visual:carouselSlidesDock.sync')}</button>
                 )}
             </div>
           )}
@@ -247,9 +247,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
             type="button"
             onClick={onApplyActiveTransitionToAll}
             className="px-2 py-1 text-[10px] text-[#2BB3C0] hover:text-[#66DCE8] border border-[#1E2E37] rounded cursor-pointer whitespace-nowrap"
-          >
-            Apply All
-          </button>
+          >{t('visual:carouselSlidesDock.applyAll')}</button>
 
           <button
             type="button"
@@ -273,9 +271,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
               onClick={onClearPanoramic}
               className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono text-[#FCA5A5] bg-[#2A1215] border border-[#F87171]/45 rounded cursor-pointer whitespace-nowrap"
             >
-              <Columns3 className="w-3 h-3" />
-              Unlink Pano
-            </button>
+              <Columns3 className="w-3 h-3" />{t('visual:carouselSlidesDock.unlinkPano')}</button>
           ) : (
             <div className="inline-flex items-center gap-1">
               <button
@@ -284,11 +280,9 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                 disabled={deck.slides.length < 2}
                 onClick={() => onSplitPanoramic(2)}
                 className="inline-flex items-center gap-1 px-2 py-1 text-[10px] text-[#E2EBEE] bg-[#080D11] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer disabled:opacity-40 whitespace-nowrap"
-                title="Split photo seamlessly across 2 slides"
+                title={t('visual:carouselSlidesDock.splitPhotoSeamlesslyAcross2')}
               >
-                <Columns3 className="w-3 h-3 text-[#38bdf8]" />
-                Pano 2×
-              </button>
+                <Columns3 className="w-3 h-3 text-[#38bdf8]" />{t('visual:carouselSlidesDock.pano2')}</button>
               <button
                 type="button"
                 data-testid="split-pano-3-btn"
@@ -303,9 +297,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   type="button"
                   onClick={onRequestUploadNewPanoramic}
                   className="px-1.5 py-1 text-[10px] text-[#2BB3C0] hover:text-[#66DCE8] cursor-pointer whitespace-nowrap"
-                >
-                  New Pano
-                </button>
+                >{t('visual:carouselSlidesDock.newPano')}</button>
               )}
             </div>
           )}
@@ -460,7 +452,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center gap-0.5 text-[#5B707B] px-1 text-center">
                       <ImagePlus className="w-3.5 h-3.5" />
-                      <span className="text-[9px] font-mono">No Photo</span>
+                      <span className="text-[9px] font-mono">{t('visual:carouselSlidesDock.noPhoto')}</span>
                     </div>
                   )}
                   <div
@@ -485,7 +477,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   role="presentation"
                   data-drag-handle="true"
                   data-testid={`filmstrip-drag-handle-${displaySlideNum}`}
-                  title="Drag to reorder slide"
+                  title={t('visual:carouselSlidesDock.dragToReorderSlide')}
                   className="absolute top-1 right-1 z-10 p-0.5 bg-black/70 text-[#A2B3BC] hover:text-[#F1F5F6] rounded touch-none cursor-grab"
                 >
                   <GripVertical className="w-3 h-3" />
@@ -524,7 +516,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                     aria-label={`Replace photo on Slide ${displaySlideNum}`}
                     onClick={() => onRequestReplacePhoto(idx)}
                     className="p-0.5 text-[#2BB3C0] hover:text-[#66DCE8] cursor-pointer"
-                    title="Upload or replace photo"
+                    title={t('visual:carouselSlidesDock.uploadOrReplacePhoto')}
                   >
                     <ImagePlus className="w-2.5 h-2.5" />
                   </button>
@@ -534,7 +526,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                       aria-label={`Remove Slide ${displaySlideNum}`}
                       onClick={() => onDeleteSlideAt(idx)}
                       className="p-0.5 text-[#7D939E] hover:text-[#F87171] cursor-pointer"
-                      title="Remove slide"
+                      title={t('visual:carouselSlidesDock.removeSlide')}
                     >
                       <Trash2 className="w-2.5 h-2.5" />
                     </button>
@@ -552,7 +544,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
             className="shrink-0 w-16 flex flex-col items-center justify-center gap-1 rounded md:rounded-xl border border-dashed border-[#24353F] md:border-white/[0.12] hover:border-[#38bdf8] bg-[#080D11] md:bg-white/[0.02] text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span className="text-[10px] font-medium">Add</span>
+            <span className="text-[10px] font-medium">{t('visual:carouselSlidesDock.add')}</span>
           </button>
         )}
       </div>

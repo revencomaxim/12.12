@@ -32,6 +32,7 @@ import {
   generateFcpxml,
   triggerTextFileDownload,
 } from '../utils/nleExportUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface SoundLabViewProps {
   savedScripts: ScriptBlueprint[];
@@ -80,6 +81,8 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
   onTrackGenerated,
   preferredAudioFormat = 'wav',
 }) => {
+  useRequireNamespace('explore');
+  const { t: tUi } = useLanguage();
   const activeScript = savedScripts.find((s) => !s.archived) || savedScripts[0] || null;
   const [title, setTitle] = useState('Darkroom Edit Cue');
   const [prompt, setPrompt] = useState(SOUNDTRACK_PRESETS[0].prompt);
@@ -354,12 +357,8 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#1A2830] pb-5">
         <div>
-          <p className="text-xs font-mono text-[#2BB3C0] mb-1">
-            Multi-Stem WAV Synth · Beat-Grid &amp; Resolve Markers
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight">
-            Sound Lab
-          </h1>
+          <p className="text-xs font-mono text-[#2BB3C0] mb-1">{tUi('explore:soundLab.multiStemWavSynthBeatGrid')}{' '}</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight">{tUi('explore:soundLab.soundLab')}{' '}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start">
@@ -385,7 +384,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
             ) : (
               <Upload className="w-3.5 h-3.5 text-[#2BB3C0]" />
             )}
-            <span>Detect BPM &amp; Drop</span>
+            <span>{tUi('explore:soundLab.detectBpmDrop')}</span>
           </button>
 
           {activeScript && (
@@ -394,9 +393,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
               onClick={handlePullFromScript}
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] hover:bg-[#192830] border border-[#24353F] rounded-md transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
-              Score Active Script
-            </button>
+              <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />{tUi('explore:soundLab.scoreActiveScript')}{' '}</button>
           )}
         </div>
       </div>
@@ -414,9 +411,9 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                   : 'bg-[#090F13] border-[#1E2E37] text-[#8CA0AB] hover:text-[#F1F5F6]'
               }`}
             >
-              <div className="text-xs font-mono text-[#2BB3C0]">35s REEL CUE SHEET</div>
-              <div className="text-sm font-semibold mt-0.5">Short-Form Reel</div>
-              <div className="text-xs text-[#7D939E] mt-0.5">Tight hook-to-drop pacing</div>
+              <div className="text-xs font-mono text-[#2BB3C0]">{tUi('explore:soundLab.n35sReelCueSheet')}</div>
+              <div className="text-sm font-semibold mt-0.5">{tUi('explore:soundLab.shortFormReel')}</div>
+              <div className="text-xs text-[#7D939E] mt-0.5">{tUi('explore:soundLab.tightHookToDropPacing')}</div>
             </button>
             <button
               type="button"
@@ -427,14 +424,14 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                   : 'bg-[#090F13] border-[#1E2E37] text-[#8CA0AB] hover:text-[#F1F5F6]'
               }`}
             >
-              <div className="text-xs font-mono text-[#2BB3C0]">90s MINI-DOC SCORE</div>
-              <div className="text-sm font-semibold mt-0.5">Full Story Arc</div>
-              <div className="text-xs text-[#7D939E] mt-0.5">Multi-act dynamics &amp; SFX</div>
+              <div className="text-xs font-mono text-[#2BB3C0]">{tUi('explore:soundLab.n90sMiniDocScore')}</div>
+              <div className="text-sm font-semibold mt-0.5">{tUi('explore:soundLab.fullStoryArc')}</div>
+              <div className="text-xs text-[#7D939E] mt-0.5">{tUi('explore:soundLab.multiActDynamicsSfx')}</div>
             </button>
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-mono text-[#8CA0AB]">Quick Mood Starters</p>
+            <p className="text-xs font-mono text-[#8CA0AB]">{tUi('explore:soundLab.quickMoodStarters')}</p>
             <div className="grid grid-cols-2 gap-2">
               {SOUNDTRACK_PRESETS.map((preset) => (
                 <button
@@ -457,9 +454,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
           <form onSubmit={handleGenerate} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="track-title" className="block text-xs font-mono text-[#8CA0AB] mb-1.5">
-                  Cue Sheet Title
-                </label>
+                <label htmlFor="track-title" className="block text-xs font-mono text-[#8CA0AB] mb-1.5">{tUi('explore:soundLab.cueSheetTitle')}{' '}</label>
                 <input
                   id="track-title"
                   type="text"
@@ -469,9 +464,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                 />
               </div>
               <div>
-                <label htmlFor="track-mood" className="block text-xs font-mono text-[#8CA0AB] mb-1.5">
-                  Mood / Vibe Tag
-                </label>
+                <label htmlFor="track-mood" className="block text-xs font-mono text-[#8CA0AB] mb-1.5">{tUi('explore:soundLab.moodVibeTag')}{' '}</label>
                 <input
                   id="track-mood"
                   type="text"
@@ -483,15 +476,13 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
             </div>
 
             <div>
-              <label htmlFor="track-prompt" className="block text-xs font-mono text-[#8CA0AB] mb-1.5">
-                Soundtrack &amp; SFX Direction Prompt
-              </label>
+              <label htmlFor="track-prompt" className="block text-xs font-mono text-[#8CA0AB] mb-1.5">{tUi('explore:soundLab.soundtrackSfxDirectionPrompt')}{' '}</label>
               <textarea
                 id="track-prompt"
                 rows={4}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Describe tempo (BPM), instruments, beat drops, voiceover ducking, and scene mood..."
+                placeholder={tUi('explore:soundLab.describeTempoBpmInstrumentsBeatDrops')}
                 className="w-full px-3 py-2.5 bg-[#070B0E] border border-[#24353F] rounded-md text-sm text-[#F1F5F6] placeholder-[#5A707C] focus:outline-none focus:border-[#2BB3C0] resize-none"
               />
             </div>
@@ -509,13 +500,10 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
             >
               {isGenerating ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Designing Soundtrack &amp; SFX Blueprint...
-                </>
+                  <Loader2 className="w-4 h-4 animate-spin" />{tUi('explore:soundLab.designingSoundtrackSfxBlueprint')}{' '}</>
               ) : (
                 <>
-                  <Music className="w-4 h-4" />
-                  Generate {mode === 'pro' ? '90s Mini-Doc Cue Sheet' : '35s Reel Cue Sheet'}
+                  <Music className="w-4 h-4" />{tUi('explore:soundLab.generate')}{' '}{mode === 'pro' ? '90s Mini-Doc Cue Sheet' : '35s Reel Cue Sheet'}
                 </>
               )}
             </button>
@@ -544,18 +532,16 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                     type="button"
                     onClick={() => setUploadedBeatGrid(null)}
                     className="text-[11px] font-mono text-[#7D939E] hover:text-white cursor-pointer"
-                  >
-                    Back to Synth
-                  </button>
+                  >{tUi('explore:soundLab.backToSynth')}{' '}</button>
                 )}
               </div>
 
               {/* 40-Bar Waveform + Beat Drop Marker */}
               <div className="p-3 bg-[#090F13] border border-[#1E2E37] rounded-md space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                  <span className="text-[#2BB3C0] tabular-nums">{displayBpm} BPM</span>
-                  <span className="text-[#38bdf8] tabular-nums">Drop @ {displayDropSec}s</span>
-                  <span className="text-[#7D939E] tabular-nums">{displayDurationSec}s window</span>
+                  <span className="text-[#2BB3C0] tabular-nums">{displayBpm}{' '}{tUi('explore:soundLab.bpm')}</span>
+                  <span className="text-[#38bdf8] tabular-nums">{tUi('explore:soundLab.drop')}{' '}{displayDropSec}s</span>
+                  <span className="text-[#7D939E] tabular-nums">{displayDurationSec}{tUi('explore:soundLab.sWindow')}</span>
                 </div>
                 <div className="relative h-16 flex items-end gap-[2px] pt-1">
                   {displayBars.map((barVal, idx) => {
@@ -619,14 +605,10 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                     >
                       {isAuditioning ? (
                         <>
-                          <Square className="w-3 h-3" />
-                          Stop Stereo Preview
-                        </>
+                          <Square className="w-3 h-3" />{tUi('explore:soundLab.stopStereoPreview')}{' '}</>
                       ) : (
                         <>
-                          <Play className="w-3 h-3" />
-                          Play Synth Stem
-                        </>
+                          <Play className="w-3 h-3" />{tUi('explore:soundLab.playSynthStem')}{' '}</>
                       )}
                     </button>
 
@@ -640,12 +622,8 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                           : ''
                       }`}
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      Download {STEM_MODES.find((s) => s.id === activeStem)?.label.split(' ')[0]} WAV
-                      {preferredAudioFormat === 'wav' && (
-                        <span className="inline text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-black/20 text-[#070B0E]">
-                          Pref
-                        </span>
+                      <Download className="w-3.5 h-3.5" />{tUi('explore:soundLab.download')}{' '}{STEM_MODES.find((s) => s.id === activeStem)?.label.split(' ')[0]}{' '}{tUi('explore:soundLab.wav')}{' '}{preferredAudioFormat === 'wav' && (
+                        <span className="inline text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-black/20 text-[#070B0E]">{tUi('explore:soundLab.pref')}{' '}</span>
                       )}
                     </button>
 
@@ -654,27 +632,21 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                       onClick={() => handleDownloadWavStem('riser')}
                       className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded-md cursor-pointer"
                     >
-                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#2BB3C0]" />
-                      Riser WAV
-                    </button>
+                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#2BB3C0]" />{tUi('explore:soundLab.riserWav')}{' '}</button>
 
                     <button
                       type="button"
                       onClick={() => handleDownloadWavStem('subdrop')}
                       className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded-md cursor-pointer"
                     >
-                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#38bdf8]" />
-                      Sub-Drop WAV
-                    </button>
+                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#38bdf8]" />{tUi('explore:soundLab.subDropWav')}{' '}</button>
                   </div>
                 </div>
               )}
 
               {/* Export Cut Markers to DaVinci Resolve / Premiere */}
               <div className="pt-2 border-t border-[#18252D] flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-mono text-[#7D939E]">
-                  NLE Beat Markers ({uploadedBeatGrid?.analysis.beatTimesSec.length || synthPreview?.beatGrid.beatTimesSec.length || 0} beats):
-                </span>
+                <span className="text-[11px] font-mono text-[#7D939E]">{tUi('explore:soundLab.nleBeatMarkers')}{uploadedBeatGrid?.analysis.beatTimesSec.length || synthPreview?.beatGrid.beatTimesSec.length || 0}{' '}{tUi('explore:soundLab.beats')}{' '}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
@@ -682,16 +654,12 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                     onClick={() => handleExportSoundMarkers('fcpxml')}
                     className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 text-xs md:text-[11px] font-mono font-semibold text-[#7DE3ED] bg-[#0F242D] hover:bg-[#163440] border border-[#2BB3C0]/45 rounded cursor-pointer"
                   >
-                    <Film className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                    Resolve .fcpxml
-                  </button>
+                    <Film className="w-3.5 h-3.5 md:w-3 md:h-3" />{tUi('explore:soundLab.resolveFcpxml')}{' '}</button>
                   <button
                     type="button"
                     onClick={() => handleExportSoundMarkers('edl')}
                     className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 text-xs md:text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer"
-                  >
-                    Marker .edl
-                  </button>
+                  >{tUi('explore:soundLab.markerEdl')}{' '}</button>
                 </div>
               </div>
             </div>
@@ -713,8 +681,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                   <span className="px-2 py-0.5 bg-[#090F13] border border-[#24353F] rounded text-[#2BB3C0]">
-                    {activeTrack.blueprint?.bpm || 105} BPM
-                  </span>
+                    {activeTrack.blueprint?.bpm || 105}{' '}{tUi('explore:soundLab.bpm')}{' '}</span>
                   <span className="px-2 py-0.5 bg-[#090F13] border border-[#24353F] rounded text-[#38bdf8]">
                     {activeTrack.blueprint?.musicalKey || 'D minor'}
                   </span>
@@ -726,9 +693,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                 {activeTrack.blueprint?.mixGuide && (
                   <div className="p-3 bg-[#090F13] border border-[#1E2E37] rounded-md space-y-1">
                     <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#2BB3C0]">
-                      <Sliders className="w-3.5 h-3.5" />
-                      Pro Audio &amp; Mix Guide
-                    </div>
+                      <Sliders className="w-3.5 h-3.5" />{tUi('explore:soundLab.proAudioMixGuide')}{' '}</div>
                     <p className="text-xs text-[#D8E3E8] leading-relaxed">
                       {activeTrack.blueprint.mixGuide}
                     </p>
@@ -737,7 +702,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
 
                 {activeTrack.blueprint?.beatCues && activeTrack.blueprint.beatCues.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-xs font-mono text-[#8CA0AB]">Timecoded SFX &amp; Beat Drops</p>
+                    <p className="text-xs font-mono text-[#8CA0AB]">{tUi('explore:soundLab.timecodedSfxBeatDrops')}</p>
                     <div className="space-y-2">
                       {activeTrack.blueprint.beatCues.map((cue, idx) => (
                         <div
@@ -749,8 +714,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                             <div className="text-[#7D939E] font-sans mt-0.5">{cue.section}</div>
                           </div>
                           <div className="col-span-9 space-y-1 text-xs">
-                            <div className="text-[#F1F5F6] font-medium">
-                              SFX: <span className="text-[#2BB3C0]">{cue.sfxLayer}</span>
+                            <div className="text-[#F1F5F6] font-medium">{tUi('explore:soundLab.sfx')}{' '}<span className="text-[#2BB3C0]">{cue.sfxLayer}</span>
                             </div>
                             <div className="text-[#A2B3BC]">{cue.editCue}</div>
                           </div>
@@ -763,9 +727,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                 {activeTrack.blueprint?.royaltyFreeSearchTerms &&
                   activeTrack.blueprint.royaltyFreeSearchTerms.length > 0 && (
                     <div className="space-y-2">
-                      <p className="text-xs font-mono text-[#8CA0AB]">
-                        Royalty-Free Stem Search Queries (click to copy)
-                      </p>
+                      <p className="text-xs font-mono text-[#8CA0AB]">{tUi('explore:soundLab.royaltyFreeStemSearchQueriesClick')}{' '}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {activeTrack.blueprint.royaltyFreeSearchTerms.map((term, idx) => {
                           const key = `term-${idx}`;
@@ -791,7 +753,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
 
                 {activeTrack.lyrics && (
                   <div className="p-3 bg-[#090F13] border border-[#1E2E37] rounded-md text-xs text-[#C7D4DB] leading-relaxed">
-                    <p className="font-mono text-[#2BB3C0] mb-1">Production Notes</p>
+                    <p className="font-mono text-[#2BB3C0] mb-1">{tUi('explore:soundLab.productionNotes')}</p>
                     {activeTrack.lyrics}
                   </div>
                 )}
@@ -799,22 +761,17 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
             ) : (
               <div className="py-10 text-center space-y-2">
                 <Volume2 className="w-8 h-8 text-[#2BB3C0] mx-auto opacity-80" />
-                <p className="text-sm text-[#D7E2E7]">No soundtrack blueprint generated yet.</p>
-                <p className="text-xs text-[#7D939E] max-w-sm mx-auto">
-                  Generate a soundtrack blueprint to unlock real multi-stem WAV synthesis (Full, Riser, Sub-Drop, Ambient) and Resolve beat markers.
-                </p>
+                <p className="text-sm text-[#D7E2E7]">{tUi('explore:soundLab.noSoundtrackBlueprintGeneratedYet')}</p>
+                <p className="text-xs text-[#7D939E] max-w-sm mx-auto">{tUi('explore:soundLab.generateASoundtrackBlueprintToUnlock')}{' '}</p>
               </div>
             )}
           </div>
 
           <div className="bg-[#0D1418] border border-[#1E2E37] rounded-lg p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-[#F1F5F6]">
-              Saved Sound Blueprints ({tracks.length})
+            <h2 className="text-sm font-semibold text-[#F1F5F6]">{tUi('explore:soundLab.savedSoundBlueprints')}{tracks.length})
             </h2>
             {tracks.length === 0 ? (
-              <p className="text-xs text-[#7D939E]">
-                Generated cue sheets are saved here and synced to your account.
-              </p>
+              <p className="text-xs text-[#7D939E]">{tUi('explore:soundLab.generatedCueSheetsAreSavedHere')}{' '}</p>
             ) : (
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                 {tracks.map((t) => (

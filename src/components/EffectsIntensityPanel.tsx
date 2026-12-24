@@ -15,6 +15,7 @@ import {
   syncScrimTypeWithDirection,
 } from '../utils/carouselDisplacementUtils';
 import { DisplacementPresetThumbnail } from './DisplacementPresetThumbnail';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface EffectsIntensityPanelProps {
   design: CarouselSlideDesign;
@@ -52,6 +53,8 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
   onApplyPreset,
   onApplyEffectsToAllSlides,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const fx = resolveOverlayEffects(design);
 
   const patchEffects = (patch: Partial<CarouselOverlayEffects>) => {
@@ -128,12 +131,9 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
-            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
-            Visual Displacement Presets
-          </span>
+            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />{t('visual:effectsIntensity.visualDisplacementPresets')}</span>
           <span className="text-[10px] font-mono text-[#7D939E]">
-            {CAROUSEL_DISPLACEMENT_PRESETS.length} Effects
-          </span>
+            {CAROUSEL_DISPLACEMENT_PRESETS.length}{t('visual:effectsIntensity.effects')}</span>
         </div>
 
         <div className="grid grid-cols-2 gap-1.5">
@@ -173,17 +173,13 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
                     data-testid={`displacement-preset-slide-${preset.id}`}
                     onClick={() => onApplyPreset(preset, 'current')}
                     className="flex-1 py-0.5 text-[10px] text-[#D7E2E7] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] rounded cursor-pointer"
-                  >
-                    Slide
-                  </button>
+                  >{t('visual:effectsIntensity.slide')}</button>
                   <button
                     type="button"
                     data-testid={`displacement-preset-all-${preset.id}`}
                     onClick={() => onApplyPreset(preset, 'all')}
                     className="flex-1 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
-                  >
-                    All
-                  </button>
+                  >{t('visual:effectsIntensity.all')}</button>
                 </div>
               </div>
             );
@@ -194,9 +190,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
       {/* Directionality & Displacement Geometry */}
       <div className="space-y-2.5 p-2.5 rounded-lg bg-[#080D11] border border-[#1E2E37]">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[#F1F5F6]">
-            Effects Intensity &amp; Direction
-          </span>
+          <span className="text-xs font-semibold text-[#F1F5F6]">{t('visual:effectsIntensity.effectsIntensityAmpDirection')}</span>
           <button
             type="button"
             data-testid="displacement-flip-btn"
@@ -204,15 +198,13 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
             className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#52CAD6] rounded cursor-pointer"
           >
             <ArrowUpDown className="w-3 h-3" />
-            <span>Flip Direction</span>
+            <span>{t('visual:effectsIntensity.flipDirection')}</span>
           </button>
         </div>
 
         {/* Direction Picker */}
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-            Overlay Origin Direction
-          </span>
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">{t('visual:effectsIntensity.overlayOriginDirection')}</span>
           <div className="grid grid-cols-5 gap-1">
             {DIRECTION_OPTIONS.map((opt) => (
               <button
@@ -235,9 +227,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
 
         {/* Shape / Wave Mode */}
         <div className="space-y-1">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-            Displacement Shape
-          </span>
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">{t('visual:effectsIntensity.displacementShape')}</span>
           <div className="grid grid-cols-3 gap-1">
             {SHAPE_MODES.map((mode) => (
               <button
@@ -262,7 +252,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <div>
             <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-1">
-              <span>Horizontal Stretch (X)</span>
+              <span>{t('visual:effectsIntensity.horizontalStretchX')}</span>
               <span
                 data-testid="overlay-stretch-x-value"
                 className="font-mono tabular-nums text-[#D7E2E7]"
@@ -273,7 +263,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
             <input
               type="range"
               data-testid="overlay-stretch-x-slider"
-              aria-label="Horizontal overlay stretch"
+              aria-label={t('visual:effectsIntensity.horizontalOverlayStretch')}
               min={25}
               max={200}
               step={5}
@@ -285,7 +275,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
 
           <div>
             <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-1">
-              <span>Vertical Stretch (Y)</span>
+              <span>{t('visual:effectsIntensity.verticalStretchY')}</span>
               <span
                 data-testid="overlay-stretch-y-value"
                 className="font-mono tabular-nums text-[#D7E2E7]"
@@ -296,7 +286,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
             <input
               type="range"
               data-testid="overlay-stretch-y-slider"
-              aria-label="Vertical overlay stretch"
+              aria-label={t('visual:effectsIntensity.verticalOverlayStretch')}
               min={25}
               max={200}
               step={5}
@@ -308,13 +298,13 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
 
           <div>
             <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-1">
-              <span>Curve / Arch Depth</span>
+              <span>{t('visual:effectsIntensity.curveArchDepth')}</span>
               <span className="font-mono tabular-nums text-[#D7E2E7]">{fx.curveDepth}%</span>
             </div>
             <input
               type="range"
               data-testid="overlay-curve-depth-slider"
-              aria-label="Curve arch depth"
+              aria-label={t('visual:effectsIntensity.curveArchDepth2')}
               min={0}
               max={100}
               step={2}
@@ -326,7 +316,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
 
           <div>
             <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-1">
-              <span>Effect Intensity</span>
+              <span>{t('visual:effectsIntensity.effectIntensity')}</span>
               <span className="font-mono tabular-nums text-[#D7E2E7]">
                 {fx.displacementIntensity}%
               </span>
@@ -334,7 +324,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
             <input
               type="range"
               data-testid="overlay-displacement-intensity-slider"
-              aria-label="Displacement effect intensity"
+              aria-label={t('visual:effectsIntensity.displacementEffectIntensity')}
               min={0}
               max={100}
               step={2}
@@ -350,12 +340,12 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
           <button
             type="button"
             data-testid="overlay-effects-reset-btn"
-            aria-label="Reset effects to default zero-state values"
+            aria-label={t('visual:effectsIntensity.resetEffectsToDefaultZero')}
             onClick={() => onUpdateDesign(resetDesignOverlayEffects)}
             className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-[#D7E2E7] hover:text-white bg-[#0B1217] hover:bg-[#132029] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
           >
             <RotateCcw className="w-3 h-3 text-[#2BB3C0]" />
-            <span>Reset Effects</span>
+            <span>{t('visual:effectsIntensity.resetEffects')}</span>
           </button>
 
           <button
@@ -363,9 +353,7 @@ export const EffectsIntensityPanel: React.FC<EffectsIntensityPanelProps> = ({
             data-testid="overlay-effects-apply-all-btn"
             onClick={() => onApplyEffectsToAllSlides(fx)}
             className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
-          >
-            Apply Effects to All Slides
-          </button>
+          >{t('visual:effectsIntensity.applyEffectsToAllSlides')}</button>
         </div>
       </div>
     </div>

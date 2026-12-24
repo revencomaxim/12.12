@@ -19,6 +19,7 @@ import {
 } from '../utils/audioClipUtils';
 import type { GlobalAudioTrackRow } from '../utils/audioLibraryUtils';
 import { getSharedAudioContext } from '../utils/mediaCleanupUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface SoundScrubberProps {
   track: GlobalAudioTrackRow;
@@ -70,6 +71,8 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
   onHotspotUpdated,
   onPeakWindowResolved,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const trackId = track.audio_id;
   const barTrackRef = useRef<HTMLDivElement | null>(null);
   const decodedBufferRef = useRef<AudioBuffer | null>(null);
@@ -555,7 +558,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           {analyzingWave && (
             <span className="inline-flex items-center gap-1 text-[10px] text-[#71717A]">
               <Loader2 className="w-2.5 h-2.5 animate-spin text-sky-400" />
-              <span>Analyzing</span>
+              <span>{t('explore:soundScrubber.analyzing')}</span>
             </span>
           )}
         </div>
@@ -564,7 +567,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           type="button"
           data-testid={`sound-scrubber-peak-btn-${trackId}`}
           onClick={handleSnapToHighlight}
-          title="Jump straight to Peak Drop and play"
+          title={t('explore:soundScrubber.jumpStraightToPeakDropAnd')}
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-sky-500/35 bg-sky-500/12 hover:bg-sky-500/20 text-[10px] font-mono tabular-nums text-sky-300 cursor-pointer transition-colors"
         >
           <Flame className="w-3 h-3 shrink-0 text-sky-400" />
@@ -746,7 +749,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
             className="inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-[10px] font-medium cursor-pointer disabled:opacity-50 transition-colors"
           >
             <RotateCcw className="w-2.5 h-2.5" />
-            <span>Retry</span>
+            <span>{t('explore:soundScrubber.retry')}</span>
           </button>
         </div>
       )}

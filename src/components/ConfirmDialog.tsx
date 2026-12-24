@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -22,12 +23,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   description,
   details,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   destructive = false,
   isBusy = false,
   onConfirm,
   onCancel,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -65,7 +68,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             onClick={onCancel}
             disabled={isBusy}
-            aria-label="Close confirmation dialog"
+            aria-label={t('workspace:confirmDialog.closeConfirmationDialog')}
             className="p-1 text-[#8CA0AB] hover:text-[#F1F5F6] rounded-md cursor-pointer disabled:opacity-40"
           >
             <X className="w-4 h-4" />
@@ -91,7 +94,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             disabled={isBusy}
             className="px-4 py-2 text-sm font-medium text-[#C6D4DB] bg-[#111B21] border border-[#263842] hover:bg-[#17242C] rounded-md transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
-            {cancelLabel}
+            {cancelLabel ?? t('workspace:confirmDialog.cancel')}
           </button>
           <button
             type="button"
@@ -103,7 +106,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E]'
             }`}
           >
-            {isBusy ? 'Working...' : confirmLabel}
+            {isBusy ? t('workspace:confirmDialog.working') : confirmLabel}
           </button>
         </div>
       </div>

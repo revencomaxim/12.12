@@ -40,6 +40,7 @@ import type { ScriptBlueprint, IdeaNote } from '../types/script';
 import type { GlobalCreatorItem, GlobalReelItem } from '../types/reelsFeed';
 import { formatCompactMetric, formatOutlierMultiplier } from '../types/reelsFeed';
 import { stripMarkdownForPreview } from '../utils/personalHelperBrief';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 const TOOL_ICON_MAP: Record<WorkspaceToolIconKey, React.ComponentType<{ className?: string }>> = {
   radar: Radar,
@@ -176,6 +177,8 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
   trackedCreators = [],
   canViewSystemStatus = false,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -382,7 +385,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Quick Jump Command Palette"
+          aria-label={t('workspace:quickJump.quickJumpCommandPalette')}
           data-testid="quick-jump-modal"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={handleKeyDown}
@@ -401,17 +404,15 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Jump to tool, Visual Studio, Repurpose, script, note..."
+              placeholder={t('workspace:quickJump.jumpToToolVisualStudio')}
               data-testid="quick-jump-input"
               className="flex-1 min-w-0 bg-transparent text-base sm:text-[14px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:outline-none min-h-[36px]"
             />
-            <span className="hidden md:inline [@media(pointer:coarse)]:hidden font-mono text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#0B0E11] border border-[#222B35] text-[#8D99A6]">
-              ESC
-            </span>
+            <span className="hidden md:inline [@media(pointer:coarse)]:hidden font-mono text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#0B0E11] border border-[#222B35] text-[#8D99A6]">{t('workspace:quickJump.esc')}</span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Quick Jump"
+              aria-label={t('workspace:quickJump.closeQuickJump')}
               className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 text-[#8D99A6] hover:text-[#F3F5F7] rounded-lg cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
@@ -429,8 +430,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
             }
           >
             {entries.length === 0 ? (
-              <div className="py-10 text-center text-[13px] text-[#8D99A6]">
-                No matching tools, scripts, or Reels found for "{query}".
+              <div className="py-10 text-center text-[13px] text-[#8D99A6]">{t('workspace:quickJump.noMatchingToolsScriptsOr')}{query}".
               </div>
             ) : (
               entries.map((entry, idx) => {

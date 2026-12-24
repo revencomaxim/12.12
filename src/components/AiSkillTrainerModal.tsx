@@ -17,6 +17,7 @@ import { aiFetch } from '../utils/aiClientUtils';
 import { sanitizeCustomSkillForCloud } from '../utils/aiBoardUtils';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AiSkillTrainerModalProps {
   isOpen: boolean;
@@ -75,6 +76,8 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
   onSelectSkill,
   onDeleteSkill,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [skillName, setSkillName] = useState('');
   const [brief, setBrief] = useState('');
   const [referenceUrlsText, setReferenceUrlsText] = useState('');
@@ -185,22 +188,16 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold truncate">
-                  AI Specialist Skill Trainer &amp; Deep Research Lab
-                </h2>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border border-violet-500/40 bg-violet-500/10 text-violet-400">
-                  Live Web Grounded
-                </span>
+                <h2 className="text-base font-bold truncate">{t('workspace:skillTrainer.aiSpecialistSkillTrainerAmp')}</h2>
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border border-violet-500/40 bg-violet-500/10 text-violet-400">{t('workspace:skillTrainer.liveWebGrounded')}</span>
               </div>
-              <p className="text-xs truncate" style={{ color: 'var(--ab-muted, #94A3B8)' }}>
-                Tell the AI its mission for today — it researches live sources across the web and compiles an expert Mastery Playbook.
-              </p>
+              <p className="text-xs truncate" style={{ color: 'var(--ab-muted, #94A3B8)' }}>{t('workspace:skillTrainer.tellTheAiItsMission')}</p>
             </div>
           </div>
 
           <button
             type="button"
-            aria-label="Close Skill Trainer"
+            aria-label={t('workspace:skillTrainer.closeSkillTrainer')}
             onClick={onClose}
             className="p-1.5 rounded-lg hover:opacity-80 cursor-pointer"
             style={{ color: 'var(--ab-muted, #94A3B8)' }}
@@ -219,9 +216,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-mono uppercase tracking-wider text-violet-400 flex items-center gap-1.5">
-                <Wand2 className="w-3.5 h-3.5" />
-                1. Define Today&apos;s Specialist Skill
-              </span>
+                <Wand2 className="w-3.5 h-3.5" />{t('workspace:skillTrainer.k1DefineTodayAposS')}</span>
               <div className="inline-flex rounded-lg border p-0.5 text-[11px]" style={{ borderColor: 'var(--ab-border, #222633)' }}>
                 <button
                   type="button"
@@ -229,26 +224,20 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                   className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                     scope === 'today' ? 'bg-[#ffffff] text-slate-950' : 'text-[var(--ab-muted)]'
                   }`}
-                >
-                  Today&apos;s Skill
-                </button>
+                >{t('workspace:skillTrainer.todayAposSSkill')}</button>
                 <button
                   type="button"
                   onClick={() => setScope('always')}
                   className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                     scope === 'always' ? 'bg-[#ffffff] text-slate-950' : 'text-[var(--ab-muted)]'
                   }`}
-                >
-                  Permanent Skill
-                </button>
+                >{t('workspace:skillTrainer.permanentSkill')}</button>
               </div>
             </div>
 
             {/* 1-Click Starter Blueprints */}
             <div className="space-y-1.5">
-              <div className="text-[11px] font-medium" style={{ color: 'var(--ab-muted, #94A3B8)' }}>
-                Quick-fill example missions:
-              </div>
+              <div className="text-[11px] font-medium" style={{ color: 'var(--ab-muted, #94A3B8)' }}>{t('workspace:skillTrainer.quickFillExampleMissions')}</div>
               <div className="flex flex-wrap gap-1.5">
                 {STARTER_SKILL_PRESETS.map((preset) => (
                   <button
@@ -269,14 +258,12 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
-                Specialist Title (optional)
-              </label>
+              <label className="block text-xs font-semibold mb-1">{t('workspace:skillTrainer.specialistTitleOptional')}</label>
               <input
                 data-testid="skill-trainer-name-input"
                 value={skillName}
                 onChange={(e) => setSkillName(e.target.value)}
-                placeholder="e.g. Cinematic Voice Storyteller"
+                placeholder={t('workspace:skillTrainer.eGCinematicVoiceStoryteller')}
                 className="w-full rounded-xl border px-3 py-2 text-xs focus:outline-none focus:border-violet-400"
                 style={{
                   borderColor: 'var(--ab-border, #222633)',
@@ -286,15 +273,13 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
-                What should the AI research, master, and act as?
-              </label>
+              <label className="block text-xs font-semibold mb-1">{t('workspace:skillTrainer.whatShouldTheAiResearch')}</label>
               <textarea
                 data-testid="skill-trainer-brief-input"
                 rows={5}
                 value={brief}
                 onChange={(e) => setBrief(e.target.value)}
-                placeholder='e.g. "Your today&apos;s skill is to be a professional storyteller combining cinematic scenes, vocal pacing, J-cuts, and psychological hooks so we can build something crazy..."'
+                placeholder={t('workspace:skillTrainer.eGYourTodayApos')}
                 className="w-full rounded-xl border px-3 py-2.5 text-xs leading-relaxed focus:outline-none focus:border-violet-400 resize-none"
                 style={{
                   borderColor: 'var(--ab-border, #222633)',
@@ -304,13 +289,11 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">
-                Reference URLs / Articles / Videos to study (optional)
-              </label>
+              <label className="block text-xs font-semibold mb-1">{t('workspace:skillTrainer.referenceUrlsArticlesVideosTo')}</label>
               <input
                 value={referenceUrlsText}
                 onChange={(e) => setReferenceUrlsText(e.target.value)}
-                placeholder="Paste any https:// links separated by spaces or commas..."
+                placeholder={t('workspace:skillTrainer.pasteAnyHttpsLinksSeparated')}
                 className="w-full rounded-xl border px-3 py-2 text-xs focus:outline-none focus:border-violet-400"
                 style={{
                   borderColor: 'var(--ab-border, #222633)',
@@ -338,12 +321,12 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
               {isResearching ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Researching live web &amp; compiling specialist mastery...</span>
+                  <span>{t('workspace:skillTrainer.researchingLiveWebAmpCompiling')}</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Research &amp; Train Specialist Skill</span>
+                  <span>{t('workspace:skillTrainer.researchAmpTrainSpecialistSkill')}</span>
                 </>
               )}
             </button>
@@ -354,17 +337,14 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-mono uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5" />
-                  2. Active &amp; Saved Specialist Skills ({skills.length})
+                  <BookOpen className="w-3.5 h-3.5" />{t('workspace:skillTrainer.k2ActiveAmpSavedSpecialist')}{skills.length})
                 </span>
                 {activeSkillId && (
                   <button
                     type="button"
                     onClick={() => onSelectSkill(null)}
                     className="text-[11px] text-violet-400 hover:underline cursor-pointer"
-                  >
-                    Deactivate Skill
-                  </button>
+                  >{t('workspace:skillTrainer.deactivateSkill')}</button>
                 )}
               </div>
 
@@ -377,10 +357,8 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                     color: 'var(--ab-muted, #94A3B8)',
                   }}
                 >
-                  <p className="font-semibold text-[var(--ab-text)]">No custom skills trained yet</p>
-                  <p>
-                    Pick a quick-fill mission on the left or describe your own specialist role and click Research &amp; Train.
-                  </p>
+                  <p className="font-semibold text-[var(--ab-text)]">{t('workspace:skillTrainer.noCustomSkillsTrainedYet')}</p>
+                  <p>{t('workspace:skillTrainer.pickAQuickFillMission')}</p>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
@@ -410,14 +388,12 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                           )}
                           <span className="truncate max-w-[170px]">{sk.name}</span>
                           {sk.scope === 'today' && (
-                            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">
-                              Today
-                            </span>
+                            <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">{t('workspace:skillTrainer.today')}</span>
                           )}
                         </button>
                         <button
                           type="button"
-                          title="Delete skill"
+                          title={t('workspace:skillTrainer.deleteSkill')}
                           onClick={() => {
                             if (previewSkill?.id === sk.id) setPreviewSkill(null);
                             onDeleteSkill(sk.id);
@@ -462,17 +438,13 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                       type="button"
                       onClick={() => onSelectSkill(inspectedSkill.id)}
                       className="px-2.5 py-1 rounded-lg bg-[#ffffff] text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer"
-                    >
-                      Activate Skill
-                    </button>
+                    >{t('workspace:skillTrainer.activateSkill')}</button>
                   )}
                 </div>
 
                 {inspectedSkill.researchSummary && (
                   <div>
-                    <div className="text-[10px] font-mono uppercase text-violet-400 mb-1">
-                      Researched Mastery Doctrine
-                    </div>
+                    <div className="text-[10px] font-mono uppercase text-violet-400 mb-1">{t('workspace:skillTrainer.researchedMasteryDoctrine')}</div>
                     <p className="text-[11px] leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--ab-text, #E2E8F0)' }}>
                       {inspectedSkill.researchSummary}
                     </p>
@@ -481,8 +453,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
 
                 {inspectedSkill.corePrinciples.length > 0 && (
                   <div>
-                    <div className="text-[10px] font-mono uppercase text-emerald-400 mb-1">
-                      Non-Negotiable Expert Principles ({inspectedSkill.corePrinciples.length})
+                    <div className="text-[10px] font-mono uppercase text-emerald-400 mb-1">{t('workspace:skillTrainer.nonNegotiableExpertPrinciples')}{inspectedSkill.corePrinciples.length})
                     </div>
                     <ul className="space-y-1 text-[11px]">
                       {inspectedSkill.corePrinciples.map((p, idx) => (
@@ -497,9 +468,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
 
                 {inspectedSkill.frameworks.length > 0 && (
                   <div>
-                    <div className="text-[10px] font-mono uppercase text-cyan-400 mb-1">
-                      Tactical Execution Frameworks
-                    </div>
+                    <div className="text-[10px] font-mono uppercase text-cyan-400 mb-1">{t('workspace:skillTrainer.tacticalExecutionFrameworks')}</div>
                     <div className="space-y-1.5">
                       {inspectedSkill.frameworks.map((fw, fIdx) => (
                         <div
@@ -522,9 +491,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
 
                 {inspectedSkill.signatureTechniques.length > 0 && (
                   <div>
-                    <div className="text-[10px] font-mono uppercase text-purple-400 mb-1">
-                      Signature Craft Moves
-                    </div>
+                    <div className="text-[10px] font-mono uppercase text-purple-400 mb-1">{t('workspace:skillTrainer.signatureCraftMoves')}</div>
                     <div className="flex flex-wrap gap-1">
                       {inspectedSkill.signatureTechniques.map((tech, tIdx) => (
                         <span
@@ -544,8 +511,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
 
                 {inspectedSkill.citations && inspectedSkill.citations.length > 0 && (
                   <div>
-                    <div className="text-[10px] font-mono uppercase text-[var(--ab-muted)] mb-1">
-                      Live Web Research Sources ({inspectedSkill.citations.length})
+                    <div className="text-[10px] font-mono uppercase text-[var(--ab-muted)] mb-1">{t('workspace:skillTrainer.liveWebResearchSources')}{inspectedSkill.citations.length})
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {inspectedSkill.citations.map((cit, cIdx) => (

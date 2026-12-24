@@ -4,6 +4,7 @@ import type { AiBoard } from '../types/aiBoard';
 import { suggestCleanBoardTitle, type ImportedBoardNodeSpec } from '../utils/boardImportUtils';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface PendingBoardImportRequest {
   sourceLabel: string;
@@ -30,6 +31,8 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
   onConfirmExistingBoard,
   onClose,
 }) => {
+  useRequireNamespace('board');
+  const { t } = useLanguage();
   const [mode, setMode] = useState<'new' | 'existing'>('new');
   const [newBoardTitle, setNewBoardTitle] = useState('');
   const [selectedBoardId, setSelectedBoardId] = useState<string>('');
@@ -90,16 +93,14 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
             <h3
               id="board-import-modal-title"
               className="text-sm font-semibold text-[#F3F4F6] mt-0.5 truncate"
-            >
-              Send to Agent Board
-            </h3>
+            >{t('board:importModal.sendToAgentBoard')}{' '}</h3>
             <p className="text-xs text-zinc-400 mt-0.5 line-clamp-1">
               {request.nodeSpec.title}
             </p>
           </div>
           <button
             type="button"
-            aria-label="Close board import dialog"
+            aria-label={t('board:importModal.closeBoardImportDialog')}
             onClick={onClose}
             className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
           >
@@ -126,12 +127,8 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                     mode === 'new' ? 'text-[#38bdf8]' : 'text-zinc-400'
                   }`}
                 />
-                <span className="text-xs font-semibold text-[#F3F4F6]">
-                  Create New Board
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono text-zinc-300">
-                  Recommended
-                </span>
+                <span className="text-xs font-semibold text-[#F3F4F6]">{t('board:importModal.createNewBoard')}{' '}</span>
+                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono text-zinc-300">{t('board:importModal.recommended')}{' '}</span>
               </div>
               <span
                 className={`w-4 h-4 rounded-full border flex items-center justify-center ${
@@ -143,24 +140,20 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                 {mode === 'new' && <Check className="w-2.5 h-2.5 stroke-[3]" />}
               </span>
             </div>
-            <p className="text-[11px] text-zinc-400 mt-1.5 leading-relaxed">
-              Opens a clean dedicated board wired to an AI Agent, keeping all existing boards untouched.
-            </p>
+            <p className="text-[11px] text-zinc-400 mt-1.5 leading-relaxed">{t('board:importModal.opensACleanDedicatedBoardWired')}{' '}</p>
             {mode === 'new' && (
               <div className="mt-3" onClick={(e) => e.stopPropagation()}>
                 <label
                   htmlFor="board-import-new-title-input"
                   className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500 mb-1"
-                >
-                  Board Title
-                </label>
+                >{t('board:importModal.boardTitle')}{' '}</label>
                 <input
                   id="board-import-new-title-input"
                   data-testid="board-import-new-title-input"
                   type="text"
                   value={newBoardTitle}
                   onChange={(e) => setNewBoardTitle(e.target.value)}
-                  placeholder="Enter a title for the new board..."
+                  placeholder={t('board:importModal.enterATitleForTheNew')}
                   className="w-full px-3 py-2 rounded-lg border border-white/[0.10] bg-[#0B0C0E] text-xs text-[#F3F4F6] placeholder-zinc-500 focus:outline-none focus:border-[#38bdf8]/60"
                 />
               </div>
@@ -185,9 +178,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                       mode === 'existing' ? 'text-[#38bdf8]' : 'text-zinc-400'
                     }`}
                   />
-                  <span className="text-xs font-semibold text-[#F3F4F6]">
-                    Add to Existing Board
-                  </span>
+                  <span className="text-xs font-semibold text-[#F3F4F6]">{t('board:importModal.addToExistingBoard')}{' '}</span>
                 </div>
                 <span
                   className={`w-4 h-4 rounded-full border flex items-center justify-center ${
@@ -199,9 +190,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                   {mode === 'existing' && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1.5">
-                Auto-places in open space without overlapping any existing cards.
-              </p>
+              <p className="text-[11px] text-zinc-400 mt-1.5">{t('board:importModal.autoPlacesInOpenSpaceWithout')}{' '}</p>
 
               {mode === 'existing' && (
                 <div
@@ -226,14 +215,11 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
                         <div className="min-w-0 flex items-center gap-2">
                           <span className="text-xs font-medium truncate">{b.title}</span>
                           {isActive && (
-                            <span className="px-1.5 py-0.5 rounded bg-white/[0.08] text-[9.5px] font-mono text-zinc-300 shrink-0">
-                              Active
-                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-white/[0.08] text-[9.5px] font-mono text-zinc-300 shrink-0">{t('board:importModal.active')}{' '}</span>
                           )}
                         </div>
                         <span className="text-[10px] font-mono text-zinc-500 shrink-0 tabular-nums">
-                          {b.nodes.length} cards
-                        </span>
+                          {b.nodes.length}{' '}{t('board:importModal.cards')}{' '}</span>
                       </button>
                     );
                   })}
@@ -249,9 +235,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
             type="button"
             onClick={onClose}
             className="px-3 py-1.5 rounded-lg border border-white/[0.08] bg-transparent hover:bg-white/[0.05] text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
-          >
-            Cancel
-          </button>
+          >{t('board:importModal.cancel')}{' '}</button>
           <button
             type="submit"
             data-testid="board-import-confirm-btn"

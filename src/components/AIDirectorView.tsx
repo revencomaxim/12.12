@@ -16,6 +16,7 @@ import {
 import { LiveVoicePanel, VoiceToolExecutionResult } from './LiveVoicePanel';
 import { LiveToolCallPayload } from '../utils/liveVoiceUtils';
 import { DirectorProToolkit } from './DirectorProToolkit';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AIDirectorViewProps {
   threads: ChatThread[];
@@ -73,6 +74,8 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
   advancedMode = false,
   onOpenCopilotWithMode,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [mode, setMode] = useState<'toolkit' | 'voice'>('toolkit');
   const [activeTool, setActiveTool] = useState<DirectorToolId>('frame-doctor');
 
@@ -92,12 +95,8 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
       {/* Header + Mode Switcher + Unified YouTuMax Copilot Handoff + 1-Tap Set Rescue */}
       <section className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-[#1A2830] pb-5 sm:pb-6">
         <div className="space-y-1.5 sm:space-y-2">
-          <p className="text-xs font-mono text-[#2BB3C0]">
-            AI Content Strategist &amp; Creative Director · Calibrated to Your Profile
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight">
-            AI Creative Director
-          </h1>
+          <p className="text-xs font-mono text-[#2BB3C0]">{t('visual:aiDirector.aiContentStrategistAmpCreative')}</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight">{t('visual:aiDirector.aiCreativeDirector')}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start xl:self-auto">
@@ -111,7 +110,7 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
             className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#8b5cf6] bg-[#16120C] border border-[#8b5cf6]/60 hover:bg-[#ffffff] hover:text-[#070B0E] rounded-md transition-colors cursor-pointer whitespace-nowrap"
           >
             <LifeBuoy className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>30s Set Rescue</span>
+            <span>{t('visual:aiDirector.k30sSetRescue')}</span>
           </button>
 
           {onOpenCopilotWithMode && (
@@ -122,13 +121,13 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
               className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>YouTuMax AI Agent</span>
+              <span>{t('visual:aiDirector.youtumaxAiAgent')}</span>
             </button>
           )}
 
           <div
             role="tablist"
-            aria-label="AI Director workspace mode"
+            aria-label={t('visual:aiDirector.aiDirectorWorkspaceMode')}
             className="inline-flex bg-[#0D1418] border border-[#1C2A32] rounded-md p-1"
           >
             <button
@@ -144,7 +143,7 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
               }`}
             >
               <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Pro Toolkit</span>
+              <span>{t('visual:aiDirector.proToolkit')}</span>
             </button>
             <button
               type="button"
@@ -159,7 +158,7 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
               }`}
             >
               <Radio className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Live Voice</span>
+              <span>{t('visual:aiDirector.liveVoice')}</span>
             </button>
           </div>
         </div>
@@ -172,9 +171,7 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
           className="bg-[#0D1418] border border-[#1C2A32] rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#F1F5F6]">
-              All director coaching now lives inside YouTuMax AI Agent
-            </p>
+            <p className="text-xs font-semibold text-[#F1F5F6]">{t('visual:aiDirector.allDirectorCoachingNowLives')}</p>
             <p className="text-[11px] text-[#8CA0AB] mt-0.5">
               {hasAuditableOpenScript && activeScript
                 ? `Active script loaded: "${activeScript.title}" (${activeScript.timeline.length} beats) — audit it or generate a recording recipe with full context.`
@@ -193,9 +190,7 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
                 )
               }
               className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#8b5cf6] hover:bg-[#a78bfa] text-[#070B0E] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              Audit Open Script
-            </button>
+            >{t('visual:aiDirector.auditOpenScript')}</button>
             <button
               type="button"
               data-testid="director-quick-prompt-recording-recipe"
@@ -206,9 +201,7 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
                 )
               }
               className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#111B21] hover:bg-[#16232B] text-[#E2EBEE] border border-[#24353F] hover:border-[#2BB3C0] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Recording Recipe
-            </button>
+            >{t('visual:aiDirector.recordingRecipe')}</button>
           </div>
         </section>
       )}

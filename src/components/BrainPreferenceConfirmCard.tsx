@@ -7,6 +7,7 @@ import {
   type BrainPreferenceProposal,
   type UpdatedBrainPreferencesPayload,
 } from '../constants/brainPreferences';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type BrainPreferenceCardState = 'pending' | 'saved' | 'dismissed' | 'undone';
 
@@ -46,6 +47,8 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
   onDismiss,
   compact = false,
 }) => {
+  useRequireNamespace('board');
+  const { t } = useLanguage();
   const initialSaved =
     cardState === 'saved' || (Array.isArray(committedProposals) && committedProposals.length > 0);
   const [status, setStatus] = useState<BrainPreferenceCardState>(
@@ -189,7 +192,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
         className="mt-2.5 px-3 py-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] text-[11px] text-zinc-500 flex items-center gap-1.5"
       >
         <X className="w-3 h-3 text-zinc-500 shrink-0" />
-        <span>Dismissed — Creator Brain unchanged.</span>
+        <span>{t('board:preferenceCard.dismissedCreatorBrainUnchanged')}</span>
       </div>
     );
   }
@@ -201,7 +204,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
         className="mt-2.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.02] text-[11px] text-zinc-400 flex items-center gap-1.5"
       >
         <RotateCcw className="w-3 h-3 text-zinc-400 shrink-0" />
-        <span>Removed from {safeProfileName}&apos;s Creator Brain.</span>
+        <span>{t('board:preferenceCard.removedFrom')}{' '}{safeProfileName}{t('board:preferenceCard.sCreatorBrain')}</span>
       </div>
     );
   }
@@ -217,7 +220,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-emerald-300 min-w-0">
             <Brain className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate">Saved to Creator Brain ✓</span>
+            <span className="truncate">{t('board:preferenceCard.savedToCreatorBrain')}</span>
           </div>
           <button
             type="button"
@@ -231,7 +234,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
             ) : (
               <RotateCcw className="w-3 h-3" />
             )}
-            <span>Undo</span>
+            <span>{t('board:preferenceCard.undo')}</span>
           </button>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -262,9 +265,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
     >
       <div className="flex items-center gap-2 min-w-0">
         <Brain className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
-        <div className="text-[12px] font-semibold text-[#F3F4F6] truncate">
-          Save to {safeProfileName}&apos;s Creator Brain?
-        </div>
+        <div className="text-[12px] font-semibold text-[#F3F4F6] truncate">{t('board:preferenceCard.saveTo')}{' '}{safeProfileName}{t('board:preferenceCard.sCreatorBrain2')}{' '}</div>
       </div>
 
       <div className="space-y-1.5">
@@ -325,7 +326,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
           ) : (
             <Check className="w-3.5 h-3.5" />
           )}
-          <span>Save to Brain</span>
+          <span>{t('board:preferenceCard.saveToBrain')}</span>
         </button>
         <button
           type="button"
@@ -333,9 +334,7 @@ export const BrainPreferenceConfirmCard: React.FC<BrainPreferenceConfirmCardProp
           disabled={isSubmitting}
           onClick={handleDismiss}
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-white/[0.1] bg-transparent hover:bg-white/[0.06] text-zinc-300 text-[11.5px] font-medium transition-colors cursor-pointer disabled:opacity-50"
-        >
-          Dismiss
-        </button>
+        >{t('board:preferenceCard.dismiss')}{' '}</button>
       </div>
     </div>
   );

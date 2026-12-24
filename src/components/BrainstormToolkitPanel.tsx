@@ -56,6 +56,7 @@ import { mergeTranscriptText } from '../utils/dictationUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { ObsidianSelect } from './ObsidianSelect';
 import type { VideoTaxonomyRequestFields } from './VideoTaxonomySelectorBar';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface BrainstormToolkitPanelProps {
   activeTool: Exclude<BrainstormToolTab, 'interview'>;
@@ -99,6 +100,8 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
   onOpenScenesTab,
   onOpenVisualStudio,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   // Combined winners list (auto-vaulted Bangers ranked by followers gained first, then Reference Vault blueprints)
   const winnerCandidates = useMemo(() => {
     const seen = new Set<string>();
@@ -480,12 +483,8 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
               <div>
-                <p className="text-xs font-mono text-[#34D399]">
-                  Banger Remix / Sequel Generator · {winnerCandidates.filter(isBangerScript).length} logged Bangers · {winnerCandidates.length} Vault winners
-                </p>
-                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">
-                  Spin a proven winner into 3 fresh angles
-                </h2>
+                <p className="text-xs font-mono text-[#34D399]">{t('workspace:brainstormToolkit.bangerRemixSequelGenerator')}{winnerCandidates.filter(isBangerScript).length}{' '}{t('workspace:brainstormToolkit.loggedBangers')}{' '}{winnerCandidates.length}{t('workspace:brainstormToolkit.vaultWinners')}</p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstormToolkit.spinAProvenWinnerInto')}</h2>
               </div>
               <button
                 type="button"
@@ -505,9 +504,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div className="lg:col-span-5 space-y-2">
-                <label htmlFor="banger-remix-select" className="block text-xs font-semibold text-[#A2B3BC]">
-                  Select Proven Banger or Vault Winner
-                </label>
+                <label htmlFor="banger-remix-select" className="block text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.selectProvenBangerOrVault')}</label>
                 <ObsidianSelect
                   id="banger-remix-select"
                   size="sm"
@@ -533,8 +530,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     {activeBanger.performanceLog?.followersGained ? (
                       <span className="text-[#34D399] font-semibold">
                         {' '}
-                        · +{activeBanger.performanceLog.followersGained.toLocaleString()} followers
-                      </span>
+                        · +{activeBanger.performanceLog.followersGained.toLocaleString()}{t('workspace:brainstormToolkit.followers')}</span>
                     ) : null}
                     {activeBanger.performanceLog?.views
                       ? ` · ${activeBanger.performanceLog.views.toLocaleString()} views`
@@ -572,15 +568,15 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     </h3>
                     <div className="space-y-2.5 pt-2 border-t border-[#1A2830] text-xs leading-relaxed">
                       <div>
-                        <span className="text-[#7D939E] font-medium">Opening Hook: </span>
+                        <span className="text-[#7D939E] font-medium">{t('workspace:brainstormToolkit.openingHook')}{' '}</span>
                         <span className="text-[#E2EBEE]">"{remix.openingHook}"</span>
                       </div>
                       <div>
-                        <span className="text-[#7D939E] font-medium">Visual Proof: </span>
+                        <span className="text-[#7D939E] font-medium">{t('workspace:brainstormToolkit.visualProof')}{' '}</span>
                         <span className="text-[#A2B3BC]">{remix.visualHookConcept}</span>
                       </div>
                       <div>
-                        <span className="text-[#7D939E] font-medium">Angle Twist: </span>
+                        <span className="text-[#7D939E] font-medium">{t('workspace:brainstormToolkit.angleTwist')}{' '}</span>
                         <span className="text-[#A2B3BC]">{remix.twist}</span>
                       </div>
                       <p className="text-[#7D939E] pt-1">{remix.whyItWorks}</p>
@@ -620,9 +616,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         )
                       }
                       className="px-3 py-2 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      Interview
-                    </button>
+                    >{t('workspace:brainstormToolkit.interview')}</button>
                   </div>
                 </article>
               );
@@ -639,12 +633,8 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
               <div>
-                <p className="text-xs font-mono text-[#2BB3C0]">
-                  Candid Self-Documentary Strategy · Active Distraction + Observer Camera · {activeLocation.zones.length} mapped rooms
-                </p>
-                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">
-                  Turn real behind-the-scenes moments into high-retention documentary Reels
-                </h2>
+                <p className="text-xs font-mono text-[#2BB3C0]">{t('workspace:brainstormToolkit.candidSelfDocumentaryStrategyActive')}{activeLocation.zones.length}{t('workspace:brainstormToolkit.mappedRooms')}</p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstormToolkit.turnRealBehindTheScenes')}</h2>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
@@ -653,9 +643,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   onClick={() => setShowDocPlaybook((prev) => !prev)}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#E2EBEE] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#8b5cf6] rounded-md transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#8b5cf6]" />
-                  Documentary Strategy DNA (10 Pillars)
-                  {showDocPlaybook ? (
+                  <BookOpen className="w-3.5 h-3.5 text-[#8b5cf6]" />{t('workspace:brainstormToolkit.documentaryStrategyDna10Pillars')}{showDocPlaybook ? (
                     <ChevronUp className="w-3.5 h-3.5 text-[#7D939E]" />
                   ) : (
                     <ChevronDown className="w-3.5 h-3.5 text-[#7D939E]" />
@@ -667,9 +655,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     onClick={onOpenScenesTab}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    Open 2-Floor Map
-                  </button>
+                    <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('workspace:brainstormToolkit.open2FloorMap')}</button>
                 )}
               </div>
             </div>
@@ -680,12 +666,8 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 className="bg-[#090F13] border border-[#1E2E37] rounded-lg p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#1A2830] pb-2.5">
-                  <p className="text-xs font-mono text-[#8b5cf6]">
-                    Self-Documentary Storytelling System · 10-Pillar Breakdown
-                  </p>
-                  <span className="text-[11px] font-mono text-[#7D939E]">
-                    120–138 WPM · Static 5–12s Holds · Matte Film Palette · Zero CTA Begging
-                  </span>
+                  <p className="text-xs font-mono text-[#8b5cf6]">{t('workspace:brainstormToolkit.selfDocumentaryStorytellingSystem10')}</p>
+                  <span className="text-[11px] font-mono text-[#7D939E]">{t('workspace:brainstormToolkit.k120138WpmStatic5')}</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
                   {DOCUMENTARY_STYLE_PLAYBOOK.map((pillar) => (
@@ -706,23 +688,19 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-7 space-y-3">
-                <label htmlFor="story-location-idea-input" className="block text-xs font-semibold text-[#A2B3BC]">
-                  Honest Thought / Internal Tension / Real Life Moment
-                </label>
+                <label htmlFor="story-location-idea-input" className="block text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.honestThoughtInternalTensionReal')}</label>
                 <textarea
                   id="story-location-idea-input"
                   data-testid="story-location-idea-input"
                   rows={3}
                   value={storyIdeaInput}
                   onChange={(e) => setStoryIdeaInput(e.target.value)}
-                  placeholder="Example: Overthinking your first post until you sound robotic, a counterintuitive lesson from your field, or why showing up on quiet days compounds..."
+                  placeholder={t('workspace:brainstormToolkit.exampleOverthinkingYourFirstPost')}
                   className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md leading-relaxed focus:outline-none"
                 />
 
                 <div>
-                  <span className="block text-xs font-semibold text-[#A2B3BC] mb-2">
-                    Documentary Playbook Format
-                  </span>
+                  <span className="block text-xs font-semibold text-[#A2B3BC] mb-2">{t('workspace:brainstormToolkit.documentaryPlaybookFormat')}</span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {STORYTELLING_ARCS.map((arc) => {
                       const active = storyArcId === arc.id;
@@ -752,9 +730,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
               <div className="lg:col-span-5 space-y-3.5">
                 <div>
-                  <label htmlFor="story-location-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
-                    Mapped Location
-                  </label>
+                  <label htmlFor="story-location-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:brainstormToolkit.mappedLocation')}</label>
                   <ObsidianSelect
                     id="story-location-select"
                     size="sm"
@@ -772,9 +748,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="story-zone-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
-                    Target Room (or Auto-Match 3 Best Rooms)
-                  </label>
+                  <label htmlFor="story-zone-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:brainstormToolkit.targetRoomOrAutoMatch')}</label>
                   <ObsidianSelect
                     id="story-zone-select"
                     size="sm"
@@ -796,9 +770,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="story-gear-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
-                    Solo Observer Camera Rig
-                  </label>
+                  <label htmlFor="story-gear-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:brainstormToolkit.soloObserverCameraRig')}</label>
                   <ObsidianSelect
                     id="story-gear-select"
                     size="sm"
@@ -819,9 +791,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     onClick={handleGenerateStoryPairsLocal}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] hover:bg-[#16232B] border border-[#2BB3C0]/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    <MapPin className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    Pair Rooms (Instant · 0 Tokens)
-                  </button>
+                    <MapPin className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('workspace:brainstormToolkit.pairRoomsInstant0Tokens')}</button>
                   <button
                     type="button"
                     data-testid="story-location-ai-btn"
@@ -843,7 +813,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
           <div className="flex items-baseline justify-between text-xs font-mono text-[#7D939E]">
             <span>
-              {storyLocationPairs.length} self-documentary room blueprints ·{' '}
+              {storyLocationPairs.length}{' '}{t('workspace:brainstormToolkit.selfDocumentaryRoomBlueprints')}{' '}
               {storyPairsSource === 'ai' ? 'AI paired' : 'Instant mapped room pairing'}
             </span>
           </div>
@@ -875,40 +845,40 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
                     <div className="space-y-2 pt-2 border-t border-[#1A2830] text-xs leading-relaxed">
                       <div>
-                        <span className="font-semibold text-[#8b5cf6]">Active Distraction: </span>
+                        <span className="font-semibold text-[#8b5cf6]">{t('workspace:brainstormToolkit.activeDistraction')}{' '}</span>
                         <span className="text-[#E2EBEE]">{pair.activeDistractionTask}</span>
                       </div>
                       <div>
-                        <span className="font-semibold text-[#2BB3C0]">Observer Camera: </span>
+                        <span className="font-semibold text-[#2BB3C0]">{t('workspace:brainstormToolkit.observerCamera')}{' '}</span>
                         <span className="text-[#C6D4DB]">{pair.impossibleCameraShot}</span>
                       </div>
                       <div>
-                        <span className="font-semibold text-[#A2B3BC]">Lighting & Color: </span>
+                        <span className="font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.lightingColor')}{' '}</span>
                         <span className="text-[#96AAB4]">{pair.lightingCue}</span>
                       </div>
                       <div>
-                        <span className="font-semibold text-[#A2B3BC]">Behavior & Look: </span>
+                        <span className="font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.behaviorLook')}{' '}</span>
                         <span className="text-[#96AAB4]">{pair.wardrobeAndBehavior}</span>
                       </div>
                       <div>
-                        <span className="font-semibold text-[#A2B3BC]">Audio & Mood: </span>
+                        <span className="font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.audioMood')}{' '}</span>
                         <span className="text-[#96AAB4]">{pair.audioAndMood}</span>
                       </div>
                       <div className="text-[11px] text-[#7D939E]">
-                        <span className="font-medium text-[#A2B3BC]">Rig: </span>
+                        <span className="font-medium text-[#A2B3BC]">{t('workspace:brainstormToolkit.rig')}{' '}</span>
                         {pair.gearSetup}
                       </div>
                     </div>
 
                     <div className="space-y-1.5 pt-2 border-t border-[#1A2830] text-[11px] text-[#A2B3BC] leading-relaxed">
                       <p>
-                        <strong className="text-[#F1F5F6]">Open Mid-Action:</strong> {pair.storyBeats.tension}
+                        <strong className="text-[#F1F5F6]">{t('workspace:brainstormToolkit.openMidAction')}</strong> {pair.storyBeats.tension}
                       </p>
                       <p>
-                        <strong className="text-[#F1F5F6]">Candid Turn:</strong> {pair.storyBeats.turn}
+                        <strong className="text-[#F1F5F6]">{t('workspace:brainstormToolkit.candidTurn')}</strong> {pair.storyBeats.turn}
                       </p>
                       <p>
-                        <strong className="text-[#F1F5F6]">Quiet Ending:</strong> {pair.storyBeats.payoff}
+                        <strong className="text-[#F1F5F6]">{t('workspace:brainstormToolkit.quietEnding')}</strong> {pair.storyBeats.payoff}
                       </p>
                     </div>
                   </div>
@@ -947,9 +917,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         )
                       }
                       className="px-3 py-2 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      Interview
-                    </button>
+                    >{t('workspace:brainstormToolkit.interview')}</button>
                   </div>
                 </article>
               );
@@ -966,12 +934,8 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
               <div>
-                <p className="text-xs font-mono text-[#FCA5A5]">
-                  Flop-to-Banger Rescue Tool · {savedScripts.filter((s) => s.performanceLog?.outcome === 'flop').length} logged flops · {rescueCandidates.length} scripts ready to audit
-                </p>
-                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">
-                  Diagnose retention leaks & rescue good ideas
-                </h2>
+                <p className="text-xs font-mono text-[#FCA5A5]">{t('workspace:brainstormToolkit.flopToBangerRescueTool')}{savedScripts.filter((s) => s.performanceLog?.outcome === 'flop').length}{' '}{t('workspace:brainstormToolkit.loggedFlops')}{' '}{rescueCandidates.length}{t('workspace:brainstormToolkit.scriptsReadyToAudit')}</p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstormToolkit.diagnoseRetentionLeaksRescueGood')}</h2>
               </div>
               <button
                 type="button"
@@ -991,9 +955,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div className="lg:col-span-5 space-y-2">
-                <label htmlFor="flop-rescue-select" className="block text-xs font-semibold text-[#A2B3BC]">
-                  Select Script to Diagnose & Rescue
-                </label>
+                <label htmlFor="flop-rescue-select" className="block text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.selectScriptToDiagnoseRescue')}</label>
                 <ObsidianSelect
                   id="flop-rescue-select"
                   size="sm"
@@ -1021,8 +983,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-mono">
                     <span className="text-[#FCA5A5] font-semibold">
-                      {displayedDiagnosis.outcomeLabel} · Retention Autopsy
-                    </span>
+                      {displayedDiagnosis.outcomeLabel}{t('workspace:brainstormToolkit.retentionAutopsy')}</span>
                     <span className="text-[#7D939E]">{displayedDiagnosis.summary}</span>
                   </div>
                   <div className="divide-y divide-[#1A2830]">
@@ -1030,7 +991,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       <div key={idx} className="py-2 first:pt-0 last:pb-0 text-xs space-y-0.5">
                         <div className="font-semibold text-[#FDE2E2]">{issue.category}</div>
                         <p className="text-[#A2B3BC]">{issue.detail}</p>
-                        <p className="text-[#2BB3C0]">Fix: {issue.fixDirection}</p>
+                        <p className="text-[#2BB3C0]">{t('workspace:brainstormToolkit.fix')}{' '}{issue.fixDirection}</p>
                       </div>
                     ))}
                   </div>
@@ -1057,15 +1018,15 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     </h3>
                     <div className="space-y-2 pt-2 border-t border-[#1A2830] text-xs leading-relaxed">
                       <div>
-                        <span className="text-[#7D939E] font-medium">New 0–3s Hook: </span>
+                        <span className="text-[#7D939E] font-medium">{t('workspace:brainstormToolkit.new03sHook')}{' '}</span>
                         <span className="text-[#E2EBEE]">"{rescue.rescuedHook}"</span>
                       </div>
                       <div>
-                        <span className="text-[#7D939E] font-medium">Visual Fix: </span>
+                        <span className="text-[#7D939E] font-medium">{t('workspace:brainstormToolkit.visualFix')}{' '}</span>
                         <span className="text-[#A2B3BC]">{rescue.visualFix}</span>
                       </div>
                       <div>
-                        <span className="text-[#7D939E] font-medium">Payoff Upgrade: </span>
+                        <span className="text-[#7D939E] font-medium">{t('workspace:brainstormToolkit.payoffUpgrade')}{' '}</span>
                         <span className="text-[#A2B3BC]">{rescue.tightenedPayoff}</span>
                       </div>
                       <p className="text-[#7D939E] pt-1">{rescue.whyStronger}</p>
@@ -1105,9 +1066,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         )
                       }
                       className="px-3 py-2 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      Interview
-                    </button>
+                    >{t('workspace:brainstormToolkit.interview')}</button>
                   </div>
                 </article>
               );
@@ -1124,12 +1083,8 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
               <div>
-                <p className="text-xs font-mono text-[#2BB3C0]">
-                  Swipe-File & Voice-Note Clusterer · {selectedNoteIds.length} of {ideaNotes.length} notes selected
-                </p>
-                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">
-                  Turn messy voice rants & notes into 3-part mini-series
-                </h2>
+                <p className="text-xs font-mono text-[#2BB3C0]">{t('workspace:brainstormToolkit.swipeFileVoiceNoteClusterer')}{selectedNoteIds.length}{' '}{t('workspace:brainstormToolkit.of')}{' '}{ideaNotes.length}{t('workspace:brainstormToolkit.notesSelected')}</p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstormToolkit.turnMessyVoiceRantsNotes')}</h2>
               </div>
               <VoiceDictationButton
                 compact
@@ -1140,24 +1095,21 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-7 space-y-2">
-                <label htmlFor="cluster-raw-dump" className="block text-xs font-semibold text-[#A2B3BC]">
-                  Raw Voice Rant / Swipe-File Brain Dump (one thought per line or paragraph)
-                </label>
+                <label htmlFor="cluster-raw-dump" className="block text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.rawVoiceRantSwipeFile')}</label>
                 <textarea
                   id="cluster-raw-dump"
                   data-testid="cluster-raw-dump"
                   rows={5}
                   value={rawRantDump}
                   onChange={(e) => setRawRantDump(e.target.value)}
-                  placeholder="Example:&#10;- Stop burying the payoff in the last 10 seconds—open with the finished proof first&#10;- Turn your top 3 client FAQs into a 3-part mini-series&#10;- Call out the #1 myth beginners waste months believing in your niche&#10;- Close with one specific keyword CTA instead of a generic follow prompt"
+                  placeholder={t('workspace:brainstormToolkit.example10StopBuryingThe')}
                   className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md leading-relaxed focus:outline-none"
                 />
               </div>
 
               <div className="lg:col-span-5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#A2B3BC]">
-                    Include Saved Idea Notes ({ideaNotes.length})
+                  <span className="text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstormToolkit.includeSavedIdeaNotes')}{ideaNotes.length})
                   </span>
                   {ideaNotes.length > 0 && (
                     <button
@@ -1175,9 +1127,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 </div>
 
                 {ideaNotes.length === 0 ? (
-                  <div className="p-4 rounded-md bg-[#090F13] border border-[#1E2E37] text-xs text-[#7D939E] leading-relaxed">
-                    No saved Idea Notes yet—paste or dictate 3–6 rough lines on the left to build instant 3-part mini-series.
-                  </div>
+                  <div className="p-4 rounded-md bg-[#090F13] border border-[#1E2E37] text-xs text-[#7D939E] leading-relaxed">{t('workspace:brainstormToolkit.noSavedIdeaNotesYet')}</div>
                 ) : (
                   <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
                     {ideaNotes.map((note) => {
@@ -1220,9 +1170,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     onClick={handleClusterLocal}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] hover:bg-[#16232B] border border-[#2BB3C0]/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    <Layers className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    Cluster Mini-Series (Instant)
-                  </button>
+                    <Layers className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('workspace:brainstormToolkit.clusterMiniSeriesInstant')}</button>
                   <button
                     type="button"
                     data-testid="cluster-ai-btn"
@@ -1244,15 +1192,13 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
           {clusteredSeries.length === 0 ? (
             <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-8 text-center space-y-2">
-              <p className="text-sm font-semibold text-[#F1F5F6]">Ready to group your rough ideas into 3-day arcs</p>
-              <p className="text-xs text-[#7D939E] max-w-lg mx-auto">
-                Paste a few voice rant lines above or click “Cluster Mini-Series” to organize overlapping thoughts into Day 1 → Day 2 → Day 3 escalation plans.
-              </p>
+              <p className="text-sm font-semibold text-[#F1F5F6]">{t('workspace:brainstormToolkit.readyToGroupYourRough')}</p>
+              <p className="text-xs text-[#7D939E] max-w-lg mx-auto">{t('workspace:brainstormToolkit.pasteAFewVoiceRant')}</p>
             </div>
           ) : (
             <div className="space-y-5" data-testid="clustered-series-list">
               <div className="text-xs font-mono text-[#7D939E]">
-                {clusteredSeries.length} 3-part mini-series built ·{' '}
+                {clusteredSeries.length}{' '}{t('workspace:brainstormToolkit.k3PartMiniSeriesBuilt')}{' '}
                 {clusterSource === 'ai' ? 'AI clustered' : 'Instant local clustering'}
               </div>
 
@@ -1310,10 +1256,9 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                             </h4>
                             <p className="text-xs text-[#E2EBEE] leading-relaxed">"{ep.hook}"</p>
                             <p className="text-xs text-[#8CA0AB] leading-relaxed">
-                              <strong className="text-[#A2B3BC]">Visual:</strong> {ep.visualConcept}
+                              <strong className="text-[#A2B3BC]">{t('workspace:brainstormToolkit.visual')}</strong> {ep.visualConcept}
                             </p>
-                            <p className="text-[11px] text-[#2BB3C0] leading-snug">
-                              Escalation → {ep.escalationBridge}
+                            <p className="text-[11px] text-[#2BB3C0] leading-snug">{t('workspace:brainstormToolkit.escalation')}{ep.escalationBridge}
                             </p>
                           </div>
 
@@ -1363,27 +1308,21 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
               <div>
-                <p className="text-xs font-mono text-[#8b5cf6]">
-                  Hook Battle Matrix (5 Archetypes) · Benchmarked against {winnerCandidates.length} Vault & Banger winners
-                </p>
-                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">
-                  Test 5 competing hooks before writing the full script
-                </h2>
+                <p className="text-xs font-mono text-[#8b5cf6]">{t('workspace:brainstormToolkit.hookBattleMatrix5Archetypes')}{winnerCandidates.length}{t('workspace:brainstormToolkit.vaultBangerWinners')}</p>
+                <h2 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstormToolkit.test5CompetingHooksBefore')}</h2>
               </div>
             </div>
 
             <div className="flex flex-col lg:flex-row gap-3">
               <div className="flex-1">
-                <label htmlFor="hook-battle-topic" className="sr-only">
-                  Video topic for hook battle
-                </label>
+                <label htmlFor="hook-battle-topic" className="sr-only">{t('workspace:brainstormToolkit.videoTopicForHookBattle')}</label>
                 <input
                   id="hook-battle-topic"
                   data-testid="hook-battle-topic-input"
                   type="text"
                   value={hookTopicInput}
                   onChange={(e) => setHookTopicInput(e.target.value)}
-                  placeholder="Enter your rough topic (e.g., The #1 mistake costing beginners results in my niche)"
+                  placeholder={t('workspace:brainstormToolkit.enterYourRoughTopicE')}
                   className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md focus:outline-none"
                 />
               </div>
@@ -1394,9 +1333,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   onClick={handleRunHookBattleLocal}
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] hover:bg-[#16232B] border border-[#2BB3C0]/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                  Battle 5 Hooks (Instant)
-                </button>
+                  <RefreshCw className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('workspace:brainstormToolkit.battle5HooksInstant')}</button>
                 <button
                   type="button"
                   data-testid="hook-battle-ai-btn"
@@ -1416,13 +1353,13 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     type="button"
                     data-testid="hook-battle-rerun-fresh-btn"
                     disabled={aiLoadingMode === 'hook-battle'}
-                    title="Re-run fresh AI hook battle (bypass cache)"
-                    aria-label="Re-run fresh AI hook battle"
+                    title={t('workspace:brainstormToolkit.reRunFreshAiHook')}
+                    aria-label={t('workspace:brainstormToolkit.reRunFreshAiHook2')}
                     onClick={() => void handleRunHookBattleAi({ forceRefresh: true })}
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium text-[#D7E2E7] hover:text-white bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    <span>Re-run fresh</span>
+                    <span>{t('workspace:brainstormToolkit.reRunFresh')}</span>
                   </button>
                 )}
               </div>
@@ -1430,13 +1367,10 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#7D939E]">
-            <span>
-              AI Rubric Estimate (1–10 scale) ·{' '}
+            <span>{t('workspace:brainstormToolkit.aiRubricEstimate110')}{' '}
               {hookBattleSource === 'ai' ? 'AI hooks' : 'Instant local draft'}
             </span>
-            <span data-testid="hook-battle-rubric-disclaimer" className="text-[11px] text-[#8CA0AB]">
-              Heuristic rubric estimate — not live audience telemetry
-            </span>
+            <span data-testid="hook-battle-rubric-disclaimer" className="text-[11px] text-[#8CA0AB]">{t('workspace:brainstormToolkit.heuristicRubricEstimateNotLive')}</span>
           </div>
 
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg overflow-hidden" data-testid="hook-battle-matrix">
@@ -1481,12 +1415,10 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         >
                           {rubric.overall.toFixed(1)}
                         </span>
-                        <span className="text-xs text-[#7D939E]">
-                          / 10 est. · {item.wordCount}w (~{item.estimatedSeconds}s)
+                        <span className="text-xs text-[#7D939E]">{t('workspace:brainstormToolkit.k10Est')}{item.wordCount}w (~{item.estimatedSeconds}s)
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#7D939E]">
-                        Reference benchmark: <span className="text-[#C6D4DB]">{item.closestWinnerTitle}</span>
+                      <p className="text-[11px] text-[#7D939E]">{t('workspace:brainstormToolkit.referenceBenchmark')}<span className="text-[#C6D4DB]">{item.closestWinnerTitle}</span>
                       </p>
                     </div>
 
@@ -1497,24 +1429,24 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       </p>
                       <div className="text-xs text-[#A2B3BC] space-y-1">
                         <div>
-                          <span className="font-mono text-[#8b5cf6]">ON-SCREEN:</span>{' '}
+                          <span className="font-mono text-[#8b5cf6]">{t('workspace:brainstormToolkit.onScreen')}</span>{' '}
                           <span className="font-semibold text-[#E2EBEE]">{item.onScreenText}</span>
                         </div>
                         <div>
-                          <span className="font-mono text-[#2BB3C0]">0–3s VISUAL:</span>{' '}
+                          <span className="font-mono text-[#2BB3C0]">{t('workspace:brainstormToolkit.k03sVisual')}</span>{' '}
                           <span>{item.visualFirst3Seconds}</span>
                         </div>
                       </div>
 
                       {/* Transparent 1–10 Rubric Breakdown */}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] font-mono tabular-nums text-[#8CA0AB]">
-                        <span>Curiosity {rubric.curiosity.toFixed(1)}/10</span>
+                        <span>{t('workspace:brainstormToolkit.curiosity')}{' '}{rubric.curiosity.toFixed(1)}/10</span>
                         <span aria-hidden="true">·</span>
-                        <span>Clarity {rubric.clarity.toFixed(1)}/10</span>
+                        <span>{t('workspace:brainstormToolkit.clarity')}{' '}{rubric.clarity.toFixed(1)}/10</span>
                         <span aria-hidden="true">·</span>
-                        <span>Specificity {rubric.specificity.toFixed(1)}/10</span>
+                        <span>{t('workspace:brainstormToolkit.specificity')}{' '}{rubric.specificity.toFixed(1)}/10</span>
                         <span aria-hidden="true">·</span>
-                        <span>Stop-Scroll {rubric.stopScroll.toFixed(1)}/10</span>
+                        <span>{t('workspace:brainstormToolkit.stopScroll')}{' '}{rubric.stopScroll.toFixed(1)}/10</span>
                       </div>
                       <p className="text-xs text-[#7D939E]">{item.verdict}</p>
                     </div>
@@ -1563,9 +1495,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                           )
                         }
                         className="w-full px-3 py-2 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        Send to Interview
-                      </button>
+                      >{t('workspace:brainstormToolkit.sendToInterview')}</button>
                     </div>
                   </div>
                 );
@@ -1585,13 +1515,9 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <Smartphone className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
-                  <h2 className="text-base font-bold text-[#F1F5F6]">
-                    Raw Instagram Story Sequences
-                  </h2>
+                  <h2 className="text-base font-bold text-[#F1F5F6]">{t('workspace:brainstormToolkit.rawInstagramStorySequences')}</h2>
                 </div>
-                <p className="text-xs text-[#8CA0AB] mt-1">
-                  Generates effortless 3–5 frame tap-through Stories written in your natural Voice DNA—never mini Reel scripts or hype monologues.
-                </p>
+                <p className="text-xs text-[#8CA0AB] mt-1">{t('workspace:brainstormToolkit.generatesEffortless35Frame')}</p>
               </div>
             </div>
 
@@ -1600,16 +1526,14 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 <label
                   htmlFor="ig-story-topic-input"
                   className="block text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB] mb-1.5"
-                >
-                  Topic, moment, or angle
-                </label>
+                >{t('workspace:brainstormToolkit.topicMomentOrAngle')}</label>
                 <input
                   id="ig-story-topic-input"
                   data-testid="ig-story-topic-input"
                   type="text"
                   value={igStoryTopic}
                   onChange={(e) => setIgStoryTopic(e.target.value)}
-                  placeholder="e.g. Behind the scenes testing a new workflow, or reacting to a common myth..."
+                  placeholder={t('workspace:brainstormToolkit.eGBehindTheScenes')}
                   className="w-full px-3 py-2 text-sm bg-[#090F13] border border-[#24353F] focus:border-[#8b5cf6] rounded-md text-[#F1F5F6] placeholder-[#526873] outline-none"
                 />
               </div>
@@ -1617,16 +1541,14 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 <label
                   htmlFor="ig-story-script-select"
                   className="block text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB] mb-1.5"
-                >
-                  Optional: Tie to a saved script
-                </label>
+                >{t('workspace:brainstormToolkit.optionalTieToASaved')}</label>
                 <ObsidianSelect
                   id="ig-story-script-select"
                   size="sm"
                   ariaLabel="Tie to a saved script"
                   value={igStoryScriptId}
                   onChange={setIgStoryScriptId}
-                  placeholder="No script attached (use topic only)"
+                  placeholder={t('workspace:brainstormToolkit.noScriptAttachedUseTopic')}
                   options={[
                     { value: '', label: 'No script attached (use topic only)' },
                     ...savedScripts.slice(0, 30).map((s) => ({
@@ -1639,9 +1561,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-[#7D939E]">
-                Includes Frame Type (BTS photo, 8-sec selfie, POV clip), casual text/bullet, and optional low-pressure poll or Q&amp;A.
-              </span>
+              <span className="text-[11px] text-[#7D939E]">{t('workspace:brainstormToolkit.includesFrameTypeBtsPhoto')}</span>
               <button
                 type="button"
                 data-testid="ig-story-generate-btn"
@@ -1681,14 +1601,10 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       >
                         {copiedStorySeqId === seq.id ? (
                           <>
-                            <Check className="w-3 h-3 text-[#34D399]" />
-                            Copied
-                          </>
+                            <Check className="w-3 h-3 text-[#34D399]" />{t('workspace:brainstormToolkit.copied')}</>
                         ) : (
                           <>
-                            <Copy className="w-3 h-3" />
-                            Copy
-                          </>
+                            <Copy className="w-3 h-3" />{t('workspace:brainstormToolkit.copy')}</>
                         )}
                       </button>
                     </div>
@@ -1700,8 +1616,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                           className="p-2.5 rounded-md bg-[#090F13] border border-[#1A2830] space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-mono font-semibold text-[#8b5cf6]">
-                              FRAME {frame.frameNumber}
+                            <span className="text-[10px] font-mono font-semibold text-[#8b5cf6]">{t('workspace:brainstormToolkit.frame')}{frame.frameNumber}
                             </span>
                             <span className="text-[10px] font-mono text-[#8CA0AB]">
                               {frame.frameType}
@@ -1712,8 +1627,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                             {frame.onScreenOrSpoken}
                           </p>
                           {frame.optionalSticker && frame.optionalSticker.trim() && (
-                            <div className="pt-1 text-[11px] text-[#2BB3C0] font-mono">
-                              Sticker: {frame.optionalSticker}
+                            <div className="pt-1 text-[11px] text-[#2BB3C0] font-mono">{t('workspace:brainstormToolkit.sticker')}{frame.optionalSticker}
                             </div>
                           )}
                         </li>
@@ -1743,9 +1657,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         }
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B0E11] bg-[#8b5cf6] hover:bg-[#8b5cf6] rounded-md transition-colors cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        Design Visual
-                      </button>
+                        <Sparkles className="w-3.5 h-3.5" />{t('workspace:brainstormToolkit.designVisual')}</button>
                     )}
                     {onSaveNote && (
                       <button
@@ -1766,9 +1678,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         }
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#8b5cf6] rounded-md transition-colors cursor-pointer"
                       >
-                        <BookmarkPlus className="w-3.5 h-3.5" />
-                        Save Sequence to Notes
-                      </button>
+                        <BookmarkPlus className="w-3.5 h-3.5" />{t('workspace:brainstormToolkit.saveSequenceToNotes')}</button>
                     )}
                   </div>
                 </div>

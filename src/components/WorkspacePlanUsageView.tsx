@@ -34,6 +34,7 @@ import {
   PUBLIC_TOPUP_PACKS,
   formatEurCents,
 } from '../utils/publicPricingCatalog';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface WorkspacePlanUsageViewProps {
   user: User | null;
@@ -248,6 +249,8 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
   onOpenSystemStatus,
   canViewSystemStatus = false,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const globalWallet = useBillingWallet();
   const [billingCycle, setBillingCycle] = useState<BillingCycleToggle>(
     selectedPlan?.billingCycle === 'monthly' ? 'monthly' : 'yearly'
@@ -451,9 +454,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
         <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/12 px-4 py-3 text-xs sm:text-sm text-emerald-100 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
-            <span className="truncate">
-              Payment confirmed! Your YouTuMax credits and plan are syncing live.
-            </span>
+            <span className="truncate">{t('workspace:planUsage.paymentConfirmedYourYoutumaxCredits')}</span>
           </div>
           <button
             type="button"
@@ -462,9 +463,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               void loadBillingStatus();
             }}
             className="min-h-[44px] px-3 rounded-full border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-medium text-emerald-100 shrink-0 cursor-pointer"
-          >
-            Refresh
-          </button>
+          >{t('workspace:planUsage.refresh')}</button>
         </div>
       )}
 
@@ -472,15 +471,13 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
         <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 px-4 py-3 text-xs sm:text-sm text-sky-100 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="w-4 h-4 text-sky-300 shrink-0" />
-            <span className="truncate">Checkout was canceled — no charges were made.</span>
+            <span className="truncate">{t('workspace:planUsage.checkoutWasCanceledNoCharges')}</span>
           </div>
           <button
             type="button"
             onClick={() => setCheckoutBanner(null)}
             className="min-h-[44px] px-3 rounded-full border border-sky-400/30 bg-sky-500/15 text-xs font-medium text-sky-100 shrink-0 cursor-pointer"
-          >
-            Dismiss
-          </button>
+          >{t('workspace:planUsage.dismiss')}</button>
         </div>
       )}
 
@@ -494,24 +491,16 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             type="button"
             onClick={() => setBillingError(null)}
             className="min-h-[44px] px-3 rounded-full border border-red-400/30 bg-red-500/15 text-xs font-medium text-red-100 shrink-0 cursor-pointer"
-          >
-            Close
-          </button>
+          >{t('workspace:planUsage.close')}</button>
         </div>
       )}
 
       {/* Header */}
       <header className="rounded-3xl bg-[#111215] border border-white/[0.09] p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] mb-1">
-            Creator DNA · Billing &amp; Credits (EUR)
-          </div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#f7f8f8]">
-            Plan &amp; Usage
-          </h1>
-          <p className="text-xs sm:text-sm text-[#8a8f98] mt-1">
-            Live credit wallet, EUR subscriptions, top-up packs, cloud sync, and account controls.
-          </p>
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] mb-1">{t('workspace:planUsage.creatorDnaBillingAmpCredits')}</div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#f7f8f8]">{t('workspace:planUsage.planAmpUsage')}</h1>
+          <p className="text-xs sm:text-sm text-[#8a8f98] mt-1">{t('workspace:planUsage.liveCreditWalletEurSubscriptions')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -523,13 +512,13 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 void globalWallet.refreshWallet();
               }}
               disabled={isLoadingBilling}
-              aria-label="Refresh credit wallet"
+              aria-label={t('workspace:planUsage.refreshCreditWallet')}
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer disabled:opacity-50 transition-colors"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 text-[#d0d6e0] ${isLoadingBilling ? 'animate-spin' : ''}`}
               />
-              <span>Refresh</span>
+              <span>{t('workspace:planUsage.refresh')}</span>
             </button>
           )}
           <button
@@ -538,7 +527,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer transition-colors"
           >
             <Settings className="w-3.5 h-3.5 text-[#d0d6e0]" />
-            <span>Studio Settings</span>
+            <span>{t('workspace:planUsage.studioSettings')}</span>
           </button>
           <button
             type="button"
@@ -546,7 +535,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
           >
             <Download className="w-3.5 h-3.5 text-[#8a8f98]" />
-            <span>Backup (.json)</span>
+            <span>{t('workspace:planUsage.backupJson')}</span>
           </button>
         </div>
       </header>
@@ -560,9 +549,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#8a8f98]">
-                <CreditCard className="w-3.5 h-3.5 text-[#d0d6e0]" />
-                Active Tier &amp; Wallet
-              </span>
+                <CreditCard className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('workspace:planUsage.activeTierAmpWallet')}</span>
               <span
                 className={`font-mono text-[11px] px-3 py-1 rounded-full border ${statusBadge.className}`}
               >
@@ -613,16 +600,12 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-3.5 space-y-2 min-w-0">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Zap className="w-3.5 h-3.5 text-[#d0d6e0]" />
-                    Monthly Credits
-                  </span>
+                    <Zap className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('workspace:planUsage.monthlyCredits')}</span>
                 </div>
                 <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
                   {wallet?.isUnlimitedOwner ? (
                     <span className="inline-flex items-center gap-1.5 text-[#22c55e]">
-                      <InfinityIcon className="w-5 h-5" />
-                      Unlimited
-                    </span>
+                      <InfinityIcon className="w-5 h-5" />{t('workspace:planUsage.unlimited')}</span>
                   ) : (
                     <>
                       {monthlyCredits.toLocaleString()}
@@ -641,8 +624,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
                   <CalendarClock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
-                  <span className="truncate">
-                    Next reset: {formatResetDate(wallet?.nextCreditResetAt ?? null)}
+                  <span className="truncate">{t('workspace:planUsage.nextReset')}{formatResetDate(wallet?.nextCreditResetAt ?? null)}
                   </span>
                 </div>
               </div>
@@ -650,33 +632,23 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <div className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-3.5 space-y-2 min-w-0">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Coins className="w-3.5 h-3.5 text-[#22c55e]" />
-                    Top-Up Credits
-                  </span>
+                    <Coins className="w-3.5 h-3.5 text-[#22c55e]" />{t('workspace:planUsage.topUpCredits')}</span>
                 </div>
                 <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
                   {topupCredits.toLocaleString()}
-                  <span className="text-xs font-normal text-[#8a8f98]"> cr</span>
+                  <span className="text-xs font-normal text-[#8a8f98]">{' '}{t('workspace:planUsage.cr')}</span>
                 </div>
-                <div className="text-[11px] text-[#22c55e]">
-                  Never expire · drained only after monthly credits
-                </div>
-                <div className="text-[11px] font-mono tabular-nums text-[#8a8f98]">
-                  Total available: {totalCredits.toLocaleString()} cr
-                </div>
+                <div className="text-[11px] text-[#22c55e]">{t('workspace:planUsage.neverExpireDrainedOnlyAfter')}</div>
+                <div className="text-[11px] font-mono tabular-nums text-[#8a8f98]">{t('workspace:planUsage.totalAvailable')}{totalCredits.toLocaleString()}{t('workspace:planUsage.cr')}</div>
               </div>
             </div>
 
             <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#8a8f98]">
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <Sparkles className="w-3.5 h-3.5 text-[#7c3aed]" />
-                Brain V2 cap: {wallet?.brainMaxToolSteps ?? currentPlanSpec.brainMaxToolSteps} tool
-                steps/turn
-              </span>
+                <Sparkles className="w-3.5 h-3.5 text-[#7c3aed]" />{t('workspace:planUsage.brainV2Cap')}{wallet?.brainMaxToolSteps ?? currentPlanSpec.brainMaxToolSteps}{t('workspace:planUsage.toolStepsTurn')}</span>
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#22c55e]" />
-                {blueprintsCount} reference blueprints unlocked
-              </span>
+                {blueprintsCount}{t('workspace:planUsage.referenceBlueprintsUnlocked')}</span>
             </div>
           </div>
 
@@ -694,7 +666,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 ) : (
                   <ExternalLink className="w-3.5 h-3.5" />
                 )}
-                <span>Manage Subscription</span>
+                <span>{t('workspace:planUsage.manageSubscription')}</span>
               </button>
             )}
 
@@ -703,9 +675,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 type="button"
                 onClick={onOpenSystemStatus}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
-              >
-                View System Status (Admin)
-              </button>
+              >{t('workspace:planUsage.viewSystemStatusAdmin')}</button>
             )}
           </div>
         </section>
@@ -714,9 +684,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#8a8f98]">
-                <Cloud className="w-3.5 h-3.5 text-[#d0d6e0]" />
-                Account &amp; Sync
-              </span>
+                <Cloud className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('workspace:planUsage.accountAmpSync')}</span>
               <span
                 className={`font-mono text-[11px] px-3 py-1 rounded-full border ${
                   cloudSynced
@@ -749,9 +717,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             {/* Credit Top-Up Packs (One-time EUR) */}
             <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#8a8f98]">
-                  Instant Credit Top-Ups (Never Expire)
-                </span>
+                <span className="text-[11px] font-mono uppercase tracking-[0.1em] text-[#8a8f98]">{t('workspace:planUsage.instantCreditTopUpsNever')}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {topups.map((pack) => {
@@ -769,9 +735,9 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-[#f7f8f8] flex items-center gap-1.5">
                           <PlusCircle className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
-                          <span>+{pack.credits} cr</span>
+                          <span>+{pack.credits}{' '}{t('workspace:planUsage.cr')}</span>
                         </div>
-                        <div className="text-[11px] text-[#8a8f98]">One-time pack</div>
+                        <div className="text-[11px] text-[#8a8f98]">{t('workspace:planUsage.oneTimePack')}</div>
                       </div>
                       <span className="font-mono text-xs font-semibold text-[#f7f8f8] tabular-nums shrink-0 flex items-center gap-1">
                         {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -792,7 +758,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-[#ef4444]/35 bg-[#ef4444]/10 hover:bg-[#ef4444]/20 text-xs font-semibold text-[#fecaca] cursor-pointer transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
+                <span>{t('workspace:planUsage.signOut')}</span>
               </button>
             ) : (
               <>
@@ -812,7 +778,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    <span>Exit Guest</span>
+                    <span>{t('workspace:planUsage.exitGuest')}</span>
                   </button>
                 )}
               </>
@@ -825,17 +791,13 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98]">
-              Creator Plans (EUR)
-            </div>
-            <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8]">
-              Upgrade Your Monthly Credit Allowance
-            </h2>
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98]">{t('workspace:planUsage.creatorPlansEur')}</div>
+            <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8]">{t('workspace:planUsage.upgradeYourMonthlyCreditAllowance')}</h2>
           </div>
 
           <div
             role="group"
-            aria-label="Billing interval toggle"
+            aria-label={t('workspace:planUsage.billingIntervalToggle')}
             className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#111215] p-1 self-start sm:self-auto"
           >
             <button
@@ -847,9 +809,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   ? 'bg-[#ffffff] text-[#08090a]'
                   : 'text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
-            >
-              Monthly
-            </button>
+            >{t('workspace:planUsage.monthly')}</button>
             <button
               type="button"
               data-testid="billing-toggle-yearly"
@@ -860,7 +820,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   : 'text-[#8a8f98] hover:text-[#f7f8f8]'
               }`}
             >
-              <span>Yearly (2 Months Free)</span>
+              <span>{t('workspace:planUsage.yearly2MonthsFree')}</span>
             </button>
           </div>
         </div>
@@ -907,9 +867,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                       YouTuMax {plan.name}
                     </h3>
                     {isPopular && (
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-[#7c3aed]/45 bg-[#7c3aed]/18 text-[#e9d5ff]">
-                        Recommended
-                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] px-2.5 py-1 rounded-full border border-[#7c3aed]/45 bg-[#7c3aed]/18 text-[#e9d5ff]">{t('workspace:planUsage.recommended')}</span>
                     )}
                   </div>
 
@@ -927,14 +885,13 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                           : `Billed monthly · ${plan.monthlyCredits.toLocaleString()} cr/mo (${planOutputTranslation})`}
                       </span>
                       {isYearly && (
-                        <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-2 py-0.5 text-[10px] font-semibold text-[#22c55e]">
-                          Save {formatEurFromCents(savingsCents, true)}/yr
+                        <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-2 py-0.5 text-[10px] font-semibold text-[#22c55e]">{t('workspace:planUsage.save')}{formatEurFromCents(savingsCents, true)}/yr
                         </span>
                       )}
                     </div>
                     {isYearly && (
                       <div className="text-[11px] font-mono text-[#d0d6e0] mt-1">
-                        {plan.monthlyCredits.toLocaleString()} cr/mo ({planOutputTranslation}) ·{' '}
+                        {plan.monthlyCredits.toLocaleString()}{' '}{t('workspace:planUsage.crMo')}{planOutputTranslation}) ·{' '}
                         {planRolloverLabel}
                       </div>
                     )}
@@ -995,9 +952,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
       {/* Recent Credit Ledger Activity (when authenticated and non-empty) */}
       {user && billingStatus?.recentLedger && billingStatus.recentLedger.length > 0 && (
         <section className="space-y-3">
-          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] px-1">
-            Recent Credit Activity
-          </div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] px-1">{t('workspace:planUsage.recentCreditActivity')}</div>
           <div className="rounded-3xl border border-white/[0.09] bg-[#111215] divide-y divide-white/[0.08] overflow-hidden">
             {billingStatus.recentLedger.slice(0, 6).map((item) => (
               <div
@@ -1015,8 +970,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                     item.creditsDelta >= 0 ? 'text-[#22c55e]' : 'text-[#d0d6e0]'
                   }`}
                 >
-                  {item.creditsDelta >= 0 ? `+${item.creditsDelta}` : item.creditsDelta} cr
-                </span>
+                  {item.creditsDelta >= 0 ? `+${item.creditsDelta}` : item.creditsDelta}{t('workspace:planUsage.cr')}</span>
               </div>
             ))}
           </div>
@@ -1028,9 +982,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
 
       {/* Real Workspace Inventory Counts */}
       <section className="space-y-3">
-        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] px-1">
-          Workspace Inventory
-        </div>
+        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8f98] px-1">{t('workspace:planUsage.workspaceInventory')}</div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {usageStats.map((stat) => {
             const Icon = stat.icon;

@@ -5,7 +5,9 @@ import type {
   IdeaNoteCategory,
   IdeaNotePriority,
 } from '../types/script';
-import { getNotePriority, normalizeNotePriority } from './notesUtils';
+import { getNotePriority, normalizeNotePriority } from './notesUtils.ts';
+import { getIntlLocale, getLocalizedWeekdays } from '../i18n/formatters.ts';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
 
 export interface CalendarCategoryMeta {
   id: CalendarPlanCategory;
@@ -119,62 +121,76 @@ export function diffDateKeysInDays(fromKey: string, toKey: string): number {
   return Math.round((b.getTime() - a.getTime()) / msPerDay);
 }
 
-const MONTH_NAMES_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-const MONTH_NAMES_FULL = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 export const CALENDAR_WEEKDAYS_MONDAY_FIRST = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
-export function formatMonthYear(year: number, monthIndex: number): string {
-  const safeMonth = ((monthIndex % 12) + 12) % 12;
-  return `${MONTH_NAMES_FULL[safeMonth]} ${year}`;
+export function getCalendarWeekdaysMondayFirst(uiLanguage: UiLanguage | string = 'en'): readonly string[] {
+  return getLocalizedWeekdays(uiLanguage);
 }
 
-export function formatDisplayDate(dateKey: string, todayKey: string): string {
+export function formatMonthYear(
+  year: number,
+  monthIndex: number,
+  uiLanguage: UiLanguage | string = 'en'
+): string {
+  const safeMonth = ((monthIndex % 12) + 12) % 12;
+  const bcp47 = getIntlLocale(uiLanguage);
+  const formatted = new Intl.DateTimeFormat(bcp47, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, safeMonth, 1)));
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+export function formatDisplayDate(
+  dateKey: string,
+  todayKey: string,
+  uiLanguage: UiLanguage | string = 'en',
+  t?: (key: string, params?: Record<string, string | number>, fallback?: string) => string
+): string {
   const diff = diffDateKeysInDays(todayKey, dateKey);
   const d = parseLocalDateKey(dateKey);
-  const shortDate = `${WEEKDAY_SHORT[d.getDay()]}, ${MONTH_NAMES_SHORT[d.getMonth()]} ${d.getDate()}`;
-  if (diff === 0) return `Today · ${shortDate}`;
-  if (diff === 1) return `Tomorrow · ${shortDate}`;
-  if (diff === -1) return `Yesterday · ${shortDate}`;
+  const bcp47 = getIntlLocale(uiLanguage);
+  const shortDate = new Intl.DateTimeFormat(bcp47, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(d);
+  const label = (key: string, fb: string) => {
+    if (!t) return fb;
+    const res = t(key, undefined, fb);
+    return res && res !== key ? res : fb;
+  };
+  if (diff === 0) return `${label('explore:calendar.today', 'Today')} · ${shortDate}`;
+  if (diff === 1) return `${label('explore:calendar.tomorrow', 'Tomorrow')} · ${shortDate}`;
+  if (diff === -1) return `${label('explore:calendar.yesterday', 'Yesterday')} · ${shortDate}`;
   return shortDate;
 }
 
-export function formatRelativeDayBadge(dateKey: string, todayKey: string): string {
+export function formatRelativeDayBadge(
+  dateKey: string,
+  todayKey: string,
+  uiLanguage: UiLanguage | string = 'en',
+  t?: (key: string, params?: Record<string, string | number>, fallback?: string) => string
+): string {
   const diff = diffDateKeysInDays(todayKey, dateKey);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Tomorrow';
-  if (diff > 1) return `In ${diff}d`;
-  if (diff === -1) return 'Yesterday';
-  return `${Math.abs(diff)}d ago`;
+  const label = (key: string, fb: string, params?: Record<string, string | number>) => {
+    if (!t) return fb;
+    const res = t(key, params, fb);
+    return res && res !== key ? res : fb;
+  };
+  if (diff === 0) return label('explore:calendar.today', 'Today');
+  if (diff === 1) return label('explore:calendar.tomorrow', 'Tomorrow');
+  if (diff === -1) return label('explore:calendar.yesterday', 'Yesterday');
+  if (uiLanguage && uiLanguage !== 'en') {
+    const rtf = new Intl.RelativeTimeFormat(getIntlLocale(uiLanguage), {
+      numeric: 'auto',
+      style: 'short',
+    });
+    return rtf.format(diff, 'day');
+  }
+  if (diff > 1) return label('explore:calendar.inDays', `In ${diff}d`, { count: diff });
+  return label('explore:calendar.daysAgo', `${Math.abs(diff)}d ago`, { count: Math.abs(diff) });
 }
 
 const PRIORITY_SORT_RANK: Record<IdeaNotePriority, number> = {

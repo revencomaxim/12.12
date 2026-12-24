@@ -987,8 +987,9 @@ export function normalizeScannedLocation(
 
     const safeName = sanitizeBrandFreeText(obj.name, 80) || `Zone ${idx + 1}`;
     const safeIdBase = safeName
+      .normalize('NFC')
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 32);
 

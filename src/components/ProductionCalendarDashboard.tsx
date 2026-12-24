@@ -20,6 +20,8 @@ import {
   getStageMeta,
   type WeeklyConsistencyStats,
 } from '../utils/workflowUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatNumber } from '../i18n/formatters';
 
 interface ProductionCalendarDashboardProps {
   scripts: ScriptBlueprint[];
@@ -45,6 +47,8 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
   onOpenSettings,
   defaultCollapsed = true,
 }) => {
+  useRequireNamespace('explore');
+  const { t, language } = useLanguage();
   const [isExpanded, setIsExpanded] = useState(!defaultCollapsed);
   const [showBreakdown, setShowBreakdown] = useState(false);
 
@@ -74,7 +78,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
   if (!isExpanded) {
     return (
       <section
-        aria-label="Video production goal and runtime tracker"
+        aria-label={t('explore:productionCalendar.videoProductionGoalAndRuntimeTracker')}
         data-testid="calendar-volume-dashboard"
         data-collapsed="true"
         className="min-w-0"
@@ -88,16 +92,15 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
         >
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             <Target className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
-            <span className="font-mono text-xs tabular-nums text-[#d0d6e0] truncate">
-              Goal: {productionSettings.videosDone}/{productionSettings.videoGoalTarget}
+            <span className="font-mono text-xs tabular-nums text-[#d0d6e0] truncate">{t('explore:productionCalendar.goal')}{' '}{productionSettings.videosDone}/{productionSettings.videoGoalTarget}
               <span className="text-[#8a8f98]/50 mx-1.5">·</span>
-              {summary.activeScriptCount} {summary.activeScriptCount === 1 ? 'script' : 'scripts'}
+              {t('explore:productionCalendar.scriptsCount', { count: summary.activeScriptCount })}
               <span className="text-[#8a8f98]/50 mx-1.5">·</span>
-              <span className="text-[#22c55e]">{streakWeeks}w streak</span>
+              <span className="text-[#22c55e]">{streakWeeks}{t('explore:productionCalendar.wStreak')}</span>
             </span>
           </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8a8f98] shrink-0 whitespace-nowrap">
-            <span className="hidden sm:inline">Tracker</span>
+            <span className="hidden sm:inline">{t('explore:productionCalendar.tracker')}</span>
             <ChevronDown className="w-4 h-4 text-[#8a8f98]" aria-hidden="true" />
           </span>
         </button>
@@ -107,7 +110,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
 
   return (
     <section
-      aria-label="Video production goal and runtime tracker"
+      aria-label={t('explore:productionCalendar.videoProductionGoalAndRuntimeTracker')}
       data-testid="calendar-volume-dashboard"
       data-collapsed="false"
       className="bg-[#111215] border border-white/[0.09] rounded-xl p-4 sm:p-5 space-y-4"
@@ -123,25 +126,22 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                 ? `Series Mode ON (${productionSettings.seriesTotal}-Day Series)`
                 : 'Video Production Tracker'}
             </div>
-            <h2 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#f7f8f8] leading-snug">
-              Manual Video Goal &amp; Script Runtime
-            </h2>
+            <h2 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#f7f8f8] leading-snug">{t('explore:productionCalendar.manualVideoGoalScriptRuntime')}{' '}</h2>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs tabular-nums text-[#8a8f98]">
-            {goalProgress.statusLabel} · {goalProgress.percent}% of goal
-          </span>
+            {goalProgress.statusLabel} · {goalProgress.percent}{t('explore:productionCalendar.ofGoal')}{' '}</span>
           {onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
-              aria-label="Open studio settings"
+              aria-label={t('explore:productionCalendar.openStudioSettings')}
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               <Settings className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
-              <span>Settings</span>
+              <span>{t('explore:productionCalendar.settings')}</span>
             </button>
           )}
           {summary.breakdown.length > 0 && (
@@ -151,7 +151,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               aria-expanded={showBreakdown}
               className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer"
             >
-              <span>Breakdown</span>
+              <span>{t('explore:productionCalendar.breakdown')}</span>
               {showBreakdown ? (
                 <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
@@ -163,11 +163,11 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
             type="button"
             data-testid="production-tracker-pill-toggle"
             aria-expanded={true}
-            aria-label="Collapse production tracker"
+            aria-label={t('explore:productionCalendar.collapseProductionTracker')}
             onClick={() => setIsExpanded(false)}
             className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer"
           >
-            <span>Collapse</span>
+            <span>{t('explore:productionCalendar.collapse')}</span>
             <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
@@ -181,15 +181,13 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
           className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3 space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-              Videos Done / Goal
-            </span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">{t('explore:productionCalendar.videosDoneGoal')}{' '}</span>
             {onUpdateProductionSettings && (
               <div className="inline-flex items-center gap-1.5 md:gap-1">
                 <button
                   type="button"
                   data-testid="calendar-videos-decrement-btn"
-                  aria-label="Decrease videos done count"
+                  aria-label={t('explore:productionCalendar.decreaseVideosDoneCount')}
                   onClick={() =>
                     updateSettingsField('videosDone', Math.max(0, productionSettings.videosDone - 1))
                   }
@@ -200,7 +198,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                 <button
                   type="button"
                   data-testid="calendar-videos-increment-btn"
-                  aria-label="Increase videos done count"
+                  aria-label={t('explore:productionCalendar.increaseVideosDoneCount')}
                   onClick={() =>
                     updateSettingsField(
                       'videosDone',
@@ -217,9 +215,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
 
           {onUpdateProductionSettings ? (
             <div className="flex items-center gap-1.5 font-mono tabular-nums">
-              <label htmlFor="tracker-videos-done" className="sr-only">
-                Videos completed manually
-              </label>
+              <label htmlFor="tracker-videos-done" className="sr-only">{t('explore:productionCalendar.videosCompletedManually')}{' '}</label>
               <input
                 id="tracker-videos-done"
                 type="number"
@@ -236,9 +232,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                 className="w-16 px-2 py-0.5 text-lg font-semibold text-[#f7f8f8] bg-[#191a1f] border border-white/[0.12] focus:border-[#7c3aed] rounded focus:outline-none"
               />
               <span className="text-sm text-[#8a8f98]">/</span>
-              <label htmlFor="tracker-video-goal" className="sr-only">
-                Target video goal
-              </label>
+              <label htmlFor="tracker-video-goal" className="sr-only">{t('explore:productionCalendar.targetVideoGoal')}{' '}</label>
               <input
                 id="tracker-video-goal"
                 type="number"
@@ -272,55 +266,41 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
 
         {/* Card 2: Saved Scripts */}
         <div className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-            Scripts in Studio
-          </div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">{t('explore:productionCalendar.scriptsInStudio')}{' '}</div>
           <div
             data-testid="calendar-active-count"
             className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#f7f8f8]"
           >
-            {summary.activeScriptCount}
-            <span className="text-sm font-normal text-[#8a8f98]">
-              {' '}
-              {summary.activeScriptCount === 1 ? 'draft' : 'drafts'}
-            </span>
+            {t('explore:productionCalendar.draftsCount', { count: summary.activeScriptCount })}
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">
-            Total runtime ~{formatDurationCompact(summary.totalEstimatedSeconds)}
+          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">{t('explore:productionCalendar.totalRuntime')}{formatDurationCompact(summary.totalEstimatedSeconds)}
           </div>
         </div>
 
         {/* Card 3: Avg Script Runtime */}
         <div className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-            Avg. Script Runtime
-          </div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">{t('explore:productionCalendar.avgScriptRuntime')}{' '}</div>
           <div
             data-testid="calendar-total-duration"
             className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#f7f8f8]"
           >
             {formatDurationCompact(summary.averageScriptSeconds)}
           </div>
-          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">
-            Target avg ~{summary.averageTargetSeconds}s / script
-          </div>
+          <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">{t('explore:productionCalendar.targetAvg')}{summary.averageTargetSeconds}{t('explore:productionCalendar.sScript')}{' '}</div>
         </div>
 
         {/* Card 4: Total Spoken Copy */}
         <div className="bg-[#08090a] border border-white/[0.09] rounded-lg px-3.5 py-3">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
-            Total Spoken Copy
-          </div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">{t('explore:productionCalendar.totalSpokenCopy')}{' '}</div>
           <div
             data-testid="calendar-total-words"
             className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#f7f8f8]"
           >
-            {summary.totalSpokenWords.toLocaleString()}
-            <span className="text-sm font-normal text-[#8a8f98]"> words</span>
+            {formatNumber(summary.totalSpokenWords, language)}
+            <span className="text-sm font-normal text-[#8a8f98]">{' '}{t('explore:productionCalendar.words')}</span>
           </div>
           <div className="mt-0.5 text-[11px] font-mono tabular-nums text-[#8a8f98]">
-            {summary.onTargetCount} on-pace · {summary.shortCount + summary.longCount} to tune
-          </div>
+            {summary.onTargetCount}{' '}{t('explore:productionCalendar.onPace')}{' '}{summary.shortCount + summary.longCount}{' '}{t('explore:productionCalendar.toTune')}{' '}</div>
         </div>
       </div>
 
@@ -328,18 +308,17 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
           <span className="inline-flex items-center gap-1.5 text-[#d0d6e0]">
-            <Target className="w-3.5 h-3.5 text-[#22c55e]" aria-hidden="true" />
-            Video Goal Progress: {goalProgress.done} / {goalProgress.goal} ({goalProgress.percent}%)
+            <Target className="w-3.5 h-3.5 text-[#22c55e]" aria-hidden="true" />{t('explore:productionCalendar.videoGoalProgress')}{' '}{goalProgress.done} / {goalProgress.goal} ({goalProgress.percent}%)
           </span>
           <span className="text-[#8a8f98]">
             {goalProgress.remaining > 0
-              ? `${goalProgress.remaining} ${goalProgress.remaining === 1 ? 'video' : 'videos'} remaining`
-              : 'Video goal completed'}
+              ? t('explore:productionCalendar.videosRemaining', { count: goalProgress.remaining })
+              : t('explore:productionCalendar.videoGoalCompleted')}
           </span>
         </div>
         <div
           role="progressbar"
-          aria-label="Manual video goal completion progress"
+          aria-label={t('explore:productionCalendar.manualVideoGoalCompletionProgress')}
           aria-valuenow={goalProgress.percent}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -361,19 +340,15 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                   consistencyStats.weekStreak > 0 ? 'text-[#22c55e]' : 'text-[#8a8f98]'
                 }`}
                 aria-hidden="true"
-              />
-              Weekly Consistency Streak:{' '}
+              />{t('explore:productionCalendar.weeklyConsistencyStreak')}{' '}
               <strong className="text-[#22c55e]">
-                {consistencyStats.weekStreak}{' '}
-                {consistencyStats.weekStreak === 1 ? 'week' : 'weeks'}
+                {t('explore:productionCalendar.weeksCount', { count: consistencyStats.weekStreak })}
               </strong>
             </span>
             <span>
-              {consistencyStats.sprintsThisWeek}{' '}
-              {consistencyStats.sprintsThisWeek === 1 ? 'focus sprint' : 'focus sprints'} this week ·{' '}
-              {consistencyStats.postedScriptsCount} posted ·{' '}
-              {consistencyStats.bangerCount}{' '}
-              {consistencyStats.bangerCount === 1 ? 'banger logged' : 'bangers logged'}
+              {t('explore:productionCalendar.sprintsThisWeekCount', { count: consistencyStats.sprintsThisWeek })}{' '}
+              · {consistencyStats.postedScriptsCount}{' '}{t('explore:productionCalendar.posted')}{' '}
+              · {t('explore:productionCalendar.bangersLoggedCount', { count: consistencyStats.bangerCount })}
             </span>
           </div>
         )}
@@ -382,9 +357,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
       {/* Optional Per-Script Duration Breakdown */}
       {showBreakdown && summary.breakdown.length > 0 && (
         <div className="pt-3 border-t border-[#1A2830] space-y-2">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">
-            Scripts by Estimated Runtime (Click to Open)
-          </div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#7D939E]">{t('explore:productionCalendar.scriptsByEstimatedRuntimeClickTo')}{' '}</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
             {summary.breakdown.map((item) => {
               const matchedScript = scripts.find((s) => s.id === item.id);

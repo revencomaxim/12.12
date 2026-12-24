@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronDown, Maximize2, Minimize2 } from 'lucide-react';
 import { StudioDockGroupMeta } from '../utils/studioDockUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface StudioDockItem<TId extends string = string> extends StudioDockGroupMeta<TId> {
   icon: React.ReactNode;
@@ -57,6 +58,8 @@ export function StudioBottomDock<TId extends string>({
   variant = 'bar',
   floatingMode = 'fixed',
 }: StudioBottomDockProps<TId>) {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const activeItem = activeGroup ? items.find((item) => item.id === activeGroup) ?? null : null;
   const isFloatingPill = variant === 'floating-pill';
   const isContainedFloating = isFloatingPill && floatingMode === 'contained';
@@ -152,12 +155,12 @@ export function StudioBottomDock<TId extends string>({
                 type="button"
                 data-testid={`${testIdPrefix}-collapse-btn`}
                 onClick={onCollapse}
-                title="Collapse tools to maximize live preview"
-                aria-label="Collapse tool compartment"
+                title={t('workspace:bottomDock.collapseToolsToMaximizeLive')}
+                aria-label={t('workspace:bottomDock.collapseToolCompartment')}
                 className="inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-7 px-2.5 rounded-lg text-[11px] font-medium text-[#9BB0BC] hover:text-[#F1F5F6] hover:bg-white/[0.06] border border-transparent hover:border-white/[0.10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ChevronDown className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span className="hidden sm:inline">Hide</span>
+                <span className="hidden sm:inline">{t('workspace:bottomDock.hide')}</span>
               </button>
             </div>
           </div>
@@ -178,7 +181,7 @@ export function StudioBottomDock<TId extends string>({
       {/* Bottom Categorized Tool Dock (standard bar on mobile & default; floating Obsidian glass pill on desktop when variant="floating-pill") */}
       <div
         role="tablist"
-        aria-label="Studio tool compartments"
+        aria-label={t('workspace:bottomDock.studioToolCompartments')}
         className={
           isFloatingPill
             ? 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10] md:pointer-events-auto md:inline-flex md:items-center md:justify-start md:gap-0.5 xl:gap-1 md:max-w-full md:px-1.5 xl:px-2 md:py-1.5 md:rounded-2xl md:bg-[#0D1016]/90 md:backdrop-blur-xl md:border md:border-white/[0.09] md:shadow-[0_16px_48px_rgba(0,0,0,0.65)]'

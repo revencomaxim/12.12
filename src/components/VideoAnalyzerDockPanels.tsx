@@ -38,6 +38,8 @@ import {
   triggerTextFileDownload,
 } from '../utils/nleExportUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { sanitizeDownloadFilename } from '../utils/visualI18nUtils.ts';
 
 interface VideoAnalyzerDockPanelsProps {
   activeGroup: AnalyzerDockGroupId;
@@ -92,6 +94,8 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
   onClonePacingToStoryboard,
   onClonePacingToScript,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [cloneTopic, setCloneTopic] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   const pacingProfile = useMemo(
@@ -102,10 +106,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
   const handleExportCutMap = (format: 'fcpxml' | 'edl' | 'srt') => {
     if (!analysis) return;
     const project = buildNleProjectFromVideoAnalysis(analysis, 30);
-    const slug = (analysis.fileName || 'video-cut-map')
-      .replace(/\.[^.]+$/, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-');
+    const slug = sanitizeDownloadFilename((analysis.fileName || 'video-cut-map').replace(/\.[^.]+$/, ''), 'cut-map', 48);
     if (format === 'fcpxml') {
       triggerTextFileDownload(`${slug || 'cut-map'}.fcpxml`, generateFcpxml(project), 'application/xml');
     } else if (format === 'edl') {
@@ -138,7 +139,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
               <button
                 type="button"
                 onClick={onClearFile}
-                aria-label="Clear clip"
+                aria-label={t('visual:videoAnalyzerDock.clearClip')}
                 className="p-1 text-[#7D939E] hover:text-white cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
@@ -149,7 +150,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
           <div className="flex flex-wrap items-center gap-1">
             {onHighDetailChange && (
               <label
-                title="Enable Text-Heavy / High Detail Video (MEDIA_RESOLUTION_HIGH) for dense on-screen text. Default OFF saves ~60% quota."
+                title={t('visual:videoAnalyzerDock.enableTextHeavyHighDetail')}
                 className="inline-flex items-center gap-1 px-2 py-0.5 mr-1 text-[11px] text-[#C6D4DB] bg-[#090F13] border border-[#24353F] rounded cursor-pointer select-none"
               >
                 <input
@@ -159,10 +160,10 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                   onChange={(e) => onHighDetailChange(e.target.checked)}
                   className="accent-[#2BB3C0] rounded cursor-pointer"
                 />
-                <span>Text-Heavy / High Detail Video</span>
+                <span>{t('visual:videoAnalyzerDock.textHeavyHighDetailVideo')}</span>
               </label>
             )}
-            <span className="text-[10px] font-mono uppercase text-[#7D939E] mr-1">Target:</span>
+            <span className="text-[10px] font-mono uppercase text-[#7D939E] mr-1">{t('visual:videoAnalyzerDock.target')}</span>
             {VIDEO_LENGTH_PRESETS.map((sec) => (
               <button
                 key={sec}
@@ -180,7 +181,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
             ))}
             <input
               id="analyzer-custom-sec"
-              aria-label="Custom target length in seconds"
+              aria-label={t('visual:videoAnalyzerDock.customTargetLengthInSeconds')}
               type="number"
               min={15}
               max={180}
@@ -198,9 +199,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
         <div className="flex flex-col sm:flex-row items-stretch gap-2">
           <div className="flex-1 flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="video-brand-notes" className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                What to adapt for your brand (optional)
-              </label>
+              <label htmlFor="video-brand-notes" className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">{t('visual:videoAnalyzerDock.whatToAdaptForYour')}</label>
               <VoiceDictationButton
                 compact
                 disabled={isRunning}
@@ -216,7 +215,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
               disabled={isRunning}
               value={brandNotes}
               onChange={(e) => onBrandNotesChange(e.target.value)}
-              placeholder="e.g., Study the first 3 cuts and pacing, adapt for my niche & audience..."
+              placeholder={t('visual:videoAnalyzerDock.eGStudyTheFirst')}
               className="w-full px-2.5 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded leading-snug focus:outline-none focus:border-[#2BB3C0] disabled:opacity-60"
             />
           </div>
@@ -235,7 +234,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>Analyze &amp; Generate Ideas</span>
+                <span>{t('visual:videoAnalyzerDock.analyzeAmpGenerateIdeas')}</span>
               </>
             )}
           </button>
@@ -284,24 +283,19 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                 type="text"
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder="Search saved analyses..."
+                placeholder={t('visual:videoAnalyzerDock.searchSavedAnalyses')}
                 className="w-full pl-8 pr-2.5 py-1 rounded-lg bg-[#090C11] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#38bdf8]/50"
               />
             </div>
             <span className="text-[11px] font-mono text-zinc-500">
-              {filteredHistory.length} / {savedAnalyses.length} saved
-            </span>
+              {filteredHistory.length} / {savedAnalyses.length}{t('visual:videoAnalyzerDock.saved')}</span>
           </div>
         )}
 
         {savedAnalyses.length === 0 ? (
-          <p className="text-xs text-zinc-400 py-4 text-center">
-            No saved video breakdowns yet. Upload a clip or paste a Reel URL to build your Analysis History.
-          </p>
+          <p className="text-xs text-zinc-400 py-4 text-center">{t('visual:videoAnalyzerDock.noSavedVideoBreakdownsYet')}</p>
         ) : filteredHistory.length === 0 ? (
-          <p className="text-xs text-zinc-400 py-4 text-center">
-            No saved analyses match &ldquo;{historySearch}&rdquo;.
-          </p>
+          <p className="text-xs text-zinc-400 py-4 text-center">{t('visual:videoAnalyzerDock.noSavedAnalysesMatchLdquo')}{historySearch}{t('visual:videoAnalyzerDock.rdquo')}</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {filteredHistory.slice(0, 18).map((item) => {
@@ -346,7 +340,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                         {item.fileName}
                       </div>
                       <div className="mt-0.5 text-[10px] font-mono text-zinc-400 truncate">
-                        {item.estimatedDuration || `${item.blueprintSummary?.totalDurationSec || 0}s`} · {cutCount} cuts · {paceLabel}
+                        {item.estimatedDuration || `${item.blueprintSummary?.totalDurationSec || 0}s`} · {cutCount}{' '}{t('visual:videoAnalyzerDock.cuts')}{' '}{paceLabel}
                       </div>
                       {dateLabel && (
                         <div className="text-[10px] text-zinc-500 mt-0.5">{dateLabel}</div>
@@ -361,7 +355,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                         e.stopPropagation();
                         onDeleteSavedAnalysis(item.id);
                       }}
-                      title="Delete saved analysis"
+                      title={t('visual:videoAnalyzerDock.deleteSavedAnalysis')}
                       aria-label={`Delete ${item.fileName}`}
                       className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
                     >
@@ -381,9 +375,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
   if (!analysis) {
     return (
       <div className="py-4 text-center space-y-1.5" data-testid={`analyzer-dock-panel-${activeGroup}-empty`}>
-        <p className="text-xs text-[#9FB3BE]">
-          No breakdown loaded yet. Upload a winning clip or pick a saved analysis to inspect this compartment.
-        </p>
+        <p className="text-xs text-[#9FB3BE]">{t('visual:videoAnalyzerDock.noBreakdownLoadedYetUpload')}</p>
       </div>
     );
   }
@@ -393,8 +385,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
       <div className="space-y-2.5" data-testid="analyzer-dock-panel-hooks">
         <div className="rounded-lg border border-[#1B2A33] bg-[#0B1217] p-2.5 space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-              Why It Worked · {analysis.fileName} ({analysis.estimatedDuration})
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[#2BB3C0]">{t('visual:videoAnalyzerDock.whyItWorked')}{analysis.fileName} ({analysis.estimatedDuration})
             </span>
           </div>
           <p className="text-xs font-medium text-[#F1F5F6] leading-relaxed">
@@ -405,25 +396,25 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-2.5 space-y-0.5">
-            <div className="text-[10px] font-mono text-[#2BB3C0]">01 · Visual Hook</div>
+            <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:videoAnalyzerDock.k01VisualHook')}</div>
             <p className="text-[11px] text-[#E2EBEE] leading-snug">
               {analysis.hookDeconstruction.visualHook}
             </p>
           </div>
           <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-2.5 space-y-0.5">
-            <div className="text-[10px] font-mono text-[#2BB3C0]">02 · Spoken Hook</div>
+            <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:videoAnalyzerDock.k02SpokenHook')}</div>
             <p className="text-[11px] text-[#E2EBEE] leading-snug">
               {analysis.hookDeconstruction.spokenHook}
             </p>
           </div>
           <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-2.5 space-y-0.5">
-            <div className="text-[10px] font-mono text-[#2BB3C0]">03 · On-Screen Text</div>
+            <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:videoAnalyzerDock.k03OnScreenText')}</div>
             <p className="text-[11px] text-[#E2EBEE] leading-snug">
               {analysis.hookDeconstruction.onScreenTextStyle}
             </p>
           </div>
           <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-2.5 space-y-0.5">
-            <div className="text-[10px] font-mono text-[#2BB3C0]">04 · Audio &amp; SFX</div>
+            <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:videoAnalyzerDock.k04AudioAmpSfx')}</div>
             <p className="text-[11px] text-[#E2EBEE] leading-snug">
               {analysis.hookDeconstruction.audioAndSfxHook}
             </p>
@@ -442,18 +433,14 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
                 <span className="inline-flex items-center gap-1 text-[#2BB3C0] font-semibold">
-                  <Activity className="w-3.5 h-3.5" />
-                  Cut-Rhythm ECG
-                </span>
+                  <Activity className="w-3.5 h-3.5" />{t('visual:videoAnalyzerDock.cutRhythmEcg')}</span>
                 <span className="px-2 py-0.5 bg-[#0D161C] border border-[#24353F] rounded text-[#F1F5F6]">
                   {pacingProfile.pacingVerdict}
                 </span>
                 <span className="text-[#38bdf8] tabular-nums">
-                  {pacingProfile.avgShotLengthSec}s avg cut · {pacingProfile.cutsPerMinute} cuts/min
-                </span>
+                  {pacingProfile.avgShotLengthSec}{t('visual:videoAnalyzerDock.sAvgCut')}{' '}{pacingProfile.cutsPerMinute}{t('visual:videoAnalyzerDock.cutsMin')}</span>
                 <span className="text-[#7DE3ED] tabular-nums">
-                  {pacingProfile.hookCutsFirst3Sec} hook cuts (&lt;3s)
-                </span>
+                  {pacingProfile.hookCutsFirst3Sec}{t('visual:videoAnalyzerDock.hookCutsLt3s')}</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -463,23 +450,17 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                   onClick={() => handleExportCutMap('fcpxml')}
                   className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono font-semibold text-[#7DE3ED] bg-[#0F242D] hover:bg-[#173642] border border-[#2BB3C0]/45 rounded cursor-pointer"
                 >
-                  <Film className="w-3 h-3" />
-                  Resolve .fcpxml
-                </button>
+                  <Film className="w-3 h-3" />{t('visual:videoAnalyzerDock.resolveFcpxml')}</button>
                 <button
                   type="button"
                   onClick={() => handleExportCutMap('edl')}
                   className="px-2 py-1 text-[10px] font-mono text-[#C6D4DB] bg-[#0D1418] hover:bg-[#142027] border border-[#24353F] rounded cursor-pointer"
-                >
-                  .edl
-                </button>
+                >{t('visual:videoAnalyzerDock.edl')}</button>
                 <button
                   type="button"
                   onClick={() => handleExportCutMap('srt')}
                   className="px-2 py-1 text-[10px] font-mono text-[#C6D4DB] bg-[#0D1418] hover:bg-[#142027] border border-[#24353F] rounded cursor-pointer"
-                >
-                  .srt
-                </button>
+                >{t('visual:videoAnalyzerDock.srt')}</button>
               </div>
             </div>
 
@@ -509,7 +490,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                   type="text"
                   value={cloneTopic}
                   onChange={(e) => setCloneTopic(e.target.value)}
-                  placeholder="Optional topic for cloned cadence (e.g. 3 Mistakes Costing Beginners Progress)..."
+                  placeholder={t('visual:videoAnalyzerDock.optionalTopicForClonedCadence')}
                   className="flex-1 min-w-[180px] px-2.5 py-1 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                 />
                 {onClonePacingToStoryboard && (
@@ -519,9 +500,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                     onClick={() => onClonePacingToStoryboard(analysis, cloneTopic)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer whitespace-nowrap"
                   >
-                    <Clapperboard className="w-3 h-3" />
-                    Clone to Storyboard
-                  </button>
+                    <Clapperboard className="w-3 h-3" />{t('visual:videoAnalyzerDock.cloneToStoryboard')}</button>
                 )}
                 {onClonePacingToScript && (
                   <button
@@ -530,9 +509,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                     onClick={() => onClonePacingToScript(analysis, cloneTopic)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
                   >
-                    <Copy className="w-3 h-3" />
-                    Clone to Script
-                  </button>
+                    <Copy className="w-3 h-3" />{t('visual:videoAnalyzerDock.cloneToScript')}</button>
                 )}
               </div>
             )}
@@ -542,25 +519,25 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div className="rounded border border-[#1B2A33] bg-[#0B1217] p-2">
-              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">Cut Cadence</dt>
+              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">{t('visual:videoAnalyzerDock.cutCadence')}</dt>
               <dd className="mt-0.5 text-[11px] text-[#E2EBEE] leading-snug">
                 {analysis.pacingAndEditing.averageCutCadence}
               </dd>
             </div>
             <div className="rounded border border-[#1B2A33] bg-[#0B1217] p-2">
-              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">B-Roll Ratio</dt>
+              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">{t('visual:videoAnalyzerDock.bRollRatio')}</dt>
               <dd className="mt-0.5 text-[11px] text-[#E2EBEE] leading-snug">
                 {analysis.pacingAndEditing.bRollRatio}
               </dd>
             </div>
             <div className="rounded border border-[#1B2A33] bg-[#0B1217] p-2">
-              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">Camera &amp; Lighting</dt>
+              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">{t('visual:videoAnalyzerDock.cameraAmpLighting')}</dt>
               <dd className="mt-0.5 text-[11px] text-[#E2EBEE] leading-snug">
                 {analysis.pacingAndEditing.cameraAndLighting}
               </dd>
             </div>
             <div className="rounded border border-[#1B2A33] bg-[#0B1217] p-2">
-              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">Sound &amp; Music</dt>
+              <dt className="text-[10px] font-mono uppercase text-[#7D939E]">{t('visual:videoAnalyzerDock.soundAmpMusic')}</dt>
               <dd className="mt-0.5 text-[11px] text-[#E2EBEE] leading-snug">
                 {analysis.pacingAndEditing.soundDesignAndMusic}
               </dd>
@@ -568,9 +545,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
           </dl>
 
           <div className="space-y-1.5">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-              Retention Triggers Detected
-            </div>
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">{t('visual:videoAnalyzerDock.retentionTriggersDetected')}</div>
             <ul className="space-y-1.5">
               {analysis.pacingAndEditing.retentionTriggers.map((trigger, i) => (
                 <li
@@ -595,8 +570,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
       <div className="space-y-2" data-testid="analyzer-dock-panel-shots">
         <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#7D939E]">
           <span>
-            {analysis.shotByShot.length} beats dissected
-            {hasLiveVideo ? ' · Tap any timestamp to jump video' : ''}
+            {analysis.shotByShot.length}{t('visual:videoAnalyzerDock.beatsDissected')}{hasLiveVideo ? ' · Tap any timestamp to jump video' : ''}
           </span>
         </div>
         <div className="flex items-stretch gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -630,15 +604,15 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                 </div>
                 <div className="space-y-1 text-[11px] leading-snug">
                   <p className="text-[#E2EBEE] line-clamp-2">
-                    <span className="text-[#7D939E] font-semibold">Visual: </span>
+                    <span className="text-[#7D939E] font-semibold">{t('visual:videoAnalyzerDock.visual')}{' '}</span>
                     {shot.visualDetail}
                   </p>
                   <p className="text-[#A2B3BC] line-clamp-2">
-                    <span className="text-[#7D939E] font-semibold">Audio: </span>
+                    <span className="text-[#7D939E] font-semibold">{t('visual:videoAnalyzerDock.audio')}{' '}</span>
                     {shot.audioAndText}
                   </p>
                   <p className="text-[#C6D4DB] line-clamp-2">
-                    <span className="text-[#7D939E] font-semibold">Why: </span>
+                    <span className="text-[#7D939E] font-semibold">{t('visual:videoAnalyzerDock.why')}{' '}</span>
                     {shot.retentionPurpose}
                   </p>
                 </div>
@@ -661,14 +635,14 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
             <div className="flex items-start gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0 mt-0.5" />
               <div>
-                <div className="text-[10px] font-mono text-[#7D939E]">Winning Element</div>
+                <div className="text-[10px] font-mono text-[#7D939E]">{t('visual:videoAnalyzerDock.winningElement')}</div>
                 <p className="text-xs font-medium text-[#E2EBEE] leading-snug">
                   {item.elementFromVideo}
                 </p>
               </div>
             </div>
             <div className="pl-5">
-              <div className="text-[10px] font-mono text-[#2BB3C0]">Apply to Your Channel</div>
+              <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:videoAnalyzerDock.applyToYourChannel')}</div>
               <p className="text-[11px] text-[#C6D4DB] leading-snug">
                 {(item as { howToApplyToChannel?: string; howToApplyToRevencoFilm?: string }).howToApplyToChannel ||
                   item.howToApplyToRevencoFilm}
@@ -694,13 +668,12 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
               className="bg-[#0B1217] border border-[#1C2A32] rounded-lg p-3 flex flex-col justify-between gap-2.5"
             >
               <div className="space-y-1.5">
-                <div className="text-[10px] font-mono text-[#2BB3C0]">
-                  Pitch {String(idx + 1).padStart(2, '0')} · {idea.targetLength}
+                <div className="text-[10px] font-mono text-[#2BB3C0]">{t('visual:videoAnalyzerDock.pitch')}{String(idx + 1).padStart(2, '0')} · {idea.targetLength}
                 </div>
                 <h3 className="text-sm font-bold text-[#F1F5F6] leading-snug">{idea.title}</h3>
                 <p className="text-[11px] text-[#9FB3BE] line-clamp-2">{idea.subtitle}</p>
                 <p className="text-[11px] text-[#D7E2E7] pt-1 border-t border-[#18252E] line-clamp-2">
-                  <span className="text-[#7D939E] font-semibold">Hook: </span>
+                  <span className="text-[#7D939E] font-semibold">{t('visual:videoAnalyzerDock.hook')}{' '}</span>
                   {idea.contrarianAngle}
                 </p>
               </div>
@@ -720,12 +693,9 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                 >
                   {isDrafting ? (
                     <>
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      Drafting...
-                    </>
+                      <Loader2 className="w-3 h-3 animate-spin" />{t('visual:videoAnalyzerDock.drafting')}</>
                   ) : (
-                    <>
-                      Draft ~{targetSeconds}s
+                    <>{t('visual:videoAnalyzerDock.draft')}{targetSeconds}s
                       <ArrowRight className="w-3 h-3" />
                     </>
                   )}
@@ -734,9 +704,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                   type="button"
                   onClick={() => onSendIdeaToBrainstorm(idea, targetSeconds)}
                   className="px-2.5 py-1.5 text-[11px] font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Brainstorm
-                </button>
+                >{t('visual:videoAnalyzerDock.brainstorm')}</button>
               </div>
             </article>
           );

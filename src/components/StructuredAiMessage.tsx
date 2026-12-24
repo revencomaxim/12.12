@@ -5,6 +5,7 @@ import {
   StructuredAiBlock,
   StructuredAiSection,
 } from '../utils/aiBoardUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface StructuredAiMessageProps {
   text: string;
@@ -115,6 +116,7 @@ function renderInlineTokens(rawText: string): React.ReactNode {
 const BlockRenderer: React.FC<{
   block: StructuredAiBlock;
 }> = ({ block }) => {
+  const { t } = useLanguage();
   const [copiedQuote, setCopiedQuote] = useState(false);
 
   if (block.kind === 'paragraph') {
@@ -153,7 +155,7 @@ const BlockRenderer: React.FC<{
         </div>
         <button
           type="button"
-          title="Copy line"
+          title={t('board:structuredMessage.copyLine')}
           onClick={() => {
             navigator.clipboard?.writeText(block.text).catch(() => {});
             setCopiedQuote(true);
@@ -225,6 +227,7 @@ const SectionCard: React.FC<{
   isCollapsed: boolean;
   onToggleCollapse: () => void;
 }> = ({ section, index, isCollapsed, onToggleCollapse }) => {
+  const { t } = useLanguage();
   const [copiedSec, setCopiedSec] = useState(false);
 
   const handleCopySection = (e: React.MouseEvent) => {
@@ -278,7 +281,7 @@ const SectionCard: React.FC<{
 
         <button
           type="button"
-          title="Copy section"
+          title={t('board:structuredMessage.copySection')}
           onClick={handleCopySection}
           className="p-1 rounded hover:bg-white/[0.06] text-zinc-500 hover:text-zinc-200 shrink-0 cursor-pointer transition-colors"
         >
@@ -303,6 +306,7 @@ const SectionCard: React.FC<{
 };
 
 export const StructuredAiMessage: React.FC<StructuredAiMessageProps> = ({ text }) => {
+  useRequireNamespace('board');
   const parsed = useMemo(() => parseStructuredAiReply(text), [text]);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
 

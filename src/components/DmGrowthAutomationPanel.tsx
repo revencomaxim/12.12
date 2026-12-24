@@ -12,6 +12,7 @@ import {
   buildDmGrowthCommandPresets,
   DM_REPLY_AUTOMATION_TEMPLATES,
 } from '../utils/dmInboxHooksModel';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface DmGrowthAutomationPanelProps {
   botHandle: string;
@@ -28,6 +29,8 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
   onCopyText,
   onOpenSettingsIntegrations,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const presets = useMemo(() => buildDmGrowthCommandPresets(botHandle), [botHandle]);
 
@@ -47,15 +50,10 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
           <div className="space-y-0.5">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#38bdf8]">
               <Zap className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>DM Forward Commands · @{botHandle}</span>
+              <span>{t('workspace:dmGrowth.dmForwardCommands')}{botHandle}</span>
             </div>
-            <h3 className="text-sm sm:text-base font-semibold text-zinc-100">
-              One-Word Triggers When Forwarding Any Reel
-            </h3>
-            <p className="text-xs text-zinc-400">
-              Tap to copy a command note, then paste it when sending a Reel to @{botHandle} for
-              instant tailored output.
-            </p>
+            <h3 className="text-sm sm:text-base font-semibold text-zinc-100">{t('workspace:dmGrowth.oneWordTriggersWhenForwarding')}</h3>
+            <p className="text-xs text-zinc-400">{t('workspace:dmGrowth.tapToCopyACommand')}{botHandle}{t('workspace:dmGrowth.forInstantTailoredOutput')}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -65,9 +63,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold"
-              >
-                Open @{botHandle} DM
-                <ExternalLink className="w-3.5 h-3.5" />
+              >{t('workspace:dmGrowth.open')}{botHandle}{t('workspace:dmGrowth.dm')}<ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
             {onOpenSettingsIntegrations && (
@@ -77,7 +73,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                 className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.1] text-xs font-medium text-zinc-200 cursor-pointer"
               >
                 <Settings2 className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <span>Connection Settings</span>
+                <span>{t('workspace:dmGrowth.connectionSettings')}</span>
               </button>
             )}
           </div>
@@ -105,9 +101,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
-                  <span className="text-[11px] font-mono text-zinc-500 truncate">
-                    &ldquo;{preset.sampleDm}&rdquo;
-                  </span>
+                  <span className="text-[11px] font-mono text-zinc-500 truncate">{t('workspace:dmGrowth.ldquo')}{preset.sampleDm}{t('workspace:dmGrowth.rdquo')}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -118,12 +112,12 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                     {isCopied ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-400" />
-                        <span className="text-emerald-300">Copied</span>
+                        <span className="text-emerald-300">{t('workspace:dmGrowth.copied')}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3 h-3 text-zinc-400" />
-                        <span>Copy</span>
+                        <span>{t('workspace:dmGrowth.copy')}</span>
                       </>
                     )}
                   </button>
@@ -139,15 +133,10 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
         <div className="space-y-0.5">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#7DE3ED]">
             <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Growth Reply Playbook</span>
+            <span>{t('workspace:dmGrowth.growthReplyPlaybook')}</span>
           </div>
-          <h3 className="text-sm sm:text-base font-semibold text-zinc-100">
-            Ready-to-Send Comment-to-DM Templates
-          </h3>
-          <p className="text-xs text-zinc-400">
-            Pair these proven DM replies with your highest-performing Reels to turn comments into
-            saves, replies, and warm leads.
-          </p>
+          <h3 className="text-sm sm:text-base font-semibold text-zinc-100">{t('workspace:dmGrowth.readyToSendCommentTo')}</h3>
+          <p className="text-xs text-zinc-400">{t('workspace:dmGrowth.pairTheseProvenDmReplies')}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -162,8 +151,7 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10.5px] font-mono font-semibold text-emerald-300">
-                      <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
-                      Keyword: {tpl.triggerKeyword}
+                      <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />{t('workspace:dmGrowth.keyword')}{tpl.triggerKeyword}
                     </span>
                     <span className="text-[11px] text-zinc-400">{tpl.goal}</span>
                   </div>
@@ -188,12 +176,12 @@ export const DmGrowthAutomationPanel: React.FC<DmGrowthAutomationPanelProps> = (
                     {isCopied ? (
                       <>
                         <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-300">Copied Reply</span>
+                        <span className="text-emerald-300">{t('workspace:dmGrowth.copiedReply')}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        <span>Copy DM Reply</span>
+                        <span>{t('workspace:dmGrowth.copyDmReply')}</span>
                       </>
                     )}
                   </button>

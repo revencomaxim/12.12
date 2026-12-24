@@ -15,6 +15,7 @@ import { BrandCustomDetail, BrandProfile, CopilotSelectedContext } from '../type
 import { DEFAULT_OTTERCREW_BRAND_ID } from '../data/aiBoardTemplates';
 import { aiFetch } from '../utils/aiClientUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AiBoardBrandsViewProps {
   brands: BrandProfile[];
@@ -37,6 +38,8 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
   onDeleteBrand,
   onSelectCopilotContext,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi } = useLanguage();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const jsonImportRef = useRef<HTMLInputElement | null>(null);
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
@@ -329,12 +332,8 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">
-              Brands &amp; Voice DNA
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">
-              Dial in tone axes, social connections, and custom details so YouTuMax Agent mirrors your exact brand.
-            </p>
+            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">{tUi('board:brands.brandsVoiceDna')}{' '}</h1>
+            <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">{tUi('board:brands.dialInToneAxesSocialConnections')}{' '}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -350,24 +349,21 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--ab-border)] text-xs font-medium hover:border-[var(--ab-accent)] cursor-pointer"
               style={{ backgroundColor: 'var(--ab-surface)' }}
             >
-              <Upload className="w-3.5 h-3.5" /> Import JSON
-            </button>
+              <Upload className="w-3.5 h-3.5" />{' '}{tUi('board:brands.importJson')}{' '}</button>
             <button
               type="button"
               onClick={handleExportBrandJson}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--ab-border)] text-xs font-medium hover:border-[var(--ab-accent)] cursor-pointer"
               style={{ backgroundColor: 'var(--ab-surface)' }}
             >
-              <Download className="w-3.5 h-3.5" /> Export JSON
-            </button>
+              <Download className="w-3.5 h-3.5" />{' '}{tUi('board:brands.exportJson')}{' '}</button>
             <button
               type="button"
               onClick={() => setCreatingNew((v) => !v)}
               className="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--ab-accent)' }}
             >
-              <Plus className="w-4 h-4" /> New Brand
-            </button>
+              <Plus className="w-4 h-4" />{' '}{tUi('board:brands.newBrand')}{' '}</button>
           </div>
         </div>
 
@@ -379,17 +375,17 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
             style={{ backgroundColor: 'var(--ab-surface)' }}
           >
             <div>
-              <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">Brand Name</label>
+              <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.brandName')}</label>
               <input
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="e.g. Client Studio"
+                placeholder={tUi('board:brands.eGClientStudio')}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs focus:outline-none focus:border-[var(--ab-accent)]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">Handle</label>
+              <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.handle')}</label>
               <input
                 value={newHandle}
                 onChange={(e) => setNewHandle(e.target.value)}
@@ -398,11 +394,11 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">Niche</label>
+              <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.niche')}</label>
               <input
                 value={newNiche}
                 onChange={(e) => setNewNiche(e.target.value)}
-                placeholder="e.g. Fitness, SaaS, Travel"
+                placeholder={tUi('board:brands.eGFitnessSaasTravel')}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs focus:outline-none focus:border-[var(--ab-accent)]"
               />
             </div>
@@ -411,16 +407,12 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                 type="submit"
                 className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
                 style={{ backgroundColor: 'var(--ab-accent)' }}
-              >
-                Create Brand
-              </button>
+              >{tUi('board:brands.createBrand')}{' '}</button>
               <button
                 type="button"
                 onClick={() => setCreatingNew(false)}
                 className="px-3 py-2 rounded-xl border border-[var(--ab-border)] text-xs text-[var(--ab-muted)] cursor-pointer"
-              >
-                Cancel
-              </button>
+              >{tUi('board:brands.cancel')}{' '}</button>
             </div>
           </form>
         )}
@@ -485,8 +477,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
               onClick={() => setShowRefineBox((s) => !s)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold cursor-pointer"
             >
-              <Wand2 className="w-3.5 h-3.5" /> Improve with AI
-            </button>
+              <Wand2 className="w-3.5 h-3.5" />{' '}{tUi('board:brands.improveWithAi')}{' '}</button>
             {selectedBrand.id !== DEFAULT_OTTERCREW_BRAND_ID && (
               <button
                 type="button"
@@ -509,16 +500,13 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-cyan-400 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                Conversational Brand Editor · YouTuMax AI
-              </div>
+                <Sparkles className="w-3.5 h-3.5" />{tUi('board:brands.conversationalBrandEditorYoutumaxAi')}{' '}</div>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--ab-border)] text-[11px] text-[var(--ab-muted)] hover:text-cyan-300 cursor-pointer"
               >
-                <Upload className="w-3 h-3" /> Attach Reference Doc (.txt/.md)
-              </button>
+                <Upload className="w-3 h-3" />{' '}{tUi('board:brands.attachReferenceDocTxtMd')}{' '}</button>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {[
@@ -541,7 +529,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                 type="text"
                 value={refineInstruction}
                 onChange={(e) => setRefineInstruction(e.target.value)}
-                placeholder='e.g. "Make the tone sharper and less corporate, add 2 bold founder phrases"'
+                placeholder={tUi('board:brands.eGMakeTheToneSharper')}
                 className="flex-1 px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs focus:outline-none focus:border-cyan-400"
               />
               <button
@@ -600,9 +588,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Brand Name
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.brandName')}{' '}</label>
                   <input
                     value={selectedBrand.name}
                     onChange={(e) => updateField({ name: e.target.value })}
@@ -610,22 +596,18 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Role / Positioning
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.rolePositioning')}{' '}</label>
                   <input
                     value={selectedBrand.roleTitle || ''}
                     onChange={(e) => updateField({ roleTitle: e.target.value })}
-                    placeholder="e.g. Fitness Coach, Math Educator, SaaS Founder, Filmmaker"
+                    placeholder={tUi('board:brands.eGFitnessCoachMathEducator')}
                     className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                  Niche
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.niche')}{' '}</label>
                 <input
                   value={selectedBrand.niche}
                   onChange={(e) => updateField({ niche: e.target.value })}
@@ -635,20 +617,18 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
 
               {/* Dual Continuous Personality Sliders */}
               <div className="rounded-xl border border-[var(--ab-border)] p-3.5 space-y-3 bg-[var(--ab-surface-subtle)]">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
-                  Tone Personality Sliders
-                </div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">{tUi('board:brands.tonePersonalitySliders')}{' '}</div>
                 <div>
                   <div className="flex justify-between text-xs mb-1">
-                    <span>Chill</span>
+                    <span>{tUi('board:brands.chill')}</span>
                     <span className="font-mono tabular-nums text-[var(--ab-accent)]">
                       {chillHype}/100
                     </span>
-                    <span>Hype</span>
+                    <span>{tUi('board:brands.hype')}</span>
                   </div>
                   <input
                     type="range"
-                    aria-label="Chill to Hype slider"
+                    aria-label={tUi('board:brands.chillToHypeSlider')}
                     min={0}
                     max={100}
                     value={chillHype}
@@ -658,15 +638,15 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                 </div>
                 <div>
                   <div className="flex justify-between text-xs mb-1">
-                    <span>Filtered</span>
+                    <span>{tUi('board:brands.filtered')}</span>
                     <span className="font-mono tabular-nums text-cyan-400">
                       {filteredUnhinged}/100
                     </span>
-                    <span>Unhinged</span>
+                    <span>{tUi('board:brands.unhinged')}</span>
                   </div>
                   <input
                     type="range"
-                    aria-label="Filtered to Unhinged slider"
+                    aria-label={tUi('board:brands.filteredToUnhingedSlider')}
                     min={0}
                     max={100}
                     value={filteredUnhinged}
@@ -680,9 +660,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
 
               {/* Keywords / Tone Traits Chip Editor */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)]">
-                  Keywords &amp; Tone Traits
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)]">{tUi('board:brands.keywordsToneTraits')}{' '}</label>
                 <div className="flex flex-wrap gap-1.5">
                   {(selectedBrand.toneAttributes || []).map((trait) => (
                     <span
@@ -722,7 +700,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                         setNewTraitChip('');
                       }
                     }}
-                    placeholder="Add trait + Enter..."
+                    placeholder={tUi('board:brands.addTraitEnter')}
                     className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs"
                   />
                   <button
@@ -737,30 +715,23 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                       setNewTraitChip('');
                     }}
                     className="px-3 py-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-semibold cursor-pointer"
-                  >
-                    Add
-                  </button>
+                  >{tUi('board:brands.add')}{' '}</button>
                 </div>
               </div>
 
               {/* Custom Details List (+ Add Detail with Trash on EVERY row including blanks) */}
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium text-[var(--ab-muted)]">
-                    Custom Brand Details
-                  </label>
+                  <label className="text-[11px] font-medium text-[var(--ab-muted)]">{tUi('board:brands.customBrandDetails')}{' '}</label>
                   <button
                     type="button"
                     onClick={addCustomDetailRow}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ab-accent)] hover:underline cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" /> Add detail
-                  </button>
+                    <Plus className="w-3 h-3" />{' '}{tUi('board:brands.addDetail')}{' '}</button>
                 </div>
                 {(selectedBrand.customDetails || []).length === 0 ? (
-                  <p className="text-[11px] text-[var(--ab-muted)]">
-                    Add custom rules, camera specs, pricing, or founder stories injected into every generation.
-                  </p>
+                  <p className="text-[11px] text-[var(--ab-muted)]">{tUi('board:brands.addCustomRulesCameraSpecsPricing')}{' '}</p>
                 ) : (
                   <div className="space-y-2">
                     {(selectedBrand.customDetails || []).map((row) => (
@@ -774,7 +745,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                               ),
                             })
                           }
-                          placeholder="Detail title..."
+                          placeholder={tUi('board:brands.detailTitle')}
                           className="w-1/3 px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs"
                         />
                         <input
@@ -786,12 +757,12 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                               ),
                             })
                           }
-                          placeholder="Detail value..."
+                          placeholder={tUi('board:brands.detailValue')}
                           className="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs"
                         />
                         <button
                           type="button"
-                          aria-label="Delete custom detail row"
+                          aria-label={tUi('board:brands.deleteCustomDetailRow')}
                           onClick={() => removeCustomDetailRow(row.id)}
                           className="p-1.5 rounded-lg border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-red-400 cursor-pointer shrink-0"
                         >
@@ -810,9 +781,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
               style={{ backgroundColor: 'var(--ab-surface)' }}
             >
               <div>
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                  Voice &amp; Brand Summary
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.voiceBrandSummary')}{' '}</label>
                 <AutoResizeTextarea
                   minHeight={68}
                   maxHeight={260}
@@ -825,23 +794,19 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Business Overview
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.businessOverview')}{' '}</label>
                   <AutoResizeTextarea
                     minHeight={56}
                     maxHeight={220}
                     rows={2}
                     value={selectedBrand.businessSummary || ''}
                     onChange={(e) => updateField({ businessSummary: e.target.value })}
-                    placeholder="What your business builds and sells..."
+                    placeholder={tUi('board:brands.whatYourBusinessBuildsAndSells')}
                     className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs leading-relaxed"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Core Offer / Brand Promise
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.coreOfferBrandPromise')}{' '}</label>
                   <AutoResizeTextarea
                     minHeight={56}
                     maxHeight={220}
@@ -855,9 +820,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Speaking Style
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.speakingStyle')}{' '}</label>
                   <AutoResizeTextarea
                     minHeight={68}
                     maxHeight={240}
@@ -868,25 +831,21 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Writing Style
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.writingStyle')}{' '}</label>
                   <AutoResizeTextarea
                     minHeight={68}
                     maxHeight={240}
                     rows={3}
                     value={selectedBrand.writingStyle || ''}
                     onChange={(e) => updateField({ writingStyle: e.target.value })}
-                    placeholder="Short paragraphs, punchy transitions, clean formatting..."
+                    placeholder={tUi('board:brands.shortParagraphsPunchyTransitionsCleanFormatting')}
                     className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs leading-relaxed"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                  Target Audience
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.targetAudience')}{' '}</label>
                 <AutoResizeTextarea
                   minHeight={36}
                   maxHeight={140}
@@ -899,9 +858,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Top Phrases (one per line)
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.topPhrasesOnePerLine')}{' '}</label>
                   <AutoResizeTextarea
                     minHeight={88}
                     maxHeight={260}
@@ -919,9 +876,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                    Strict Avoid Rules (one per line)
-                  </label>
+                  <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{tUi('board:brands.strictAvoidRulesOnePerLine')}{' '}</label>
                   <AutoResizeTextarea
                     minHeight={88}
                     maxHeight={260}
@@ -948,7 +903,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
               className="lg:col-span-6 rounded-2xl border border-[var(--ab-border)] p-5 space-y-3"
               style={{ backgroundColor: 'var(--ab-surface)' }}
             >
-              <h2 className="text-sm font-semibold">Connected Social Accounts</h2>
+              <h2 className="text-sm font-semibold">{tUi('board:brands.connectedSocialAccounts')}</h2>
               <div className="space-y-2.5">
                 {(
                   [
@@ -991,10 +946,8 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
               style={{ backgroundColor: 'var(--ab-surface)' }}
             >
               <div>
-                <h2 className="text-sm font-semibold">Connected Websites &amp; Training Scripts</h2>
-                <p className="text-xs text-[var(--ab-muted)] mt-0.5">
-                  Attach multiple sales pages, help docs, or winning scripts and extract Brand Voice DNA in one click.
-                </p>
+                <h2 className="text-sm font-semibold">{tUi('board:brands.connectedWebsitesTrainingScripts')}</h2>
+                <p className="text-xs text-[var(--ab-muted)] mt-0.5">{tUi('board:brands.attachMultipleSalesPagesHelpDocs')}{' '}</p>
               </div>
 
               <div className="space-y-2">
@@ -1018,9 +971,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                       setNewWebsiteUrl('');
                     }}
                     className="px-3.5 py-2 rounded-xl bg-[var(--ab-accent)] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    + Add Website
-                  </button>
+                  >{tUi('board:brands.addWebsite')}{' '}</button>
                 </div>
 
                 {(selectedBrand.connectedWebsites || []).map((site, idx) => (
@@ -1048,16 +999,13 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium text-[var(--ab-muted)]">
-                    Winning scripts, transcripts, or docs
-                  </label>
+                  <label className="text-[11px] font-medium text-[var(--ab-muted)]">{tUi('board:brands.winningScriptsTranscriptsOrDocs')}{' '}</label>
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     className="inline-flex items-center gap-1 text-[11px] text-[var(--ab-accent)] hover:underline cursor-pointer"
                   >
-                    <Upload className="w-3 h-3" /> Attach TXT/MD
-                  </button>
+                    <Upload className="w-3 h-3" />{' '}{tUi('board:brands.attachTxtMd')}{' '}</button>
                   <input
                     ref={fileRef}
                     type="file"
@@ -1072,7 +1020,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                   rows={4}
                   value={sampleInput}
                   onChange={(e) => setSampleInput(e.target.value)}
-                  placeholder="Paste winning scripts or speaking transcripts..."
+                  placeholder={tUi('board:brands.pasteWinningScriptsOrSpeakingTranscripts')}
                   className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs leading-relaxed"
                 />
               </div>

@@ -6,6 +6,8 @@ import {
   TIER_2_CREATIVE_MODEL,
 } from './aiRouter.ts';
 import { setBoundedMapEntry } from '../utils/boundedMap.ts';
+import { buildAiLanguageDirective } from '../../server/requestLanguage.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../i18n/supportedLanguages.ts';
 import {
   getR2Config,
   getR2TlsCircuitStatus,
@@ -11456,9 +11458,18 @@ function buildDeterministicReelAiBreakdown(input: {
  * Hard-invalidates legacy v1 or DNA-polluted cache rows (`analysisVersion < 2` or `dnaAgnostic !== true`
  * or missing structured beat objects) so poisoned rows are never served.
  */
+// Zero-migration language-isolated cache for non-English Reel AI breakdowns so German/Russian/Romanian/etc.
+// users never receive a cached English `global_reels.ai_breakdown` row and never overwrite English DB cache.
+const REEL_AI_BREAKDOWN_LANG_CACHE_MAX = 400;
+const reelAiBreakdownByLangCache = new Map<string, { breakdown: ReelAiBreakdown; cachedAtMs: number }>();
+
+export function buildReelBreakdownLangCacheKey(shortcode: string, uiLanguage: UiLanguage): string {
+  return `${shortcode}::${normalizeUiLanguage(uiLanguage)}`;
+}
+
 export async function getCachedReelAiBreakdown(
   rawShortcode: string,
-  deps?: ReelsServiceDependencies
+  deps?: ReelsServiceDependencies & { uiLanguage?: UiLanguage }
 ): Promise<{
   breakdown: ReelAiBreakdown;
   reel: GlobalReelRow;
@@ -11467,6 +11478,7 @@ export async function getCachedReelAiBreakdown(
 } | null> {
   const shortcode = extractExactInstagramShortcode(rawShortcode);
   if (!shortcode) return null;
+  const uiLanguage = normalizeUiLanguage(deps?.uiLanguage ?? 'en');
   try {
     const supabase = requireSupabase(deps);
     const { data: existingRaw } = await supabase
@@ -11475,7 +11487,17 @@ export async function getCachedReelAiBreakdown(
       .eq('shortcode', shortcode)
       .maybeSingle();
     const reel = (existingRaw as GlobalReelRow | null) ?? null;
-    if (!reel || !reel.ai_breakdown) return null;
+    if (!reel) return null;
+
+    if (uiLanguage !== 'en') {
+      const langHit = reelAiBreakdownByLangCache.get(
+        buildReelBreakdownLangCacheKey(shortcode, uiLanguage)
+      );
+      if (!langHit) return null;
+      return { breakdown: langHit.breakdown, reel, cached: true, usedFallback: false };
+    }
+
+    if (!reel.ai_breakdown) return null;
     const existingBreakdown = isValidCachedReelAiBreakdown(reel.ai_breakdown);
     if (!existingBreakdown) return null;
     return { breakdown: existingBreakdown, reel, cached: true, usedFallback: false };
@@ -11486,7 +11508,7 @@ export async function getCachedReelAiBreakdown(
 
 export async function analyzeReelWithAi(
   rawShortcode: string,
-  opts?: { force?: boolean; dnaEnvelopeBlock?: string },
+  opts?: { force?: boolean; dnaEnvelopeBlock?: string; uiLanguage?: UiLanguage },
   deps?: ReelsServiceDependencies
 ): Promise<{
   breakdown: ReelAiBreakdown;
@@ -11499,6 +11521,8 @@ export async function analyzeReelWithAi(
     throw new Error('Invalid Instagram Reel shortcode.');
   }
 
+  const uiLanguage = normalizeUiLanguage(opts?.uiLanguage ?? 'en');
+  const langCacheKey = buildReelBreakdownLangCacheKey(shortcode, uiLanguage);
   const supabase = requireSupabase(deps);
   const env = deps?.env ?? process.env;
   const nowIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
@@ -11515,17 +11539,29 @@ export async function analyzeReelWithAi(
     reel = ingested.reel;
   }
 
-  // Zero-token fast path ONLY when cached ai_breakdown is strictly valid (analysisVersion >= 2,
-  // dnaAgnostic === true, and structured beat objects present). Legacy v1 rows are cache misses.
-  if (!opts?.force && reel.ai_breakdown) {
-    const existingBreakdown = isValidCachedReelAiBreakdown(reel.ai_breakdown);
-    if (existingBreakdown) {
-      return {
-        breakdown: existingBreakdown,
-        reel,
-        cached: true,
-        usedFallback: false,
-      };
+  // Zero-token fast path ONLY when cached ai_breakdown is strictly valid AND language-isolated:
+  // non-English users read only from `reelAiBreakdownByLangCache` keyed by `${shortcode}::${uiLanguage}`.
+  if (!opts?.force) {
+    if (uiLanguage !== 'en') {
+      const langHit = reelAiBreakdownByLangCache.get(langCacheKey);
+      if (langHit) {
+        return {
+          breakdown: langHit.breakdown,
+          reel,
+          cached: true,
+          usedFallback: false,
+        };
+      }
+    } else if (reel.ai_breakdown) {
+      const existingBreakdown = isValidCachedReelAiBreakdown(reel.ai_breakdown);
+      if (existingBreakdown) {
+        return {
+          breakdown: existingBreakdown,
+          reel,
+          cached: true,
+          usedFallback: false,
+        };
+      }
     }
   }
 
@@ -11626,10 +11662,15 @@ export async function analyzeReelWithAi(
 
   // Global analysis is STRICTLY DNA-agnostic: intentionally ignore opts?.dnaEnvelopeBlock
   // so no user's Brand DNA / niche / audience / offer ever pollutes `global_reels.ai_breakdown`.
-  const promptPack = buildGlobalReelAnalysisPrompt({
+  const basePromptPack = buildGlobalReelAnalysisPrompt({
     ...analysisInput,
     hasVisualFrames,
   });
+  const langDirective = buildAiLanguageDirective({ uiLanguage, scope: 'all_fields' });
+  const promptPack = {
+    ...basePromptPack,
+    systemInstruction: `${basePromptPack.systemInstruction}\n${langDirective}`,
+  };
 
   const fallbackBreakdown = buildDeterministicReelAiBreakdown({
     ...analysisInput,
@@ -11757,6 +11798,25 @@ export async function analyzeReelWithAi(
           format_confidence: 0.92,
         }
       : {};
+
+  // Language isolation: cache non-English breakdowns in memory keyed by `${shortcode}::${uiLanguage}`
+  // and only persist canonical English breakdowns to shared `global_reels.ai_breakdown`.
+  if (uiLanguage !== 'en') {
+    if (!usedFallback) {
+      setBoundedMapEntry(
+        reelAiBreakdownByLangCache,
+        langCacheKey,
+        { breakdown, cachedAtMs: (deps?.nowMs ?? Date.now)() },
+        REEL_AI_BREAKDOWN_LANG_CACHE_MAX
+      );
+    }
+    return {
+      breakdown,
+      reel: { ...reel, ai_breakdown: breakdown },
+      cached: false,
+      usedFallback,
+    };
+  }
 
   const [updatedReel] = await safeMergeUpsertReels(
     supabase,
@@ -12003,11 +12063,19 @@ export async function analyzeOnboardingRadarProfile(
       writingSample: (input.writingSample || '').slice(0, 360),
     };
 
+    const profileUiLang = normalizeUiLanguage(
+      (input as OnboardingRadarAnalysisInput & { uiLanguage?: UiLanguage }).uiLanguage ?? 'en'
+    );
+    const profileLangDirective = buildAiLanguageDirective({
+      uiLanguage: profileUiLang,
+      scope: 'all_fields',
+    });
+
     const routed = await executeRoutedGenerateContent({
       task: 'style-analyze',
       reasoningOverride: 'low',
       params: {
-        contents: `Analyze this creator onboarding profile and return clean structured VideoRadar metadata:\n${JSON.stringify(summaryPayload)}\n\nRules:\n- niche_label: 2 to 6 words, crisp human-readable niche (e.g., "Solo Filmmaking & Camera Lighting").\n- voice_summary: 1 to 2 concise sentences capturing their speaking tone, cadence, and Voice DNA.\n- interest_tags: 4 to 6 specific lowercase hyphenated topic slugs (e.g., "color-grading", "davinci-resolve", "sony-cameras", "cinematic-lighting") that match high-performing Instagram Reels sub-topics in their niche.`,
+        contents: `Analyze this creator onboarding profile and return clean structured VideoRadar metadata:\n${JSON.stringify(summaryPayload)}\n\nRules:\n- niche_label: 2 to 6 words, crisp human-readable niche (e.g., "Solo Filmmaking & Camera Lighting").\n- voice_summary: 1 to 2 concise sentences capturing their speaking tone, cadence, and Voice DNA.\n- interest_tags: 4 to 6 specific lowercase hyphenated topic slugs (e.g., "color-grading", "davinci-resolve", "sony-cameras", "cinematic-lighting") that match high-performing Instagram Reels sub-topics in their niche.\n- ${profileLangDirective}`,
         config: {
           responseMimeType: 'application/json',
           responseSchema: {

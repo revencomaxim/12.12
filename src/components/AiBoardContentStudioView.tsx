@@ -72,6 +72,8 @@ import {
   tightenHookLine,
 } from '../utils/repurposePackagingUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatNumber } from '../i18n/formatters';
 
 interface AiBoardContentStudioViewProps {
   activeBrand: BrandProfile;
@@ -158,6 +160,8 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
   personalization = null,
   isHydrating = false,
 }) => {
+  useRequireNamespace('board');
+  const { t, language } = useLanguage();
   const defaultCtaText = useMemo(
     () => (personalization ? getDefaultCtaItem(personalization)?.text || '' : ''),
     [personalization]
@@ -745,18 +749,15 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
             ============================================================ */}
         <header className="flex flex-col items-center text-center space-y-4">
           <div className="space-y-1.5 max-w-2xl">
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100">
-              Repurpose
-            </h1>
-            <p className="text-sm text-zinc-400 leading-relaxed">
-              Turn one idea or script into multi-platform assets and publish-ready packs in{' '}
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100">{t('board:contentStudio.repurpose')}{' '}</h1>
+            <p className="text-sm text-zinc-400 leading-relaxed">{t('board:contentStudio.turnOneIdeaOrScriptInto')}{' '}
               <span className="text-zinc-200 font-medium">{brandVoiceDisplay.phrase}</span>.
             </p>
           </div>
 
           <div
             role="tablist"
-            aria-label="Repurpose workspace tabs"
+            aria-label={t('board:contentStudio.repurposeWorkspaceTabs')}
             data-testid="repurpose-tab-bar"
             className="inline-flex items-center p-1 rounded-2xl bg-[#111419]/90 border border-white/[0.08] shadow-[0_8px_28px_rgba(0,0,0,0.35)]"
           >
@@ -773,7 +774,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               }`}
             >
               <Repeat2 className="w-4 h-4" />
-              <span>Repurpose &amp; Package</span>
+              <span>{t('board:contentStudio.repurposePackage')}</span>
             </button>
 
             <button
@@ -789,7 +790,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               }`}
             >
               <Package className="w-4 h-4" />
-              <span>My Content</span>
+              <span>{t('board:contentStudio.myContent')}</span>
               <span
                 className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
                   subTab === 'my-content'
@@ -846,13 +847,9 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     <div className="w-8 h-8 rounded-xl bg-[#38bdf8]/15 border border-[#38bdf8]/30 flex items-center justify-center text-[#38bdf8] shrink-0">
                       <Sparkles className="w-4 h-4" />
                     </div>
-                    <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
-                      Multi-Format Repurpose Engine
-                    </h2>
+                    <h2 className="text-base sm:text-lg font-semibold text-zinc-100">{t('board:contentStudio.multiFormatRepurposeEngine')}{' '}</h2>
                   </div>
-                  <p className="text-xs text-zinc-400">
-                    Start from any workspace script, board output, note, or raw transcript — multiply into actionable drafts.
-                  </p>
+                  <p className="text-xs text-zinc-400">{t('board:contentStudio.startFromAnyWorkspaceScriptBoard')}{' '}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-[240px]">
@@ -860,7 +857,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     ariaLabel="Import source from workspace"
                     data-testid="repurpose-source-importer"
                     value=""
-                    placeholder="Import from workspace…"
+                    placeholder={t('board:contentStudio.importFromWorkspace')}
                     onChange={(nextVal) => handleImportSourceToRepurpose(nextVal)}
                     options={Object.entries(groupedImportSources).flatMap(([groupName, items]) =>
                       items.map((item) => ({
@@ -878,7 +875,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               {importedSourceLabel && (
                 <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-[#38bdf8]/25 text-xs">
                   <span className="text-zinc-300 truncate">
-                    <span className="text-[#38bdf8] font-medium">Imported:</span>{' '}
+                    <span className="text-[#38bdf8] font-medium">{t('board:contentStudio.imported')}</span>{' '}
                     {importedSourceLabel}
                   </span>
                   <button
@@ -889,9 +886,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       setRepurposeInput('');
                     }}
                     className="text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer shrink-0"
-                  >
-                    Clear
-                  </button>
+                  >{t('board:contentStudio.clear')}{' '}</button>
                 </div>
               )}
 
@@ -902,7 +897,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   data-testid="repurpose-topic-input"
                   value={repurposeTitle}
                   onChange={(e) => setRepurposeTitle(e.target.value)}
-                  placeholder="Topic or working title (e.g., 3 Beginner Mistakes to Avoid)"
+                  placeholder={t('board:contentStudio.topicOrWorkingTitleEG')}
                   className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
                 />
 
@@ -910,7 +905,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   data-testid="repurpose-source-textarea"
                   value={repurposeInput}
                   onChange={(e) => setRepurposeInput(e.target.value)}
-                  placeholder="Paste a script, rough idea, video transcript, or voice note dump (20+ chars)…"
+                  placeholder={t('board:contentStudio.pasteAScriptRoughIdeaVideo')}
                   rows={4}
                   maxHeight={280}
                   className="w-full px-3.5 py-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"
@@ -920,9 +915,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               {/* Output Targets + Voice DNA + Script Style + Primary CTA */}
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 mr-1">
-                    Outputs
-                  </span>
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 mr-1">{t('board:contentStudio.outputs')}{' '}</span>
                   {REPURPOSE_OUTPUT_TARGETS.map((target) => {
                     const active = selectedTargets.includes(target.id);
                     return (
@@ -967,13 +960,13 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       >
                         <span className="w-3 h-3 rounded-full bg-black shadow-sm" />
                       </span>
-                      <span>Apply Creator Voice DNA</span>
+                      <span>{t('board:contentStudio.applyCreatorVoiceDna')}</span>
                     </button>
 
                     {/* Optional D2 Script Style / Blueprint Selector */}
                     {(styleProfiles.length > 0 || referenceBlueprints.length > 0) && (
                       <div className="inline-flex items-center gap-2 text-xs text-zinc-400">
-                        <span className="whitespace-nowrap">Script Style</span>
+                        <span className="whitespace-nowrap">{t('board:contentStudio.scriptStyle')}</span>
                         <div className="w-[210px] min-w-0">
                           <ObsidianSelect
                             ariaLabel="Script Style"
@@ -1010,12 +1003,12 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     {isRepurposing ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Multiplying…</span>
+                        <span>{t('board:contentStudio.multiplying')}</span>
                       </>
                     ) : (
                       <>
                         <Wand2 className="w-4 h-4" />
-                        <span>Multiply Content Pack</span>
+                        <span>{t('board:contentStudio.multiplyContentPack')}</span>
                       </>
                     )}
                   </button>
@@ -1039,9 +1032,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   {/* Top Result Bar */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-[#38bdf8]">
-                        Generated Content Pack
-                      </p>
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-[#38bdf8]">{t('board:contentStudio.generatedContentPack')}{' '}</p>
                       <h3 className="text-base font-semibold text-zinc-100">
                         {repurposePack.sourceTitle}
                       </h3>
@@ -1053,7 +1044,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.10] hover:border-[#38bdf8]/40 text-xs font-semibold text-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Bookmark className="w-3.5 h-3.5 text-[#38bdf8]" />
-                      <span>Save Full Pack to My Content</span>
+                      <span>{t('board:contentStudio.saveFullPackToMyContent')}</span>
                     </button>
                   </div>
 
@@ -1062,7 +1053,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     <div className="space-y-2.5">
                       <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
                         <Film className="w-3.5 h-3.5 text-[#38bdf8]" />
-                        <span>Short-Form Reel Scripts ({repurposePack.reelsScripts.length})</span>
+                        <span>{t('board:contentStudio.shortFormReelScripts')}{repurposePack.reelsScripts.length})</span>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         {repurposePack.reelsScripts.map((reel, idx) => {
@@ -1090,12 +1081,11 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                 </p>
                                 {reel.cta && (
                                   <p className="text-[11px] text-zinc-400">
-                                    <span className="text-zinc-500 font-medium">CTA:</span> {reel.cta}
+                                    <span className="text-zinc-500 font-medium">{t('board:contentStudio.cta')}</span> {reel.cta}
                                   </p>
                                 )}
                                 {reel.visualDirection && (
-                                  <p className="text-[11px] text-zinc-500">
-                                    Visual: {reel.visualDirection}
+                                  <p className="text-[11px] text-zinc-500">{t('board:contentStudio.visual')}{' '}{reel.visualDirection}
                                   </p>
                                 )}
                               </div>
@@ -1107,7 +1097,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                   onClick={() => onSendToScriptStudio(reel.title, fullScriptText)}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-semibold transition-colors cursor-pointer"
                                 >
-                                  <span>Open in Script Studio</span>
+                                  <span>{t('board:contentStudio.openInScriptStudio')}</span>
                                   <ArrowRight className="w-3 h-3" />
                                 </button>
                                 <button
@@ -1127,7 +1117,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-200 text-[11px] font-medium transition-colors cursor-pointer"
                                 >
                                   <Package className="w-3 h-3" />
-                                  <span>Package for Posting</span>
+                                  <span>{t('board:contentStudio.packageForPosting')}</span>
                                 </button>
                                 <button
                                   type="button"
@@ -1156,8 +1146,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <Layers className="w-4 h-4 text-[#38bdf8]" />
-                            <h4 className="text-sm font-semibold text-zinc-100">
-                              Carousel Outline · {repurposePack.carouselOutline.title}
+                            <h4 className="text-sm font-semibold text-zinc-100">{t('board:contentStudio.carouselOutline')}{' '}{repurposePack.carouselOutline.title}
                             </h4>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1175,7 +1164,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               }}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-semibold transition-colors cursor-pointer"
                             >
-                              <span>Build in Carousels</span>
+                              <span>{t('board:contentStudio.buildInCarousels')}</span>
                               <ArrowRight className="w-3 h-3" />
                             </button>
                             <button
@@ -1204,8 +1193,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               key={slide.slideNumber}
                               className="p-3 rounded-lg bg-[#111419]/80 border border-white/[0.06] space-y-1"
                             >
-                              <div className="text-[10px] font-mono tabular-nums uppercase tracking-wider text-zinc-500">
-                                Slide {String(slide.slideNumber).padStart(2, '0')}
+                              <div className="text-[10px] font-mono tabular-nums uppercase tracking-wider text-zinc-500">{t('board:contentStudio.slide')}{' '}{String(slide.slideNumber).padStart(2, '0')}
                               </div>
                               <div className="text-xs font-semibold text-zinc-100 leading-snug">
                                 {slide.headline}
@@ -1226,8 +1214,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <Zap className="w-4 h-4 text-[#38bdf8]" />
-                            <h4 className="text-sm font-semibold text-zinc-100">
-                              Hook Bank ({repurposePack.hookVariations.length})
+                            <h4 className="text-sm font-semibold text-zinc-100">{t('board:contentStudio.hookBank')}{repurposePack.hookVariations.length})
                             </h4>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1316,8 +1303,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <Mail className="w-4 h-4 text-[#38bdf8] shrink-0" />
-                            <h4 className="text-sm font-semibold text-zinc-100 truncate">
-                              Newsletter / Thread · {repurposePack.newsletterEmail.subject}
+                            <h4 className="text-sm font-semibold text-zinc-100 truncate">{t('board:contentStudio.newsletterThread')}{' '}{repurposePack.newsletterEmail.subject}
                             </h4>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -1338,7 +1324,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-semibold transition-colors cursor-pointer"
                             >
                               <Package className="w-3 h-3" />
-                              <span>Load into Packaging Desk</span>
+                              <span>{t('board:contentStudio.loadIntoPackagingDesk')}</span>
                             </button>
                             <button
                               type="button"
@@ -1361,8 +1347,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         </div>
 
                         {repurposePack.newsletterEmail.previewText && (
-                          <p className="text-xs text-zinc-400">
-                            Preview: {repurposePack.newsletterEmail.previewText}
+                          <p className="text-xs text-zinc-400">{t('board:contentStudio.preview')}{' '}{repurposePack.newsletterEmail.previewText}
                           </p>
                         )}
                         <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
@@ -1389,16 +1374,12 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/[0.10] flex items-center justify-center text-[#38bdf8] shrink-0">
                       <Package className="w-4 h-4" />
                     </div>
-                    <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
-                      Repurpose &amp; Post Packaging
-                    </h2>
+                    <h2 className="text-base sm:text-lg font-semibold text-zinc-100">{t('board:contentStudio.repurposePostPackaging')}{' '}</h2>
                     {editingPostId && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[11px] font-medium text-[#7dd3fc]">
-                        Editing saved pack
-                        <button
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[11px] font-medium text-[#7dd3fc]">{t('board:contentStudio.editingSavedPack')}{' '}<button
                           type="button"
                           onClick={resetPackagingDesk}
-                          title="Start fresh pack"
+                          title={t('board:contentStudio.startFreshPack')}
                           className="hover:text-white cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" />
@@ -1406,9 +1387,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-zinc-400">
-                    Turn one script or idea into captions, hooks, pinned comments, and hashtags ready for every platform.
-                  </p>
+                  <p className="text-xs text-zinc-400">{t('board:contentStudio.turnOneScriptOrIdeaInto')}{' '}</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1417,7 +1396,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       ariaLabel="Attach source to packaging desk"
                       data-testid="packaging-source-picker"
                       value=""
-                      placeholder="Attach source…"
+                      placeholder={t('board:contentStudio.attachSource')}
                       onChange={(nextVal) => handleAttachSourceToDesk(nextVal)}
                       options={[
                         ...(repurposePack
@@ -1464,7 +1443,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
                   role="tablist"
-                  aria-label="Target platform selector"
+                  aria-label={t('board:contentStudio.targetPlatformSelector')}
                   className="flex flex-wrap items-center gap-1.5"
                 >
                   {displayedPlatforms.map((platform) => {
@@ -1508,8 +1487,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                 </div>
 
                 {deskSourceLabel && (
-                  <span className="text-[11px] text-zinc-400 truncate max-w-[260px]">
-                    Source: <span className="text-zinc-200">{deskSourceLabel}</span>
+                  <span className="text-[11px] text-zinc-400 truncate max-w-[260px]">{t('board:contentStudio.source')}{' '}<span className="text-zinc-200">{deskSourceLabel}</span>
                   </span>
                 )}
               </div>
@@ -1546,7 +1524,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
                         >
                           <Zap className="w-3 h-3 text-[#38bdf8]" />
-                          <span>Tighten Hook</span>
+                          <span>{t('board:contentStudio.tightenHook')}</span>
                         </button>
                         <span
                           data-testid="packaging-cover-counter"
@@ -1580,9 +1558,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       <label
                         htmlFor="packaging-caption"
                         className="text-xs font-medium text-zinc-300"
-                      >
-                        Platform Caption / Post Body
-                      </label>
+                      >{t('board:contentStudio.platformCaptionPostBody')}{' '}</label>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -1606,8 +1582,8 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                             captionOverLimit ? 'text-red-400 font-semibold' : 'text-zinc-500'
                           }`}
                         >
-                          {captionLength.toLocaleString()}/
-                          {activePlatformMeta.captionLimit.toLocaleString()}
+                          {formatNumber(captionLength, language)}/
+                          {formatNumber(activePlatformMeta.captionLimit, language)}
                         </span>
                       </div>
                     </div>
@@ -1639,7 +1615,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         className="flex items-center gap-1.5 text-xs font-medium text-zinc-300"
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-zinc-500" />
-                        <span>Pinned First Comment / CTA</span>
+                        <span>{t('board:contentStudio.pinnedFirstCommentCta')}</span>
                       </label>
                       <AutoResizeTextarea
                         id="packaging-pinned-comment"
@@ -1660,7 +1636,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         className="flex items-center gap-1.5 text-xs font-medium text-zinc-300"
                       >
                         <Hash className="w-3.5 h-3.5 text-zinc-500" />
-                        <span>Hashtags / Discovery Tags</span>
+                        <span>{t('board:contentStudio.hashtagsDiscoveryTags')}</span>
                       </label>
                       <input
                         id="packaging-hashtags"
@@ -1715,12 +1691,12 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       {copiedKey === 'desk-pack' ? (
                         <>
                           <Check className="w-4 h-4" />
-                          <span>Copied ✓</span>
+                          <span>{t('board:contentStudio.copied')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-4 h-4" />
-                          <span>Copy Platform Pack</span>
+                          <span>{t('board:contentStudio.copyPlatformPack')}</span>
                         </>
                       )}
                     </button>
@@ -1733,7 +1709,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#38bdf8]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>Save Draft</span>
+                        <span>{t('board:contentStudio.saveDraft')}</span>
                       </button>
 
                       <button
@@ -1743,7 +1719,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#38bdf8]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#38bdf8]" />
-                        <span>Mark Ready</span>
+                        <span>{t('board:contentStudio.markReady')}</span>
                       </button>
                     </div>
 
@@ -1751,14 +1727,12 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     <div className="p-3 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-2.5">
                       <div className="flex items-center justify-between text-[11px] text-zinc-400">
                         <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
-                          <Calendar className="w-3.5 h-3.5 text-[#38bdf8]" />
-                          Schedule to Timeline &amp; Calendar
-                        </span>
+                          <Calendar className="w-3.5 h-3.5 text-[#38bdf8]" />{t('board:contentStudio.scheduleToTimelineCalendar')}{' '}</span>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <input
                           type="date"
-                          aria-label="Schedule date"
+                          aria-label={t('board:contentStudio.scheduleDate')}
                           data-testid="packaging-schedule-date"
                           value={deskSchedDate}
                           onChange={(e) => setDeskSchedDate(e.target.value)}
@@ -1768,7 +1742,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           <Clock className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
                           <input
                             type="time"
-                            aria-label="Schedule time"
+                            aria-label={t('board:contentStudio.scheduleTime')}
                             data-testid="packaging-schedule-time"
                             value={deskSchedTime}
                             onChange={(e) => setDeskSchedTime(e.target.value)}
@@ -1783,7 +1757,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white/[0.05] hover:bg-[#38bdf8]/15 border border-white/[0.10] hover:border-[#38bdf8]/45 text-xs font-semibold text-zinc-100 hover:text-[#7dd3fc] transition-colors cursor-pointer"
                       >
                         <Calendar className="w-3.5 h-3.5 text-[#38bdf8]" />
-                        <span>Add to Timeline &amp; Calendar</span>
+                        <span>{t('board:contentStudio.addToTimelineCalendar')}</span>
                       </button>
                     </div>
                   </div>
@@ -1830,9 +1804,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         ? 'bg-white/[0.10] text-zinc-100'
                         : 'text-zinc-400 hover:text-zinc-200'
                     }`}
-                  >
-                    All
-                  </button>
+                  >{t('board:contentStudio.all')}{' '}</button>
                   {PACKAGING_PLATFORMS.map((p) => (
                     <button
                       key={p.id}
@@ -1859,7 +1831,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   data-testid="my-content-search-input"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search saved packs…"
+                  placeholder={t('board:contentStudio.searchSavedPacks')}
                   className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors"
                 />
               </div>
@@ -1900,28 +1872,22 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                 <div className="w-11 h-11 rounded-2xl bg-[#0B0D11] border border-white/[0.08] mx-auto flex items-center justify-center text-[#38bdf8]">
                   <Package className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-semibold text-zinc-100">
-                  No saved content packs yet
-                </h3>
-                <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
-                  Multiply a script or raw idea in the Repurpose Engine, or package a platform post to save drafts, ready packs, and scheduled posts here.
-                </p>
+                <h3 className="text-base font-semibold text-zinc-100">{t('board:contentStudio.noSavedContentPacksYet')}{' '}</h3>
+                <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">{t('board:contentStudio.multiplyAScriptOrRawIdea')}{' '}</p>
                 <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => setSubTab('studio')}
                     className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#ffffff] hover:bg-[#38bdf8]/90 text-black text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    <span>Go to Repurpose &amp; Package</span>
+                    <span>{t('board:contentStudio.goToRepurposePackage')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             ) : filteredPosts.length === 0 ? (
               <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-8 text-center space-y-3">
-                <p className="text-sm font-medium text-zinc-200">
-                  No content packs match your current filters.
-                </p>
+                <p className="text-sm font-medium text-zinc-200">{t('board:contentStudio.noContentPacksMatchYourCurrent')}{' '}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -1930,9 +1896,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     setSearchQuery('');
                   }}
                   className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.10] text-xs font-medium text-zinc-200 cursor-pointer"
-                >
-                  Reset Filters
-                </button>
+                >{t('board:contentStudio.resetFilters')}{' '}</button>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1962,14 +1926,11 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-medium hover:bg-emerald-500/25 transition-colors cursor-pointer"
                               >
                                 <Calendar className="w-3 h-3" />
-                                <span>
-                                  Scheduled · {formatScheduledChipDate(post.scheduledDateKey)}
+                                <span>{t('board:contentStudio.scheduled')}{' '}{formatScheduledChipDate(post.scheduledDateKey)}
                                 </span>
                               </button>
                             ) : post.status === 'ready' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-medium">
-                                Ready
-                              </span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#38bdf8]/15 border border-[#38bdf8]/35 text-[#7dd3fc] text-[11px] font-medium">{t('board:contentStudio.ready')}{' '}</span>
                             ) : (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.10] text-zinc-300 text-[11px] font-medium capitalize">
                                 {post.status}
@@ -2024,16 +1985,12 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                             type="button"
                             onClick={() => handleQuickScheduleSavedPost(post, inlineScheduleDate)}
                             className="h-8 px-3 rounded-lg bg-[#ffffff] hover:bg-[#38bdf8]/90 text-black text-xs font-semibold cursor-pointer"
-                          >
-                            Confirm
-                          </button>
+                          >{t('board:contentStudio.confirm')}{' '}</button>
                           <button
                             type="button"
                             onClick={() => setInlineSchedulePostId(null)}
                             className="h-8 px-2 rounded-lg text-zinc-400 hover:text-zinc-200 text-xs cursor-pointer"
-                          >
-                            Cancel
-                          </button>
+                          >{t('board:contentStudio.cancel')}{' '}</button>
                         </div>
                       )}
 
@@ -2044,7 +2001,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           onClick={() => handleOpenPostInDesk(post)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/35 text-[#7dd3fc] text-xs font-semibold transition-colors cursor-pointer"
                         >
-                          <span>Open in Desk</span>
+                          <span>{t('board:contentStudio.openInDesk')}</span>
                         </button>
 
                         <button
@@ -2072,7 +2029,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 hover:text-zinc-100 text-xs font-medium transition-colors cursor-pointer ml-auto"
                           >
                             <Calendar className="w-3.5 h-3.5 text-[#38bdf8]" />
-                            <span>Schedule</span>
+                            <span>{t('board:contentStudio.schedule')}</span>
                           </button>
                         )}
                       </div>

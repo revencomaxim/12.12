@@ -19,6 +19,7 @@ import {
   type AllowedImageNoteMimeType,
 } from './imageNotesService.ts';
 import { TOOL_CREDIT_WEIGHTS } from './planCatalog.ts';
+import { getRequestUiLanguage, localizeServerError } from './requestLanguage.ts';
 
 export type StoryboardFrameStylePreset = 'photoreal_frame' | 'director_sketch';
 export type StoryboardFrameAspectRatio = '9:16' | '16:9';
@@ -285,12 +286,15 @@ export function createStoryboardFrameRouter(deps: StoryboardFrameRouterDependenc
   });
 
   router.post('/storyboard-frame', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    const uiLanguage = getRequestUiLanguage(req);
     const validated = validateStoryboardFrameRequest(req.body);
     if (!validated.ok) {
       return res.status(400).json({
         ok: false,
         code: 'INVALID_STORYBOARD_FRAME_INPUT',
-        error: validated.error,
+        error: validated.error.includes('Provide cameraAndFraming')
+          ? localizeServerError('STORYBOARD_FIELDS_REQUIRED', uiLanguage, validated.error).error
+          : validated.error,
       });
     }
 
@@ -386,7 +390,7 @@ export function createStoryboardFrameRouter(deps: StoryboardFrameRouterDependenc
         ok: false,
         code: 'STORYBOARD_FRAME_FAILED',
         error: sanitizeAiErrorMessageForUi(err),
-        ...(refunded ? { refunded: true, refundNotice: 'No credits were charged.' } : {}),
+        ...(refunded ? { refunded: true, refundNotice: localizeServerError('NO_CREDITS_CHARGED', uiLanguage, 'No credits were charged.').error } : {}),
       });
     }
   });

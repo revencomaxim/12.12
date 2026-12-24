@@ -6,6 +6,7 @@ import {
   formatGuestRemainingDuration,
   readDailyWorkspaceAiRuns,
 } from '../utils/workspaceUsageMeter';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface WorkspaceUsageCardProps {
   variant: 'compact' | 'full';
@@ -24,6 +25,8 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
   onUpgradeOrSignIn,
   onOpenPlanDetails,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [aiRunsToday, setAiRunsToday] = useState<number>(() => readDailyWorkspaceAiRuns());
 
   useEffect(() => {
@@ -67,15 +70,12 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
           {remainingLabel ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums text-[#38bdf8] shrink-0">
               <Clock className="w-3 h-3" aria-hidden="true" />
-              {remainingLabel} left
-            </span>
+              {remainingLabel}{t('workspace:usageCard.left')}</span>
           ) : isGuestSession ? (
-            <span className="text-[10px] font-mono text-[#38bdf8] shrink-0">Local</span>
+            <span className="text-[10px] font-mono text-[#38bdf8] shrink-0">{t('workspace:usageCard.local')}</span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400 shrink-0">
-              <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-              Synced
-            </span>
+              <ShieldCheck className="w-3 h-3" aria-hidden="true" />{t('workspace:usageCard.synced')}</span>
           )}
         </div>
 
@@ -113,7 +113,7 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
             className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-[11px] font-semibold transition-colors cursor-pointer"
           >
             <Sparkles className="w-3 h-3" aria-hidden="true" />
-            <span>Save Free Account</span>
+            <span>{t('workspace:usageCard.saveFreeAccount')}</span>
           </button>
         ) : null}
       </div>
@@ -123,21 +123,18 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
   return (
     <section
       data-testid="workspace-usage-card-full"
-      aria-label="Workspace plan and daily usage"
+      aria-label={t('workspace:usageCard.workspacePlanAndDailyUsage')}
       className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 space-y-4"
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-            Plan &amp; Usage
-          </div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">{t('workspace:usageCard.planAmpUsage')}</div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h3 className="text-base font-semibold text-[#F8FAFC]">{snapshot.tierLabel}</h3>
             {remainingLabel && (
               <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[#38bdf8]">
                 <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                {remainingLabel} left
-              </span>
+                {remainingLabel}{t('workspace:usageCard.left')}</span>
             )}
           </div>
           <p className="text-xs text-[#94A3B8] max-w-xl">
@@ -156,7 +153,7 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
               className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Keep Workspace Free</span>
+              <span>{t('workspace:usageCard.keepWorkspaceFree')}</span>
             </button>
           )}
           {onOpenPlanDetails && (
@@ -165,7 +162,7 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
               onClick={onOpenPlanDetails}
               className="min-h-[44px] inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl border border-white/[0.1] bg-white/[0.03] hover:border-white/25 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
             >
-              <span>Usage details</span>
+              <span>{t('workspace:usageCard.usageDetails')}</span>
               <ArrowUpRight className="w-3.5 h-3.5 text-[#94A3B8]" aria-hidden="true" />
             </button>
           )}

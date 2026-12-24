@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { CarouselDeck } from '../utils/carouselUtils';
 import { analyzeCarouselDeckReadiness } from '../utils/visualCarouselPolishModel';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface CarouselDeckReadinessBarProps {
   deck: CarouselDeck;
@@ -12,6 +13,8 @@ export const CarouselDeckReadinessBar: React.FC<CarouselDeckReadinessBarProps> =
   deck,
   onJumpToSlide,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const report = useMemo(() => analyzeCarouselDeckReadiness(deck), [deck]);
 
   return (
@@ -50,7 +53,7 @@ export const CarouselDeckReadinessBar: React.FC<CarouselDeckReadinessBarProps> =
             onClick={() => onJumpToSlide(report.firstEmptySlideIndex!)}
             className="inline-flex items-center gap-1 text-xs font-medium text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer whitespace-nowrap"
           >
-            <span>Jump to Slide {report.firstEmptySlideIndex + 1}</span>
+            <span>{t('visual:carouselReadiness.jumpToSlide')}{' '}{report.firstEmptySlideIndex + 1}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         ) : (

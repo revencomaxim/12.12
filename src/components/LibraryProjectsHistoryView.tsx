@@ -24,6 +24,9 @@ import {
   type StudioShelfFilter,
   type StudioShelfId,
 } from '../utils/scriptStudioUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatRelativeTime, formatShortDate } from '../i18n/formatters';
+import type { UiLanguage } from '../i18n/supportedLanguages';
 
 export interface LibraryProjectsHistoryViewProps {
   scripts: ScriptBlueprint[];
@@ -67,18 +70,17 @@ function formatStagePill(stage?: string | null): { label: string; className: str
   }
 }
 
-function formatUpdatedDate(iso?: string | null): string {
-  if (!iso) return 'Recently';
+function formatUpdatedDate(
+  iso: string | null | undefined,
+  lang: UiLanguage,
+  recentlyLabel: string
+): string {
+  if (!iso) return recentlyLabel;
   const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return 'Recently';
-  const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60_000));
-  if (diffMin < 2) return 'Just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDays = Math.floor(diffHr / 24);
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (!Number.isFinite(ms)) return recentlyLabel;
+  const diffDays = Math.floor(Math.max(0, Date.now() - ms) / 86_400_000);
+  if (diffDays < 7) return formatRelativeTime(ms, lang);
+  return formatShortDate(ms, lang);
 }
 
 /**
@@ -92,6 +94,8 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
   onToggleArchiveProject,
   onDeleteProject,
 }) => {
+  useRequireNamespace('explore');
+  const { t, language } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [shelfFilter, setShelfFilter] = useState<StudioShelfFilter>('all');
   const [showArchived, setShowArchived] = useState(false);
@@ -144,12 +148,8 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.09]">
         <div className="space-y-1">
-          <h1 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#f7f8f8]">
-            Projects
-          </h1>
-          <p className="text-xs sm:text-sm text-[#8a8f98]">
-            All your saved scripts, dialogues, shot lists, and storyboards in one searchable library.
-          </p>
+          <h1 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#f7f8f8]">{t('explore:libraryHistory.projects')}{' '}</h1>
+          <p className="text-xs sm:text-sm text-[#8a8f98]">{t('explore:libraryHistory.allYourSavedScriptsDialoguesShot')}{' '}</p>
         </div>
 
         <button
@@ -159,7 +159,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
           className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-          <span>New Project</span>
+          <span>{t('explore:libraryHistory.newProject')}</span>
         </button>
       </div>
 
@@ -175,15 +175,15 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
             data-testid="library-projects-search-input"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search projects, hooks, or scripts…"
-            aria-label="Search saved projects"
+            placeholder={t('explore:libraryHistory.searchProjectsHooksOrScripts')}
+            aria-label={t('explore:libraryHistory.searchSavedProjects')}
             className="w-full min-h-[44px] md:min-h-[38px] rounded-xl border border-white/[0.09] bg-[#191a1f] pl-9 pr-10 py-2 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#38bdf8] focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              aria-label="Clear project search"
+              aria-label={t('explore:libraryHistory.clearProjectSearch')}
               className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -201,8 +201,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                 ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff]'
                 : 'bg-[#111215] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2]'
             }`}
-          >
-            All ({shelfCounts.all})
+          >{t('explore:libraryHistory.all')}{shelfCounts.all})
           </button>
           {STUDIO_SHELF_ORDER.map((shelfId) => {
             const cfg = getStudioShelfConfig(shelfId);
@@ -233,8 +232,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                   ? 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#38bdf8]'
                   : 'bg-[#111215] text-[#8a8f98] border-white/[0.09] hover:text-[#f7f8f8]'
               }`}
-            >
-              Archived ({archivedCount})
+            >{t('explore:libraryHistory.archived')}{archivedCount})
             </button>
           )}
         </div>
@@ -253,9 +251,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                 ? 'No archived projects'
                 : 'No saved projects yet'}
           </p>
-          <p className="text-xs text-[#8a8f98] max-w-md mx-auto">
-            Start a new Script, Shot List, Storyboard, or Dialogue Skit from Create, or adapt any breakout Reel from Explore.
-          </p>
+          <p className="text-xs text-[#8a8f98] max-w-md mx-auto">{t('explore:libraryHistory.startANewScriptShotList')}{' '}</p>
           {!showArchived && !searchQuery.trim() && (
             <button
               type="button"
@@ -263,7 +259,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
               className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[36px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Create First Project</span>
+              <span>{t('explore:libraryHistory.createFirstProject')}</span>
             </button>
           )}
         </div>
@@ -320,7 +316,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                   <span className="font-mono text-[10.5px] text-[#8a8f98] truncate">
                     {[summary.primaryStat, summary.secondaryStat].filter(Boolean).join(' · ') ||
                       `${(project.timeline || []).length} beats`}{' '}
-                    · {formatUpdatedDate(project.updatedAt || project.createdAt)}
+                    · {formatUpdatedDate(project.updatedAt || project.createdAt, language, t('explore:libraryHistory.recently'))}
                   </span>
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -342,7 +338,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                       <button
                         type="button"
                         onClick={() => onDeleteProject(project.id)}
-                        aria-label="Delete project"
+                        aria-label={t('explore:libraryHistory.deleteProject')}
                         className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-lg border border-white/[0.09] bg-[#191a1f] text-[#8a8f98] hover:text-[#fb7185] hover:border-[#fb7185]/35 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -354,7 +350,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                       onClick={() => onOpenProject(project.id)}
                       className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[32px] px-3 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer"
                     >
-                      <span>Open</span>
+                      <span>{t('explore:libraryHistory.open')}</span>
                       <ArrowRight className="w-3 h-3" aria-hidden="true" />
                     </button>
                   </div>

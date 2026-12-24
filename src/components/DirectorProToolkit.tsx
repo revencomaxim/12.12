@@ -48,6 +48,7 @@ import {
 import { toLocalDateKey } from '../utils/plannerUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface DirectorProToolkitProps {
   activeTool: DirectorToolId;
@@ -135,6 +136,8 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
   onAddToCalendar,
   onSendToBrainstorm,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const todayKey = useMemo(() => toLocalDateKey(), []);
   const [selectedScriptId, setSelectedScriptId] = useState<string>(activeScript?.id || scripts[0]?.id || '');
 
@@ -467,16 +470,12 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
       {/* Left Role-Grouped Tool Selector */}
       <aside
-        aria-label="AI Director Pro tools"
+        aria-label={tVis('visual:directorToolkit.aiDirectorProTools')}
         className="lg:col-span-3 bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 space-y-4"
       >
         <div className="space-y-1">
-          <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]">
-            Pro Director Suite
-          </p>
-          <p className="text-xs text-[#8CA0AB] leading-relaxed">
-            Pick one focused tool instead of overthinking. Every output can be saved straight to Notes or your Calendar.
-          </p>
+          <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]">{tVis('visual:directorToolkit.proDirectorSuite')}</p>
+          <p className="text-xs text-[#8CA0AB] leading-relaxed">{tVis('visual:directorToolkit.pickOneFocusedToolInstead')}</p>
         </div>
 
         <div className="space-y-4">
@@ -536,8 +535,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-[#1A2830] pb-4">
           <div className="space-y-1">
             <p className="text-[11px] font-mono text-[#2BB3C0]">
-              {activeMeta.groupLabel} · YouTuMax Director
-            </p>
+              {activeMeta.groupLabel}{tVis('visual:directorToolkit.youtumaxDirector')}</p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F1F5F6] leading-tight">
               {activeMeta.title}
             </h2>
@@ -552,9 +550,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 <label
                   htmlFor="director-script-context-select"
                   className="block text-[11px] font-mono text-[#7D939E]"
-                >
-                  Active Script Context
-                </label>
+                >{tVis('visual:directorToolkit.activeScriptContext')}</label>
                 <ObsidianSelect
                   id="director-script-context-select"
                   size="sm"
@@ -580,7 +576,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   capture="environment"
-                  aria-label="Upload or snap test frame photo"
+                  aria-label={tVis('visual:directorToolkit.uploadOrSnapTestFrame')}
                   onChange={(e) => void handlePickFrameFile(e.target.files?.[0])}
                   className="hidden"
                 />
@@ -588,12 +584,12 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   <div className="relative rounded-lg overflow-hidden border border-[#24353F] bg-[#090F13]">
                     <img
                       src={framePreviewUrl}
-                      alt="Uploaded test frame for lighting and composition critique"
+                      alt={tVis('visual:directorToolkit.uploadedTestFrameForLighting')}
                       className="w-full max-h-[280px] object-cover"
                     />
                     <button
                       type="button"
-                      aria-label="Remove test frame"
+                      aria-label={tVis('visual:directorToolkit.removeTestFrame')}
                       onClick={() => {
                         setFramePreviewUrl(null);
                         setFrameResult(null);
@@ -612,34 +608,26 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     className="w-full min-h-[190px] rounded-lg border border-dashed border-[#2C424F] hover:border-[#2BB3C0] bg-[#090F13] p-5 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer"
                   >
                     <Upload className="w-6 h-6 text-[#2BB3C0]" />
-                    <span className="text-sm font-semibold text-[#F1F5F6]">
-                      Snap Photo or Upload Test Frame
-                    </span>
-                    <span className="text-xs text-[#7D939E]">
-                      JPEG, PNG, or WebP · Auto-compressed for instant mobile upload
-                    </span>
+                    <span className="text-sm font-semibold text-[#F1F5F6]">{tVis('visual:directorToolkit.snapPhotoOrUploadTest')}</span>
+                    <span className="text-xs text-[#7D939E]">{tVis('visual:directorToolkit.jpegPngOrWebpAuto')}</span>
                   </button>
                 )}
               </div>
 
               <div className="md:col-span-7 space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="frame-goal-input" className="text-xs font-medium text-[#A2B3BC]">
-                    What shot is this? (optional)
-                  </label>
+                  <label htmlFor="frame-goal-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.whatShotIsThisOptional')}</label>
                   <input
                     id="frame-goal-input"
                     type="text"
                     value={frameShotGoal}
                     onChange={(e) => setFrameShotGoal(e.target.value)}
-                    placeholder="e.g. Talking head at my desk, whiteboard breakdown, client walkthrough, product B-roll..."
+                    placeholder={tVis('visual:directorToolkit.eGTalkingHeadAt')}
                     className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="frame-gear-input" className="text-xs font-medium text-[#A2B3BC]">
-                    Camera / Lens
-                  </label>
+                  <label htmlFor="frame-gear-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.cameraLens')}</label>
                   <input
                     id="frame-gear-input"
                     type="text"
@@ -664,9 +652,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       className="min-h-[42px] px-3.5 py-2 text-xs font-medium text-[#C6D4DB] bg-[#090F13] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer"
-                    >
-                      Replace Photo
-                    </button>
+                    >{tVis('visual:directorToolkit.replacePhoto')}</button>
                   )}
                 </div>
               </div>
@@ -675,7 +661,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
             {frameResult && (
               <div data-testid="frame-doctor-result" className="space-y-4 pt-3 border-t border-[#1A2830]">
                 <div className="p-4 rounded-lg bg-[#0B171D] border border-[#2BB3C0]/40 space-y-1">
-                  <span className="text-[11px] font-mono text-[#2BB3C0]">DP VERDICT</span>
+                  <span className="text-[11px] font-mono text-[#2BB3C0]">{tVis('visual:directorToolkit.dpVerdict')}</span>
                   <p className="text-sm sm:text-base font-semibold text-[#F1F5F6]">
                     {frameResult.overallVerdict}
                   </p>
@@ -683,23 +669,21 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-1">
-                    <div className="text-[11px] font-mono text-[#8CA0AB]">COMPOSITION</div>
+                    <div className="text-[11px] font-mono text-[#8CA0AB]">{tVis('visual:directorToolkit.composition')}</div>
                     <p className="text-xs text-[#D7E2E7] leading-relaxed">{frameResult.compositionAudit}</p>
                   </div>
                   <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-1">
-                    <div className="text-[11px] font-mono text-[#8CA0AB]">LIGHTING</div>
+                    <div className="text-[11px] font-mono text-[#8CA0AB]">{tVis('visual:directorToolkit.lighting')}</div>
                     <p className="text-xs text-[#D7E2E7] leading-relaxed">{frameResult.lightingAudit}</p>
                   </div>
                   <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-1">
-                    <div className="text-[11px] font-mono text-[#8CA0AB]">BACKGROUND</div>
+                    <div className="text-[11px] font-mono text-[#8CA0AB]">{tVis('visual:directorToolkit.background')}</div>
                     <p className="text-xs text-[#D7E2E7] leading-relaxed">{frameResult.backgroundAudit}</p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
-                    3 Instant 30-Second Fixes
-                  </h3>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">{tVis('visual:directorToolkit.k3Instant30SecondFixes')}</h3>
                   <div className="space-y-2">
                     {frameResult.quickFixes.map((fix) => (
                       <div
@@ -722,7 +706,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#1E2E37]">
-                  <span className="text-[11px] font-mono text-[#2BB3C0]">CAMERA TWEAK · </span>
+                  <span className="text-[11px] font-mono text-[#2BB3C0]">{tVis('visual:directorToolkit.cameraTweak')}{' '}</span>
                   <span className="text-xs sm:text-sm text-[#E2EBEE]">{frameResult.cameraTweak}</span>
                 </div>
               </div>
@@ -734,7 +718,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
         {activeTool === 'camera-recipe' && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <span className="text-[11px] font-mono text-[#7D939E]">Quick Location Presets</span>
+              <span className="text-[11px] font-mono text-[#7D939E]">{tVis('visual:directorToolkit.quickLocationPresets')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {CAMERA_LOCATION_PRESETS.map((loc, idx) => (
                   <button
@@ -756,9 +740,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="recipe-location-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Location &amp; Scene
-                </label>
+                <label htmlFor="recipe-location-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.locationAmpScene')}</label>
                 <input
                   id="recipe-location-input"
                   data-testid="camera-recipe-location"
@@ -770,9 +752,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="recipe-gear-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Your Camera / Gear
-                </label>
+                <label htmlFor="recipe-gear-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.yourCameraGear')}</label>
                 <ObsidianSelect
                   id="recipe-gear-input"
                   size="sm"
@@ -796,16 +776,14 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     type="text"
                     value={customRecipeGear}
                     onChange={(e) => setCustomRecipeGear(e.target.value)}
-                    placeholder="e.g., Sony ZV-E10 + 16mm f/1.4 + Rode Wireless Pro, or DJI Osmo Pocket 3..."
+                    placeholder={tVis('visual:directorToolkit.eGSonyZvE10')}
                     className="mt-1.5 w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#2BB3C0]/60 rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
                 )}
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="recipe-mood-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Mood / Visual Target
-                </label>
+                <label htmlFor="recipe-mood-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.moodVisualTarget')}</label>
                 <input
                   id="recipe-mood-input"
                   type="text"
@@ -816,9 +794,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="recipe-lighting-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Lighting Condition
-                </label>
+                <label htmlFor="recipe-lighting-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.lightingCondition')}</label>
                 <input
                   id="recipe-lighting-input"
                   type="text"
@@ -868,9 +844,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
-                    3-Shot Instant Mini-Plan
-                  </div>
+                  <div className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">{tVis('visual:directorToolkit.k3ShotInstantMiniPlan')}</div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                     {recipeResult.threeShotMiniPlan.map((shot) => (
                       <div
@@ -878,7 +852,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         className="p-3.5 rounded-lg bg-[#090F13] border border-[#24353F] space-y-1.5"
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono">
-                          <span className="text-[#38bdf8] font-semibold">SHOT {shot.shotNumber}</span>
+                          <span className="text-[#38bdf8] font-semibold">{tVis('visual:directorToolkit.shot')}{' '}{shot.shotNumber}</span>
                           <span className="text-[#8CA0AB] tabular-nums">{shot.duration}</span>
                         </div>
                         <p className="text-xs font-semibold text-[#F1F5F6]">{shot.framing}</p>
@@ -898,9 +872,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="shotlist-custom-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Optional Custom Idea (leave blank to direct selected script)
-                </label>
+                <label htmlFor="shotlist-custom-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.optionalCustomIdeaLeaveBlank')}</label>
                 <textarea
                   id="shotlist-custom-input"
                   rows={2}
@@ -915,9 +887,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="shotlist-constraints-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Solo Shoot Setup / Constraints
-                </label>
+                <label htmlFor="shotlist-constraints-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.soloShootSetupConstraints')}</label>
                 <textarea
                   id="shotlist-constraints-input"
                   rows={2}
@@ -944,8 +914,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-lg bg-[#0B171D] border border-[#2BB3C0]/40">
                   <p className="text-sm text-[#F1F5F6] font-medium">{shotListResult.shootSummary}</p>
                   <span className="font-mono text-xs text-[#2BB3C0] tabular-nums shrink-0">
-                    ~{shotListResult.estimatedShootMinutes} min total shoot
-                  </span>
+                    ~{shotListResult.estimatedShootMinutes}{tVis('visual:directorToolkit.minTotalShoot')}</span>
                 </div>
 
                 <div className="space-y-3">
@@ -959,11 +928,11 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                           {group.setupName}
                         </h3>
                         <p className="text-xs text-[#C6D4DB]">
-                          <span className="font-mono text-[#7D939E]">CAMERA: </span>
+                          <span className="font-mono text-[#7D939E]">{tVis('visual:directorToolkit.camera')}{' '}</span>
                           {group.cameraPlacement}
                         </p>
                         <p className="text-xs text-[#8CA0AB]">
-                          <span className="font-mono text-[#7D939E]">LIGHT: </span>
+                          <span className="font-mono text-[#7D939E]">{tVis('visual:directorToolkit.light')}{' '}</span>
                           {group.lightingNote}
                         </p>
                       </div>
@@ -1006,7 +975,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                                 <p className={`text-sm font-medium ${done ? 'line-through text-[#6D828D]' : 'text-[#F1F5F6]'}`}>
                                   {shot.framing} — {shot.spokenOrAction}
                                 </p>
-                                <p className="text-xs text-[#8CA0AB]">Solo tip: {shot.soloTip}</p>
+                                <p className="text-xs text-[#8CA0AB]">{tVis('visual:directorToolkit.soloTip')}{' '}{shot.soloTip}</p>
                               </div>
                             </div>
                           );
@@ -1025,9 +994,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
           <div className="space-y-4">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="hook-autopsy-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Paste a Draft Hook, Script, or Reel Idea (leave blank to audit selected script)
-                </label>
+                <label htmlFor="hook-autopsy-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.pasteADraftHookScript')}</label>
                 <VoiceDictationButton
                   compact
                   label="Dictate"
@@ -1053,7 +1020,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <input
                 type="text"
-                aria-label="Retention goal"
+                aria-label={tVis('visual:directorToolkit.retentionGoal')}
                 value={hookGoal}
                 onChange={(e) => setHookGoal(e.target.value)}
                 className="flex-1 min-w-[220px] px-3 py-2 text-xs text-[#E2EBEE] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
@@ -1074,11 +1041,11 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               <div data-testid="hook-autopsy-result" className="space-y-4 pt-3 border-t border-[#1A2830]">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   <div className="md:col-span-8 p-4 rounded-lg bg-[#0B171D] border border-[#2BB3C0]/40 space-y-1">
-                    <div className="text-[11px] font-mono text-[#2BB3C0]">FIRST 3 SECONDS VERDICT</div>
+                    <div className="text-[11px] font-mono text-[#2BB3C0]">{tVis('visual:directorToolkit.first3SecondsVerdict')}</div>
                     <p className="text-sm font-semibold text-[#F1F5F6]">{hookResult.first3SecondsVerdict}</p>
                   </div>
                   <div className="md:col-span-4 p-4 rounded-lg bg-[#1D110E] border border-[#38bdf8]/45 space-y-1">
-                    <div className="text-[11px] font-mono text-[#38bdf8]">PREDICTED SWIPE POINT</div>
+                    <div className="text-[11px] font-mono text-[#38bdf8]">{tVis('visual:directorToolkit.predictedSwipePoint')}</div>
                     <p className="font-mono text-xl font-bold text-[#F1F5F6] tabular-nums">
                       {hookResult.predictedDropOffSecond}
                     </p>
@@ -1088,23 +1055,21 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   <div className="p-3 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-1">
-                    <div className="text-[10px] font-mono text-[#8CA0AB]">VISUAL INTERRUPT</div>
+                    <div className="text-[10px] font-mono text-[#8CA0AB]">{tVis('visual:directorToolkit.visualInterrupt')}</div>
                     <p className="text-xs text-[#D7E2E7]">{hookResult.visualInterruptNote}</p>
                   </div>
                   <div className="p-3 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-1">
-                    <div className="text-[10px] font-mono text-[#8CA0AB]">CURIOSITY GAP</div>
+                    <div className="text-[10px] font-mono text-[#8CA0AB]">{tVis('visual:directorToolkit.curiosityGap')}</div>
                     <p className="text-xs text-[#D7E2E7]">{hookResult.curiosityGapNote}</p>
                   </div>
                   <div className="p-3 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-1">
-                    <div className="text-[10px] font-mono text-[#8CA0AB]">PACING &amp; CADENCE</div>
+                    <div className="text-[10px] font-mono text-[#8CA0AB]">{tVis('visual:directorToolkit.pacingAmpCadence')}</div>
                     <p className="text-xs text-[#D7E2E7]">{hookResult.pacingNote}</p>
                   </div>
                 </div>
 
                 <div className="space-y-2.5">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
-                    3 Sharper Opening Rewrites
-                  </h3>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">{tVis('visual:directorToolkit.k3SharperOpeningRewrites')}</h3>
                   <div className="space-y-2.5">
                     {hookResult.sharperOpeners.map((op, idx) => (
                       <div
@@ -1124,14 +1089,14 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                             }
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                           >
-                            <span>Brainstorm This</span>
+                            <span>{tVis('visual:directorToolkit.brainstormThis')}</span>
                             <ArrowRight className="w-3 h-3" />
                           </button>
                         </div>
-                        <p className="text-xs font-mono text-[#38bdf8]">ON-SCREEN: {op.onScreenText}</p>
-                        <p className="text-sm font-medium text-[#F1F5F6]">&ldquo;{op.spokenLine}&rdquo;</p>
-                        <p className="text-xs text-[#A2B3BC]">Visual: {op.visualShot}</p>
-                        <p className="text-xs text-[#7D939E]">Why it holds: {op.whyItHolds}</p>
+                        <p className="text-xs font-mono text-[#38bdf8]">{tVis('visual:directorToolkit.onScreen')}{' '}{op.onScreenText}</p>
+                        <p className="text-sm font-medium text-[#F1F5F6]">{tVis('visual:directorToolkit.ldquo')}{op.spokenLine}{tVis('visual:directorToolkit.rdquo')}</p>
+                        <p className="text-xs text-[#A2B3BC]">{tVis('visual:directorToolkit.visual')}{' '}{op.visualShot}</p>
+                        <p className="text-xs text-[#7D939E]">{tVis('visual:directorToolkit.whyItHolds')}{' '}{op.whyItHolds}</p>
                       </div>
                     ))}
                   </div>
@@ -1159,9 +1124,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
         {activeTool === 'packaging' && (
           <div className="space-y-4">
             <div className="space-y-1">
-              <label htmlFor="packaging-topic-input" className="text-xs font-medium text-[#A2B3BC]">
-                Optional Reel Topic / Cut Summary (leave blank to package selected script)
-              </label>
+              <label htmlFor="packaging-topic-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.optionalReelTopicCutSummary')}</label>
               <textarea
                 id="packaging-topic-input"
                 rows={2}
@@ -1190,9 +1153,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
             {packagingResult && (
               <div data-testid="packaging-result" className="space-y-4 pt-3 border-t border-[#1A2830]">
                 <div className="space-y-2">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
-                    4:5 Grid-Safe Cover Frame Concepts
-                  </h3>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">{tVis('visual:directorToolkit.k45GridSafeCover')}</h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                     {packagingResult.coverFrameConcepts.map((c, idx) => (
                       <div
@@ -1212,7 +1173,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="p-4 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-[#2BB3C0]">READY-TO-POST CAPTION</span>
+                      <span className="text-[11px] font-mono text-[#2BB3C0]">{tVis('visual:directorToolkit.readyToPostCaption')}</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -1223,9 +1184,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         }
                         className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                       >
-                        <Copy className="w-3 h-3" />
-                        Copy
-                      </button>
+                        <Copy className="w-3 h-3" />{tVis('visual:directorToolkit.copy')}</button>
                     </div>
                     <p className="text-sm font-semibold text-[#F1F5F6]">{packagingResult.captionHook}</p>
                     <p className="text-xs text-[#C6D4DB] whitespace-pre-wrap leading-relaxed">
@@ -1235,7 +1194,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
                   <div className="p-4 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-[#38bdf8]">PINNED COMMENT (SPARK REPLIES)</span>
+                      <span className="text-[11px] font-mono text-[#38bdf8]">{tVis('visual:directorToolkit.pinnedCommentSparkReplies')}</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -1243,9 +1202,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         }
                         className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
                       >
-                        <Copy className="w-3 h-3" />
-                        Copy
-                      </button>
+                        <Copy className="w-3 h-3" />{tVis('visual:directorToolkit.copy')}</button>
                     </div>
                     <p className="text-sm text-[#F1F5F6] leading-relaxed">
                       {packagingResult.pinnedComment}
@@ -1254,9 +1211,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">
-                    3-Angle Repurpose Plays
-                  </h3>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-[#38bdf8]">{tVis('visual:directorToolkit.k3AngleRepurposePlays')}</h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                     {packagingResult.repurposePlays.map((play, idx) => (
                       <div
@@ -1275,7 +1230,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                           }
                           className="self-start inline-flex items-center gap-1 text-xs font-semibold text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer"
                         >
-                          <span>Send to Brainstorm</span>
+                          <span>{tVis('visual:directorToolkit.sendToBrainstorm')}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -1291,9 +1246,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
         {activeTool === 'set-rescue' && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <span className="text-[11px] font-mono text-[#38bdf8]">
-                1-Tap Emergency Situations (instant single-step plan)
-              </span>
+              <span className="text-[11px] font-mono text-[#38bdf8]">{tVis('visual:directorToolkit.k1TapEmergencySituationsInstant')}</span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {SET_RESCUE_PRESETS.map((preset) => (
                   <button
@@ -1316,9 +1269,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
               <div className="md:col-span-6 space-y-1">
-                <label htmlFor="rescue-blocker-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Or say / type what went wrong
-                </label>
+                <label htmlFor="rescue-blocker-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.orSayTypeWhatWent')}</label>
                 <input
                   id="rescue-blocker-input"
                   type="text"
@@ -1328,9 +1279,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 />
               </div>
               <div className="md:col-span-3 space-y-1">
-                <label htmlFor="rescue-time-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Time Left
-                </label>
+                <label htmlFor="rescue-time-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.timeLeft')}</label>
                 <input
                   id="rescue-time-input"
                   type="text"
@@ -1340,9 +1289,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 />
               </div>
               <div className="md:col-span-3 space-y-1">
-                <label htmlFor="rescue-gear-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Location / Gear
-                </label>
+                <label htmlFor="rescue-gear-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.locationGear')}</label>
                 <input
                   id="rescue-gear-input"
                   type="text"
@@ -1377,9 +1324,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 className="p-5 rounded-xl bg-[#14100C] border border-[#38bdf8]/60 space-y-4"
               >
                 <div className="space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#38bdf8]">
-                    ONE SINGLE STEP · NO OVERTHINKING
-                  </span>
+                  <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#38bdf8]">{tVis('visual:directorToolkit.oneSingleStepNoOverthinking')}</span>
                   <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#F1F5F6]">
                     {rescueResult.calmHeadline}
                   </h3>
@@ -1391,17 +1336,17 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#24353F] space-y-1">
-                    <div className="text-[10px] font-mono text-[#2BB3C0]">EXACT CAMERA PLACEMENT</div>
+                    <div className="text-[10px] font-mono text-[#2BB3C0]">{tVis('visual:directorToolkit.exactCameraPlacement')}</div>
                     <p className="text-sm text-[#E2EBEE]">{rescueResult.exactCameraPlacement}</p>
                   </div>
                   <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#24353F] space-y-1">
-                    <div className="text-[10px] font-mono text-[#38bdf8]">SAY / RECORD THIS</div>
+                    <div className="text-[10px] font-mono text-[#38bdf8]">{tVis('visual:directorToolkit.sayRecordThis')}</div>
                     <p className="text-sm text-[#E2EBEE]">{rescueResult.exactSpokenOrVisualLine}</p>
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-[#090F13] border border-[#1E2E37] space-y-1">
-                  <div className="text-[10px] font-mono text-[#8CA0AB]">60-SECOND FALLBACK IF LOW ENERGY</div>
+                  <div className="text-[10px] font-mono text-[#8CA0AB]">{tVis('visual:directorToolkit.k60SecondFallbackIfLow')}</div>
                   <p className="text-xs text-[#C6D4DB]">{rescueResult.sixtySecondFallback}</p>
                   <p className="text-xs text-[#2BB3C0] pt-1">{rescueResult.whyThisSavesTheShoot}</p>
                 </div>
@@ -1415,9 +1360,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="transitions-beats-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Optional Custom Beats (leave blank to choreograph selected script)
-                </label>
+                <label htmlFor="transitions-beats-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.optionalCustomBeatsLeaveBlank')}</label>
                 <textarea
                   id="transitions-beats-input"
                   rows={2}
@@ -1432,9 +1375,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="transitions-style-input" className="text-xs font-medium text-[#A2B3BC]">
-                  Transition Style
-                </label>
+                <label htmlFor="transitions-style-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.transitionStyle')}</label>
                 <textarea
                   id="transitions-style-input"
                   rows={2}
@@ -1459,7 +1400,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
             {transitionResult && (
               <div data-testid="transitions-result" className="space-y-4 pt-3 border-t border-[#1A2830]">
                 <div className="p-3.5 rounded-lg bg-[#0B171D] border border-[#2BB3C0]/40 text-sm text-[#F1F5F6]">
-                  <span className="font-mono text-xs text-[#2BB3C0] mr-2">EDIT RHYTHM:</span>
+                  <span className="font-mono text-xs text-[#2BB3C0] mr-2">{tVis('visual:directorToolkit.editRhythm')}</span>
                   {transitionResult.editRhythmTip}
                 </div>
 
@@ -1478,22 +1419,22 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         <div className="p-3 rounded-md bg-[#0D1418] border border-[#1E2E37] space-y-1">
-                          <div className="text-[10px] font-mono text-[#2BB3C0]">FILM SHOT A (OUT-FRAME)</div>
+                          <div className="text-[10px] font-mono text-[#2BB3C0]">{tVis('visual:directorToolkit.filmShotAOutFrame')}</div>
                           <p className="text-xs text-[#E2EBEE] leading-relaxed">{tr.inFrameInstructions}</p>
                         </div>
                         <div className="p-3 rounded-md bg-[#0D1418] border border-[#1E2E37] space-y-1">
-                          <div className="text-[10px] font-mono text-[#38bdf8]">FILM SHOT B (IN-FRAME)</div>
+                          <div className="text-[10px] font-mono text-[#38bdf8]">{tVis('visual:directorToolkit.filmShotBInFrame')}</div>
                           <p className="text-xs text-[#E2EBEE] leading-relaxed">{tr.outFrameInstructions}</p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
                         <div className="text-[#C6D4DB]">
-                          <span className="font-mono text-[#7D939E]">EDITING / COLOR: </span>
+                          <span className="font-mono text-[#7D939E]">{tVis('visual:directorToolkit.editingColor')}{' '}</span>
                           {tr.resolveEditTip}
                         </div>
                         <div className="text-[#C6D4DB]">
-                          <span className="font-mono text-[#7D939E]">SOUND BRIDGE: </span>
+                          <span className="font-mono text-[#7D939E]">{tVis('visual:directorToolkit.soundBridge')}{' '}</span>
                           {tr.soundBridge}
                         </div>
                       </div>
@@ -1527,7 +1468,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#191a1f] border border-[#38bdf8]/65 hover:border-[#38bdf8] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <StickyNote className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <span>Save Important Note</span>
+                <span>{tVis('visual:directorToolkit.saveImportantNote')}</span>
               </button>
 
               <button
@@ -1537,7 +1478,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#12242C] border border-[#2BB3C0]/55 hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <StickyNote className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                <span>Save to Notes</span>
+                <span>{tVis('visual:directorToolkit.saveToNotes')}</span>
               </button>
 
               <button
@@ -1547,7 +1488,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#090F13] border border-[#24353F] hover:border-[#38bdf8] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <CalendarPlus className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <span>Add to Calendar</span>
+                <span>{tVis('visual:directorToolkit.addToCalendar')}</span>
               </button>
 
               <button
@@ -1559,7 +1500,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] border border-[#1E2E37] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>Copy</span>
+                <span>{tVis('visual:directorToolkit.copy')}</span>
               </button>
             </div>
 
@@ -1575,9 +1516,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
 
             {scheduleOpen && (
               <div className="w-full pt-2 flex flex-wrap items-center gap-2">
-                <label htmlFor="director-schedule-date" className="text-xs text-[#8CA0AB]">
-                  Pick day:
-                </label>
+                <label htmlFor="director-schedule-date" className="text-xs text-[#8CA0AB]">{tVis('visual:directorToolkit.pickDay')}</label>
                 <input
                   id="director-schedule-date"
                   type="date"
@@ -1589,9 +1528,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   type="button"
                   onClick={handleScheduleCurrentResult}
                   className="px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
-                >
-                  Schedule on Day
-                </button>
+                >{tVis('visual:directorToolkit.scheduleOnDay')}</button>
               </div>
             )}
           </div>

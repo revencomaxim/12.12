@@ -20,6 +20,8 @@ import type {
 import { AdminAiLearningLab } from './AdminAiLearningLab';
 import { AdminBillingTelemetryCard } from './AdminBillingTelemetryCard';
 import { AdminVaultGrowthCard } from './AdminVaultGrowthCard';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters.ts';
 
 interface SystemStatusViewProps {
   health: SystemHealthSnapshot | null;
@@ -120,6 +122,8 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   activeProfileId,
   defaultNiche,
 }) => {
+  useRequireNamespace('workspace');
+  const { t, language } = useLanguage();
   const [syncNotice, setSyncNotice] = useState<{
     tone: 'success' | 'warn' | 'error';
     text: string;
@@ -304,16 +308,10 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">
             <Activity className="w-4 h-4 text-[#22c55e]" />
-            <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8a8f98]">
-              INFRASTRUCTURE DIAGNOSTICS
-            </span>
+            <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8a8f98]">{t('workspace:systemStatus.infrastructureDiagnostics')}</span>
           </div>
-          <h1 className="font-title text-[22px] font-semibold tracking-[-0.02em] text-[#f7f8f8]">
-            System Status
-          </h1>
-          <p className="text-[13px] text-[#8a8f98]">
-            Live probe of database, Cloudflare R2 media bridge, discovery scraper, and AI runtime.
-          </p>
+          <h1 className="font-title text-[22px] font-semibold tracking-[-0.02em] text-[#f7f8f8]">{t('workspace:systemStatus.systemStatus')}</h1>
+          <p className="text-[13px] text-[#8a8f98]">{t('workspace:systemStatus.liveProbeOfDatabaseCloudflare')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -350,14 +348,11 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
       </header>
 
       {status === 'auth-required' && (
-        <div className="bg-[#111215] border border-white/[0.12] rounded-xl px-4 py-3 text-[13px] text-[#d0d6e0]">
-          Diagnostics require an active studio session. Sign in with Google or start a guest session in Profile &amp; Brand DNA to test live Supabase, R2, and ScrapeCreators connectivity.
-        </div>
+        <div className="bg-[#111215] border border-white/[0.12] rounded-xl px-4 py-3 text-[13px] text-[#d0d6e0]">{t('workspace:systemStatus.diagnosticsRequireAnActiveStudio')}</div>
       )}
 
       {error && (
-        <div className="bg-[#ef4444]/10 border border-[#ef4444]/35 rounded-xl px-4 py-3 text-[13px] text-[#fecaca]">
-          Health check error: {error}
+        <div className="bg-[#ef4444]/10 border border-[#ef4444]/35 rounded-xl px-4 py-3 text-[13px] text-[#fecaca]">{t('workspace:systemStatus.healthCheckError')}{error}
         </div>
       )}
 
@@ -391,7 +386,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       data-testid="system-status-prune-dead-keys-btn"
                       disabled={anyKeyActionBusy || status === 'auth-required'}
                       onClick={() => void handlePruneDeadKeysClick()}
-                      title="Probe all ScrapeCreators keys and auto-delete confirmed dead/0-credit keys from Doppler"
+                      title={t('workspace:systemStatus.probeAllScrapecreatorsKeysAnd')}
                       className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#ef4444]/40 bg-[#ef4444]/10 text-[#fecaca] hover:bg-[#ef4444] hover:text-[#08090a] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       <Trash2 className={`w-3 h-3 ${pruningKeys ? 'animate-pulse' : ''}`} />
@@ -405,7 +400,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       data-testid="system-status-sync-keys-btn"
                       disabled={anyKeyActionBusy || status === 'auth-required'}
                       onClick={() => void handleSyncKeysClick()}
-                      title="Re-poll Doppler for new SCRAPECREATORS_API_KEY_* keys and reset exhausted cooldowns"
+                      title={t('workspace:systemStatus.rePollDopplerForNew')}
                       className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       <RefreshCw className={`w-3 h-3 ${syncingKeys ? 'animate-spin' : ''}`} />
@@ -419,7 +414,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       data-testid="system-status-check-keys-btn"
                       disabled={anyKeyActionBusy || status === 'auth-required'}
                       onClick={() => void handleCheckKeysClick()}
-                      title="Probe every ScrapeCreators key against the credit-balance API and sync Doppler"
+                      title={t('workspace:systemStatus.probeEveryScrapecreatorsKeyAgainst')}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border font-mono text-[11px] shrink-0 transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer ${
                         card.ok
                           ? 'bg-[#22c55e]/12 border-[#22c55e]/35 text-[#22c55e]'
@@ -465,8 +460,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       <span>{formatPoolCountsSummary(pool)}</span>
                     </span>
                     {pool.lastDopplerSyncAt && (
-                      <span className="text-[10px] text-[#8a8f98]">
-                        Doppler sync {new Date(pool.lastDopplerSyncAt).toLocaleTimeString()}
+                      <span className="text-[10px] text-[#8a8f98]">{t('workspace:systemStatus.dopplerSync')}{new Date(pool.lastDopplerSyncAt).toLocaleTimeString(getIntlLocale(language))}
                       </span>
                     )}
                   </div>
@@ -513,17 +507,14 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       })}
                     </div>
                   ) : (
-                    <div className="text-[11px] font-mono text-[#38bdf8]">
-                      Add SCRAPECREATORS_API_KEY_1, _2, etc. in Doppler then click Sync Keys.
-                    </div>
+                    <div className="text-[11px] font-mono text-[#38bdf8]">{t('workspace:systemStatus.addScrapecreatorsApiKey1')}</div>
                   )}
 
                   <div
                     data-testid="scrapecreators-pool-diagnostics"
                     className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#7C8896] break-all"
                   >
-                    <span>
-                      Vars:{' '}
+                    <span>{t('workspace:systemStatus.vars')}{' '}
                       {pool.matchedEnvVarNames && pool.matchedEnvVarNames.length > 0
                         ? pool.matchedEnvVarNames.join(', ')
                         : 'none detected'}
@@ -548,7 +539,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                               pool.dopplerSync.lastSyncedAt || pool.lastDopplerSyncAt
                                 ? ` · ${new Date(
                                     (pool.dopplerSync.lastSyncedAt || pool.lastDopplerSyncAt) as string
-                                  ).toLocaleTimeString()}`
+                                  ).toLocaleTimeString(getIntlLocale(language))}`
                                 : ''
                             }`
                           : pool.dopplerSync.attempted
@@ -565,7 +556,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       data-testid="scrapecreators-pruned-keys-list"
                       className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono text-[#8D99A6]"
                     >
-                      <span className="text-[#7C8896]">Auto-pruned:</span>
+                      <span className="text-[#7C8896]">{t('workspace:systemStatus.autoPruned')}</span>
                       {pool.recentlyPrunedKeys.slice(0, 6).map((item) => (
                         <span
                           key={`${item.varName}-${item.maskedKey}-${item.prunedAt}`}
@@ -620,8 +611,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
       </div>
 
       {health?.checkedAt && (
-        <div className="text-[11px] font-mono text-[#5B6773]">
-          Last checked: {new Date(health.checkedAt).toLocaleString()}
+        <div className="text-[11px] font-mono text-[#5B6773]">{t('workspace:systemStatus.lastChecked')}{new Date(health.checkedAt).toLocaleString()}
           {health.r2PublicBaseUrl ? ` · CDN: ${health.r2PublicBaseUrl}` : ''}
         </div>
       )}

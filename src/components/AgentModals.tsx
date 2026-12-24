@@ -35,6 +35,7 @@ import type {
 } from '../types/aiBoard';
 import { globalSearchWorkspace } from '../utils/aiBoardUtils';
 import { aiFetch } from '../utils/aiClientUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 /* 1. Board Share & Publish as Template Modal (Free-account-free public share links!) */
 interface AgentShareModalProps {
@@ -62,6 +63,8 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
   onNotify,
   theme,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi } = useLanguage();
   const isLight = theme === 'light';
   const [tab, setTab] = useState<'share' | 'template'>('share');
   const [tplTitle, setTplTitle] = useState(board.title || 'My Agent Workflow');
@@ -114,12 +117,12 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
         >
           <div className="flex items-center gap-2">
             <Share2 size={16} className="text-violet-400" />
-            <h3 className="text-sm font-bold">Share &amp; Publish Board</h3>
+            <h3 className="text-sm font-bold">{tUi('board:agentModals.sharePublishBoard')}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close share modal"
+            aria-label={tUi('board:agentModals.closeShareModal')}
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800/30"
           >
             <X size={16} />
@@ -135,9 +138,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 ? 'border-violet-400 text-violet-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
-          >
-            Share Access
-          </button>
+          >{tUi('board:agentModals.shareAccess')}{' '}</button>
           <button
             type="button"
             onClick={() => setTab('template')}
@@ -146,16 +147,12 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 ? 'border-violet-400 text-violet-400'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
-          >
-            Publish as Template
-          </button>
+          >{tUi('board:agentModals.publishAsTemplate')}{' '}</button>
         </div>
 
         {tab === 'share' ? (
           <div className="p-5 space-y-4">
-            <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-              Anyone opening your public guest link can inspect wired cards and AI outputs immediately without signing up for a paid seat.
-            </p>
+            <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>{tUi('board:agentModals.anyoneOpeningYourPublicGuestLink')}{' '}</p>
 
             <div className="space-y-2">
               {(
@@ -212,9 +209,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
         ) : (
           <div className="p-5 space-y-3.5">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                Template Name
-              </label>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1">{tUi('board:agentModals.templateName')}{' '}</label>
               <input
                 type="text"
                 value={tplTitle}
@@ -229,9 +224,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                  Category
-                </label>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">{tUi('board:agentModals.category')}{' '}</label>
                 <ObsidianSelect
                   size="sm"
                   ariaLabel="Template Category"
@@ -244,9 +237,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                  Tags (comma-separated)
-                </label>
+                <label className="block text-[11px] font-semibold text-slate-400 mb-1">{tUi('board:agentModals.tagsCommaSeparated')}{' '}</label>
                 <input
                   type="text"
                   value={tplTags}
@@ -261,9 +252,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                Description
-              </label>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1">{tUi('board:agentModals.description')}{' '}</label>
               <textarea
                 rows={3}
                 value={tplDesc}
@@ -292,9 +281,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 onClose();
               }}
               className="w-full py-2.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold transition-colors"
-            >
-              Publish Template to Gallery
-            </button>
+            >{tUi('board:agentModals.publishTemplateToGallery')}{' '}</button>
           </div>
         )}
       </div>
@@ -325,6 +312,7 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
   onNotify,
   theme,
 }) => {
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   const [tab, setTab] = useState<'open-in' | 'mcp' | 'keys' | 'tester'>(initialTab);
   const [mcpClient, setMcpClient] = useState<'claude' | 'chatgpt' | 'gemini' | 'claude-code'>('claude-code');
@@ -465,16 +453,14 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
           <div className="flex items-center gap-2">
             <Terminal size={16} className="text-cyan-400" />
             <div>
-              <h3 className="text-sm font-bold">Open in AI · MCP &amp; API Workbench</h3>
-              <p className="text-[11px] text-slate-400">
-                Workspace API execution + live workspace key manager
-              </p>
+              <h3 className="text-sm font-bold">{t('board:agentModals.openInAiMcpApiWorkbench')}</h3>
+              <p className="text-[11px] text-slate-400">{t('board:agentModals.workspaceApiExecutionLiveWorkspaceKey')}{' '}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close developer workbench"
+            aria-label={t('board:agentModals.closeDeveloperWorkbench')}
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800/30"
           >
             <X size={16} />
@@ -508,9 +494,7 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
         <div className="p-5 overflow-y-auto space-y-4">
           {tab === 'open-in' && (
             <div className="space-y-3">
-              <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                Export this entire board&apos;s wired cards, Brand Voice, and chat synthesis as an instant structured prompt for external AI assistants.
-              </p>
+              <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>{t('board:agentModals.exportThisEntireBoardSWired')}{' '}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {[
                   { label: 'Copy Full Board Context Prompt', action: () => copyPrompt('Full Prompt') },
@@ -585,18 +569,16 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
                   <code>{`claude mcp add --transport http mr-agent ${mcpUrl} --header "Authorization: Bearer ${revealedToken || 'YOUR_MR_AGENT_KEY'}"`}</code>
                 )}
                 {mcpClient === 'claude' && (
-                  <span>Custom Connector URL: {mcpUrl} (Domains: Discover, Vault, Board, Board Chat, Meta Ads)</span>
+                  <span>{t('board:agentModals.customConnectorUrl')}{' '}{mcpUrl}{' '}{t('board:agentModals.domainsDiscoverVaultBoardBoardChat')}</span>
                 )}
                 {mcpClient === 'chatgpt' && (
-                  <span>ChatGPT Developer Mode Connector: {mcpUrl}</span>
+                  <span>{t('board:agentModals.chatgptDeveloperModeConnector')}{' '}{mcpUrl}</span>
                 )}
                 {mcpClient === 'gemini' && (
-                  <span>Gemini Connected Apps -&gt; Custom App Endpoint: {mcpUrl}</span>
+                  <span>{t('board:agentModals.geminiConnectedAppsCustomAppEndpoint')}{' '}{mcpUrl}</span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-400">
-                Exposed Domains: Discover · Vault · Board · Board Chat · Meta Ads
-              </p>
+              <p className="text-[11px] text-slate-400">{t('board:agentModals.exposedDomainsDiscoverVaultBoardBoard')}{' '}</p>
             </div>
           )}
 
@@ -607,7 +589,7 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
                   type="text"
                   value={newKeyName}
                   onChange={(e) => setNewKeyName(e.target.value)}
-                  placeholder="Key label (e.g. n8n Production Workflow)..."
+                  placeholder={t('board:agentModals.keyLabelEGN8nProduction')}
                   className={`flex-1 rounded-lg border px-3 py-2 text-xs focus:outline-none ${
                     isLight
                       ? 'bg-white border-slate-200 text-slate-900'
@@ -619,31 +601,26 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
                   onClick={createApiKey}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shrink-0"
                 >
-                  <Plus size={13} /> Generate Key
-                </button>
+                  <Plus size={13} />{' '}{t('board:agentModals.generateKey')}{' '}</button>
               </div>
 
               {revealedToken && (
                 <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs space-y-1">
-                  <div className="font-bold text-emerald-300">Copy your workspace Agent token now:</div>
+                  <div className="font-bold text-emerald-300">{t('board:agentModals.copyYourWorkspaceAgentTokenNow')}</div>
                   <div className="flex items-center justify-between gap-2 font-mono text-[11px] break-all">
                     <span>{revealedToken}</span>
                     <button
                       type="button"
                       onClick={() => navigator.clipboard.writeText(revealedToken)}
                       className="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-bold shrink-0"
-                    >
-                      Copy
-                    </button>
+                    >{t('board:agentModals.copy')}{' '}</button>
                   </div>
                 </div>
               )}
 
               <div className="space-y-2">
                 {keys.length === 0 ? (
-                  <div className="text-xs text-slate-400 py-3">
-                    No workspace Agent API tokens generated yet. Create one above to test or connect external workflows.
-                  </div>
+                  <div className="text-xs text-slate-400 py-3">{t('board:agentModals.noWorkspaceAgentApiTokensGenerated')}{' '}</div>
                 ) : (
                   keys.map((k) => (
                     <div
@@ -677,8 +654,8 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
           {tab === 'tester' && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-bold text-emerald-400 font-mono">POST /api/agent/api-test</span>
-                <span className="text-slate-400">· Live Workspace Test</span>
+                <span className="font-bold text-emerald-400 font-mono">{t('board:agentModals.postApiAgentApiTest')}</span>
+                <span className="text-slate-400">{t('board:agentModals.liveWorkspaceTest')}</span>
                 <div className="ml-auto flex items-center gap-1.5">
                   {(['LOW', 'MEDIUM', 'HIGH'] as const).map((lvl) => (
                     <button
@@ -714,9 +691,7 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
                     type="checkbox"
                     checked={soundMoreHuman}
                     onChange={(e) => setSoundMoreHuman(e.target.checked)}
-                  />
-                  Sound More Human mode
-                </label>
+                  />{t('board:agentModals.soundMoreHumanMode')}{' '}</label>
                 <button
                   type="button"
                   disabled={testRunning}
@@ -741,15 +716,12 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
               <div className="pt-1">
                 <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
                   <span className="inline-flex items-center gap-1">
-                    <Code2 size={12} /> cURL / n8n / Make Request Snippet
-                  </span>
+                    <Code2 size={12} />{' '}{t('board:agentModals.curlN8nMakeRequestSnippet')}{' '}</span>
                   <button
                     type="button"
                     onClick={() => navigator.clipboard.writeText(curlSnippet)}
                     className="text-cyan-400 hover:underline"
-                  >
-                    Copy cURL
-                  </button>
+                  >{t('board:agentModals.copyCurl')}{' '}</button>
                 </div>
                 <pre
                   className={`rounded-xl border p-2.5 text-[11px] overflow-x-auto ${
@@ -790,6 +762,7 @@ export const AgentMomentumModal: React.FC<AgentMomentumModalProps> = ({
   onJumpSection,
   theme,
 }) => {
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   if (!open) return null;
 
@@ -817,18 +790,16 @@ export const AgentMomentumModal: React.FC<AgentMomentumModalProps> = ({
           <div className="flex items-center gap-2">
             <Flame size={17} className="text-violet-400" />
             <div>
-              <h3 className="text-sm font-bold tabular-nums">
-                Your Agent Momentum · {completedCount}/{totalCount}
+              <h3 className="text-sm font-bold tabular-nums">{t('board:agentModals.yourAgentMomentum')}{' '}{completedCount}/{totalCount}
               </h3>
               <p className="text-[11px] text-slate-400 tabular-nums">
-                {streakDays} creation streak milestones unlocked
-              </p>
+                {streakDays}{' '}{t('board:agentModals.creationStreakMilestonesUnlocked')}{' '}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close momentum checklist"
+            aria-label={t('board:agentModals.closeMomentumChecklist')}
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800/30"
           >
             <X size={16} />
@@ -885,8 +856,7 @@ export const AgentMomentumModal: React.FC<AgentMomentumModalProps> = ({
                         onClose();
                       }}
                       className="text-[11px] font-bold text-cyan-400 hover:underline inline-flex items-center gap-0.5"
-                    >
-                      Go <ExternalLink size={10} />
+                    >{t('board:agentModals.go')}{' '}<ExternalLink size={10} />
                     </button>
                   )}
                 </div>
@@ -922,6 +892,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
   onNavigateSection,
   theme,
 }) => {
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   const [query, setQuery] = useState('');
 
@@ -951,7 +922,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Quick Board Switcher"
+        aria-label={t('board:agentModals.quickBoardSwitcher')}
         data-testid="agent-quick-switcher-modal"
         onClick={(e) => e.stopPropagation()}
         className={`w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden ${
@@ -971,20 +942,16 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search across all boards, cards, transcripts, and AI chat threads..."
+            placeholder={t('board:agentModals.searchAcrossAllBoardsCardsTranscripts')}
             className="flex-1 bg-transparent text-base sm:text-sm focus:outline-none"
           />
-          <kbd className="text-[10px] px-1.5 py-0.5 rounded border border-slate-600 text-slate-400">
-            ESC
-          </kbd>
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded border border-slate-600 text-slate-400">{t('board:agentModals.esc')}{' '}</kbd>
         </div>
 
         <div className="max-h-[65dvh] overflow-y-auto p-3 space-y-3">
           {/* Quick Actions */}
           <div>
-            <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Actions
-            </div>
+            <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{t('board:agentModals.actions')}{' '}</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -996,8 +963,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
                   isLight ? 'hover:bg-slate-100' : 'hover:bg-[#131F28]'
                 }`}
               >
-                <Plus size={14} className="text-violet-400" /> New Board
-              </button>
+                <Plus size={14} className="text-violet-400" />{' '}{t('board:agentModals.newBoard')}{' '}</button>
               <button
                 type="button"
                 onClick={() => {
@@ -1008,8 +974,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
                   isLight ? 'hover:bg-slate-100' : 'hover:bg-[#131F28]'
                 }`}
               >
-                <Sparkles size={14} className="text-cyan-400" /> 5-Step Agent System
-              </button>
+                <Sparkles size={14} className="text-cyan-400" />{' '}{t('board:agentModals.n5StepAgentSystem')}{' '}</button>
               <button
                 type="button"
                 onClick={() => {
@@ -1020,15 +985,13 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
                   isLight ? 'hover:bg-slate-100' : 'hover:bg-[#131F28]'
                 }`}
               >
-                <FolderOpen size={14} className="text-indigo-400" /> All Boards
-              </button>
+                <FolderOpen size={14} className="text-indigo-400" />{' '}{t('board:agentModals.allBoards')}{' '}</button>
             </div>
           </div>
 
           {/* Matching Boards */}
           <div>
-            <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 tabular-nums">
-              Boards ({results.boards.length})
+            <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 tabular-nums">{t('board:agentModals.boards')}{results.boards.length})
             </div>
             <div className="space-y-1">
               {results.boards.slice(0, 6).map((b) => (
@@ -1045,8 +1008,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
                 >
                   <span className="font-semibold truncate">{b.title}</span>
                   <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
-                    {b.nodes.length} nodes · {b.groups.length} groups
-                  </span>
+                    {b.nodes.length}{' '}{t('board:agentModals.nodes')}{' '}{b.groups.length}{' '}{t('board:agentModals.groups')}{' '}</span>
                 </button>
               ))}
             </div>
@@ -1055,8 +1017,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
           {/* Full-Text Node / Transcript Matches */}
           {results.nodeMatches.length > 0 && (
             <div>
-              <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-cyan-400 tabular-nums">
-                Cards &amp; Transcripts ({results.nodeMatches.length})
+              <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-cyan-400 tabular-nums">{t('board:agentModals.cardsTranscripts')}{results.nodeMatches.length})
               </div>
               <div className="space-y-1">
                 {results.nodeMatches.slice(0, 8).map((hit) => (
@@ -1088,8 +1049,7 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
           {/* Chat Transcript Matches */}
           {results.chatMatches.length > 0 && (
             <div>
-              <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-400 tabular-nums">
-                AI Chat Messages ({results.chatMatches.length})
+              <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-400 tabular-nums">{t('board:agentModals.aiChatMessages')}{results.chatMatches.length})
               </div>
               <div className="space-y-1">
                 {results.chatMatches.slice(0, 8).map((hit) => (

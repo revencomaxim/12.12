@@ -62,6 +62,8 @@ import {
 
 import { ReelsResearchFeedView } from './ReelsResearchFeedView';
 import type { DissectReelPayload, ReelWorkspaceTransferPayload } from '../types/reelsFeed';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatNumber } from '../i18n/formatters';
 
 interface AiBoardVideoDatabaseViewProps {
   activeBrand: BrandProfile;
@@ -122,6 +124,7 @@ const VideoCardEmbeddedStage: React.FC<{
   onFindLiveForTitle: (query: string) => void;
   onMetaLoaded?: () => void;
 }> = ({ video, eagerEmbed = false, onOpenVisualizer, onMetaLoaded }) => {
+  const { t } = useLanguage();
   const frames = useMemo(() => buildDefaultShotFrames(video), [video]);
   const [imgFailed, setImgFailed] = useState(false);
   const [videoPlaybackFailed, setVideoPlaybackFailed] = useState(false);
@@ -483,9 +486,7 @@ const VideoCardEmbeddedStage: React.FC<{
                         );
                       }}
                       className="min-h-[28px] px-2 py-1 rounded-lg bg-black/75 border border-white/20 text-white text-[10px] font-medium hover:border-pink-400 cursor-pointer"
-                    >
-                      Shots
-                    </button>
+                    >{t('board:videoDatabase.shots')}{' '}</button>
                   </div>
                 </div>
               </>
@@ -517,9 +518,7 @@ const VideoCardEmbeddedStage: React.FC<{
           }
           className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ab-text)] hover:text-[var(--ab-accent)] cursor-pointer shrink-0"
         >
-          <Maximize2 className="w-3 h-3" />
-          Theater &amp; Shots
-        </button>
+          <Maximize2 className="w-3 h-3" />{t('board:videoDatabase.theaterShots')}{' '}</button>
       </div>
     </div>
   );
@@ -539,6 +538,8 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
   onSendReelToVideoAnalyzer,
   onSendReelToBoardAgent,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi, language: uiLanguage } = useLanguage();
   const [workspaceMode, setWorkspaceMode] = useState<'reels-feed' | 'radar'>('reels-feed');
   const [nicheQuery, setNicheQuery] = useState('');
   const [scoutPlatform, setScoutPlatform] = useState('All Videos');
@@ -867,7 +868,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
       }
       if (data.queuedCount && data.queuedCount > 0) {
         setScoutStatusMessage(
-          `Enriching ${data.queuedCount} Instagram video${data.queuedCount === 1 ? '' : 's'} via Bright Data batch job...`
+          tUi('board:videoDatabase.enrichingVideos', { count: data.queuedCount })
         );
         pollRadarIgMetrics(radarInstagramItems.map((i) => i.shortcode));
       } else {
@@ -1095,7 +1096,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
           visualFormula: '9:16 native vertical framing with direct inline playback.',
           whyItTrends:
             typeof data.viewCount === 'number' && data.viewCount > 0
-              ? `Verified ${data.viewCount.toLocaleString()} views via Bright Data Instagram Scraper.`
+              ? tUi('board:videoDatabase.verifiedViews', { views: formatNumber(data.viewCount, uiLanguage) })
               : 'Added from direct link; background view enrichment scheduled.',
           voiceFitReason: `Saved directly to ${activeBrand.name} Video Radar for remixing.`,
           remakeBlueprint: `Adapt this ${plat} format into ${activeBrand.name}'s signature angle.`,
@@ -1122,7 +1123,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
         setDirectLinkInput('');
         setScoutStatusMessage(
           typeof data.viewCount === 'number' && data.viewCount > 0
-            ? `Added ${newItem.creatorHandle} Reel (${data.viewCount.toLocaleString()} verified views).`
+            ? tUi('board:videoDatabase.addedReelWithViews', { handle: newItem.creatorHandle, views: formatNumber(data.viewCount, uiLanguage) })
             : `Added ${newItem.creatorHandle} link to Video Radar & queued background view enrichment.`
         );
       } else {
@@ -1434,9 +1435,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
               ? 'bg-[#38bdf8] text-[#0B0C0E]'
               : 'text-zinc-400 hover:text-zinc-100'
           }`}
-        >
-          Instagram Reels Feed &amp; Vault
-        </button>
+        >{tUi('board:videoDatabase.instagramReelsFeedVault')}{' '}</button>
         <button
           type="button"
           onClick={() => setWorkspaceMode('radar')}
@@ -1446,9 +1445,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
               ? 'bg-[#38bdf8] text-[#0B0C0E]'
               : 'text-zinc-400 hover:text-zinc-100'
           }`}
-        >
-          Multi-Platform Video Radar
-        </button>
+        >{tUi('board:videoDatabase.multiPlatformVideoRadar')}{' '}</button>
       </div>
     </div>
   );
@@ -1485,16 +1482,11 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
         {/* Compact Header Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h1 className="text-lg sm:text-xl font-display font-bold tracking-tight">
-              Video Radar &amp; Live Discovery
-            </h1>
-            <span className="text-xs text-[var(--ab-muted)]">
-              Instagram Reels · YouTube Shorts · TikTok · inline 9:16 players + instant breakdowns
-            </span>
+            <h1 className="text-lg sm:text-xl font-display font-bold tracking-tight">{tUi('board:videoDatabase.videoRadarLiveDiscovery')}{' '}</h1>
+            <span className="text-xs text-[var(--ab-muted)]">{tUi('board:videoDatabase.instagramReelsYoutubeShortsTiktokInline')}{' '}</span>
           </div>
           <div className="text-xs font-mono tabular-nums text-[var(--ab-muted)] whitespace-nowrap">
-            {platformCounts.instagram} Reels · {platformCounts.youtubeShorts} Shorts · {platformCounts.tiktok} TikToks
-          </div>
+            {platformCounts.instagram}{' '}{tUi('board:videoDatabase.reels')}{' '}{platformCounts.youtubeShorts}{' '}{tUi('board:videoDatabase.shorts')}{' '}{platformCounts.tiktok}{' '}{tUi('board:videoDatabase.tiktoks')}{' '}</div>
         </div>
 
         {/* 1-Tap Platform Switcher Tabs (All / Instagram Reels / YouTube Shorts / TikTok) */}
@@ -1568,9 +1560,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
         >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
             <div className="md:col-span-4 relative min-w-0">
-              <label className="sr-only" htmlFor="video-scout-niche">
-                Search any video topic or describe what you want to make
-              </label>
+              <label className="sr-only" htmlFor="video-scout-niche">{tUi('board:videoDatabase.searchAnyVideoTopicOrDescribe')}{' '}</label>
               <Radar className="w-4 h-4 text-[var(--ab-accent)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="video-scout-niche"
@@ -1583,13 +1573,13 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     void handleFetchLiveVideos();
                   }
                 }}
-                placeholder="Search anything (e.g. perfumes, watches, coffee, fitness, ads...)"
+                placeholder={tUi('board:videoDatabase.searchAnythingEGPerfumesWatches')}
                 className="w-full min-h-[42px] pl-9 pr-8 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs text-[var(--ab-text)] focus:outline-none focus:border-[var(--ab-accent)]"
               />
               {nicheQuery && (
                 <button
                   type="button"
-                  aria-label="Clear search topic"
+                  aria-label={tUi('board:videoDatabase.clearSearchTopic')}
                   onClick={() => setNicheQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer p-1"
                 >
@@ -1655,12 +1645,12 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                 data-testid="video-radar-refresh-btn"
                 disabled={isLoadingLiveFeed || isScouting}
                 title={`Refresh with next discovery angle (current: ${activeDiscoveryAngle})`}
-                aria-label="Refresh fresh unseen videos"
+                aria-label={tUi('board:videoDatabase.refreshFreshUnseenVideos')}
                 onClick={() => void handleFetchLiveVideos(undefined, true)}
                 className="min-h-[42px] px-2.5 py-2 rounded-xl border border-white/[0.10] bg-[#121417] hover:border-white/[0.22] text-xs font-medium text-zinc-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoadingLiveFeed ? 'animate-spin' : ''}`} />
-                <span className="hidden xl:inline">Fresh</span>
+                <span className="hidden xl:inline">{tUi('board:videoDatabase.fresh')}</span>
               </button>
               <button
                 type="button"
@@ -1689,9 +1679,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-[var(--ab-border)]/70"
           >
             <div className="relative flex-1 min-w-0">
-              <label className="sr-only" htmlFor="video-radar-direct-link">
-                Paste an Instagram Reel, TikTok, or YouTube link
-              </label>
+              <label className="sr-only" htmlFor="video-radar-direct-link">{tUi('board:videoDatabase.pasteAnInstagramReelTiktokOr')}{' '}</label>
               <Link2 className="w-3.5 h-3.5 text-[#2BB3C0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="video-radar-direct-link"
@@ -1699,7 +1687,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                 type="url"
                 value={directLinkInput}
                 onChange={(e) => setDirectLinkInput(e.target.value)}
-                placeholder="Paste Instagram Reel / Post link directly (e.g. https://www.instagram.com/reel/...)"
+                placeholder={tUi('board:videoDatabase.pasteInstagramReelPostLinkDirectly')}
                 className="w-full min-h-[38px] pl-9 pr-3 py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs text-[var(--ab-text)] focus:outline-none focus:border-[#2BB3C0]"
               />
             </div>
@@ -1721,9 +1709,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
           {/* Diverse 1-Tap Topic Presets + Compact Auto-save Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full">
-              <span className="text-[11px] font-mono text-[var(--ab-muted)] shrink-0 mr-0.5">
-                Explore:
-              </span>
+              <span className="text-[11px] font-mono text-[var(--ab-muted)] shrink-0 mr-0.5">{tUi('board:videoDatabase.explore')}{' '}</span>
               {DIVERSE_TOPIC_PRESETS.map((preset) => (
                 <button
                   key={preset}
@@ -1745,7 +1731,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                 onChange={(e) => setAutoSaveToDb(e.target.checked)}
                 className="rounded border-[var(--ab-border)] accent-[var(--ab-accent)] w-3.5 h-3.5"
               />
-              <span>Auto-save results</span>
+              <span>{tUi('board:videoDatabase.autoSaveResults')}</span>
             </label>
           </div>
 
@@ -1764,9 +1750,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     <Sparkles className="w-3.5 h-3.5 text-[var(--ab-accent)] shrink-0 mt-0.5" />
                   )}
                   <div className="min-w-0">
-                    <span className="font-semibold text-[var(--ab-text)] mr-1.5">
-                      AI Search Co-Pilot:
-                    </span>
+                    <span className="font-semibold text-[var(--ab-text)] mr-1.5">{tUi('board:videoDatabase.aiSearchCoPilot')}{' '}</span>
                     <span className="text-[var(--ab-muted)]">
                       {isAnalyzingQuery && !liveSuggestions?.understoodIntent
                         ? `Analyzing "${nicheQuery.trim()}" for angles & video ideas...`
@@ -1793,9 +1777,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
 
               {liveSuggestions && liveSuggestions.refinedQueries.length > 0 && (
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  <span className="text-[11px] font-mono text-[var(--ab-muted)] shrink-0">
-                    Try searching:
-                  </span>
+                  <span className="text-[11px] font-mono text-[var(--ab-muted)] shrink-0">{tUi('board:videoDatabase.trySearching')}{' '}</span>
                   {liveSuggestions.refinedQueries.map((q) => (
                     <button
                       key={q}
@@ -1824,10 +1806,10 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           {idea.title}
                         </div>
                         <div className="text-[var(--ab-muted)] line-clamp-2 leading-snug">
-                          <strong className="text-[var(--ab-text)]">Hook:</strong> {idea.hook}
+                          <strong className="text-[var(--ab-text)]">{tUi('board:videoDatabase.hook')}</strong> {idea.hook}
                         </div>
                         <div className="text-[var(--ab-muted)] line-clamp-1">
-                          <strong className="text-[var(--ab-text)]">Visual:</strong> {idea.visualAngle}
+                          <strong className="text-[var(--ab-text)]">{tUi('board:videoDatabase.visual')}</strong> {idea.visualAngle}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 pt-1">
@@ -1835,9 +1817,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           type="button"
                           onClick={() => void handleFetchLiveVideos(idea.title)}
                           className="flex-1 min-h-[28px] px-2 py-1 rounded border border-[var(--ab-border)] hover:border-[var(--ab-accent)] text-[11px] font-medium text-[var(--ab-text)] cursor-pointer truncate"
-                        >
-                          Search Videos
-                        </button>
+                        >{tUi('board:videoDatabase.searchVideos')}{' '}</button>
                         <button
                           type="button"
                           onClick={() =>
@@ -1868,9 +1848,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           }
                           className="min-h-[28px] px-2 py-1 rounded text-[11px] font-semibold text-white cursor-pointer shrink-0"
                           style={{ backgroundColor: 'var(--ab-accent)' }}
-                        >
-                          To Script
-                        </button>
+                        >{tUi('board:videoDatabase.toScript')}{' '}</button>
                       </div>
                     </div>
                   ))}
@@ -1900,8 +1878,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                 onClick={() => void handleFetchLiveVideos()}
                 className="shrink-0 min-h-[32px] px-2.5 py-1 rounded-lg border border-red-400/40 text-red-200 hover:bg-red-500/20 inline-flex items-center gap-1 cursor-pointer"
               >
-                <RefreshCw className="w-3 h-3" /> Retry
-              </button>
+                <RefreshCw className="w-3 h-3" />{' '}{tUi('board:videoDatabase.retry')}{' '}</button>
             </div>
           )}
         </section>
@@ -1911,10 +1888,10 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
           <div className="relative w-full max-w-lg">
             <Search className="w-3.5 h-3.5 text-[var(--ab-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              aria-label="Filter loaded videos"
+              aria-label={tUi('board:videoDatabase.filterLoadedVideos')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter loaded library by keyword, creator, or format..."
+              placeholder={tUi('board:videoDatabase.filterLoadedLibraryByKeywordCreator')}
               className="w-full min-h-[38px] pl-8 pr-3 py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
             />
           </div>
@@ -1978,14 +1955,12 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     }
                   }
                   if (count > 0) {
-                    setScoutStatusMessage(`Saved ${count} video${count === 1 ? '' : 's'} to your permanent Saved library.`);
+                    setScoutStatusMessage(tUi('board:videoDatabase.savedVideosCount', { count }));
                   }
                 }}
                 className="min-h-[36px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Bookmark className="w-3.5 h-3.5" />
-                Save All Found
-              </button>
+                <Bookmark className="w-3.5 h-3.5" />{tUi('board:videoDatabase.saveAllFound')}{' '}</button>
             )}
 
             <div className="w-44 shrink-0">
@@ -2093,10 +2068,9 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
               data-testid="radar-reset-seen-btn"
               onClick={handleResetSeenHistory}
               disabled={seenVideoKeys.length === 0}
-              title="Clear seen-video memory so previously discovered videos can appear again"
+              title={tUi('board:videoDatabase.clearSeenVideoMemorySoPreviously')}
               className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-white/[0.08] bg-[#121417] text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:border-white/[0.18] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-default transition-colors"
-            >
-              Reset seen history ({seenVideoKeys.length})
+            >{tUi('board:videoDatabase.resetSeenHistory')}{seenVideoKeys.length})
             </button>
           </div>
         </div>
@@ -2122,10 +2096,8 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             className="rounded-2xl border border-dashed border-[var(--ab-border)] p-10 text-center space-y-2"
             style={{ backgroundColor: 'var(--ab-surface)' }}
           >
-            <p className="text-sm font-semibold">No videos match these filters</p>
-            <p className="text-xs text-[var(--ab-muted)]">
-              Type any topic above and press <strong>Search Live</strong> or clear your text filter.
-            </p>
+            <p className="text-sm font-semibold">{tUi('board:videoDatabase.noVideosMatchTheseFilters')}</p>
+            <p className="text-xs text-[var(--ab-muted)]">{tUi('board:videoDatabase.typeAnyTopicAboveAndPress')}{' '}<strong>{tUi('board:videoDatabase.searchLive')}</strong>{' '}{tUi('board:videoDatabase.orClearYourTextFilter')}{' '}</p>
           </div>
         ) : (
           <div className="space-y-3.5">
@@ -2230,7 +2202,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                             {vid.origin === 'ai-scout' && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="text-emerald-500 font-semibold">Live Result</span>
+                                <span className="text-emerald-500 font-semibold">{tUi('board:videoDatabase.liveResult')}</span>
                               </>
                             )}
                           </div>
@@ -2289,9 +2261,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           className="rounded-xl border border-[var(--ab-border)] p-2.5"
                           style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                         >
-                          <div className="text-[10px] font-mono uppercase text-[var(--ab-accent)] font-semibold mb-0.5">
-                            What It&apos;s About &amp; 0–3s Hook
-                          </div>
+                          <div className="text-[10px] font-mono uppercase text-[var(--ab-accent)] font-semibold mb-0.5">{tUi('board:videoDatabase.whatItSAbout03s')}{' '}</div>
                           <p className="text-[var(--ab-text)] line-clamp-2">{vid.openingHook}</p>
                         </div>
 
@@ -2299,21 +2269,19 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           className="rounded-xl border border-[var(--ab-border)] p-2.5"
                           style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                         >
-                          <div className="text-[10px] font-mono uppercase text-[var(--ab-muted)] font-semibold mb-0.5">
-                            Visuals &amp; Format Style
-                          </div>
+                          <div className="text-[10px] font-mono uppercase text-[var(--ab-muted)] font-semibold mb-0.5">{tUi('board:videoDatabase.visualsFormatStyle')}{' '}</div>
                           <p className="text-[var(--ab-muted)] line-clamp-2">{vid.visualFormula}</p>
                         </div>
                       </div>
 
                       <div className="text-xs leading-snug space-y-1">
                         <div className="line-clamp-1">
-                          <span className="font-semibold text-[var(--ab-text)]">Why It Works: </span>
+                          <span className="font-semibold text-[var(--ab-text)]">{tUi('board:videoDatabase.whyItWorks')}{' '}</span>
                           <span className="text-[var(--ab-muted)]">{vid.whyItTrends}</span>
                         </div>
                         <div className="line-clamp-2">
                           <span className="font-semibold text-[var(--ab-accent)]">
-                            {activeBrand.name} Remake Idea:{' '}
+                            {activeBrand.name}{' '}{tUi('board:videoDatabase.remakeIdea')}{' '}
                           </span>
                           <span className="text-[var(--ab-text)]">{vid.remakeBlueprint}</span>
                         </div>
@@ -2374,7 +2342,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                       <button
                         type="button"
                         data-testid={`ref-video-send-inspiration-${vid.id}`}
-                        title="Send this video straight into your AI Board Inspiration group (wired to YouTuMax AI Agent)"
+                        title={tUi('board:videoDatabase.sendThisVideoStraightIntoYour')}
                         onClick={(e) => {
                           e.stopPropagation();
                           onDropVideoOnBoard(vid, false);
@@ -2395,9 +2363,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                         className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-[var(--ab-border)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap"
                         style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                       >
-                        <Wand2 className="w-3.5 h-3.5 text-[var(--ab-accent)]" />
-                        Wire &amp; Remix
-                      </button>
+                        <Wand2 className="w-3.5 h-3.5 text-[var(--ab-accent)]" />{tUi('board:videoDatabase.wireRemix')}{' '}</button>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -2407,9 +2373,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                         className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-[var(--ab-border)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap"
                         style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                       >
-                        <Film className="w-3.5 h-3.5" />
-                        To Script
-                      </button>
+                        <Film className="w-3.5 h-3.5" />{tUi('board:videoDatabase.toScript')}{' '}</button>
                     </div>
                   </div>
                 </article>
@@ -2424,9 +2388,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             className="rounded-2xl border border-[var(--ab-border)] p-4 space-y-1.5"
             style={{ backgroundColor: 'var(--ab-surface)' }}
           >
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-              Live Search Citations
-            </div>
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">{tUi('board:videoDatabase.liveSearchCitations')}{' '}</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {citations.map((c, idx) => (
                 <a
@@ -2490,13 +2452,13 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium inline-flex items-center gap-1.5 hover:border-[var(--ab-accent)]"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Open Original</span>
+                    <span className="hidden sm:inline">{tUi('board:videoDatabase.openOriginal')}</span>
                   </a>
                 )}
                 <button
                   type="button"
                   data-testid="video-visualizer-close-btn"
-                  aria-label="Close video visualizer"
+                  aria-label={tUi('board:videoDatabase.closeVideoVisualizer')}
                   onClick={() => setVisualizingVideo(null)}
                   className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl border border-[var(--ab-border)] hover:border-[var(--ab-accent)] cursor-pointer"
                 >
@@ -2548,9 +2510,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                         : { backgroundColor: 'var(--ab-surface-subtle)' }
                     }
                   >
-                    <Film className="w-3.5 h-3.5" />
-                    Visual Storyboard
-                  </button>
+                    <Film className="w-3.5 h-3.5" />{tUi('board:videoDatabase.visualStoryboard')}{' '}</button>
                 </div>
 
                 {visualizerTab === 'embed' && activeModalInstagramVideoUrl && !modalVideoFailed ? (
@@ -2619,15 +2579,14 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                             </p>
                           </div>
 
-                          <div className="rounded-xl bg-black/75 border border-white/15 px-2.5 py-1.5 text-[10px] font-mono text-slate-300 line-clamp-2">
-                            LIGHT / LENS: {frame.lightingCue || visualizingVideo.visualFormula}
+                          <div className="rounded-xl bg-black/75 border border-white/15 px-2.5 py-1.5 text-[10px] font-mono text-slate-300 line-clamp-2">{tUi('board:videoDatabase.lightLens')}{' '}{frame.lightingCue || visualizingVideo.visualFormula}
                           </div>
                         </div>
 
                         <div className="flex items-center justify-center gap-2">
                           <button
                             type="button"
-                            aria-label="Previous shot beat"
+                            aria-label={tUi('board:videoDatabase.previousShotBeat')}
                             onClick={() => {
                               setIsAutoPlayingFrames(false);
                               setModalFrameIdx(
@@ -2654,7 +2613,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           </button>
                           <button
                             type="button"
-                            aria-label="Next shot beat"
+                            aria-label={tUi('board:videoDatabase.nextShotBeat')}
                             onClick={() => {
                               setIsAutoPlayingFrames(false);
                               setModalFrameIdx((p) => (p + 1) % activeModalFrames.length);
@@ -2702,26 +2661,19 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
               <div className="md:col-span-6 space-y-3 text-xs leading-relaxed flex flex-col justify-between">
                 <div className="space-y-2.5">
                   <div>
-                    <div className="font-mono uppercase text-[11px] text-[var(--ab-accent)] font-semibold mb-0.5">
-                      What It&apos;s About &amp; 0–3s Hook
-                    </div>
+                    <div className="font-mono uppercase text-[11px] text-[var(--ab-accent)] font-semibold mb-0.5">{tUi('board:videoDatabase.whatItSAbout03s')}{' '}</div>
                     <p className="text-[var(--ab-text)]">{visualizingVideo.openingHook}</p>
                   </div>
                   <div>
-                    <div className="font-mono uppercase text-[11px] text-[var(--ab-muted)] font-semibold mb-0.5">
-                      Visual Formula
-                    </div>
+                    <div className="font-mono uppercase text-[11px] text-[var(--ab-muted)] font-semibold mb-0.5">{tUi('board:videoDatabase.visualFormula')}{' '}</div>
                     <p className="text-[var(--ab-text)]">{visualizingVideo.visualFormula}</p>
                   </div>
                   <div>
-                    <div className="font-mono uppercase text-[11px] text-[var(--ab-muted)] font-semibold mb-0.5">
-                      Why It Works
-                    </div>
+                    <div className="font-mono uppercase text-[11px] text-[var(--ab-muted)] font-semibold mb-0.5">{tUi('board:videoDatabase.whyItWorks2')}{' '}</div>
                     <p className="text-[var(--ab-text)]">{visualizingVideo.whyItTrends}</p>
                   </div>
                   <div>
-                    <div className="font-mono uppercase text-[11px] text-[var(--ab-muted)] font-semibold mb-0.5">
-                      Why It Fits {activeBrand.name}
+                    <div className="font-mono uppercase text-[11px] text-[var(--ab-muted)] font-semibold mb-0.5">{tUi('board:videoDatabase.whyItFits')}{' '}{activeBrand.name}
                     </div>
                     <p className="text-[var(--ab-text)]">{visualizingVideo.voiceFitReason}</p>
                   </div>
@@ -2730,8 +2682,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                   >
                     <div className="font-semibold text-[var(--ab-accent)] mb-0.5">
-                      {activeBrand.name} Remake Blueprint
-                    </div>
+                      {activeBrand.name}{' '}{tUi('board:videoDatabase.remakeBlueprint')}{' '}</div>
                     <p className="text-[var(--ab-text)]">{visualizingVideo.remakeBlueprint}</p>
                   </div>
                 </div>
@@ -2784,8 +2735,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     className="flex-1 min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     style={{ backgroundColor: 'var(--ab-accent)' }}
                   >
-                    <Plus className="w-3.5 h-3.5" /> Send to Inspiration
-                  </button>
+                    <Plus className="w-3.5 h-3.5" />{' '}{tUi('board:videoDatabase.sendToInspiration')}{' '}</button>
                   <button
                     type="button"
                     onClick={() => {
@@ -2796,8 +2746,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium border border-[var(--ab-border)] hover:border-[var(--ab-accent)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                   >
-                    <Wand2 className="w-3.5 h-3.5 text-[var(--ab-accent)]" /> Wire &amp; Remix
-                  </button>
+                    <Wand2 className="w-3.5 h-3.5 text-[var(--ab-accent)]" />{' '}{tUi('board:videoDatabase.wireRemix')}{' '}</button>
                   <button
                     type="button"
                     onClick={() => {
@@ -2808,8 +2757,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium border border-[var(--ab-border)] hover:border-[var(--ab-accent)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                   >
-                    <Film className="w-3.5 h-3.5" /> To Script
-                  </button>
+                    <Film className="w-3.5 h-3.5" />{' '}{tUi('board:videoDatabase.toScript')}{' '}</button>
                 </div>
               </div>
             </div>

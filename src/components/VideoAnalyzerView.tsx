@@ -75,6 +75,9 @@ import {
   generateResolveCsvMarkers,
   triggerTextFileDownload,
 } from '../utils/nleExportUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters.ts';
+import { sanitizeDownloadFilename } from '../utils/visualI18nUtils.ts';
 
 export interface AnalyzedLinkMetadata {
   platform: 'instagram' | 'tiktok' | 'youtube';
@@ -205,6 +208,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
   creatorCameraGear = '',
   editingSoftware,
 }) => {
+  useRequireNamespace('visual');
+  const { t, language } = useLanguage();
   const [internalMode, setInternalMode] = useState<'video' | 'script-learning'>('video');
   const analyzerMode = controlledMode ?? internalMode;
   const setAnalyzerMode = (next: 'video' | 'script-learning') => {
@@ -563,7 +568,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
     <div
       className="inline-flex items-center bg-[#090F13] border border-[#24353F] rounded-md p-0.5 shrink-0"
       role="tablist"
-      aria-label="Analyzer tools"
+      aria-label={t('visual:videoAnalyzer.analyzerTools')}
     >
       <button
         type="button"
@@ -580,8 +585,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         }`}
       >
         <Film className="w-3.5 h-3.5" aria-hidden="true" />
-        <span className="sm:hidden">Video</span>
-        <span className="hidden sm:inline">Video Reverse-Engineer</span>
+        <span className="sm:hidden">{t('visual:videoAnalyzer.video')}</span>
+        <span className="hidden sm:inline">{t('visual:videoAnalyzer.videoReverseEngineer')}</span>
       </button>
       <button
         type="button"
@@ -598,8 +603,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         }`}
       >
         <Brain className="w-3.5 h-3.5" aria-hidden="true" />
-        <span className="sm:hidden">Script Lab</span>
-        <span className="hidden sm:inline">Script Learning Lab</span>
+        <span className="sm:hidden">{t('visual:videoAnalyzer.scriptLab')}</span>
+        <span className="hidden sm:inline">{t('visual:videoAnalyzer.scriptLearningLab')}</span>
         {activeLearningsCount > 0 && (
           <span
             className={`ml-0.5 px-1 py-0.25 text-[10px] font-mono tabular-nums rounded ${
@@ -622,12 +627,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         <section className="border-b border-[#1A2830] pb-5 sm:pb-6 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="space-y-2">
-              <p className="text-xs font-mono text-[#2BB3C0]">
-                AI Script Learning Lab · Self-Improving Database
-              </p>
-              <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight [text-wrap:balance]">
-                Teach the AI what works from your winning scripts
-              </h1>
+              <p className="text-xs font-mono text-[#2BB3C0]">{t('visual:videoAnalyzer.aiScriptLearningLabSelf')}</p>
+              <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight [text-wrap:balance]">{t('visual:videoAnalyzer.teachTheAiWhatWorks')}</h1>
             </div>
             {renderModeSwitcher(false)}
           </div>
@@ -689,7 +690,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <span>New / History</span>
+                <span>{t('visual:videoAnalyzer.newHistory')}</span>
               </button>
 
               <span className="hidden md:inline-block text-xs font-semibold text-[#F8FAFC] truncate max-w-[200px] lg:max-w-[260px]">
@@ -699,7 +700,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               {/* Desktop inline Visual Blueprint | Critique & Hook switch */}
               <div
                 role="tablist"
-                aria-label="Breakdown views"
+                aria-label={t('visual:videoAnalyzer.breakdownViews')}
                 className="hidden md:inline-flex items-center bg-[#07090D] border border-white/[0.08] rounded-lg p-0.5 shrink-0"
               >
                 <button
@@ -715,7 +716,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   }`}
                 >
                   <Clapperboard className="w-3.5 h-3.5" />
-                  <span>Visual Blueprint</span>
+                  <span>{t('visual:videoAnalyzer.visualBlueprint')}</span>
                   {' '}
                   <span className="font-mono text-[10px] opacity-80">
                     {normalizedAnalysis.scenes?.length ?? normalizedAnalysis.shotByShot.length}
@@ -734,7 +735,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   }`}
                 >
                   <Target className="w-3.5 h-3.5" />
-                  <span>Critique &amp; Hook</span>
+                  <span>{t('visual:videoAnalyzer.critiqueAmpHook')}</span>
                 </button>
               </div>
 
@@ -745,7 +746,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                 className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Brain className="w-3.5 h-3.5 text-[#8b5cf6]" />
-                <span>Script Lab</span>
+                <span>{t('visual:videoAnalyzer.scriptLab')}</span>
               </button>
             </>
           ) : (
@@ -770,7 +771,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-semibold text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5 text-[#38bdf8]" />
-                  <span>Send to Board</span>
+                  <span>{t('visual:videoAnalyzer.sendToBoard')}</span>
                 </button>
               )}
 
@@ -782,7 +783,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Clapperboard className="w-3.5 h-3.5" />
-                  <span>Filming Mode</span>
+                  <span>{t('visual:videoAnalyzer.filmingMode')}</span>
                 </button>
               )}
 
@@ -796,7 +797,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
                 >
                   <MoreHorizontal className="w-4 h-4" />
-                  <span className="hidden sm:inline">Export</span>
+                  <span className="hidden sm:inline">{t('visual:videoAnalyzer.export')}</span>
                 </button>
 
                 {headerMoreOpen && (
@@ -805,9 +806,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       type="button"
                       onClick={() => {
                         const project = buildNleProjectFromVideoAnalysis(normalizedAnalysis, 30);
-                        const slug = normalizedAnalysis.fileName
-                          .replace(/\.[^.]+$/, '')
-                          .replace(/[^a-z0-9]+/gi, '_');
+                        const slug = sanitizeDownloadFilename((normalizedAnalysis.fileName || 'video-blueprint').replace(/\.[^.]+$/, ''), 'video-blueprint', 48, '_');
                         triggerTextFileDownload(
                           `${slug || 'blueprint'}_YouTuMax.edl`,
                           generateEdl(project),
@@ -818,16 +817,14 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5 text-[#38bdf8]" />
-                      <span>Export EDL (Premiere/Resolve)</span>
+                      <span>{t('visual:videoAnalyzer.exportEdlPremiereResolve')}</span>
                     </button>
                     {editingSoftware === 'DaVinci Resolve' && (
                       <button
                         type="button"
                         onClick={() => {
                           const project = buildNleProjectFromVideoAnalysis(normalizedAnalysis, 30);
-                          const slug = normalizedAnalysis.fileName
-                            .replace(/\.[^.]+$/, '')
-                            .replace(/[^a-z0-9]+/gi, '_');
+                          const slug = sanitizeDownloadFilename((normalizedAnalysis.fileName || 'video-blueprint').replace(/\.[^.]+$/, ''), 'video-blueprint', 48, '_');
                           triggerTextFileDownload(
                             `${slug || 'blueprint'}_ResolveMarkers.csv`,
                             generateResolveCsvMarkers(project),
@@ -838,7 +835,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>Export Resolve CSV Markers</span>
+                        <span>{t('visual:videoAnalyzer.exportResolveCsvMarkers')}</span>
                       </button>
                     )}
                     {(selectedFile || linkMetadata?.canonicalUrl) && (
@@ -856,7 +853,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>Re-run Fresh Analysis</span>
+                        <span>{t('visual:videoAnalyzer.reRunFreshAnalysis')}</span>
                       </button>
                     )}
                     {onAnalyzeFromLink && (
@@ -869,7 +866,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
                       >
                         <Link2 className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>Analyze Another Link</span>
+                        <span>{t('visual:videoAnalyzer.analyzeAnotherLink')}</span>
                       </button>
                     )}
                     <button
@@ -923,9 +920,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
           className="shrink-0 px-3 sm:px-4 py-1.5 border-b border-sky-500/35 bg-sky-500/10 flex items-center gap-2 text-xs text-sky-200"
         >
           <AlertTriangle className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
-          <span>
-            Video is over 3 minutes ({Math.round(videoMetadata.durationSec)}s). Long clips use significantly more free-tier quota—consider trimming to your target Reel or clip first.
-          </span>
+          <span>{t('visual:videoAnalyzer.videoIsOver3Minutes')}{Math.round(videoMetadata.durationSec)}{t('visual:videoAnalyzer.sLongClipsUseSignificantly')}</span>
         </div>
       )}
 
@@ -938,7 +933,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
             <Link2 className="w-3.5 h-3.5 text-[#38bdf8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="url"
-              aria-label="Paste Instagram Reel, TikTok, or YouTube URL to analyze"
+              aria-label={t('visual:videoAnalyzer.pasteInstagramReelTiktokOr')}
               value={linkUrlInput}
               onChange={(e) => setLinkUrlInput(e.target.value)}
               placeholder="https://www.instagram.com/reel/... (paste public Reel or Short URL)"
@@ -951,7 +946,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
             className="min-h-[36px] px-3.5 py-1 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-            <span>Analyze Link</span>
+            <span>{t('visual:videoAnalyzer.analyzeLink')}</span>
           </button>
         </form>
       )}
@@ -974,11 +969,10 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
             {typeof linkMetadata.views === 'number' && linkMetadata.views > 0 && (
               <span data-testid="analyzer-link-views" className="inline-flex items-center gap-1 text-white font-semibold">
                 <Eye className="w-3 h-3 text-[#38bdf8]" />
-                {linkMetadata.views.toLocaleString()} views
-              </span>
+                {linkMetadata.views.toLocaleString(getIntlLocale(language))}{t('visual:videoAnalyzer.views')}</span>
             )}
-            {linkMetadata.likeCount > 0 && <span>{linkMetadata.likeCount.toLocaleString()} likes</span>}
-            {linkMetadata.commentCount > 0 && <span>{linkMetadata.commentCount.toLocaleString()} comments</span>}
+            {linkMetadata.likeCount > 0 && <span>{linkMetadata.likeCount.toLocaleString(getIntlLocale(language))}{' '}{t('visual:videoAnalyzer.likes')}</span>}
+            {linkMetadata.commentCount > 0 && <span>{linkMetadata.commentCount.toLocaleString(getIntlLocale(language))}{' '}{t('visual:videoAnalyzer.comments')}</span>}
           </div>
         </div>
       )}
@@ -1097,12 +1091,12 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold cursor-pointer whitespace-nowrap"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        <span>Upload MP4 / MOV</span>
+                        <span>{t('visual:videoAnalyzer.uploadMp4Mov')}</span>
                       </button>
                     )}
                     <button
                       type="button"
-                      aria-label="Dismiss analyzer notice"
+                      aria-label={t('visual:videoAnalyzer.dismissAnalyzerNotice')}
                       onClick={() => setDismissedNotice(true)}
                       className="p-1 text-zinc-400 hover:text-white shrink-0 cursor-pointer"
                     >
@@ -1156,7 +1150,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                             onChange={(e) => onHighDetailChange(e.target.checked)}
                             className="accent-[#38bdf8] rounded cursor-pointer"
                           />
-                          <span>High-Detail</span>
+                          <span>{t('visual:videoAnalyzer.highDetail')}</span>
                         </label>
                       )}
                       <button
@@ -1164,17 +1158,13 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         disabled={isRunning}
                         onClick={() => fileInputRef.current?.click()}
                         className="px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-zinc-200 cursor-pointer"
-                      >
-                        Replace
-                      </button>
+                      >{t('visual:videoAnalyzer.replace')}</button>
                       <button
                         type="button"
                         disabled={isRunning}
                         onClick={onClearFile}
                         className="px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
-                      >
-                        Clear
-                      </button>
+                      >{t('visual:videoAnalyzer.clear')}</button>
                       <button
                         type="button"
                         disabled={isRunning || !selectedFile}
@@ -1203,9 +1193,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         ? `Analyzing ${jobState.fileName}…`
                         : 'Reverse-Engineer Any Reel or Short'}
                     </h2>
-                    <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
-                      Drop an MP4/MOV clip or paste a public Instagram Reel URL to extract its exact cut pacing, hooks, shot list, and remake blueprint.
-                    </p>
+                    <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">{t('visual:videoAnalyzer.dropAnMp4MovClip')}</p>
                   </div>
 
                   {/* Primary Upload Drop Action */}
@@ -1218,13 +1206,13 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Upload className="w-4 h-4" />
-                      <span>Upload MP4 / MOV Video</span>
+                      <span>{t('visual:videoAnalyzer.uploadMp4MovVideo')}</span>
                     </button>
 
                     {onHighDetailChange && (
                       <label
                         data-testid="analyzer-high-detail-toggle"
-                        title="Enable High Detail for dense on-screen text or intricate B-roll."
+                        title={t('visual:videoAnalyzer.enableHighDetailForDense')}
                         className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#090C11] border border-white/[0.08] text-xs text-zinc-300 cursor-pointer select-none"
                       >
                         <input
@@ -1234,7 +1222,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                           onChange={(e) => onHighDetailChange(e.target.checked)}
                           className="accent-[#38bdf8] rounded cursor-pointer"
                         />
-                        <span>High-Detail Frame Scan</span>
+                        <span>{t('visual:videoAnalyzer.highDetailFrameScan')}</span>
                       </label>
                     )}
                   </div>
@@ -1255,7 +1243,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                             disabled={isRunning}
                             value={linkUrlInput}
                             onChange={(e) => setLinkUrlInput(e.target.value)}
-                            placeholder="Paste Instagram Reel, TikTok, or YouTube Short URL..."
+                            placeholder={t('visual:videoAnalyzer.pasteInstagramReelTiktokOr2')}
                             className="w-full min-h-[40px] pl-10 pr-3 py-2 rounded-xl border border-white/[0.08] bg-[#090C11] text-sm sm:text-xs text-[#F8FAFC] placeholder:text-zinc-500 focus:outline-none focus:border-[#38bdf8]/50"
                           />
                         </div>
@@ -1270,15 +1258,14 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                           ) : (
                             <Sparkles className="w-3.5 h-3.5" />
                           )}
-                          <span>Analyze Video</span>
+                          <span>{t('visual:videoAnalyzer.analyzeVideo')}</span>
                         </button>
                       </div>
                     </form>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 pt-1">
-                    <span className="font-mono">
-                      MP4, MOV, WebM · Up to {formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES)}
+                    <span className="font-mono">{t('visual:videoAnalyzer.mp4MovWebmUpTo')}{formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES)}
                     </span>
                     {onLoadDemoSample && (
                       <button
@@ -1286,9 +1273,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         onClick={onLoadDemoSample}
                         data-testid="analyzer-try-demo-sample-btn"
                         className="text-zinc-400 hover:text-[#38bdf8] underline underline-offset-4 transition-colors cursor-pointer"
-                      >
-                        Try Demo Sample
-                      </button>
+                      >{t('visual:videoAnalyzer.tryDemoSample')}</button>
                     )}
                   </div>
                 </div>
@@ -1300,9 +1285,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[#38bdf8]" />
-                  <h3 className="text-sm font-semibold text-[#F8FAFC]">
-                    Recent Analyses
-                  </h3>
+                  <h3 className="text-sm font-semibold text-[#F8FAFC]">{t('visual:videoAnalyzer.recentAnalyses')}</h3>
                   <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] text-zinc-400">
                     {savedAnalyses.length}
                   </span>
@@ -1315,7 +1298,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       type="text"
                       value={historyFilterQuery}
                       onChange={(e) => setHistoryFilterQuery(e.target.value)}
-                      placeholder="Filter history..."
+                      placeholder={t('visual:videoAnalyzer.filterHistory')}
                       className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#111419] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#38bdf8]/50"
                     />
                   </div>
@@ -1324,9 +1307,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
 
               {savedAnalyses.length === 0 ? (
                 <div className="rounded-2xl border border-white/[0.06] bg-[#111419]/50 px-5 py-8 text-center">
-                  <p className="text-xs text-zinc-400">
-                    Every video you analyze is saved here automatically so you can reopen shot lists, hooks, and pacing blueprints anytime.
-                  </p>
+                  <p className="text-xs text-zinc-400">{t('visual:videoAnalyzer.everyVideoYouAnalyzeIs')}</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1407,7 +1388,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                                   </span>
                                   <span>{durationLabel}</span>
                                   <span className="text-zinc-600">·</span>
-                                  <span>{cutCount} cuts</span>
+                                  <span>{cutCount}{' '}{t('visual:videoAnalyzer.cuts')}</span>
                                 </div>
                                 <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-400">
                                   <span className="truncate">{pacingLabel}</span>
@@ -1427,7 +1408,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                                   e.stopPropagation();
                                   onDeleteSavedAnalysis(item.id);
                                 }}
-                                title="Delete analysis from history"
+                                title={t('visual:videoAnalyzer.deleteAnalysisFromHistory')}
                                 aria-label={`Delete ${item.fileName}`}
                                 data-testid={`analyzer-history-delete-${item.id}`}
                                 className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
@@ -1513,7 +1494,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Transfer Video and AI Analysis"
+          aria-label={t('visual:videoAnalyzer.transferVideoAndAiAnalysis')}
           data-testid="analyzer-transfer-modal"
           className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-black/75 backdrop-blur-sm flex items-center justify-center p-4`}
           onClick={() => setTransferModalOpen(false)}
@@ -1525,16 +1506,12 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold flex items-center gap-2">
-                  <Send className="w-4 h-4 text-[#2BB3C0]" />
-                  Transfer Video + AI Analysis
-                </h3>
-                <p className="text-xs text-[#8CA0AB] mt-0.5">
-                  Send <strong>{analysis?.fileName || selectedFile?.name || 'this reference video'}</strong> along with its hooks, pacing, shot-by-shot breakdown &amp; remake blueprint anywhere in your workspace.
-                </p>
+                  <Send className="w-4 h-4 text-[#2BB3C0]" />{t('visual:videoAnalyzer.transferVideoAiAnalysis')}</h3>
+                <p className="text-xs text-[#8CA0AB] mt-0.5">{t('visual:videoAnalyzer.send')}<strong>{analysis?.fileName || selectedFile?.name || 'this reference video'}</strong>{t('visual:videoAnalyzer.alongWithItsHooksPacing')}</p>
               </div>
               <button
                 type="button"
-                aria-label="Close transfer modal"
+                aria-label={t('visual:videoAnalyzer.closeTransferModal')}
                 onClick={() => setTransferModalOpen(false)}
                 className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 text-[#8CA0AB] hover:text-white cursor-pointer"
               >
@@ -1603,9 +1580,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   <label
                     htmlFor="transfer-board-select"
                     className="block text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB] mb-1"
-                  >
-                    Target Strategy Board
-                  </label>
+                  >{t('visual:videoAnalyzer.targetStrategyBoard')}</label>
                   <ObsidianSelect
                     id="transfer-board-select"
                     size="sm"
@@ -1629,9 +1604,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                     <label
                       htmlFor="transfer-group-select"
                       className="block text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB] mb-1"
-                    >
-                      Specific Group / Tab Inside Board
-                    </label>
+                    >{t('visual:videoAnalyzer.specificGroupTabInsideBoard')}</label>
                     <ObsidianSelect
                       id="transfer-group-select"
                       size="sm"
@@ -1652,7 +1625,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       <input
                         value={newGroupName}
                         onChange={(e) => setNewGroupName(e.target.value)}
-                        placeholder="New group name (e.g. Analyzed Reference Reels)"
+                        placeholder={t('visual:videoAnalyzer.newGroupNameEG')}
                         className="mt-2 w-full px-3 py-2 text-base sm:text-xs rounded-lg border border-[#24353F] bg-[#0D161C] text-[#F1F5F6] focus:outline-none focus:border-[#2BB3C0]"
                       />
                     )}
@@ -1666,9 +1639,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                 type="button"
                 onClick={() => setTransferModalOpen(false)}
                 className="px-3.5 py-2 rounded-xl border border-[#24353F] text-xs text-[#9BB0BC] hover:text-white cursor-pointer"
-              >
-                Cancel
-              </button>
+              >{t('visual:videoAnalyzer.cancel')}</button>
               <button
                 type="button"
                 data-testid="transfer-confirm-btn"

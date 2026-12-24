@@ -1,5 +1,6 @@
 import type { ScriptBlueprint } from '../types/script.ts';
 import { countSpokenWords, estimateDurationSeconds } from './scriptUtils.ts';
+import { sanitizeDownloadFilename } from './visualI18nUtils.ts';
 
 export type ScriptExportFormat = 'md' | 'txt' | 'pdf' | 'docx' | 'json';
 
@@ -23,12 +24,7 @@ export function buildSafeScriptFilename(
   script: Pick<ScriptBlueprint, 'dayNumber' | 'title'>,
   ext: ScriptExportFormat
 ): string {
-  const slug = (script.title || 'untitled-script')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64);
-  const safeSlug = slug || 'untitled-script';
+  const safeSlug = sanitizeDownloadFilename(script.title, 'untitled-script', 64);
   return `day-${script.dayNumber}-${safeSlug}.${ext}`;
 }
 

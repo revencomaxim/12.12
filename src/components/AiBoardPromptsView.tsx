@@ -15,6 +15,7 @@ import { BoardChatToolMode, BrandProfile, SlashPromptItem } from '../types/aiBoa
 import { SLASH_PROMPTS } from '../data/aiBoardTemplates';
 import { aiFetch } from '../utils/aiClientUtils';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface AiBoardPromptsViewProps {
   activeBrand: BrandProfile;
@@ -48,6 +49,8 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
   onTogglePinPrompt,
   onRunPromptInChat,
 }) => {
+  useRequireNamespace('board');
+  const { t } = useLanguage();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>('All');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -191,12 +194,9 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">
-              Prompt Library ({allPrompts.length})
+            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">{t('board:prompts.promptLibrary')}{allPrompts.length})
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">
-              Save, pin, and AI-remix custom <span className="font-mono">/slash</span> prompts. Every prompt saved here appears instantly when you type <span className="font-mono">/</span> in AI Chat.
-            </p>
+            <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">{t('board:prompts.savePinAndAiRemixCustom')}{' '}<span className="font-mono">{t('board:prompts.slash')}</span>{' '}{t('board:prompts.promptsEveryPromptSavedHereAppears')}{' '}<span className="font-mono">/</span>{' '}{t('board:prompts.inAiChat')}{' '}</p>
           </div>
           <button
             type="button"
@@ -205,9 +205,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
             className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             style={{ backgroundColor: 'var(--ab-accent)' }}
           >
-            <Plus className="w-4 h-4" />
-            New Slash Prompt
-          </button>
+            <Plus className="w-4 h-4" />{t('board:prompts.newSlashPrompt')}{' '}</button>
         </div>
 
         {/* Create + AI Prompt Remixer Form */}
@@ -218,14 +216,12 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
             style={{ backgroundColor: 'var(--ab-surface)' }}
           >
             <div className="space-y-2">
-              <label className="block text-xs font-semibold">
-                AI Prompt Remixer (optional)
-              </label>
+              <label className="block text-xs font-semibold">{t('board:prompts.aiPromptRemixerOptional')}{' '}</label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   value={rawIdea}
                   onChange={(e) => setRawIdea(e.target.value)}
-                  placeholder="Describe what you want (e.g. 'turn wired references into a 40s contrarian breakdown')..."
+                  placeholder={t('board:prompts.describeWhatYouWantEG')}
                   className="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
                 />
                 <button
@@ -245,34 +241,28 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                  Slash Command
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{t('board:prompts.slashCommand')}{' '}</label>
                 <input
                   data-testid="prompt-command-input"
                   value={command}
                   onChange={(e) => setCommand(e.target.value)}
-                  placeholder="/contrarian-hook"
+                  placeholder={t('board:prompts.contrarianHook')}
                   className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] font-mono text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                  Title
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{t('board:prompts.title')}{' '}</label>
                 <input
                   required
                   data-testid="prompt-label-input"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  placeholder="Contrarian 3-Second Hook"
+                  placeholder={t('board:prompts.contrarian3SecondHook')}
                   className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                  Category
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{t('board:prompts.category')}{' '}</label>
                 <ObsidianSelect
                   ariaLabel="Prompt Category"
                   value={promptCategory}
@@ -286,9 +276,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
-                  Default Tool Mode
-                </label>
+                <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{t('board:prompts.defaultToolMode')}{' '}</label>
                 <ObsidianSelect
                   ariaLabel="Default Tool Mode"
                   value={toolMode}
@@ -310,7 +298,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short 1-line description of what this prompt outputs..."
+              placeholder={t('board:prompts.short1LineDescriptionOfWhat')}
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
             />
 
@@ -320,7 +308,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
               rows={3}
               value={promptText}
               onChange={(e) => setPromptText(e.target.value)}
-              placeholder="Write the exact reusable prompt instructions..."
+              placeholder={t('board:prompts.writeTheExactReusablePromptInstructions')}
               className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs leading-relaxed focus:outline-none focus:border-[var(--ab-accent)]"
             />
 
@@ -329,17 +317,13 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                 type="button"
                 onClick={() => setCreating(false)}
                 className="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl border border-[var(--ab-border)] text-xs text-[var(--ab-muted)] cursor-pointer"
-              >
-                Cancel
-              </button>
+              >{t('board:prompts.cancel')}{' '}</button>
               <button
                 type="submit"
                 data-testid="prompt-save-btn"
                 className="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
                 style={{ backgroundColor: 'var(--ab-accent)' }}
-              >
-                Save Slash Prompt
-              </button>
+              >{t('board:prompts.saveSlashPrompt')}{' '}</button>
             </div>
           </form>
         )}
@@ -351,7 +335,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search /commands or prompt text..."
+              placeholder={t('board:prompts.searchCommandsOrPromptText')}
               className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
             />
           </div>
@@ -396,7 +380,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                       {item.isCustom && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>Custom</span>
+                          <span>{t('board:prompts.custom')}</span>
                         </>
                       )}
                     </div>
@@ -461,9 +445,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                   className="flex-1 min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                   style={{ backgroundColor: 'var(--ab-accent)' }}
                 >
-                  <Play className="w-3.5 h-3.5" />
-                  Run in Board Chat
-                </button>
+                  <Play className="w-3.5 h-3.5" />{t('board:prompts.runInBoardChat')}{' '}</button>
                 <button
                   type="button"
                   onClick={() => handleCopy(item.id, item.promptText)}

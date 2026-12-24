@@ -19,6 +19,7 @@ import {
   kelvinToColorHex,
   LIGHTING_PRESETS,
 } from '../utils/storyboardUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface LightingFloorplanCanvasProps {
   nodes: LightingFixtureNode[];
@@ -46,6 +47,8 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
   showChecklistDefault = true,
   stacked = false,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string>(() => nodes[2]?.id ?? nodes[0]?.id ?? '');
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -166,12 +169,8 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
       {/* Preset Switcher Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-            Top-Down Darkroom Lighting &amp; Camera Floorplan
-          </div>
-          <div className="text-xs text-[#8CA0AB]">
-            Active Rig: <span className="text-[#F1F5F6] font-medium">{presetName}</span> · Drag any light or camera to reposition
-          </div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">{t('visual:lightingFloorplan.topDownDarkroomLightingAmp')}</div>
+          <div className="text-xs text-[#8CA0AB]">{t('visual:lightingFloorplan.activeRig')}<span className="text-[#F1F5F6] font-medium">{presetName}</span>{t('visual:lightingFloorplan.dragAnyLightOrCamera')}</div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {LIGHTING_PRESETS.map((preset) => (
@@ -211,7 +210,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
             onPointerLeave={handlePointerUp}
             className="w-full aspect-[4/3] bg-[#070B0E] rounded-md border border-[#1A2830] touch-none select-none"
             role="img"
-            aria-label="Interactive top-down lighting and camera placement diagram"
+            aria-label={t('visual:lightingFloorplan.interactiveTopDownLightingAnd')}
           >
             {/* Room Architectural Grid */}
             {[20, 40, 60, 80].map((v) => (
@@ -223,12 +222,8 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
 
             {/* Room Perimeter & Orientation Labels */}
             <rect x="4" y="5" width="92" height="90" rx="2" fill="none" stroke="#24353F" strokeWidth="0.5" strokeDasharray="1.8 1.4" />
-            <text x="50" y="9" textAnchor="middle" fill="#5B707B" fontSize="2.6" fontFamily="monospace">
-              BACK WALL / BACKGROUND DEPTH
-            </text>
-            <text x="50" y="93.5" textAnchor="middle" fill="#5B707B" fontSize="2.6" fontFamily="monospace">
-              CAMERA TRIPOD LINE
-            </text>
+            <text x="50" y="9" textAnchor="middle" fill="#5B707B" fontSize="2.6" fontFamily="monospace">{t('visual:lightingFloorplan.backWallBackgroundDepth')}</text>
+            <text x="50" y="93.5" textAnchor="middle" fill="#5B707B" fontSize="2.6" fontFamily="monospace">{t('visual:lightingFloorplan.cameraTripodLine')}</text>
 
             {/* Light Beams & Camera Lens FOV Cones */}
             {nodes.map((node) => {
@@ -337,7 +332,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
 
           {/* Add Fixture Bar */}
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[11px] font-mono text-[#7D939E] mr-1">Add Node:</span>
+            <span className="text-[11px] font-mono text-[#7D939E] mr-1">{t('visual:lightingFloorplan.addNode')}</span>
             {(
               [
                 { kind: 'key', label: 'Key', icon: Sun },
@@ -375,9 +370,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[#2BB3C0]">
                     {NODE_KIND_LABELS[selectedNode.kind]}
                   </span>
-                  <h4 className="text-sm font-semibold text-[#F1F5F6]">
-                    Fixture Inspector
-                  </h4>
+                  <h4 className="text-sm font-semibold text-[#F1F5F6]">{t('visual:lightingFloorplan.fixtureInspector')}</h4>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -408,9 +401,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
 
               <div className="space-y-3">
                 <div>
-                  <label htmlFor="fixture-label-input" className="block text-[11px] font-medium text-[#A2B3BC] mb-1">
-                    Fixture / Rig Label
-                  </label>
+                  <label htmlFor="fixture-label-input" className="block text-[11px] font-medium text-[#A2B3BC] mb-1">{t('visual:lightingFloorplan.fixtureRigLabel')}</label>
                   <input
                     id="fixture-label-input"
                     type="text"
@@ -421,15 +412,13 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                 </div>
 
                 <div>
-                  <label htmlFor="fixture-modifier-input" className="block text-[11px] font-medium text-[#A2B3BC] mb-1">
-                    Modifier / Stand Note
-                  </label>
+                  <label htmlFor="fixture-modifier-input" className="block text-[11px] font-medium text-[#A2B3BC] mb-1">{t('visual:lightingFloorplan.modifierStandNote')}</label>
                   <input
                     id="fixture-modifier-input"
                     type="text"
                     value={selectedNode.modifier}
                     onChange={(e) => updateNode(selectedNode.id, { modifier: e.target.value })}
-                    placeholder="e.g., 60cm Softbox + Grid, Tripod 1.4m"
+                    placeholder={t('visual:lightingFloorplan.eG60cmSoftboxGrid')}
                     className="w-full px-2.5 py-1.5 text-xs text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
@@ -437,9 +426,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                 {/* Aim Angle Slider */}
                 <div>
                   <div className="flex items-center justify-between text-[11px] mb-1">
-                    <label htmlFor="fixture-angle" className="text-[#A2B3BC]">
-                      Aim Direction
-                    </label>
+                    <label htmlFor="fixture-angle" className="text-[#A2B3BC]">{t('visual:lightingFloorplan.aimDirection')}</label>
                     <span className="font-mono tabular-nums text-[#2BB3C0]">
                       {Math.round(selectedNode.rotationDeg)}°
                     </span>
@@ -460,12 +447,9 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                 {selectedNode.kind === 'camera' ? (
                   <div>
                     <div className="flex items-center justify-between text-[11px] mb-1">
-                      <label htmlFor="camera-lens-mm" className="text-[#A2B3BC]">
-                        Focal Length (FOV Cone)
-                      </label>
+                      <label htmlFor="camera-lens-mm" className="text-[#A2B3BC]">{t('visual:lightingFloorplan.focalLengthFovCone')}</label>
                       <span className="font-mono tabular-nums text-[#38bdf8]">
-                        {selectedNode.lensMm || 28}mm
-                      </span>
+                        {selectedNode.lensMm || 28}{t('visual:lightingFloorplan.mm')}</span>
                     </div>
                     <input
                       id="camera-lens-mm"
@@ -485,9 +469,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                     <>
                       <div>
                         <div className="flex items-center justify-between text-[11px] mb-1">
-                          <label htmlFor="fixture-kelvin" className="text-[#A2B3BC]">
-                            Color Temperature (Kelvin)
-                          </label>
+                          <label htmlFor="fixture-kelvin" className="text-[#A2B3BC]">{t('visual:lightingFloorplan.colorTemperatureKelvin')}</label>
                           <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[#F1F5F6]">
                             <span
                               className="w-2.5 h-2.5 rounded-full border border-white/20"
@@ -513,9 +495,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <div className="flex items-center justify-between text-[11px] mb-1">
-                            <label htmlFor="fixture-intensity" className="text-[#A2B3BC]">
-                              Power
-                            </label>
+                            <label htmlFor="fixture-intensity" className="text-[#A2B3BC]">{t('visual:lightingFloorplan.power')}</label>
                             <span className="font-mono tabular-nums text-[#2BB3C0]">
                               {selectedNode.intensity}%
                             </span>
@@ -536,9 +516,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
 
                         <div>
                           <div className="flex items-center justify-between text-[11px] mb-1">
-                            <label htmlFor="fixture-beam" className="text-[#A2B3BC]">
-                              Spread
-                            </label>
+                            <label htmlFor="fixture-beam" className="text-[#A2B3BC]">{t('visual:lightingFloorplan.spread')}</label>
                             <span className="font-mono tabular-nums text-[#A2B3BC]">
                               {selectedNode.beamAngleDeg}°
                             </span>
@@ -563,14 +541,14 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
               </div>
             </>
           ) : (
-            <p className="text-xs text-[#7D939E]">Click any node on the room map to inspect its settings.</p>
+            <p className="text-xs text-[#7D939E]">{t('visual:lightingFloorplan.clickAnyNodeOnThe')}</p>
           )}
         </div>
       </div>
 
       {/* 3-Minute Solo Setup Checklist & Live Timer */}
       <section
-        aria-label="3-minute solo shoot setup checklist"
+        aria-label={t('visual:lightingFloorplan.k3MinuteSoloShootSetup')}
         data-testid="three-minute-setup-checklist"
         className="bg-[#090F13] border border-[#1E2E37] rounded-lg p-4 space-y-3"
       >
@@ -580,12 +558,8 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
             onClick={() => setChecklistOpen((prev) => !prev)}
             className="text-left cursor-pointer"
           >
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
-              3-Minute Solo Shoot Setup ({completedStepsCount}/{checklist.length} Ready)
-            </div>
-            <div className="text-xs text-[#8CA0AB]">
-              Auto-derived from your live lighting map so you can set lights &amp; roll in under 3 minutes.
-            </div>
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">{t('visual:lightingFloorplan.k3MinuteSoloShootSetup2')}{completedStepsCount}/{checklist.length}{t('visual:lightingFloorplan.ready')}</div>
+            <div className="text-xs text-[#8CA0AB]">{t('visual:lightingFloorplan.autoDerivedFromYourLive')}</div>
           </button>
 
           <div className="flex items-center gap-2">
@@ -600,19 +574,15 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
             >
               {timerRunning ? (
                 <>
-                  <Square className="w-3 h-3" aria-hidden="true" />
-                  Pause
-                </>
+                  <Square className="w-3 h-3" aria-hidden="true" />{t('visual:lightingFloorplan.pause')}</>
               ) : (
                 <>
-                  <Play className="w-3 h-3" aria-hidden="true" />
-                  Start 3:00
-                </>
+                  <Play className="w-3 h-3" aria-hidden="true" />{t('visual:lightingFloorplan.start300')}</>
               )}
             </button>
             <button
               type="button"
-              aria-label="Reset 3-minute setup timer"
+              aria-label={t('visual:lightingFloorplan.reset3MinuteSetupTimer')}
               onClick={() => {
                 setTimerRunning(false);
                 setSecondsLeft(180);

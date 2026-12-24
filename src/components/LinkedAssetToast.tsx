@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Link2, X } from 'lucide-react';
 import { subscribeLinkToast, type LinkToastEvent } from '../utils/ecosystemBus';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface LinkedAssetToastProps {
   copilotOpen: boolean;
@@ -15,6 +16,8 @@ export const LinkedAssetToast: React.FC<LinkedAssetToastProps> = ({
   copilotOpen,
   onOpenAgent,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [toast, setToast] = useState<LinkToastEvent | null>(null);
 
   useEffect(() => {
@@ -46,7 +49,7 @@ export const LinkedAssetToast: React.FC<LinkedAssetToastProps> = ({
         <Link2 className="w-3 h-3" />
       </span>
       <span className="truncate max-w-[210px] sm:max-w-[280px]">
-        <span className="font-medium text-[#F3F5F7]">Linked to AI Agent</span>
+        <span className="font-medium text-[#F3F5F7]">{t('workspace:linkedAssetToast.linkedToAiAgent')}</span>
         <span className="text-[#8D99A6] mx-1.5">·</span>
         <span className="text-[#C2CBD4]">{toast.asset.title}</span>
       </span>
@@ -59,13 +62,13 @@ export const LinkedAssetToast: React.FC<LinkedAssetToastProps> = ({
         }}
         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#123138] hover:bg-[#19424B] border border-[#38bdf8]/45 text-[#38bdf8] font-mono text-[11px] font-medium cursor-pointer shrink-0 transition-colors"
       >
-        <span>Open</span>
+        <span>{t('workspace:linkedAssetToast.open')}</span>
         <ArrowRight className="w-3 h-3" />
       </button>
       <button
         type="button"
         onClick={() => setToast(null)}
-        aria-label="Dismiss notification"
+        aria-label={t('workspace:linkedAssetToast.dismissNotification')}
         className="p-0.5 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer shrink-0"
       >
         <X className="w-3.5 h-3.5" />

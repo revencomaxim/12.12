@@ -23,6 +23,7 @@ import {
 } from '../utils/ecosystemBus';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface TimelineCollectionItem {
   id: string;
@@ -84,6 +85,8 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
   onConsumeFocusedTabName,
   onOpenReelByShortcode,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const [items, setItems] = useState<TimelineCollectionItem[]>([]);
   const [customTabs, setCustomTabs] = useState<string[]>([]);
   const [activeTabName, setActiveTabName] = useState<string>(DEFAULT_TIMELINE_TAB);
@@ -321,7 +324,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
 
   return (
     <section
-      aria-label="Dynamic Timeline Tabs"
+      aria-label={tVis('visual:dynamicTimeline.dynamicTimelineTabs')}
       data-testid="dynamic-timeline-tabs-panel"
       className="w-full min-w-0 max-w-full overflow-hidden bg-[#13181E] border border-[#222B35] rounded-[12px] p-4 sm:p-5 space-y-4"
     >
@@ -332,16 +335,12 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             <Layers className="w-3.5 h-3.5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="font-label text-[13px] font-bold uppercase tracking-[0.08em] text-[#F3F5F7] break-words">
-              TIMELINE TABS &amp; SAVED REFERENCES
-            </h3>
-            <p className="font-body text-[12px] leading-[17px] text-[#8D99A6] break-words">
-              Organize Reels, transcripts, and prep notes into custom tabs—synced live with AI Agent.
-            </p>
+            <h3 className="font-label text-[13px] font-bold uppercase tracking-[0.08em] text-[#F3F5F7] break-words">{tVis('visual:dynamicTimeline.timelineTabsAmpSavedReferences')}</h3>
+            <p className="font-body text-[12px] leading-[17px] text-[#8D99A6] break-words">{tVis('visual:dynamicTimeline.organizeReelsTranscriptsAndPrep')}</p>
           </div>
         </div>
         <span className="font-mono text-[11px] tabular-nums text-[#8D99A6] bg-[#0B0E11] border border-[#222B35] rounded-[6px] px-2.5 py-1 shrink-0">
-          {items.length} {items.length === 1 ? 'ITEM' : 'ITEMS'}
+          {tVis('visual:plurals.itemsUpper', { count: items.length })}
         </span>
       </div>
 
@@ -349,7 +348,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
       <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-[#222B35]">
         <div
           role="tablist"
-          aria-label="Timeline tabs"
+          aria-label={tVis('visual:dynamicTimeline.timelineTabs')}
           className="flex flex-wrap items-center gap-1.5"
         >
           {allTabNames.map((tabName) => {
@@ -393,8 +392,8 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
               type="text"
               value={newTabDraft}
               onChange={(e) => setNewTabDraft(e.target.value)}
-              placeholder="e.g. Inspiration"
-              aria-label="New timeline tab name"
+              placeholder={tVis('visual:dynamicTimeline.eGInspiration')}
+              aria-label={tVis('visual:dynamicTimeline.newTimelineTabName')}
               data-testid="timeline-new-tab-input"
               maxLength={60}
               autoFocus
@@ -405,16 +404,14 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
               data-testid="timeline-create-tab-submit"
               disabled={!newTabDraft.trim()}
               className="px-2.5 py-1 rounded-[6px] bg-[#38bdf8] text-[#0B0E11] text-[11px] font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
-            >
-              Create
-            </button>
+            >{tVis('visual:dynamicTimeline.create')}</button>
             <button
               type="button"
               onClick={() => {
                 setShowNewTabForm(false);
                 setNewTabDraft('');
               }}
-              aria-label="Cancel new tab"
+              aria-label={tVis('visual:dynamicTimeline.cancelNewTab')}
               className="p-1 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -428,7 +425,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border border-dashed border-[#222B35] hover:border-[#38bdf8] text-[12px] font-medium text-[#8D99A6] hover:text-[#38bdf8] transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Tab</span>
+            <span>{tVis('visual:dynamicTimeline.newTab')}</span>
           </button>
         )}
       </div>
@@ -486,7 +483,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             ) : (
               <Plus className="w-3.5 h-3.5" />
             )}
-            <span>Add to {activeTabName}</span>
+            <span>{tVis('visual:dynamicTimeline.addTo')}{' '}{activeTabName}</span>
           </button>
         </div>
 
@@ -496,8 +493,8 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
               type="text"
               value={newItemShortcode}
               onChange={(e) => setNewItemShortcode(e.target.value)}
-              placeholder="Reel shortcode (optional)"
-              aria-label="Reel shortcode"
+              placeholder={tVis('visual:dynamicTimeline.reelShortcodeOptional')}
+              aria-label={tVis('visual:dynamicTimeline.reelShortcode')}
               data-testid="timeline-add-item-shortcode"
               maxLength={64}
               className="bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-1.5 font-mono text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8]"
@@ -505,8 +502,8 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             <textarea
               value={newItemNotes}
               onChange={(e) => setNewItemNotes(e.target.value)}
-              placeholder="Paste verbatim transcript or reference notes (optional)…"
-              aria-label="Transcript or notes"
+              placeholder={tVis('visual:dynamicTimeline.pasteVerbatimTranscriptOrReference')}
+              aria-label={tVis('visual:dynamicTimeline.transcriptOrNotes')}
               data-testid="timeline-add-item-notes"
               rows={2}
               className="sm:col-span-2 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-1.5 text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8] resize-y"
@@ -528,19 +525,15 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
       {isLoading ? (
         <div className="flex items-center gap-2 py-6 justify-center text-[12px] text-[#8D99A6]">
           <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
-          <span>Loading timeline tabs…</span>
+          <span>{tVis('visual:dynamicTimeline.loadingTimelineTabs')}</span>
         </div>
       ) : visibleItems.length === 0 ? (
         <div
           data-testid="timeline-tab-empty-state"
           className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-5 text-center space-y-1.5"
         >
-          <p className="font-body text-[13px] font-medium text-[#F3F5F7]">
-            No items in &ldquo;{activeTabName}&rdquo; yet.
-          </p>
-          <p className="font-body text-[12px] text-[#8D99A6]">
-            Add a reference above, or ask AI Agent to save a Reel + transcript into this tab.
-          </p>
+          <p className="font-body text-[13px] font-medium text-[#F3F5F7]">{tVis('visual:dynamicTimeline.noItemsInLdquo')}{activeTabName}{tVis('visual:dynamicTimeline.rdquoYet')}</p>
+          <p className="font-body text-[12px] text-[#8D99A6]">{tVis('visual:dynamicTimeline.addAReferenceAboveOr')}</p>
         </div>
       ) : (
         <div data-testid="timeline-tab-items-list" className="space-y-2">
@@ -668,7 +661,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                         ) : (
                           <FileText className="w-3 h-3 text-[#38bdf8]" />
                         )}
-                        <span>Preview</span>
+                        <span>{tVis('visual:dynamicTimeline.preview')}</span>
                         {isExpanded ? (
                           <ChevronUp className="w-3 h-3 text-[#8D99A6]" />
                         ) : (
@@ -720,9 +713,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                                   type="button"
                                   onClick={() => onOpenReelByShortcode(item.ref_shortcode!)}
                                   className="font-mono text-[10px] text-[#38bdf8] hover:underline cursor-pointer"
-                                >
-                                  Open in Radar ↗
-                                </button>
+                                >{tVis('visual:dynamicTimeline.openInRadar')}</button>
                               )}
                             </div>
                           </div>
@@ -738,7 +729,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#38bdf8] inline-flex items-center gap-1.5">
                                   <Sparkles className="w-3 h-3" />
-                                  <span>SPOKEN TRANSCRIPT</span>
+                                  <span>{tVis('visual:dynamicTimeline.spokenTranscript')}</span>
                                 </span>
                                 <button
                                   type="button"
@@ -748,12 +739,12 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                                   {copiedTranscriptId === item.id ? (
                                     <>
                                       <CheckCircle2 className="w-3 h-3 text-[#38B27A]" />
-                                      <span className="text-[#38B27A]">Copied</span>
+                                      <span className="text-[#38B27A]">{tVis('visual:dynamicTimeline.copied')}</span>
                                     </>
                                   ) : (
                                     <>
                                       <Copy className="w-3 h-3" />
-                                      <span>Copy</span>
+                                      <span>{tVis('visual:dynamicTimeline.copy')}</span>
                                     </>
                                   )}
                                 </button>
@@ -766,9 +757,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
 
                           {notesText && (
                             <div className="bg-[#0B0E11] border border-[#222B35] rounded-[8px] p-3 space-y-1.5">
-                              <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                                NOTES &amp; BREAKDOWN
-                              </span>
+                              <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{tVis('visual:dynamicTimeline.notesAmpBreakdown')}</span>
                               <p className="font-body text-[13px] leading-[19px] text-[#F3F5F7] whitespace-pre-wrap break-words">
                                 {notesText}
                               </p>

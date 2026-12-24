@@ -7,6 +7,7 @@ import {
   type ApprovedStrategyBrief,
   type BrainstormBriefCardData,
 } from '../utils/agentScriptPipelineUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface BrainstormBriefCardProps {
   brief: BrainstormBriefCardData;
@@ -23,6 +24,8 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
   onLockAndWrite,
   onDropBriefToBoard,
 }) => {
+  useRequireNamespace('board');
+  const { t } = useLanguage();
   const [coreAngle, setCoreAngle] = useState<string>(brief.q1SuggestedAngles[0] || '');
   const [viewerHookPayoff, setViewerHookPayoff] = useState<string>(brief.q2SuggestedHook || '');
   const [deliveryFormat, setDeliveryFormat] = useState<AgentScriptFormat>(
@@ -65,9 +68,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#8b5cf6]/15 border border-[#8b5cf6]/35 text-[#8b5cf6] shrink-0">
             <Sparkles className="w-3 h-3" />
           </span>
-          <span className="font-display text-[13px] tracking-[0.08em] uppercase text-[#F4F6F8] font-semibold truncate">
-            Strategy Brief · 4 Questions
-          </span>
+          <span className="font-display text-[13px] tracking-[0.08em] uppercase text-[#F4F6F8] font-semibold truncate">{t('board:brainstormBrief.strategyBrief4Questions')}{' '}</span>
         </div>
         <span className="font-mono text-[10px] uppercase tracking-[0.06em] px-2 py-0.5 rounded bg-[#123138]/80 border border-[#38B27A]/35 text-[#38B27A] shrink-0">
           {isLocked ? 'Locked' : 'Brand DNA Active'}
@@ -79,9 +80,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">01</span>
-            <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
-              Core Angle / Contrarian Truth
-            </label>
+            <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">{t('board:brainstormBrief.coreAngleContrarianTruth')}{' '}</label>
           </div>
           <p className="text-[11.5px] leading-snug text-[#94A3B8]">{brief.q1AngleQuestion}</p>
           {brief.q1SuggestedAngles.length > 0 && (
@@ -111,8 +110,8 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
             value={coreAngle}
             disabled={isLocked}
             onChange={(e) => setCoreAngle(e.target.value)}
-            placeholder="Type your exact angle or edit a suggestion above..."
-            aria-label="Core Angle or Contrarian Truth"
+            placeholder={t('board:brainstormBrief.typeYourExactAngleOrEdit')}
+            aria-label={t('board:brainstormBrief.coreAngleOrContrarianTruth')}
             className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#8b5cf6]/60 disabled:opacity-60"
           />
         </div>
@@ -121,9 +120,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">02</span>
-            <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
-              Viewer Hook &amp; 2-Second Payoff
-            </label>
+            <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">{t('board:brainstormBrief.viewerHook2SecondPayoff')}{' '}</label>
           </div>
           <p className="text-[11.5px] leading-snug text-[#94A3B8]">{brief.q2HookQuestion}</p>
           <input
@@ -131,8 +128,8 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
             value={viewerHookPayoff}
             disabled={isLocked}
             onChange={(e) => setViewerHookPayoff(e.target.value)}
-            placeholder="Opening line + immediate 2s payoff..."
-            aria-label="Viewer Hook and 2-Second Payoff"
+            placeholder={t('board:brainstormBrief.openingLineImmediate2sPayoff')}
+            aria-label={t('board:brainstormBrief.viewerHookAnd2SecondPayoff')}
             className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#8b5cf6]/60 disabled:opacity-60"
           />
         </div>
@@ -142,16 +139,13 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">03</span>
-              <span className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
-                Delivery Format
-              </span>
+              <span className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">{t('board:brainstormBrief.deliveryFormat')}{' '}</span>
             </div>
-            <span className="font-mono text-[10px] text-[#38B27A]">
-              Recommended: {AGENT_SCRIPT_FORMAT_LABELS[brief.q3RecommendedFormat].shortLabel}
+            <span className="font-mono text-[10px] text-[#38B27A]">{t('board:brainstormBrief.recommended')}{' '}{AGENT_SCRIPT_FORMAT_LABELS[brief.q3RecommendedFormat].shortLabel}
             </span>
           </div>
           <p className="text-[11.5px] leading-snug text-[#94A3B8]">{brief.q3FormatReason}</p>
-          <div className="grid grid-cols-2 gap-1.5 pt-0.5" role="radiogroup" aria-label="Delivery Format">
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5" role="radiogroup" aria-label={t('board:brainstormBrief.deliveryFormat')}>
             {ALL_AGENT_SCRIPT_FORMATS.map((fmt) => {
               const selected = deliveryFormat === fmt;
               const isRec = brief.q3RecommendedFormat === fmt;
@@ -174,9 +168,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
                     {AGENT_SCRIPT_FORMAT_LABELS[fmt].label}
                   </span>
                   {isRec && (
-                    <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#123138] text-[#38B27A] shrink-0">
-                      Best
-                    </span>
+                    <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#123138] text-[#38B27A] shrink-0">{t('board:brainstormBrief.best')}{' '}</span>
                   )}
                 </button>
               );
@@ -188,9 +180,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">04</span>
-            <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">
-              Proof &amp; Ending
-            </label>
+            <label className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">{t('board:brainstormBrief.proofEnding')}{' '}</label>
           </div>
           <p className="text-[11.5px] leading-snug text-[#94A3B8]">{brief.q4ProofEndingQuestion}</p>
           <input
@@ -198,8 +188,8 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
             value={proofAndEnding}
             disabled={isLocked}
             onChange={(e) => setProofAndEnding(e.target.value)}
-            placeholder="Visual proof, real story beat, and closing CTA..."
-            aria-label="Proof and Ending"
+            placeholder={t('board:brainstormBrief.visualProofRealStoryBeatAnd')}
+            aria-label={t('board:brainstormBrief.proofAndEnding')}
             className="w-full rounded-lg border border-[#222B35] bg-[#0B0E11] px-2.5 py-1.5 text-[12px] text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#8b5cf6]/60 disabled:opacity-60"
           />
         </div>
@@ -215,14 +205,10 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
           >
             {dropped ? (
               <>
-                <Check className="w-3.5 h-3.5 text-[#38B27A]" />
-                Dropped to Board
-              </>
+                <Check className="w-3.5 h-3.5 text-[#38B27A]" />{t('board:brainstormBrief.droppedToBoard')}{' '}</>
             ) : (
               <>
-                <Pin className="w-3.5 h-3.5 text-[#94A3B8]" />
-                + Drop Brief to Board
-              </>
+                <Pin className="w-3.5 h-3.5 text-[#94A3B8]" />{t('board:brainstormBrief.dropBriefToBoard')}{' '}</>
             )}
           </button>
         ) : (

@@ -22,6 +22,8 @@ import {
   parseAccentTextSegments,
 } from '../utils/carouselPhotoUtils';
 import { compressPhotoForAi } from '../utils/carouselPhotoStorage';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { buildUnicodeSafeFontStack } from '../utils/visualI18nUtils.ts';
 
 interface CarouselStyleVaultModalProps {
   isOpen: boolean;
@@ -64,6 +66,8 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
   onDeleteStyleReference,
   ultraEcoMode,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'library' | 'add'>('library');
   const [roleFilter, setRoleFilter] = useState<'all' | CarouselStyleReferenceRole>('all');
 
@@ -240,18 +244,14 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
       className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-center justify-center bg-black/75 backdrop-blur-sm p-4`}
       role="dialog"
       aria-modal="true"
-      aria-label="Creator Reference Style Vault"
+      aria-label={t('visual:carouselStyleVault.creatorReferenceStyleVault')}
     >
       <div className="w-full max-w-5xl max-h-[88dvh] flex flex-col bg-[#0B1116] border border-[#22323D] rounded-lg overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-[#1A2830] bg-[#0D1418]">
           <div>
-            <p className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-              Font &amp; Visual Reference Memory · Saved for AI Carousel Design
-            </p>
-            <h2 className="font-display text-xl font-bold text-[#F1F5F6] mt-0.5">
-              Creator Reference Style Vault
-            </h2>
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">{t('visual:carouselStyleVault.fontAmpVisualReferenceMemory')}</p>
+            <h2 className="font-display text-xl font-bold text-[#F1F5F6] mt-0.5">{t('visual:carouselStyleVault.creatorReferenceStyleVault')}</h2>
           </div>
 
           <div className="flex items-center gap-2">
@@ -264,8 +264,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                     ? 'bg-[#17242C] text-[#F1F5F6] font-semibold'
                     : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                 }`}
-              >
-                Vault Library ({allReferences.length})
+              >{t('visual:carouselStyleVault.vaultLibrary')}{allReferences.length})
               </button>
               <button
                 type="button"
@@ -276,14 +275,12 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                     : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
                 }`}
               >
-                <Plus className="w-3.5 h-3.5" />
-                Add Reference
-              </button>
+                <Plus className="w-3.5 h-3.5" />{t('visual:carouselStyleVault.addReference')}</button>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close style vault"
+              aria-label={t('visual:carouselStyleVault.closeStyleVault')}
               className="p-2 text-[#8CA0AB] hover:text-[#F1F5F6] rounded-md hover:bg-[#131F26] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -296,10 +293,8 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
           {activeTab === 'library' ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#9BB0BA] max-w-2xl">
-                  Mix any <strong className="text-[#F1F5F6]">Font Reference</strong> with any{' '}
-                  <strong className="text-[#F1F5F6]">Visual Style</strong>, or leave both on Auto-Match so AI chooses the strongest pairing for your photos.
-                </p>
+                <p className="text-xs text-[#9BB0BA] max-w-2xl">{t('visual:carouselStyleVault.mixAny')}<strong className="text-[#F1F5F6]">{t('visual:carouselStyleVault.fontReference')}</strong>{' '}{t('visual:carouselStyleVault.withAny')}{' '}
+                  <strong className="text-[#F1F5F6]">{t('visual:carouselStyleVault.visualStyle')}</strong>{t('visual:carouselStyleVault.orLeaveBothOnAuto')}</p>
                 <div className="inline-flex items-center gap-1 rounded-md border border-[#1E2E37] bg-[#080D11] p-0.5">
                   {(['all', 'both', 'font', 'visual'] as const).map((f) => (
                     <button
@@ -366,7 +361,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                           style={{
                             textAlign: ref.defaultAlign,
                             color: ref.primaryColor,
-                            fontFamily: `"${ref.headlineFont}", sans-serif`,
+                            fontFamily: buildUnicodeSafeFontStack(ref.headlineFont),
                             fontWeight: ref.headlineWeight,
                             letterSpacing: `${ref.headlineLetterSpacing}em`,
                             textShadow: `0 2px 12px rgba(0,0,0,${Math.min(0.85, ref.defaultShadowStrength)})`,
@@ -378,7 +373,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                               style={
                                 seg.accent
                                   ? {
-                                      fontFamily: `"${ref.accentFont}", cursive, serif`,
+                                      fontFamily: buildUnicodeSafeFontStack(ref.accentFont),
                                       color: ref.accentColor,
                                       fontWeight: 500,
                                       fontStyle:
@@ -399,7 +394,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                           style={{
                             textAlign: ref.defaultAlign,
                             color: ref.secondaryColor,
-                            fontFamily: `"${ref.bodyFont}", sans-serif`,
+                            fontFamily: buildUnicodeSafeFontStack(ref.bodyFont),
                           }}
                         >
                           {ref.tagline}
@@ -447,9 +442,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                               <Check className="w-3 h-3" />
                             ) : (
                               <Layers className="w-3 h-3" />
-                            )}
-                            Apply Both
-                          </button>
+                            )}{t('visual:carouselStyleVault.applyBoth')}</button>
 
                           {(ref.role === 'font' || ref.role === 'both') && (
                             <button
@@ -461,9 +454,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                                   : 'bg-[#090F13] text-[#C6D4DB] border-[#1E2E37] hover:border-[#2BB3C0]'
                               }`}
                             >
-                              <Type className="w-3 h-3" />
-                              Use Font
-                            </button>
+                              <Type className="w-3 h-3" />{t('visual:carouselStyleVault.useFont')}</button>
                           )}
 
                           {(ref.role === 'visual' || ref.role === 'both') && (
@@ -476,9 +467,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                                   : 'bg-[#090F13] text-[#C6D4DB] border-[#1E2E37] hover:border-[#2BB3C0]'
                               }`}
                             >
-                              <Eye className="w-3 h-3" />
-                              Use Visual
-                            </button>
+                              <Eye className="w-3 h-3" />{t('visual:carouselStyleVault.useVisual')}</button>
                           )}
                         </div>
                       </div>
@@ -490,9 +479,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
           ) : (
             <form onSubmit={handleAnalyzeAndSave} className="space-y-4 max-w-3xl">
               <div className="space-y-2">
-                <span className="block text-xs font-semibold text-[#A2B3BC]">
-                  How should AI use this reference?
-                </span>
+                <span className="block text-xs font-semibold text-[#A2B3BC]">{t('visual:carouselStyleVault.howShouldAiUseThis')}</span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {(
                     [
@@ -520,28 +507,24 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="vault-ref-name" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
-                    Reference Name (optional)
-                  </label>
+                  <label htmlFor="vault-ref-name" className="block text-xs font-semibold text-[#A2B3BC] mb-1">{t('visual:carouselStyleVault.referenceNameOptional')}</label>
                   <input
                     id="vault-ref-name"
                     type="text"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="e.g. Moody Serif Diary or Bold Gym Hooks"
+                    placeholder={t('visual:carouselStyleVault.eGMoodySerifDiary')}
                     className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="vault-ref-handle" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
-                    Creator Handle (optional)
-                  </label>
+                  <label htmlFor="vault-ref-handle" className="block text-xs font-semibold text-[#A2B3BC] mb-1">{t('visual:carouselStyleVault.creatorHandleOptional')}</label>
                   <input
                     id="vault-ref-handle"
                     type="text"
                     value={creatorHandle}
                     onChange={(e) => setCreatorHandle(e.target.value)}
-                    placeholder="e.g. @yourhandle"
+                    placeholder={t('visual:carouselStyleVault.eGYourhandle')}
                     className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
@@ -549,9 +532,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
 
               {/* Instagram Link Fetch */}
               <div className="space-y-1.5">
-                <label htmlFor="vault-ig-url" className="block text-xs font-semibold text-[#A2B3BC]">
-                  Instagram Post / Reel Link (optional)
-                </label>
+                <label htmlFor="vault-ig-url" className="block text-xs font-semibold text-[#A2B3BC]">{t('visual:carouselStyleVault.instagramPostReelLinkOptional')}</label>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     id="vault-ig-url"
@@ -571,18 +552,14 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <Link2 className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    )}
-                    Fetch Link Preview
-                  </button>
+                    )}{t('visual:carouselStyleVault.fetchLinkPreview')}</button>
                 </div>
                 {linkStatus && <p className="text-[11px] text-[#7DE3ED]">{linkStatus}</p>}
               </div>
 
               {/* Screenshot Upload */}
               <div className="space-y-2">
-                <span className="block text-xs font-semibold text-[#A2B3BC]">
-                  Upload Reference Screenshots (up to 4 images — best for exact font &amp; color detection)
-                </span>
+                <span className="block text-xs font-semibold text-[#A2B3BC]">{t('visual:carouselStyleVault.uploadReferenceScreenshotsUpTo')}</span>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     ref={fileInputRef}
@@ -597,17 +574,14 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                     onClick={() => fileInputRef.current?.click()}
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] rounded-md cursor-pointer"
                   >
-                    <ImagePlus className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    Upload Screenshots ({screenshots.length}/4)
+                    <ImagePlus className="w-3.5 h-3.5 text-[#38bdf8]" />{t('visual:carouselStyleVault.uploadScreenshots')}{screenshots.length}/4)
                   </button>
                   {screenshots.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setScreenshots([])}
                       className="text-xs text-[#8CA0AB] hover:text-[#F87171] cursor-pointer"
-                    >
-                      Clear screenshots
-                    </button>
+                    >{t('visual:carouselStyleVault.clearScreenshots')}</button>
                   )}
                 </div>
 
@@ -635,15 +609,13 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
 
               {/* Style notes / custom fonts / colors */}
               <div>
-                <label htmlFor="vault-ref-notes" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
-                  Font Combinations, Colors, or Notes You Love About This Reference
-                </label>
+                <label htmlFor="vault-ref-notes" className="block text-xs font-semibold text-[#A2B3BC] mb-1">{t('visual:carouselStyleVault.fontCombinationsColorsOrNotes')}</label>
                 <textarea
                   id="vault-ref-notes"
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Example: Big condensed uppercase Oswald hook in white + warm amber #38bdf8 Caveat script accent word + soft bottom fade over portrait or product visuals..."
+                  placeholder={t('visual:carouselStyleVault.exampleBigCondensedUppercaseOswald')}
                   className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                 />
               </div>
@@ -671,9 +643,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                   type="button"
                   onClick={() => setActiveTab('library')}
                   className="px-3 py-2 text-xs text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
-                >
-                  Cancel
-                </button>
+                >{t('visual:carouselStyleVault.cancel')}</button>
               </div>
             </form>
           )}

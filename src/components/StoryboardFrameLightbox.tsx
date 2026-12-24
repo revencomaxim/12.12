@@ -21,6 +21,7 @@ import {
   type StoryboardFrameErrorState,
   type StoryboardFrameStylePreset,
 } from '../utils/scriptStudioUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface StoryboardFrameLightboxProps {
   open: boolean;
@@ -49,6 +50,8 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
   onRemove,
   onClose,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
@@ -116,14 +119,12 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
               }`}
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-xs text-[#7D939E]">
-              No reference frame
-            </div>
+            <div className="w-full h-full flex items-center justify-center text-xs text-[#7D939E]">{t('visual:storyboardLightbox.noReferenceFrame')}</div>
           )}
           {isGenerating && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#070B0E]/60 backdrop-blur-[1px]">
               <Loader2 className="w-6 h-6 text-[#7DE3ED] animate-spin" aria-hidden="true" />
-              <span className="text-xs font-medium text-[#E2EBEE]">Regenerating frame...</span>
+              <span className="text-xs font-medium text-[#E2EBEE]">{t('visual:storyboardLightbox.regeneratingFrame')}</span>
             </div>
           )}
         </div>
@@ -150,17 +151,13 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
           <div className="rounded-lg bg-[#0D1418]/90 border border-white/[0.08] p-3 space-y-2 text-xs">
             {beat.cameraAndFraming && (
               <div>
-                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#2BB3C0] mb-0.5">
-                  Framing &amp; Movement
-                </span>
+                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#2BB3C0] mb-0.5">{t('visual:storyboardLightbox.framingAmpMovement')}</span>
                 <p className="text-[#E2EBEE] leading-relaxed">{beat.cameraAndFraming}</p>
               </div>
             )}
             {beat.actionAndLighting && (
               <div>
-                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9EB1BC] mb-0.5">
-                  Action &amp; Lighting
-                </span>
+                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#9EB1BC] mb-0.5">{t('visual:storyboardLightbox.actionAmpLighting')}</span>
                 <p className="text-[#CBD5E1] leading-relaxed">{beat.actionAndLighting}</p>
               </div>
             )}
@@ -171,9 +168,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
         {compiledPrompt && (
           <div className="rounded-lg bg-[#090F13] border border-white/[0.08] p-3 space-y-2 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8CA0AB]">
-                Compiled Director Prompt
-              </span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8CA0AB]">{t('visual:storyboardLightbox.compiledDirectorPrompt')}</span>
               <button
                 type="button"
                 data-testid="storyboard-lightbox-copy-prompt-btn"
@@ -183,12 +178,12 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
                 {copiedPrompt ? (
                   <>
                     <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-                    <span>Copied</span>
+                    <span>{t('visual:storyboardLightbox.copied')}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3 h-3" aria-hidden="true" />
-                    <span>Copy Prompt</span>
+                    <span>{t('visual:storyboardLightbox.copyPrompt')}</span>
                   </>
                 )}
               </button>
@@ -204,12 +199,10 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
 
         {/* Style Preset Switcher */}
         <div className="space-y-1.5">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#8CA0AB]">
-            Regenerate Style
-          </span>
+          <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#8CA0AB]">{t('visual:storyboardLightbox.regenerateStyle')}</span>
           <div
             role="group"
-            aria-label="Lightbox regenerate style"
+            aria-label={t('visual:storyboardLightbox.lightboxRegenerateStyle')}
             className="inline-flex items-center rounded-lg bg-[#090F13] border border-white/[0.1] p-1 gap-1"
           >
             <button
@@ -224,7 +217,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
               }`}
             >
               <Camera className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Camera Still</span>
+              <span>{t('visual:storyboardLightbox.cameraStill')}</span>
             </button>
             <button
               type="button"
@@ -238,7 +231,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
               }`}
             >
               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Storyboard Sketch</span>
+              <span>{t('visual:storyboardLightbox.storyboardSketch')}</span>
             </button>
           </div>
         </div>
@@ -257,7 +250,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
             {error.refunded && (
               <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-medium text-emerald-200">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>No credits were charged</span>
+                <span>{t('visual:storyboardLightbox.noCreditsWereCharged')}</span>
               </div>
             )}
           </div>
@@ -279,8 +272,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
             )}
             <span>{isGenerating ? 'Generating...' : 'Regenerate'}</span>
             <span className="font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded bg-[#070B0E]/20 text-[#070B0E]">
-              {creditCost} cr
-            </span>
+              {creditCost}{t('visual:storyboardLightbox.cr')}</span>
           </button>
 
           <button
@@ -291,7 +283,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3.5 py-2 rounded-lg bg-[#0D1418] hover:bg-[#231013] border border-white/[0.12] hover:border-rose-500/45 text-xs font-medium text-[#CBD5E1] hover:text-rose-200 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Remove</span>
+            <span>{t('visual:storyboardLightbox.remove')}</span>
             <span className="font-mono text-[10.5px] text-[#7D939E]">0 cr</span>
           </button>
         </div>
@@ -342,14 +334,12 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
           <header className="shrink-0 px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-[#F8FAFC] truncate">{beatLabel}</h2>
-              <p className="text-[11px] text-[#8CA0AB]">
-                Storyboard Reference Frame · Visual Studio Fast
-              </p>
+              <p className="text-[11px] text-[#8CA0AB]">{t('visual:storyboardLightbox.storyboardReferenceFrameVisualStudio')}</p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close reference frame lightbox"
+              aria-label={t('visual:storyboardLightbox.closeReferenceFrameLightbox')}
               data-testid="storyboard-lightbox-close-btn"
               className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
             >

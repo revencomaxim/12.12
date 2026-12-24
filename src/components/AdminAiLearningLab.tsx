@@ -30,6 +30,8 @@ import {
   type NicheLearningJobRow,
   type UserNichePlaybookRow,
 } from '../types/nicheLearning';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters.ts';
 
 interface AdminSummaryCounts {
   totalGlobalPatterns: number;
@@ -139,6 +141,8 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
   activeProfileId = 'profile-primary',
   defaultNiche = '',
 }) => {
+  useRequireNamespace('workspace');
+  const { t, language } = useLanguage();
   // Backend capability verification (never trust client-only flag)
   const [adminAuthorized, setAdminAuthorized] = useState<boolean | null>(null);
   const [supabaseConfigured, setSupabaseConfigured] = useState(true);
@@ -430,35 +434,24 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             <Cpu className="w-4 h-4 text-[#38bdf8]" />
-            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#38bdf8]">
-              ADMIN DEVELOPER MODE
-            </span>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#38bdf8]">{t('workspace:adminAiLab.adminDeveloperMode')}</span>
             {hasLiveJobs ? (
               <span
                 data-testid="learning-lab-live-badge"
                 className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/45 text-[10px] font-mono font-semibold text-sky-300"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
-                Live · 5s
-              </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />{t('workspace:adminAiLab.live5s')}</span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-[#94A3B8]">
-                Idle
-              </span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-[#94A3B8]">{t('workspace:adminAiLab.idle')}</span>
             )}
           </div>
-          <h2 className="text-[18px] font-semibold text-[#F8FAFC]">
-            AI Learning Lab · 30-Video Niche Engine
-          </h2>
-          <p className="text-xs text-[#94A3B8]">
-            Inspect live background dissections, 60-day global cache hits, skipped grounding audits, and synthesized playbooks.
-          </p>
+          <h2 className="text-[18px] font-semibold text-[#F8FAFC]">{t('workspace:adminAiLab.aiLearningLab30Video')}</h2>
+          <p className="text-xs text-[#94A3B8]">{t('workspace:adminAiLab.inspectLiveBackgroundDissections60')}</p>
         </div>
 
         <div className="flex items-center gap-3">
           {lastUpdatedAt && (
-            <span className="text-[11px] font-mono text-[#64748B]">
-              Updated {new Date(lastUpdatedAt).toLocaleTimeString()}
+            <span className="text-[11px] font-mono text-[#64748B]">{t('workspace:adminAiLab.updated')}{new Date(lastUpdatedAt).toLocaleTimeString(getIntlLocale(language))}
             </span>
           )}
           <button
@@ -469,7 +462,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] disabled:opacity-50 cursor-pointer transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingJobs ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>{t('workspace:adminAiLab.refresh')}</span>
           </button>
         </div>
       </div>
@@ -477,9 +470,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
       {!supabaseConfigured && (
         <div className="rounded-2xl bg-[#191a1f]/80 border border-sky-400/35 px-4 py-3 text-xs text-sky-200 flex items-center gap-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0 text-sky-400" />
-          <span>
-            Supabase service-role database is not configured in this environment. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to persist background niche learning jobs.
-          </span>
+          <span>{t('workspace:adminAiLab.supabaseServiceRoleDatabaseIs')}</span>
         </div>
       )}
 
@@ -495,7 +486,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
           <div className="rounded-2xl bg-[#111419]/90 border border-white/[0.08] p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
               <Database className="w-3 h-3 text-sky-400" />
-              <span>Global Cached</span>
+              <span>{t('workspace:adminAiLab.globalCached')}</span>
             </div>
             <div className="text-xl font-semibold text-[#F8FAFC] font-mono">
               {summary.totalGlobalPatterns}
@@ -504,7 +495,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
           <div className="rounded-2xl bg-[#111419]/90 border border-white/[0.08] p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
               <Zap className="w-3 h-3 text-cyan-400" />
-              <span>Active Jobs</span>
+              <span>{t('workspace:adminAiLab.activeJobs')}</span>
             </div>
             <div className="text-xl font-semibold text-[#F8FAFC] font-mono">
               {summary.activeRunningJobs}
@@ -513,7 +504,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
           <div className="rounded-2xl bg-[#111419]/90 border border-white/[0.08] p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
               <BookOpen className="w-3 h-3 text-emerald-400" />
-              <span>Playbooks</span>
+              <span>{t('workspace:adminAiLab.playbooks')}</span>
             </div>
             <div className="text-xl font-semibold text-[#F8FAFC] font-mono">
               {summary.completedPlaybooks}
@@ -527,9 +518,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
           className="col-span-7 rounded-2xl bg-[#111419]/90 border border-white/[0.08] p-3.5 flex flex-col justify-between gap-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-              Run Niche Learning Job (Manual Trigger)
-            </span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">{t('workspace:adminAiLab.runNicheLearningJobManual')}</span>
             <label className="inline-flex items-center gap-1.5 text-[11px] text-[#CBD5E1] cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -537,7 +526,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                 onChange={(e) => setTriggerForceFresh(e.target.checked)}
                 className="accent-sky-500 rounded"
               />
-              <span>Force Fresh Scan</span>
+              <span>{t('workspace:adminAiLab.forceFreshScan')}</span>
             </label>
           </div>
           <div className="flex items-center gap-2">
@@ -546,7 +535,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
               data-testid="learning-lab-niche-input"
               value={triggerNiche}
               onChange={(e) => setTriggerNiche(e.target.value)}
-              placeholder="e.g. Solo Filmmaking & Color Grading"
+              placeholder={t('workspace:adminAiLab.eGSoloFilmmakingColor')}
               className="flex-1 min-w-0 h-9 rounded-xl bg-[#191a1f] border border-white/[0.12] focus:border-[#7c3aed] focus:outline-none px-3 text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98]"
             />
             <button
@@ -568,18 +557,13 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
       {/* Jobs Table */}
       <div className="rounded-2xl bg-[#111215] border border-white/[0.09] overflow-hidden">
         <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
-          <span className="text-xs font-semibold text-[#F8FAFC]">
-            Learning Jobs ({jobs.length})
+          <span className="text-xs font-semibold text-[#F8FAFC]">{t('workspace:adminAiLab.learningJobs')}{jobs.length})
           </span>
-          <span className="text-[11px] font-mono text-[#64748B]">
-            Click a job to inspect all dissected videos &amp; synthesized playbook
-          </span>
+          <span className="text-[11px] font-mono text-[#64748B]">{t('workspace:adminAiLab.clickAJobToInspect')}</span>
         </div>
 
         {jobs.length === 0 ? (
-          <div className="px-5 py-8 text-center text-xs text-[#64748B]">
-            No niche learning jobs recorded yet. Complete onboarding, save a niche in Creator DNA, or trigger a test job above.
-          </div>
+          <div className="px-5 py-8 text-center text-xs text-[#64748B]">{t('workspace:adminAiLab.noNicheLearningJobsRecorded')}</div>
         ) : (
           <div className="divide-y divide-white/[0.06] max-h-[300px] overflow-y-auto">
             {jobs.map((job) => {
@@ -620,16 +604,15 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                         />
                       </div>
                       <span className="text-[11px] font-mono text-[#CBD5E1]">
-                        {job.completed_videos || 0} / {job.target_videos || 30} analyzed ·{' '}
-                        {job.cached_hits || 0} cached · {job.skipped_videos || 0} skipped
-                      </span>
+                        {job.completed_videos || 0} / {job.target_videos || 30}{' '}{t('workspace:adminAiLab.analyzed')}{' '}
+                        {job.cached_hits || 0}{' '}{t('workspace:adminAiLab.cached')}{' '}{job.skipped_videos || 0}{t('workspace:adminAiLab.skipped')}</span>
                     </div>
 
                     <div className="text-[11px] text-[#94A3B8] truncate">
                       {cleanText(job.current_step)}
                       {job.updated_at && (
                         <span className="text-[#64748B] ml-2 font-mono">
-                          · {new Date(job.updated_at).toLocaleTimeString()}
+                          · {new Date(job.updated_at).toLocaleTimeString(getIntlLocale(language))}
                         </span>
                       )}
                     </div>
@@ -637,8 +620,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                       <div
                         data-testid={`learning-job-error-${job.id}`}
                         className="text-[11px] text-red-300 truncate"
-                      >
-                        Error: {cleanText(getJobErrorText(job))}
+                      >{t('workspace:adminAiLab.error')}{cleanText(getJobErrorText(job))}
                       </div>
                     )}
                   </div>
@@ -658,7 +640,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                           className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-[11px] text-sky-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <Zap className="w-3 h-3" />
-                          <span>Run Now</span>
+                          <span>{t('workspace:adminAiLab.runNow')}</span>
                         </button>
                         <button
                           type="button"
@@ -667,7 +649,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                           className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[11px] text-[#E2E8F0] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <Pause className="w-3 h-3" />
-                          <span>Pause</span>
+                          <span>{t('workspace:adminAiLab.pause')}</span>
                         </button>
                       </>
                     )}
@@ -679,7 +661,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                         className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-[11px] text-sky-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
                         <Play className="w-3 h-3" />
-                        <span>Resume</span>
+                        <span>{t('workspace:adminAiLab.resume')}</span>
                       </button>
                     )}
                     <button
@@ -689,7 +671,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                       className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[11px] text-[#CBD5E1] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <Sparkles className="w-3 h-3 text-violet-400" />
-                      <span>Re-Synthesize</span>
+                      <span>{t('workspace:adminAiLab.reSynthesize')}</span>
                     </button>
                     {(job.status === 'failed' ||
                       job.status === 'paused' ||
@@ -702,7 +684,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                         className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-400/30 text-[11px] text-red-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
                         <Trash2 className="w-3 h-3" />
-                        <span>Delete</span>
+                        <span>{t('workspace:adminAiLab.delete')}</span>
                       </button>
                     )}
                   </div>
@@ -729,8 +711,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     ? 'bg-[#38bdf8] text-[#090B0E]'
                     : 'bg-white/[0.04] text-[#CBD5E1] hover:bg-white/[0.08]'
                 }`}
-              >
-                Analyzed Videos ({selectedJob.completed_videos || 0}/{selectedJob.target_videos || 30})
+              >{t('workspace:adminAiLab.analyzedVideos')}{selectedJob.completed_videos || 0}/{selectedJob.target_videos || 30})
               </button>
               <button
                 type="button"
@@ -740,9 +721,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     ? 'bg-[#38bdf8] text-[#090B0E]'
                     : 'bg-white/[0.04] text-[#CBD5E1] hover:bg-white/[0.08]'
                 }`}
-              >
-                Synthesized Playbook
-              </button>
+              >{t('workspace:adminAiLab.synthesizedPlaybook')}</button>
             </div>
 
             {inspectorTab === 'videos' && (
@@ -778,13 +757,11 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
           )}
 
           {loadingDetail ? (
-            <div className="p-8 text-center text-xs text-[#94A3B8]">Loading job inspection data...</div>
+            <div className="p-8 text-center text-xs text-[#94A3B8]">{t('workspace:adminAiLab.loadingJobInspectionData')}</div>
           ) : inspectorTab === 'videos' ? (
             <div className="divide-y divide-white/[0.06] max-h-[620px] overflow-y-auto">
               {filteredItems.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#64748B]">
-                  No items match this filter yet.
-                </div>
+                <div className="p-8 text-center text-xs text-[#64748B]">{t('workspace:adminAiLab.noItemsMatchThisFilter')}</div>
               ) : (
                 filteredItems.map((item) => {
                   const expanded = expandedItemId === item.id;
@@ -820,13 +797,11 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                               </span>
                               {item.views !== null && (
                                 <span className="text-[11px] font-mono text-[#CBD5E1]">
-                                  {formatCompactCount(item.views)} views
-                                </span>
+                                  {formatCompactCount(item.views)}{t('workspace:adminAiLab.views')}</span>
                               )}
                               {item.outlier_score !== null && item.outlier_score > 0 && (
                                 <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/40 font-mono text-[10px] font-semibold text-sky-300">
-                                  {item.outlier_score}x OUTLIER
-                                </span>
+                                  {item.outlier_score}{t('workspace:adminAiLab.xOutlier')}</span>
                               )}
                               <span
                                 className={`px-1.5 py-0.5 rounded border font-mono text-[10px] ${
@@ -878,7 +853,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[#94A3B8] hover:text-white"
-                              title="Open original Reel"
+                              title={t('workspace:adminAiLab.openOriginalReel')}
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
@@ -892,7 +867,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                               className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-[11px] text-emerald-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <RotateCcw className="w-3 h-3" />
-                              <span>Restore</span>
+                              <span>{t('workspace:adminAiLab.restore')}</span>
                             </button>
                           ) : (
                             <button
@@ -902,7 +877,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                               className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-red-500/15 border border-white/[0.1] hover:border-red-400/40 text-[11px] text-[#CBD5E1] hover:text-red-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <Ban className="w-3 h-3" />
-                              <span>Exclude from AI</span>
+                              <span>{t('workspace:adminAiLab.excludeFromAi')}</span>
                             </button>
                           )}
 
@@ -913,7 +888,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                             className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[11px] text-sky-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                           >
                             <RefreshCw className="w-3 h-3" />
-                            <span>Re-Analyze</span>
+                            <span>{t('workspace:adminAiLab.reAnalyze')}</span>
                           </button>
                         </div>
                       </div>
@@ -923,9 +898,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                         <div className="pt-2 space-y-3">
                           {item.skip_reason && (
                             <div className="rounded-xl bg-red-500/10 border border-red-400/35 px-3.5 py-2.5 text-xs text-red-200">
-                              <span className="font-mono uppercase text-[10px] mr-2 text-red-300">
-                                Skip Reason:
-                              </span>
+                              <span className="font-mono uppercase text-[10px] mr-2 text-red-300">{t('workspace:adminAiLab.skipReason')}</span>
                               {cleanText(item.skip_reason)}
                             </div>
                           )}
@@ -934,19 +907,18 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                             <div className="grid grid-cols-2 gap-3">
                               {/* 0-3s Hook Breakdown */}
                               <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-3.5 space-y-1.5">
-                                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400">
-                                  0–3s Hook Breakdown ({cleanText(mech.hook_type)})
+                                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400">{t('workspace:adminAiLab.k03sHookBreakdown')}{cleanText(mech.hook_type)})
                                 </div>
                                 <div className="text-xs text-[#E2E8F0]">
-                                  <span className="text-[#94A3B8]">Spoken: </span>
+                                  <span className="text-[#94A3B8]">{t('workspace:adminAiLab.spoken')}{' '}</span>
                                   {cleanText(mech.hook_breakdown?.spoken_line_pattern)}
                                 </div>
                                 <div className="text-xs text-[#E2E8F0]">
-                                  <span className="text-[#94A3B8]">On-Screen Text: </span>
+                                  <span className="text-[#94A3B8]">{t('workspace:adminAiLab.onScreenText')}{' '}</span>
                                   {cleanText(mech.hook_breakdown?.on_screen_text_pattern)}
                                 </div>
                                 <div className="text-xs text-[#E2E8F0]">
-                                  <span className="text-[#94A3B8]">Visual Interrupt: </span>
+                                  <span className="text-[#94A3B8]">{t('workspace:adminAiLab.visualInterrupt')}{' '}</span>
                                   {cleanText(mech.hook_breakdown?.visual_interrupt)}
                                 </div>
                               </div>
@@ -954,11 +926,8 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                               {/* Retention Loops & Payoff Time */}
                               <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-3.5 space-y-1.5">
                                 <div className="flex items-center justify-between">
-                                  <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400">
-                                    Retention Loops &amp; Payoff
-                                  </span>
-                                  <span className="text-[10px] font-mono text-[#CBD5E1]">
-                                    Payoff: {cleanText(mech.payoff_timestamp)}
+                                  <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400">{t('workspace:adminAiLab.retentionLoopsAmpPayoff')}</span>
+                                  <span className="text-[10px] font-mono text-[#CBD5E1]">{t('workspace:adminAiLab.payoff')}{cleanText(mech.payoff_timestamp)}
                                   </span>
                                 </div>
                                 <ul className="space-y-1 text-xs text-[#E2E8F0]">
@@ -970,9 +939,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
 
                               {/* Timestamped Niche-Stripped Beats */}
                               <div className="col-span-2 rounded-xl bg-[#111419] border border-white/[0.08] p-3.5 space-y-2">
-                                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400">
-                                  Timestamped Niche-Stripped Beats
-                                </div>
+                                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400">{t('workspace:adminAiLab.timestampedNicheStrippedBeats')}</div>
                                 <div className="grid grid-cols-1 gap-1.5">
                                   {(mech.beats_json || []).map((b, idx) => (
                                     <div
@@ -998,22 +965,18 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
 
                               {/* Visuals / Fonts / Colors / Lighting */}
                               <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-3.5 space-y-1 text-xs text-[#E2E8F0]">
-                                <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1">
-                                  Visuals / Fonts / Colors / Lighting
-                                </div>
-                                <div><span className="text-[#94A3B8]">Framing: </span>{cleanText(mech.visual_packaging?.framing)}</div>
-                                <div><span className="text-[#94A3B8]">Camera: </span>{cleanText(mech.visual_packaging?.camera_movement)}</div>
-                                <div><span className="text-[#94A3B8]">B-Roll Ratio: </span>{cleanText(mech.visual_packaging?.broll_ratio)}</div>
-                                <div><span className="text-[#94A3B8]">Color &amp; Light: </span>{cleanText(mech.visual_packaging?.color_and_lighting)}</div>
-                                <div><span className="text-[#94A3B8]">Text &amp; Font: </span>{cleanText(mech.visual_packaging?.text_and_font_style)}</div>
+                                <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1">{t('workspace:adminAiLab.visualsFontsColorsLighting')}</div>
+                                <div><span className="text-[#94A3B8]">{t('workspace:adminAiLab.framing')}{' '}</span>{cleanText(mech.visual_packaging?.framing)}</div>
+                                <div><span className="text-[#94A3B8]">{t('workspace:adminAiLab.camera')}{' '}</span>{cleanText(mech.visual_packaging?.camera_movement)}</div>
+                                <div><span className="text-[#94A3B8]">{t('workspace:adminAiLab.bRollRatio')}{' '}</span>{cleanText(mech.visual_packaging?.broll_ratio)}</div>
+                                <div><span className="text-[#94A3B8]">{t('workspace:adminAiLab.colorAmpLight')}{' '}</span>{cleanText(mech.visual_packaging?.color_and_lighting)}</div>
+                                <div><span className="text-[#94A3B8]">{t('workspace:adminAiLab.textAmpFont')}{' '}</span>{cleanText(mech.visual_packaging?.text_and_font_style)}</div>
                               </div>
 
                               {/* Spoken Delivery & Audio/SFX + CTA */}
                               <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-3.5 space-y-2 text-xs text-[#E2E8F0]">
                                 <div>
-                                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1">
-                                    Spoken Delivery &amp; WPM
-                                  </div>
+                                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1">{t('workspace:adminAiLab.spokenDeliveryAmpWpm')}</div>
                                   <div>
                                     {mech.spoken_delivery?.has_speech ? 'Spoken' : 'Silent/Text'}
                                     {mech.spoken_delivery?.wpm ? ` · ${mech.spoken_delivery.wpm} WPM` : ''}
@@ -1021,20 +984,17 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                                       ? ` · ~${mech.spoken_delivery.avg_sentence_words} words/sentence`
                                       : ''}
                                   </div>
-                                  <div className="text-[#94A3B8]">
-                                    Tone: {cleanText(mech.spoken_delivery?.tone)} · {cleanText(mech.spoken_delivery?.cadence_notes)}
+                                  <div className="text-[#94A3B8]">{t('workspace:adminAiLab.tone')}{cleanText(mech.spoken_delivery?.tone)} · {cleanText(mech.spoken_delivery?.cadence_notes)}
                                   </div>
                                 </div>
                                 <div className="pt-2 border-t border-white/[0.06]">
-                                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1">
-                                    Audio / SFX &amp; CTA Mechanic
-                                  </div>
+                                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1">{t('workspace:adminAiLab.audioSfxAmpCtaMechanic')}</div>
                                   <div>
-                                    <span className="text-[#94A3B8]">Music/SFX: </span>
+                                    <span className="text-[#94A3B8]">{t('workspace:adminAiLab.musicSfx')}{' '}</span>
                                     {cleanText(mech.audio_and_sfx?.music_vibe)} ({(mech.audio_and_sfx?.sfx_cues || []).map((c) => cleanText(c)).join(', ')})
                                   </div>
                                   <div>
-                                    <span className="text-[#94A3B8]">CTA ({cleanText(mech.cta_mechanic?.type)} · {cleanText(mech.cta_mechanic?.timing)}): </span>
+                                    <span className="text-[#94A3B8]">{t('workspace:adminAiLab.cta')}{cleanText(mech.cta_mechanic?.type)} · {cleanText(mech.cta_mechanic?.timing)}): </span>
                                     {cleanText(mech.cta_mechanic?.cta_pattern)}
                                     {mech.cta_mechanic?.loop_to_start ? ' · Loops to start' : ''}
                                   </div>
@@ -1043,16 +1003,12 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
 
                               {/* Why It Worked & How to Adapt */}
                               <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-3.5 space-y-1 text-xs text-[#E2E8F0]">
-                                <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
-                                  Why It Worked
-                                </div>
+                                <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">{t('workspace:adminAiLab.whyItWorked')}</div>
                                 <p className="leading-relaxed">{cleanText(mech.why_it_worked)}</p>
                               </div>
 
                               <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-3.5 space-y-1 text-xs text-[#E2E8F0]">
-                                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400">
-                                  How to Adapt to Any Niche
-                                </div>
+                                <div className="text-[10px] font-mono uppercase tracking-wider text-sky-400">{t('workspace:adminAiLab.howToAdaptToAny')}</div>
                                 <p className="leading-relaxed">{cleanText(mech.how_to_adapt_to_any_niche)}</p>
                               </div>
                             </div>
@@ -1061,17 +1017,13 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                           {/* Raw Transcript & Caption */}
                           <div className="grid grid-cols-2 gap-3">
                             <div className="rounded-xl bg-[#07090D] border border-white/[0.08] p-3 space-y-1">
-                              <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                                Raw Transcript
-                              </div>
+                              <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">{t('workspace:adminAiLab.rawTranscript')}</div>
                               <p className="text-[11px] text-[#CBD5E1] leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap">
                                 {cleanText(item.raw_transcript, 'No spoken transcript extracted.')}
                               </p>
                             </div>
                             <div className="rounded-xl bg-[#07090D] border border-white/[0.08] p-3 space-y-1">
-                              <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                                Raw Caption
-                              </div>
+                              <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">{t('workspace:adminAiLab.rawCaption')}</div>
                               <p className="text-[11px] text-[#CBD5E1] leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap">
                                 {cleanText(item.raw_caption, 'No caption available.')}
                               </p>
@@ -1090,17 +1042,13 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
               {!jobPlaybook ? (
                 <div className="py-8 text-center space-y-2">
                   <Flame className="w-6 h-6 text-[#64748B] mx-auto" />
-                  <p className="text-xs text-[#94A3B8]">
-                    Playbook has not been synthesized for this profile yet. Click <span className="text-violet-300 font-medium">Re-Synthesize</span> once completed videos are available.
-                  </p>
+                  <p className="text-xs text-[#94A3B8]">{t('workspace:adminAiLab.playbookHasNotBeenSynthesized')}<span className="text-violet-300 font-medium">{t('workspace:adminAiLab.reSynthesize')}</span>{t('workspace:adminAiLab.onceCompletedVideosAreAvailable')}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between text-xs text-[#94A3B8] pb-2 border-b border-white/[0.08]">
-                    <span>
-                      Playbook for <strong className="text-[#F8FAFC]">{cleanText(jobPlaybook.niche_label)}</strong> ·{' '}
-                      {jobPlaybook.videos_analyzed} videos analyzed · {jobPlaybook.personal_winners_count} personal winners
-                    </span>
+                    <span>{t('workspace:adminAiLab.playbookFor')}<strong className="text-[#F8FAFC]">{cleanText(jobPlaybook.niche_label)}</strong> ·{' '}
+                      {jobPlaybook.videos_analyzed}{' '}{t('workspace:adminAiLab.videosAnalyzed')}{' '}{jobPlaybook.personal_winners_count}{t('workspace:adminAiLab.personalWinners')}</span>
                     <span className="font-mono text-[11px]">
                       {(jobPlaybook.synthesized_at || jobPlaybook.updated_at)
                         ? `Synthesized ${new Date(
@@ -1114,12 +1062,10 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     jobPlaybook.pillar_breakdowns.length > 0 && (
                       <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">
-                            Multi-Niche Pillar Breakdowns ({jobPlaybook.pillar_breakdowns.length})
+                          <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">{t('workspace:adminAiLab.multiNichePillarBreakdowns')}{jobPlaybook.pillar_breakdowns.length})
                           </div>
                           {jobPlaybook.niche_allocation_mode && (
-                            <span className="font-mono text-[10px] uppercase text-[#94A3B8]">
-                              Split: {jobPlaybook.niche_allocation_mode}
+                            <span className="font-mono text-[10px] uppercase text-[#94A3B8]">{t('workspace:adminAiLab.split')}{jobPlaybook.niche_allocation_mode}
                             </span>
                           )}
                         </div>
@@ -1134,17 +1080,14 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                                   {cleanText(pillar.niche)}
                                 </span>
                                 <span className="font-mono text-[10px] text-sky-300">
-                                  {pillar.videoCount} videos
-                                </span>
+                                  {pillar.videoCount}{t('workspace:adminAiLab.videos')}</span>
                               </div>
                               {pillar.topFormats?.length > 0 && (
-                                <div className="text-[#94A3B8]">
-                                  Formats: {pillar.topFormats.map((f) => cleanText(f)).join(', ')}
+                                <div className="text-[#94A3B8]">{t('workspace:adminAiLab.formats')}{pillar.topFormats.map((f) => cleanText(f)).join(', ')}
                                 </div>
                               )}
                               {pillar.winningHooks?.length > 0 && (
-                                <div className="text-[#CBD5E1]">
-                                  Hooks: {pillar.winningHooks.slice(0, 2).map((h) => cleanText(h)).join(' · ')}
+                                <div className="text-[#CBD5E1]">{t('workspace:adminAiLab.hooks')}{pillar.winningHooks.slice(0, 2).map((h) => cleanText(h)).join(' · ')}
                                 </div>
                               )}
                               {pillar.angleNotes && (
@@ -1159,9 +1102,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                   <div className="grid grid-cols-2 gap-4">
                     {/* Top Formats */}
                     <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
-                        Top Formats
-                      </div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">{t('workspace:adminAiLab.topFormats')}</div>
                       {(jobPlaybook.top_formats || []).map((f, i) => (
                         <div key={i} className="rounded-lg bg-[#07090D] p-2.5 text-xs space-y-0.5">
                           <div className="flex items-center justify-between">
@@ -1171,24 +1112,21 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                             <span className="font-mono text-[10px] text-sky-300">{cleanText(f.share_label)}</span>
                           </div>
                           <div className="text-[#CBD5E1]">{cleanText(f.why_it_wins)}</div>
-                          <div className="text-[#64748B]">Best when: {cleanText(f.best_when)}</div>
+                          <div className="text-[#64748B]">{t('workspace:adminAiLab.bestWhen')}{' '}{cleanText(f.best_when)}</div>
                         </div>
                       ))}
                     </div>
 
                     {/* Winning Hook Patterns */}
                     <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">
-                        Winning Hook Patterns
-                      </div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">{t('workspace:adminAiLab.winningHookPatterns')}</div>
                       {(jobPlaybook.winning_hook_patterns || []).map((h, i) => (
                         <div key={i} className="rounded-lg bg-[#07090D] p-2.5 text-xs space-y-0.5">
                           <div className="font-mono text-[10px] uppercase text-cyan-300">
                             {cleanText(h.hook_type)}
                           </div>
                           <div className="text-[#F8FAFC]">{cleanText(h.spoken_template)}</div>
-                          <div className="text-[#94A3B8]">
-                            Text: {cleanText(h.on_screen_text_template)} · Visual: {cleanText(h.visual_interrupt)}
+                          <div className="text-[#94A3B8]">{t('workspace:adminAiLab.text')}{cleanText(h.on_screen_text_template)}{' '}{t('workspace:adminAiLab.visual')}{' '}{cleanText(h.visual_interrupt)}
                           </div>
                         </div>
                       ))}
@@ -1196,9 +1134,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
 
                     {/* Retention Rules & Visual Rules */}
                     <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
-                        Retention Rules
-                      </div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">{t('workspace:adminAiLab.retentionRules')}</div>
                       <ul className="space-y-1 text-xs text-[#E2E8F0]">
                         {(jobPlaybook.retention_rules || []).map((r, i) => (
                           <li key={i}>• {cleanText(r)}</li>
@@ -1207,9 +1143,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     </div>
 
                     <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                        Visual &amp; Text Rules
-                      </div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">{t('workspace:adminAiLab.visualAmpTextRules')}</div>
                       <ul className="space-y-1 text-xs text-[#E2E8F0]">
                         {(jobPlaybook.visual_and_text_rules || []).map((r, i) => (
                           <li key={i}>• {cleanText(r)}</li>
@@ -1219,14 +1153,11 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
 
                     {/* Personalized Script Structure */}
                     <div className="col-span-2 rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">
-                        Personalized Script Structure
-                      </div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">{t('workspace:adminAiLab.personalizedScriptStructure')}</div>
                       <div className="grid grid-cols-2 gap-2">
                         {(jobPlaybook.personalized_script_structure || []).map((s, i) => (
                           <div key={i} className="rounded-lg bg-[#07090D] p-2.5 text-xs space-y-0.5">
-                            <div className="font-mono text-[10px] text-sky-300">
-                              Step {s.step} · {cleanText(s.time_window)} · {cleanText(s.role)}
+                            <div className="font-mono text-[10px] text-sky-300">{t('workspace:adminAiLab.step')}{s.step} · {cleanText(s.time_window)} · {cleanText(s.role)}
                             </div>
                             <div className="text-[#E2E8F0]">{cleanText(s.instruction)}</div>
                           </div>
@@ -1236,9 +1167,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
 
                     {/* CTA Playbook & Anti-Patterns */}
                     <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">
-                        CTA Playbook
-                      </div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">{t('workspace:adminAiLab.ctaPlaybook')}</div>
                       {(jobPlaybook.cta_playbook || []).map((c, i) => (
                         <div key={i} className="rounded-lg bg-[#07090D] p-2.5 text-xs">
                           <span className="font-mono text-[10px] uppercase text-cyan-300 mr-2">
@@ -1250,9 +1179,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     </div>
 
                     <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">
-                      <div className="text-[11px] font-mono uppercase tracking-wider text-red-400">
-                        Anti-Patterns to Avoid
-                      </div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-red-400">{t('workspace:adminAiLab.antiPatternsToAvoid')}</div>
                       <ul className="space-y-1 text-xs text-red-200/90">
                         {(jobPlaybook.anti_patterns || []).map((a, i) => (
                           <li key={i}>• {cleanText(a)}</li>

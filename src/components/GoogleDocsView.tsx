@@ -14,6 +14,7 @@ import { GoogleSignInButton } from './GoogleSignInButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import { buildStandaloneGoogleSignInUrl, isRunningInsideIframe } from '../lib/googleAuthUtils';
 import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface GoogleDocsViewProps {
   user: User | null;
@@ -72,6 +73,8 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
   docSyncingScriptIds,
   docSyncErrorMap,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const allScripts = useMemo(
     () => [...savedScripts, ...referenceScripts],
     [savedScripts, referenceScripts]
@@ -265,10 +268,8 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
       {/* Header & Google Connection Card */}
       <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-[#1A2830] pb-8">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-mono text-[#2BB3C0]">Google Docs Workspace Integration</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6]">
-            Export table-formatted scripts & analyze reference Docs
-          </h1>
+          <p className="text-xs font-mono text-[#2BB3C0]">{t('workspace:googleDocs.googleDocsWorkspaceIntegration')}</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6]">{t('workspace:googleDocs.exportTableFormattedScriptsAnalyze')}</h1>
         </div>
 
         <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-5 w-full lg:w-auto lg:min-w-[290px] space-y-3">
@@ -276,7 +277,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="text-xs font-medium text-[#34D399]">Connected to Google Docs</div>
+                  <div className="text-xs font-medium text-[#34D399]">{t('workspace:googleDocs.connectedToGoogleDocs')}</div>
                   <div className="mt-1 text-sm font-semibold text-[#F1F5F6]">
                     {user?.displayName || 'Google Account'}
                   </div>
@@ -287,20 +288,16 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                     type="button"
                     onClick={handleReconnectGoogleDocs}
                     disabled={isSigningIn}
-                    title="Re-open Google permission screen to refresh Google Docs access"
+                    title={t('workspace:googleDocs.reOpenGooglePermissionScreen')}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} />
-                    Reconnect
-                  </button>
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} />{t('workspace:googleDocs.reconnect')}</button>
                   <button
                     type="button"
                     onClick={onSignOut}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#A2B3BC] bg-[#111B21] border border-[#24353F] hover:text-[#F1F5F6] rounded-md cursor-pointer"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
-                    Sign out
-                  </button>
+                    <LogOut className="w-3.5 h-3.5" />{t('workspace:googleDocs.signOut')}</button>
                 </div>
               </div>
               {authError && (
@@ -312,9 +309,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 font-semibold text-[#2BB3C0] hover:text-[#4AD1DF] underline"
-                    >
-                      Authorize Google Docs in New Tab (No Popup Needed)
-                      <ExternalLink className="w-3 h-3" />
+                    >{t('workspace:googleDocs.authorizeGoogleDocsInNew')}<ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
@@ -324,7 +319,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-xs font-medium text-[#2BB3C0]">Signed in with Google</div>
+                  <div className="text-xs font-medium text-[#2BB3C0]">{t('workspace:googleDocs.signedInWithGoogle')}</div>
                   <div className="mt-1 text-sm font-semibold text-[#F1F5F6]">
                     {user.displayName || 'Google Account'}
                   </div>
@@ -335,13 +330,9 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                   onClick={onSignOut}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#A2B3BC] bg-[#111B21] border border-[#24353F] hover:text-[#F1F5F6] rounded-md cursor-pointer"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Sign out
-                </button>
+                  <LogOut className="w-3.5 h-3.5" />{t('workspace:googleDocs.signOut')}</button>
               </div>
-              <p className="text-xs text-[#8CA0AB] leading-relaxed">
-                Your studio stays signed in automatically. Click below to authorize Google Docs export for this session.
-              </p>
+              <p className="text-xs text-[#8CA0AB] leading-relaxed">{t('workspace:googleDocs.yourStudioStaysSignedIn')}</p>
               <button
                 type="button"
                 onClick={handleReconnectGoogleDocs}
@@ -360,9 +351,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 font-semibold text-[#2BB3C0] hover:text-[#4AD1DF] underline"
-                    >
-                      Authorize Google Docs in New Tab (No Popup Needed)
-                      <ExternalLink className="w-3 h-3" />
+                    >{t('workspace:googleDocs.authorizeGoogleDocsInNew')}<ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
@@ -370,9 +359,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="text-xs text-[#A2B3BC]">
-                Sign in with your Google account to sync scripts across devices and export to Google Docs.
-              </div>
+              <div className="text-xs text-[#A2B3BC]">{t('workspace:googleDocs.signInWithYourGoogle')}</div>
               <GoogleSignInButton
                 onClick={onSignIn}
                 disabled={isSigningIn}
@@ -387,9 +374,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 font-semibold text-[#2BB3C0] hover:text-[#4AD1DF] underline"
-                    >
-                      Open Google Sign-In in New Tab (No Popup Needed)
-                      <ExternalLink className="w-3 h-3" />
+                    >{t('workspace:googleDocs.openGoogleSignInIn')}<ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
@@ -404,15 +389,11 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
         {/* Column 1: Export or Append Script */}
         <section className="lg:col-span-7 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 sm:p-8 space-y-6">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
-              01. Send Script to Google Docs
-            </h2>
+            <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:googleDocs.k01SendScriptToGoogle')}</h2>
           </div>
 
           <div>
-            <label htmlFor="docs-script-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
-              Select Script Blueprint
-            </label>
+            <label htmlFor="docs-script-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:googleDocs.selectScriptBlueprint')}</label>
             <ObsidianSelect
               id="docs-script-select"
               ariaLabel="Select Script Blueprint"
@@ -435,13 +416,11 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
 
           {/* Option A: Create New Google Doc */}
           <form onSubmit={handleCreateNewDoc} className="space-y-3 pt-4 border-t border-[#1A2830]">
-            <h3 className="text-sm font-semibold text-[#F1F5F6]">
-              Option A: Create New Google Doc
-            </h3>
+            <h3 className="text-sm font-semibold text-[#F1F5F6]">{t('workspace:googleDocs.optionACreateNewGoogle')}</h3>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="text"
-                aria-label="Optional custom Google Doc title"
+                aria-label={t('workspace:googleDocs.optionalCustomGoogleDocTitle')}
                 value={customDocTitle}
                 onChange={(e) => setCustomDocTitle(e.target.value)}
                 placeholder={
@@ -464,13 +443,11 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
 
           {/* Option B: Append to Existing Google Doc */}
           <form onSubmit={handlePrepareAppend} className="space-y-3 pt-5 border-t border-[#1A2830]">
-            <h3 className="text-sm font-semibold text-[#F1F5F6]">
-              Option B: Append to Existing Series Google Doc
-            </h3>
+            <h3 className="text-sm font-semibold text-[#F1F5F6]">{t('workspace:googleDocs.optionBAppendToExisting')}</h3>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="text"
-                aria-label="Existing Google Doc URL or Document ID"
+                aria-label={t('workspace:googleDocs.existingGoogleDocUrlOr')}
                 value={appendDocInput}
                 onChange={(e) => setAppendDocInput(e.target.value)}
                 placeholder="https://docs.google.com/document/d/.../edit"
@@ -495,9 +472,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
               <p>{exportError}</p>
               {isInsufficientScopeError(exportError) && (
                 <div className="space-y-2 pt-1">
-                  <p className="text-xs text-[#D7E2E7]">
-                    Your current Google session does not include Google Docs edit permission. Reconnect and make sure the Google Docs checkbox is checked on the Google consent screen.
-                  </p>
+                  <p className="text-xs text-[#D7E2E7]">{t('workspace:googleDocs.yourCurrentGoogleSessionDoes')}</p>
                   <button
                     type="button"
                     onClick={handleReconnectGoogleDocs}
@@ -529,9 +504,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#38bdf8] hover:text-[#7dd3fc] underline whitespace-nowrap"
-              >
-                Open in Google Docs
-                <ExternalLink className="w-3.5 h-3.5" />
+              >{t('workspace:googleDocs.openInGoogleDocs')}<ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           )}
@@ -544,13 +517,10 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                    Auto Google Doc Sync
-                  </h3>
+                  <h3 className="text-sm font-semibold text-[#F1F5F6]">{t('workspace:googleDocs.autoGoogleDocSync')}</h3>
                   {pendingAutoSyncCount > 0 && (
                     <span className="font-mono text-[11px] text-[#7dd3fc]">
-                      {pendingAutoSyncCount} pending
-                    </span>
+                      {pendingAutoSyncCount}{t('workspace:googleDocs.pending')}</span>
                   )}
                 </div>
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
@@ -574,7 +544,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                       : 'bg-[#111B21] border-[#2C404C]'
                   }`}
                 >
-                  <span className="sr-only">Toggle Auto Google Doc Sync</span>
+                  <span className="sr-only">{t('workspace:googleDocs.toggleAutoGoogleDocSync')}</span>
                   <span
                     className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                       autoDocSyncEnabled
@@ -589,15 +559,13 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
             {selectedScript?.googleDocId && selectedScript.googleDocSyncMode === 'dedicated' && (
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#090F13] border border-[#1E2E37] rounded-md px-3 py-2 text-xs">
                 <div className="min-w-0">
-                  <span className="text-[#8CA0AB]">Selected script linked to Doc · </span>
+                  <span className="text-[#8CA0AB]">{t('workspace:googleDocs.selectedScriptLinkedToDoc')}{' '}</span>
                   <a
                     href={selectedScript.googleDocUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#2BB3C0] hover:underline font-medium"
-                  >
-                    Open linked Doc
-                  </a>
+                  >{t('workspace:googleDocs.openLinkedDoc')}</a>
                   {docSyncErrorMap?.[selectedScript.id] && (
                     <p className="text-[11px] text-[#FCA5A5] mt-0.5">
                       {docSyncErrorMap[selectedScript.id]}
@@ -613,9 +581,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                   >
                     <RefreshCw
                       className={`w-3 h-3 ${docSyncingScriptIds?.has(selectedScript.id) ? 'animate-spin' : ''}`}
-                    />
-                    Sync This Doc Now
-                  </button>
+                    />{t('workspace:googleDocs.syncThisDocNow')}</button>
                 )}
               </div>
             )}
@@ -640,15 +606,11 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
         <div className="lg:col-span-5 space-y-6">
           <section className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-4">
             <div>
-              <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
-                02. Import & Analyze a Google Doc
-              </h2>
+              <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:googleDocs.k02ImportAnalyzeAGoogle')}</h2>
             </div>
 
             <form onSubmit={handleFetchImportDoc} className="space-y-3">
-              <label htmlFor="import-doc-url" className="block text-xs font-semibold text-[#A2B3BC]">
-                Google Doc URL or Document ID
-              </label>
+              <label htmlFor="import-doc-url" className="block text-xs font-semibold text-[#A2B3BC]">{t('workspace:googleDocs.googleDocUrlOrDocument')}</label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   id="import-doc-url"
@@ -676,8 +638,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                     {importedDoc.title}
                   </div>
                   <span className="font-mono text-xs tabular-nums text-[#2BB3C0] shrink-0">
-                    {importedDoc.text.length.toLocaleString()} chars
-                  </span>
+                    {importedDoc.text.length.toLocaleString()}{t('workspace:googleDocs.chars')}</span>
                 </div>
                 <pre className="max-h-44 overflow-y-auto p-3 text-xs font-mono text-[#C6D4DB] bg-[#090F13] border border-[#1E2E37] rounded-md whitespace-pre-wrap">
                   {importedDoc.text.slice(0, 1200)}
@@ -705,9 +666,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                     disabled={isSigningIn}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} />
-                    Reconnect & Grant Google Docs Permission
-                  </button>
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} />{t('workspace:googleDocs.reconnectGrantGoogleDocsPermission')}</button>
                 )}
               </div>
             )}
@@ -719,13 +678,9 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
 
           {/* Export History */}
           <section className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-3">
-            <h3 className="font-display text-lg font-bold text-[#F1F5F6]">
-              Recent Google Docs Exports
-            </h3>
+            <h3 className="font-display text-lg font-bold text-[#F1F5F6]">{t('workspace:googleDocs.recentGoogleDocsExports')}</h3>
             {exportHistory.length === 0 ? (
-              <p className="text-xs text-[#7D939E]">
-                Documents you create or update will appear here for quick access.
-              </p>
+              <p className="text-xs text-[#7D939E]">{t('workspace:googleDocs.documentsYouCreateOrUpdate')}</p>
             ) : (
               <ul className="divide-y divide-[#1A2830]">
                 {exportHistory.map((item, idx) => (
@@ -748,9 +703,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-medium text-[#38bdf8] hover:text-[#7dd3fc] shrink-0"
-                    >
-                      Open
-                      <ExternalLink className="w-3 h-3" />
+                    >{t('workspace:googleDocs.open')}<ExternalLink className="w-3 h-3" />
                     </a>
                   </li>
                 ))}
@@ -763,7 +716,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
       {/* Mandatory Explicit Confirmation Dialog Before Modifying an Existing Google Doc */}
       <ConfirmDialog
         open={pendingAppendDoc !== null}
-        title="Append Script to Existing Google Doc?"
+        title={t('workspace:googleDocs.appendScriptToExistingGoogle')}
         description="This action will modify an existing document in your Google Docs account by inserting a new page and appending the selected production script tables to the end of the file."
         details={
           pendingAppendDoc && selectedScript

@@ -3,6 +3,7 @@ import { LayoutGroup, motion } from 'motion/react';
 import { Tag, X } from 'lucide-react';
 import { ObsidianSelect } from './ObsidianSelect';
 import type { VaultCategoryOption } from '../utils/vaultSubnavFilterUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface VaultSubnavTabItem {
   id: 'blueprints' | 'hooks' | 'docs';
@@ -26,6 +27,8 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
   categoryOptions,
   onChangeCategoryFilter,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const isFiltered = categoryFilter !== 'All';
 
   return (
@@ -38,7 +41,7 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#8C9AA6] whitespace-nowrap shrink-0">
             <Tag className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-            <span>Category Tag</span>
+            <span>{t('explore:vaultSubnav.categoryTag')}</span>
           </span>
           <div className="w-48 sm:w-56 min-w-0">
             <ObsidianSelect
@@ -61,7 +64,7 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
               className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-md bg-[#11161C] hover:bg-[#19212A] border border-white/[0.1] text-[11px] font-medium text-[#38bdf8] hover:text-[#7dd3fc] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <X className="w-3 h-3" aria-hidden="true" />
-              <span>Clear</span>
+              <span>{t('explore:vaultSubnav.clear')}</span>
             </button>
           )}
         </div>
@@ -71,7 +74,7 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
       <LayoutGroup id="vault-blueprints-subnav">
         <div
           role="tablist"
-          aria-label="Library blueprints views"
+          aria-label={t('explore:vaultSubnav.libraryBlueprintsViews')}
           className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0"
         >
           {tabs.map((item) => {

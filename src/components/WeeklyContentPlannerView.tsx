@@ -45,6 +45,7 @@ import {
   writeWeeklyPostTarget,
   type WeekDaySlot,
 } from '../utils/weeklyPlanModel';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface WeeklyContentPlannerViewProps {
   calendarTasks: CalendarPlanItem[];
@@ -156,6 +157,8 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
   onDismissDirectorMove,
   onDiscussMetricMismatch,
 }) => {
+  useRequireNamespace('explore');
+  const { t: tUi, language: uiLanguage } = useLanguage();
   const [weekOffset, setWeekOffset] = useState(0);
   const [weeklyPostTarget, setWeeklyPostTarget] = useState<number>(() => readWeeklyPostTarget());
   const [selectedMobileDayIndex, setSelectedMobileDayIndex] = useState<number>(() => {
@@ -175,7 +178,10 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
   const [autoPlanBanner, setAutoPlanBanner] = useState<string | null>(null);
 
   const todayDateKey = useMemo(() => formatLocalDateKey(new Date()), []);
-  const weekDays = useMemo(() => getWeekDaysForOffset(new Date(), weekOffset), [weekOffset]);
+  const weekDays = useMemo(
+    () => getWeekDaysForOffset(new Date(), weekOffset, uiLanguage),
+    [weekOffset, uiLanguage]
+  );
   const weekRangeLabel = useMemo(() => formatWeekRangeLabel(weekDays), [weekDays]);
 
   const activeScripts = useMemo(
@@ -213,13 +219,25 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
   }, [calendarTasks, weekDays]);
 
   const consistency = useMemo(
-    () => computeWeeklyConsistencySummary(calendarTasks, weekDays, weeklyPostTarget),
-    [calendarTasks, weekDays, weeklyPostTarget]
+    () =>
+      computeWeeklyConsistencySummary(
+        calendarTasks,
+        weekDays,
+        weeklyPostTarget,
+        (key, params) => tUi(key, params)
+      ),
+    [calendarTasks, weekDays, weeklyPostTarget, tUi]
   );
 
   const todayFocus = useMemo(
-    () => pickTodayFocusItem(calendarTasks, activeScripts, todayDateKey),
-    [calendarTasks, activeScripts, todayDateKey]
+    () =>
+      pickTodayFocusItem(
+        calendarTasks,
+        activeScripts,
+        todayDateKey,
+        (key, params) => tUi(key, params)
+      ),
+    [calendarTasks, activeScripts, todayDateKey, tUi]
   );
 
   // Scripts not yet scheduled in this displayed week
@@ -417,7 +435,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                   }`}
                 >
                   <FileText className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>Script</span>
+                  <span>{tUi('explore:weeklyPlanner.script')}</span>
                 </button>
                 <button
                   type="button"
@@ -427,7 +445,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                   }`}
                 >
                   <Video className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>Film</span>
+                  <span>{tUi('explore:weeklyPlanner.film')}</span>
                 </button>
                 {onOpenVideoEditor && (
                   <button
@@ -439,7 +457,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                     }`}
                   >
                     <Scissors className="w-3 h-3 shrink-0 text-[#8a8f98]" aria-hidden="true" />
-                    <span>Cut</span>
+                    <span>{tUi('explore:weeklyPlanner.cut')}</span>
                   </button>
                 )}
               </>
@@ -455,8 +473,8 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               type="button"
               disabled={!prevDateKey}
               onClick={() => prevDateKey && onUpdateCalendarTask(task.id, { dateKey: prevDateKey })}
-              aria-label="Move to previous day"
-              title="Move to previous day"
+              aria-label={tUi('explore:weeklyPlanner.moveToPreviousDay')}
+              title={tUi('explore:weeklyPlanner.moveToPreviousDay')}
               className={`inline-flex items-center justify-center rounded-md border border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.2] transition-colors cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
                 compact ? 'w-6 h-6' : 'w-8 h-8'
               }`}
@@ -467,8 +485,8 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               type="button"
               disabled={!nextDateKey}
               onClick={() => nextDateKey && onUpdateCalendarTask(task.id, { dateKey: nextDateKey })}
-              aria-label="Move to next day"
-              title="Move to next day"
+              aria-label={tUi('explore:weeklyPlanner.moveToNextDay')}
+              title={tUi('explore:weeklyPlanner.moveToNextDay')}
               className={`inline-flex items-center justify-center rounded-md border border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.2] transition-colors cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed ${
                 compact ? 'w-6 h-6' : 'w-8 h-8'
               }`}
@@ -490,19 +508,14 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
       {welcomeSevenDayBanner && (
         <section
           data-testid="weekly-7day-welcome-banner"
-          aria-label="Your personalized 7-day posting plan is ready"
+          aria-label={tUi('explore:weeklyPlanner.yourPersonalized7DayPostingPlan')}
           className="rounded-2xl border border-[#7c3aed]/40 bg-[#111215] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
         >
           <div className="space-y-1 min-w-0">
-            <div className="text-xs font-medium text-[#c4b5fd]">
-              Personalized 7-Day Plan Ready · {welcomeSevenDayBanner.niche}
+            <div className="text-xs font-medium text-[#c4b5fd]">{tUi('explore:weeklyPlanner.personalized7DayPlanReady')}{' '}{welcomeSevenDayBanner.niche}
             </div>
-            <h2 className="text-base sm:text-lg font-semibold text-[#f7f8f8] leading-snug">
-              We scheduled {welcomeSevenDayBanner.taskCount} filming and posting blocks for your week—with Day 1 scripted and ready.
-            </h2>
-            <p className="text-xs text-[#8a8f98]">
-              Open Day 1 in Script Studio, jump straight into Teleprompter, or test cuts and animated captions in Video Editor.
-            </p>
+            <h2 className="text-base sm:text-lg font-semibold text-[#f7f8f8] leading-snug">{tUi('explore:weeklyPlanner.weScheduled')}{' '}{welcomeSevenDayBanner.taskCount}{' '}{tUi('explore:weeklyPlanner.filmingAndPostingBlocksForYour')}{' '}</h2>
+            <p className="text-xs text-[#8a8f98]">{tUi('explore:weeklyPlanner.openDay1InScriptStudio')}{' '}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {welcomeSevenDayBanner.starterScriptId && (
@@ -513,7 +526,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Open Day 1 Script</span>
+                <span>{tUi('explore:weeklyPlanner.openDay1Script')}</span>
               </button>
             )}
             {onOpenVideoEditor && (
@@ -524,14 +537,14 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-4 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.16] text-[#f7f8f8] text-xs font-medium transition-colors cursor-pointer"
               >
                 <Scissors className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
-                <span>Open in Video Editor</span>
+                <span>{tUi('explore:weeklyPlanner.openInVideoEditor')}</span>
               </button>
             )}
             {onDismissWelcomeBanner && (
               <button
                 type="button"
                 onClick={onDismissWelcomeBanner}
-                aria-label="Dismiss welcome banner"
+                aria-label={tUi('explore:weeklyPlanner.dismissWelcomeBanner')}
                 className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.06] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -543,7 +556,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
 
       {/* 1. Weekly Consistency Header + Controls */}
       <section
-        aria-label="Weekly posting consistency header"
+        aria-label={tUi('explore:weeklyPlanner.weeklyPostingConsistencyHeader')}
         className="rounded-2xl border border-white/[0.09] bg-[#111215] p-4 sm:p-5 space-y-4"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -551,11 +564,11 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8a8f98]">
                 <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Weekly Film &amp; Post Schedule</span>
+                <span>{tUi('explore:weeklyPlanner.weeklyFilmPostSchedule')}</span>
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#22c55e]/10 border border-[#22c55e]/30 font-mono text-[10.5px] font-semibold text-[#22c55e]">
                 <Flame className="w-3 h-3" aria-hidden="true" />
-                <span>{weekStreak}w streak</span>
+                <span>{weekStreak}{tUi('explore:weeklyPlanner.wStreak')}</span>
               </span>
             </div>
             <h1 className="text-[18px] sm:text-[21px] font-semibold tracking-tight text-[#f7f8f8] leading-snug">
@@ -573,7 +586,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 type="button"
                 data-testid="weekly-prev-week-btn"
                 onClick={() => setWeekOffset((v) => v - 1)}
-                aria-label="Previous week"
+                aria-label={tUi('explore:weeklyPlanner.previousWeek')}
                 className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.05] cursor-pointer transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -588,7 +601,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 type="button"
                 data-testid="weekly-next-week-btn"
                 onClick={() => setWeekOffset((v) => v + 1)}
-                aria-label="Next week"
+                aria-label={tUi('explore:weeklyPlanner.nextWeek')}
                 className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.05] cursor-pointer transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -600,9 +613,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 type="button"
                 onClick={() => setWeekOffset(0)}
                 className="min-h-[44px] md:min-h-[38px] px-3 rounded-xl border border-white/[0.09] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer"
-              >
-                This Week
-              </button>
+              >{tUi('explore:weeklyPlanner.thisWeek')}{' '}</button>
             )}
 
             <button
@@ -612,7 +623,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Auto-Plan Week</span>
+              <span>{tUi('explore:weeklyPlanner.autoPlanWeek')}</span>
             </button>
 
             <button
@@ -622,7 +633,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.16] text-xs font-medium text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
-              <span>Add Block</span>
+              <span>{tUi('explore:weeklyPlanner.addBlock')}</span>
             </button>
           </div>
         </div>
@@ -632,19 +643,14 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
           <div className="flex-1 min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
-                <span className="text-[#f7f8f8] font-semibold">
-                  Posts: {consistency.postsCompleted}/{consistency.weeklyPostTarget} done
+                <span className="text-[#f7f8f8] font-semibold">{tUi('explore:weeklyPlanner.posts')}{' '}{consistency.postsCompleted}/{consistency.weeklyPostTarget}{' '}{tUi('explore:weeklyPlanner.done')}{' '}</span>
+                <span className="text-[#8a8f98]">{tUi('explore:weeklyPlanner.scheduled')}{' '}{consistency.postsScheduled}/{consistency.weeklyPostTarget}
                 </span>
-                <span className="text-[#8a8f98]">
-                  Scheduled: {consistency.postsScheduled}/{consistency.weeklyPostTarget}
-                </span>
-                <span className="text-[#8a8f98]">
-                  Film blocks: {consistency.filmsCompleted}/{consistency.filmsScheduled}
+                <span className="text-[#8a8f98]">{tUi('explore:weeklyPlanner.filmBlocks')}{' '}{consistency.filmsCompleted}/{consistency.filmsScheduled}
                 </span>
               </div>
               <span className="font-mono text-[11px] font-semibold text-[#22c55e] tabular-nums">
-                {consistency.consistencyPct}% on track
-              </span>
+                {consistency.consistencyPct}{tUi('explore:weeklyPlanner.onTrack')}{' '}</span>
             </div>
             <div className="h-2 w-full rounded-full bg-white/[0.07] overflow-hidden">
               <div
@@ -655,7 +661,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[11px] text-[#8a8f98] whitespace-nowrap">Weekly goal:</span>
+            <span className="text-[11px] text-[#8a8f98] whitespace-nowrap">{tUi('explore:weeklyPlanner.weeklyGoal')}</span>
             <div className="inline-flex items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5">
               {TARGET_PRESETS.map((num) => (
                 <button
@@ -669,8 +675,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                       : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
                 >
-                  {num}/wk
-                </button>
+                  {num}{tUi('explore:weeklyPlanner.wk')}{' '}</button>
               ))}
             </div>
           </div>
@@ -686,7 +691,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
             <button
               type="button"
               onClick={() => setAutoPlanBanner(null)}
-              aria-label="Dismiss schedule notice"
+              aria-label={tUi('explore:weeklyPlanner.dismissScheduleNotice')}
               className="text-emerald-200/80 hover:text-white cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -724,13 +729,11 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
       {/* 2. Today's Mission Spotlight Card */}
       <section
         data-testid="weekly-today-mission-card"
-        aria-label="Today's Focus"
+        aria-label={tUi('explore:weeklyPlanner.todaySFocus')}
         className="rounded-2xl border border-white/[0.12] bg-[#111215] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="min-w-0 space-y-1">
-          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#c4b5fd]">
-            Today’s Next Move
-          </div>
+          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#c4b5fd]">{tUi('explore:weeklyPlanner.todaySNextMove')}{' '}</div>
           <div className="text-[15px] font-semibold text-[#f7f8f8] leading-snug">
             {todayFocus.headline}
           </div>
@@ -745,7 +748,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.16] text-xs font-medium text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#c4b5fd]" />
-              <span>60s Reel → Script</span>
+              <span>{tUi('explore:weeklyPlanner.n60sReelScript')}</span>
             </button>
           )}
           <button
@@ -768,13 +771,11 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
           className="rounded-2xl border border-[#7c3aed]/40 bg-[#111215] p-4 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.07em] text-[#c4b5fd]">
-              Schedule a Film or Post Block
-            </span>
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.07em] text-[#c4b5fd]">{tUi('explore:weeklyPlanner.scheduleAFilmOrPostBlock')}{' '}</span>
             <button
               type="button"
               onClick={() => setComposerOpen(false)}
-              aria-label="Close block form"
+              aria-label={tUi('explore:weeklyPlanner.closeBlockForm')}
               className="p-1.5 rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.06] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -784,7 +785,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {/* Category Picker */}
             <div className="space-y-1.5">
-              <span className="block text-[11px] text-[#8a8f98]">Action Type</span>
+              <span className="block text-[11px] text-[#8a8f98]">{tUi('explore:weeklyPlanner.actionType')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {(['film', 'post', 'script', 'edit'] as CalendarPlanCategory[]).map((cat) => {
                   const active = composerCategory === cat;
@@ -808,9 +809,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
 
             {/* Day Selector */}
             <div className="space-y-1.5">
-              <label htmlFor="weekly-composer-day" className="block text-[11px] text-[#8a8f98]">
-                Day of Week
-              </label>
+              <label htmlFor="weekly-composer-day" className="block text-[11px] text-[#8a8f98]">{tUi('explore:weeklyPlanner.dayOfWeek')}{' '}</label>
               <select
                 id="weekly-composer-day"
                 value={composerDateKey}
@@ -828,9 +827,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
 
             {/* Optional Linked Script */}
             <div className="space-y-1.5">
-              <label htmlFor="weekly-composer-script" className="block text-[11px] text-[#94A3B8]">
-                Link Script (optional)
-              </label>
+              <label htmlFor="weekly-composer-script" className="block text-[11px] text-[#94A3B8]">{tUi('explore:weeklyPlanner.linkScriptOptional')}{' '}</label>
               <select
                 id="weekly-composer-script"
                 value={composerLinkedScriptId}
@@ -844,7 +841,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 }}
                 className="w-full min-h-[44px] md:min-h-[42px] rounded-xl bg-[#191a1f] border border-white/[0.12] px-3 text-base md:text-xs text-[#f7f8f8] focus:border-[#7c3aed] focus:outline-none"
               >
-                <option value="">No linked script</option>
+                <option value="">{tUi('explore:weeklyPlanner.noLinkedScript')}</option>
                 {activeScripts.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.title}
@@ -860,14 +857,14 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               data-testid="weekly-composer-title-input"
               value={composerTitle}
               onChange={(e) => setComposerTitle(e.target.value)}
-              placeholder="e.g., Film 3-Second Hook Reel (2 takes)"
+              placeholder={tUi('explore:weeklyPlanner.eGFilm3SecondHook')}
               className="w-full min-h-[44px] rounded-xl bg-[#191a1f] border border-white/[0.12] px-3.5 text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
             />
             <input
               type="text"
               value={composerNotes}
               onChange={(e) => setComposerNotes(e.target.value)}
-              placeholder="Optional note (e.g., shoot near window at 10am)"
+              placeholder={tUi('explore:weeklyPlanner.optionalNoteEGShootNear')}
               className="w-full min-h-[44px] rounded-xl bg-[#191a1f] border border-white/[0.12] px-3.5 text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
             />
           </div>
@@ -877,16 +874,14 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               type="button"
               onClick={() => setComposerOpen(false)}
               className="min-h-[44px] md:min-h-[40px] px-3.5 rounded-xl border border-white/[0.09] bg-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer"
-            >
-              Cancel
-            </button>
+            >{tUi('explore:weeklyPlanner.cancel')}{' '}</button>
             <button
               type="submit"
               data-testid="weekly-composer-submit-btn"
               className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[40px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Save to Schedule</span>
+              <span>{tUi('explore:weeklyPlanner.saveToSchedule')}</span>
             </button>
           </div>
         </form>
@@ -931,9 +926,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                         {day.dayShort}
                       </span>
                       {day.isToday && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#ffffff] text-[#08090a] font-mono text-[9px] font-bold uppercase">
-                          Today
-                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#ffffff] text-[#08090a] font-mono text-[9px] font-bold uppercase">{tUi('explore:weeklyPlanner.today')}{' '}</span>
                       )}
                     </div>
                     <div className="text-[13px] font-semibold text-[#f7f8f8] tabular-nums">
@@ -949,7 +942,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 <div className="flex-1 p-2 space-y-2">
                   {dayTasks.length === 0 ? (
                     <div className="h-full min-h-[120px] flex flex-col items-center justify-center text-center px-2 py-4">
-                      <span className="text-[11px] text-[#8a8f98]">Open day</span>
+                      <span className="text-[11px] text-[#8a8f98]">{tUi('explore:weeklyPlanner.openDay')}</span>
                     </div>
                   ) : (
                     dayTasks.map((task) => renderTaskCard(task, true))
@@ -964,7 +957,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                     className="w-full inline-flex items-center justify-center gap-1 min-h-[30px] rounded-lg border border-dashed border-white/[0.1] hover:border-white/[0.24] text-[11px] text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
-                    <span>Add</span>
+                    <span>{tUi('explore:weeklyPlanner.add')}</span>
                   </button>
                 </div>
               </div>
@@ -1022,14 +1015,14 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                   {selectedMobileDay.dayLong}, {selectedMobileDay.monthShort} {selectedMobileDay.dayNum}
                 </h2>
                 {selectedMobileDay.isToday && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#ffffff] text-[#08090a] font-mono text-[9.5px] font-bold uppercase">
-                    Today
-                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#ffffff] text-[#08090a] font-mono text-[9.5px] font-bold uppercase">{tUi('explore:weeklyPlanner.today')}{' '}</span>
                 )}
               </div>
               <p className="text-[11.5px] text-[#8a8f98]">
-                {(tasksByDate.get(selectedMobileDay.dateKey) || []).length} scheduled{' '}
-                {(tasksByDate.get(selectedMobileDay.dateKey) || []).length === 1 ? 'block' : 'blocks'}
+                {(tasksByDate.get(selectedMobileDay.dateKey) || []).length}{' '}{tUi('explore:weeklyPlanner.scheduled2')}{' '}
+                {tUi('explore:weeklyPlanner.blocksCount', {
+                  count: (tasksByDate.get(selectedMobileDay.dateKey) || []).length,
+                })}
               </p>
             </div>
 
@@ -1039,16 +1032,14 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[38px] px-3 rounded-xl bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] text-xs font-medium text-[#f7f8f8] cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5 text-[#8a8f98]" />
-              <span>Add</span>
+              <span>{tUi('explore:weeklyPlanner.add')}</span>
             </button>
           </div>
 
           <div className="space-y-2.5">
             {(tasksByDate.get(selectedMobileDay.dateKey) || []).length === 0 ? (
               <div className="rounded-xl border border-dashed border-white/[0.09] bg-[#08090a]/60 p-5 text-center space-y-2.5">
-                <p className="text-xs text-[#8a8f98]">
-                  Nothing scheduled for {selectedMobileDay.dayLong} yet.
-                </p>
+                <p className="text-xs text-[#8a8f98]">{tUi('explore:weeklyPlanner.nothingScheduledFor')}{' '}{selectedMobileDay.dayLong}{' '}{tUi('explore:weeklyPlanner.yet')}{' '}</p>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
@@ -1056,7 +1047,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                     className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-xs font-semibold text-[#08090a] cursor-pointer"
                   >
                     <Video className="w-3.5 h-3.5" />
-                    <span>Schedule Film</span>
+                    <span>{tUi('explore:weeklyPlanner.scheduleFilm')}</span>
                   </button>
                   <button
                     type="button"
@@ -1064,7 +1055,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                     className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3.5 rounded-xl bg-[#191a1f] border border-white/[0.09] hover:border-[#22c55e]/40 text-xs font-semibold text-[#22c55e] cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Schedule Post</span>
+                    <span>{tUi('explore:weeklyPlanner.schedulePost')}</span>
                   </button>
                 </div>
               </div>
@@ -1081,18 +1072,15 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
       {unscheduledScripts.length > 0 && (
         <section
           data-testid="weekly-unscheduled-scripts-dock"
-          aria-label="Scripts ready to schedule"
+          aria-label={tUi('explore:weeklyPlanner.scriptsReadyToSchedule')}
           className="rounded-2xl border border-white/[0.09] bg-[#111215] p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#8a8f98]">
-                Ready to Put on the Calendar ({unscheduledScripts.length})
+              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#8a8f98]">{tUi('explore:weeklyPlanner.readyToPutOnTheCalendar')}{unscheduledScripts.length})
               </div>
-              <p className="text-xs text-[#8a8f98] mt-0.5">
-                Drop any drafted script straight onto {selectedMobileDay.dayShort} ({selectedMobileDay.monthShort}{' '}
-                {selectedMobileDay.dayNum}) in one tap.
-              </p>
+              <p className="text-xs text-[#8a8f98] mt-0.5">{tUi('explore:weeklyPlanner.dropAnyDraftedScriptStraightOnto')}{' '}{selectedMobileDay.dayShort} ({selectedMobileDay.monthShort}{' '}
+                {selectedMobileDay.dayNum}{tUi('explore:weeklyPlanner.inOneTap')}{' '}</p>
             </div>
           </div>
 
@@ -1125,7 +1113,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                     className="flex-1 inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[36px] px-2.5 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-[11px] font-semibold text-[#f7f8f8] cursor-pointer transition-colors"
                   >
                     <Video className="w-3 h-3 shrink-0" />
-                    <span>Film {selectedMobileDay.dayShort}</span>
+                    <span>{tUi('explore:weeklyPlanner.film')}{' '}{selectedMobileDay.dayShort}</span>
                   </button>
                   <button
                     type="button"
@@ -1136,7 +1124,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                     className="flex-1 inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[36px] px-2.5 rounded-lg bg-[#22c55e]/10 hover:bg-[#22c55e]/20 border border-[#22c55e]/30 text-[11px] font-semibold text-[#22c55e] cursor-pointer transition-colors"
                   >
                     <Send className="w-3 h-3 shrink-0" />
-                    <span>Post {selectedMobileDay.dayShort}</span>
+                    <span>{tUi('explore:weeklyPlanner.post')}{' '}{selectedMobileDay.dayShort}</span>
                   </button>
                 </div>
               </div>

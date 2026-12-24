@@ -29,6 +29,7 @@ import {
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import { MobileSheet } from './layout/MobileSheet';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface UpgradeOrTopUpSheetProps {
   isSignedIn: boolean;
@@ -76,6 +77,8 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
   isSignedIn,
   onSignIn,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const wallet = useBillingWallet();
   const isMobile = useIsMobileViewport();
   const [activeTab, setActiveTab] = useState<'upgrade' | 'topup'>('upgrade');
@@ -225,13 +228,11 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
       {/* Context Pill */}
       {trigger?.type === 'insufficient_credits' && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#7c3aed]/35 bg-[#7c3aed]/10 px-3.5 py-2.5 text-xs text-[#f7f8f8]">
-          <span className="font-mono font-semibold tabular-nums">
-            Needs {trigger.requiredCredits} cr · You have {trigger.remainingCredits} cr left
-          </span>
+          <span className="font-mono font-semibold tabular-nums">{t('workspace:upgradeSheet.needs')}{trigger.requiredCredits}{' '}{t('workspace:upgradeSheet.crYouHave')}{' '}{trigger.remainingCredits}{t('workspace:upgradeSheet.crLeft')}</span>
           {resetDateText && (
             <span className="inline-flex items-center gap-1 text-[11px] text-[#d0d6e0] ml-auto">
               <CalendarClock className="w-3.5 h-3.5 shrink-0" />
-              <span>Resets {resetDateText}</span>
+              <span>{t('workspace:upgradeSheet.resets')}{' '}{resetDateText}</span>
             </span>
           )}
         </div>
@@ -254,7 +255,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
       {/* Tab Switcher: Upgrade Plan vs Instant Top-Up */}
       <div
         role="tablist"
-        aria-label="Billing options"
+        aria-label={t('workspace:upgradeSheet.billingOptions')}
         className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.09] bg-[#08090a] p-1"
       >
         <button
@@ -270,7 +271,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Upgrade Plan</span>
+          <span>{t('workspace:upgradeSheet.upgradePlan')}</span>
         </button>
         <button
           type="button"
@@ -285,7 +286,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
           }`}
         >
           <Coins className="w-3.5 h-3.5" />
-          <span>Instant Top-Up</span>
+          <span>{t('workspace:upgradeSheet.instantTopUp')}</span>
         </button>
       </div>
 
@@ -293,9 +294,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
         <div className="space-y-3">
           {/* Monthly / Yearly Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-[#8a8f98]">
-              Unlimited local Video Editor &amp; cached VideoRadar included
-            </span>
+            <span className="text-[11px] text-[#8a8f98]">{t('workspace:upgradeSheet.unlimitedLocalVideoEditorAmp')}</span>
             <div className="inline-flex items-center rounded-full border border-white/[0.09] bg-[#08090a] p-0.5">
               <button
                 type="button"
@@ -305,9 +304,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                     ? 'bg-[#191a1f] border border-white/[0.16] text-[#f7f8f8]'
                     : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
-              >
-                Monthly
-              </button>
+              >{t('workspace:upgradeSheet.monthly')}</button>
               <button
                 type="button"
                 onClick={() => setBillingCycle('yearly')}
@@ -317,8 +314,8 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                     : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
-                <span>Yearly</span>
-                <span className="text-[10px] font-mono text-[#22c55e]">2 Months Free</span>
+                <span>{t('workspace:upgradeSheet.yearly')}</span>
+                <span className="text-[10px] font-mono text-[#22c55e]">{t('workspace:upgradeSheet.k2MonthsFree')}</span>
               </button>
             </div>
           </div>
@@ -354,9 +351,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                     <div className="flex items-center justify-between gap-1.5">
                       <span className="text-sm font-semibold text-[#f7f8f8]">{plan.name}</span>
                       {isProCenterStage && (
-                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#7c3aed]/18 border border-[#7c3aed]/45 text-[#e9d5ff]">
-                          Recommended
-                        </span>
+                        <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-[#7c3aed]/18 border border-[#7c3aed]/45 text-[#e9d5ff]">{t('workspace:upgradeSheet.recommended')}</span>
                       )}
                     </div>
                     <div>
@@ -367,8 +362,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-mono text-[#8a8f98]">
                         <span>{isYearly ? `Billed €${plan.yearlyTotalEur}/yr` : 'Billed monthly'}</span>
                         {isYearly && (
-                          <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-1.5 py-0.5 text-[10px] font-semibold text-[#22c55e]">
-                            Save €{plan.yearlySavingsEur}/yr
+                          <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-1.5 py-0.5 text-[10px] font-semibold text-[#22c55e]">{t('workspace:upgradeSheet.save')}{plan.yearlySavingsEur}/yr
                           </span>
                         )}
                       </div>
@@ -377,7 +371,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                       <li className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
                         <span>
-                          {plan.monthlyCredits.toLocaleString()} cr/mo ({plan.outputTranslation})
+                          {plan.monthlyCredits.toLocaleString()}{' '}{t('workspace:upgradeSheet.crMo')}{plan.outputTranslation})
                         </span>
                       </li>
                       <li className="flex items-center gap-1.5">
@@ -386,7 +380,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                       </li>
                       <li className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
-                        <span>Brain V2 up to {plan.brainMaxToolSteps} steps · Live VideoRadar</span>
+                        <span>{t('workspace:upgradeSheet.brainV2UpTo')}{' '}{plan.brainMaxToolSteps}{' '}{t('workspace:upgradeSheet.stepsLiveVideoradar')}</span>
                       </li>
                     </ul>
                   </div>
@@ -438,8 +432,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-lg font-semibold text-[#f7f8f8] tabular-nums">
-                      +{pack.credits} Credits
-                    </span>
+                      +{pack.credits}{t('workspace:upgradeSheet.credits')}</span>
                     <span className="font-mono text-base font-semibold text-[#22c55e] tabular-nums">
                       {pack.priceEur}
                     </span>
@@ -473,9 +466,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
       {/* Existing Subscriber Manage Subscription Portal Link */}
       {isSignedIn && wallet.hasStripeCustomer && (
         <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2">
-          <span className="text-[11px] text-[#8a8f98]">
-            Already subscribed? View invoices or change billing cycle.
-          </span>
+          <span className="text-[11px] text-[#8a8f98]">{t('workspace:upgradeSheet.alreadySubscribedViewInvoicesOr')}</span>
           <button
             type="button"
             disabled={busyKey !== null}
@@ -487,7 +478,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
             ) : (
               <ExternalLink className="w-3.5 h-3.5" />
             )}
-            <span>Manage Subscription</span>
+            <span>{t('workspace:upgradeSheet.manageSubscription')}</span>
           </button>
         </div>
       )}
@@ -532,9 +523,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8f98]">
-                YouTuMax Credits · EUR
-              </div>
+              <div className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8f98]">{t('workspace:upgradeSheet.youtumaxCreditsEur')}</div>
               <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">{headerTitle}</h2>
               <p className="text-xs text-[#8a8f98] mt-1">{headerSubtitle}</p>
             </div>
@@ -542,7 +531,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
               type="button"
               data-testid="upgrade-topup-close-btn"
               onClick={wallet.closeUpgradeModal}
-              aria-label="Close upgrade modal"
+              aria-label={t('workspace:upgradeSheet.closeUpgradeModal')}
               className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />

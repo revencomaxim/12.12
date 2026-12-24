@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Film, Loader2, MoreHorizontal, Music, VolumeX } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type ReelDownloadOptionMode = 'full' | 'video' | 'audio';
 
@@ -117,6 +118,8 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
   onNotify,
   testIdPrefix,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<ReelDownloadOptionMode | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -276,7 +279,7 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
         type="button"
         data-testid={`${prefix}-trigger`}
         onClick={handleTriggerClick}
-        aria-label="More options"
+        aria-label={t('explore:reelDownloadMenu.moreOptions')}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         title={isDownloading ? 'Downloading...' : 'More options'}
@@ -306,14 +309,12 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
       {isOpen && (
         <div
           role="menu"
-          aria-label="Download reel options"
+          aria-label={t('explore:reelDownloadMenu.downloadReelOptions')}
           data-testid={`${prefix}-dropdown`}
           onClick={(e) => e.stopPropagation()}
           className="absolute right-0 top-full mt-1.5 z-50 w-[212px] rounded-[10px] border border-[#25303D] bg-[#10151C]/95 backdrop-blur-md shadow-[0_14px_34px_rgba(0,0,0,0.68)] p-1.5 text-left"
         >
-          <div className="px-2.5 pt-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8D99A6] select-none">
-            Download
-          </div>
+          <div className="px-2.5 pt-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8D99A6] select-none">{t('explore:reelDownloadMenu.download')}{' '}</div>
           <div className="flex flex-col gap-0.5">
             {DOWNLOAD_OPTIONS.map((option) => {
               const isThisLoading = activeMode === option.mode;

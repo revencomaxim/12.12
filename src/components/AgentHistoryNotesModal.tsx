@@ -17,6 +17,7 @@ import {
 import type { BoardThemeMode, BoardVersionSnapshot } from '../types/aiBoard';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal, useOverlay } from './OverlayPortal';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 /* 1. Persistent Board Notes Side Drawer (N) */
 interface AgentNotesDrawerProps {
@@ -36,6 +37,8 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
   onChangeNotes,
   theme,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   const [savedPing, setSavedPing] = useState(false);
 
@@ -66,8 +69,8 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-400">
             <FileText size={14} />
-            <span>Board Notes</span>
-            <span className="text-[11px] font-medium text-slate-400">· Shortcut N</span>
+            <span>{t('workspace:agentHistory.boardNotes')}</span>
+            <span className="text-[11px] font-medium text-slate-400">{t('workspace:agentHistory.shortcutN')}</span>
           </div>
           <p className={`text-xs truncate mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
             {boardTitle}
@@ -76,7 +79,7 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close notes drawer"
+          aria-label={t('workspace:agentHistory.closeNotesDrawer')}
           className={`p-1.5 rounded-lg transition-colors ${
             isLight ? 'hover:bg-slate-200 text-slate-600' : 'hover:bg-slate-800 text-slate-400'
           }`}
@@ -131,9 +134,7 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
               ? 'border-slate-200 hover:bg-slate-100 text-slate-700'
               : 'border-[#24353F] hover:bg-[#142029] text-slate-300'
           }`}
-        >
-          Bullet
-        </button>
+        >{t('workspace:agentHistory.bullet')}</button>
         <span className="ml-auto text-[11px] text-emerald-400 flex items-center gap-1 tabular-nums">
           <Check size={12} /> {savedPing ? 'Inserted' : 'Auto-saved'}
         </span>
@@ -142,7 +143,7 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
       <textarea
         value={notes}
         onChange={(e) => onChangeNotes(e.target.value)}
-        placeholder="# Production Checklist&#10;- Opening hook under 3s&#10;- Test 2 contrasting covers&#10;- Push winning script to Repurpose"
+        placeholder={t('workspace:agentHistory.productionChecklist10OpeningHook')}
         className={`flex-1 w-full p-4 resize-none text-sm leading-relaxed focus:outline-none font-mono ${
           isLight
             ? 'bg-white text-slate-800 placeholder:text-slate-400'
@@ -171,6 +172,8 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
   onRestoreSnapshot,
   theme,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   const [label, setLabel] = useState('');
 
@@ -196,16 +199,15 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-400">
             <History size={14} />
-            <span>Version History</span>
+            <span>{t('workspace:agentHistory.versionHistory')}</span>
           </div>
           <p className={`text-xs mt-0.5 tabular-nums ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-            {sorted.length} checkpoints saved · Non-destructive restore
-          </p>
+            {sorted.length}{t('workspace:agentHistory.checkpointsSavedNonDestructiveRestore')}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close history drawer"
+          aria-label={t('workspace:agentHistory.closeHistoryDrawer')}
           className={`p-1.5 rounded-lg transition-colors ${
             isLight ? 'hover:bg-slate-200 text-slate-600' : 'hover:bg-slate-800 text-slate-400'
           }`}
@@ -224,7 +226,7 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Checkpoint summary (optional)..."
+            placeholder={t('workspace:agentHistory.checkpointSummaryOptional')}
             className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none ${
               isLight
                 ? 'bg-white border-slate-200 text-slate-800 focus:border-indigo-400'
@@ -239,8 +241,7 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
             }}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold shrink-0 transition-colors"
           >
-            <Plus size={13} /> Save Snapshot
-          </button>
+            <Plus size={13} />{t('workspace:agentHistory.saveSnapshot')}</button>
         </div>
       </div>
 
@@ -250,9 +251,7 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
             className={`rounded-xl border border-dashed p-5 text-center text-xs ${
               isLight ? 'border-slate-200 text-slate-500' : 'border-[#1E2C36] text-slate-400'
             }`}
-          >
-            Click &ldquo;Save Snapshot&rdquo; anytime before major restructures. All snapshots stay synced with your board.
-          </div>
+          >{t('workspace:agentHistory.clickLdquoSaveSnapshotRdquo')}</div>
         ) : (
           sorted.map((snap) => (
             <div
@@ -264,8 +263,7 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-indigo-400 tabular-nums">
-                  Version v{snap.versionNumber}
+                <span className="text-xs font-bold text-indigo-400 tabular-nums">{t('workspace:agentHistory.versionV')}{snap.versionNumber}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 tabular-nums">
                   <Clock size={11} />
@@ -282,8 +280,7 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
               </p>
               <div className="flex items-center justify-between gap-2 mt-2.5">
                 <span className="text-[11px] text-slate-400 tabular-nums">
-                  {snap.authorName} · {snap.nodeCount} nodes · {snap.groupCount} groups · {snap.edgeCount} wires
-                </span>
+                  {snap.authorName} · {snap.nodeCount}{' '}{t('workspace:agentHistory.nodes')}{' '}{snap.groupCount}{' '}{t('workspace:agentHistory.groups')}{' '}{snap.edgeCount}{t('workspace:agentHistory.wires')}</span>
                 <button
                   type="button"
                   onClick={() => onRestoreSnapshot(snap.id)}
@@ -293,8 +290,7 @@ export const AgentHistoryDrawer: React.FC<AgentHistoryDrawerProps> = ({
                       : 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25'
                   }`}
                 >
-                  <RotateCcw size={11} /> Restore
-                </button>
+                  <RotateCcw size={11} />{t('workspace:agentHistory.restore')}</button>
               </div>
             </div>
           ))
@@ -358,6 +354,8 @@ export const AgentShortcutsModal: React.FC<AgentShortcutsModalProps> = ({
   onClose,
   theme,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   if (!open) return null;
 
@@ -383,14 +381,14 @@ export const AgentShortcutsModal: React.FC<AgentShortcutsModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Keyboard size={18} className="text-violet-400" />
             <div>
-              <h3 className="text-sm font-bold">YouTuMax Agent Keyboard Shortcuts</h3>
-              <p className="text-xs text-slate-400">Fast spatial control for canvas, chat, and side drawers</p>
+              <h3 className="text-sm font-bold">{t('workspace:agentHistory.youtumaxAgentKeyboardShortcuts')}</h3>
+              <p className="text-xs text-slate-400">{t('workspace:agentHistory.fastSpatialControlForCanvas')}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close keyboard shortcuts"
+            aria-label={t('workspace:agentHistory.closeKeyboardShortcuts')}
             className="p-1.5 rounded-lg hover:bg-slate-800/40 text-slate-400"
           >
             <X size={16} />
@@ -466,6 +464,8 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
   onComplete,
   theme,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   const [stepIdx, setStepIdx] = useState(0);
 
@@ -486,12 +486,12 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2 text-xs font-bold text-violet-400 tabular-nums">
             <Compass size={14} />
-            <span>Interactive Agent Walkthrough · {stepIdx + 1}/{TOUR_STEPS.length}</span>
+            <span>{t('workspace:agentHistory.interactiveAgentWalkthrough')}{' '}{stepIdx + 1}/{TOUR_STEPS.length}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close guided tour"
+            aria-label={t('workspace:agentHistory.closeGuidedTour')}
             className="text-slate-400 hover:text-slate-200 p-1 rounded"
           >
             <X size={14} />
@@ -521,9 +521,7 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
                 type="button"
                 onClick={() => setStepIdx((s) => Math.max(0, s - 1))}
                 className="px-2.5 py-1 rounded-lg border border-slate-600/50 text-xs font-medium"
-              >
-                Back
-              </button>
+              >{t('workspace:agentHistory.back')}</button>
             )}
             <button
               type="button"

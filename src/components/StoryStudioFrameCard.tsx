@@ -25,6 +25,7 @@ import {
   type NativeIgStickerType,
 } from '../constants/storyStudio';
 import type { NormalizedQuickStoryFrame } from '../utils/quickIgStoriesUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface StoryStudioFrameCardProps {
   frame: NormalizedQuickStoryFrame;
@@ -85,6 +86,8 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
   onUpdateFrame,
   onRegenerateFrame,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [isEditing, setIsEditing] = useState(false);
   const [regenPopoverOpen, setRegenPopoverOpen] = useState(false);
   const [tweakText, setTweakText] = useState('');
@@ -113,8 +116,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
       {/* Top Row: Frame index + clean unboxed metadata + per-frame actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-          <span className="font-mono text-xs font-semibold text-[#38bdf8] tabular-nums whitespace-nowrap">
-            Frame {frameNumStr}/{totalStr}
+          <span className="font-mono text-xs font-semibold text-[#38bdf8] tabular-nums whitespace-nowrap">{t('visual:storyFrameCard.frame')}{frameNumStr}/{totalStr}
           </span>
           <span aria-hidden="true" className="text-white/20">
             ·
@@ -160,12 +162,12 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             {isRegenerating ? (
               <>
                 <Loader2 className="w-3 h-3 animate-spin text-[#38bdf8]" />
-                <span>Regenerating...</span>
+                <span>{t('visual:storyFrameCard.regenerating')}</span>
               </>
             ) : (
               <>
                 <RefreshCw className="w-3 h-3" />
-                <span>Regenerate</span>
+                <span>{t('visual:storyFrameCard.regenerate')}</span>
               </>
             )}
           </button>
@@ -198,12 +200,12 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             {isCopied ? (
               <>
                 <Check className="w-3 h-3 text-emerald-400" />
-                <span className="text-emerald-300">Copied</span>
+                <span className="text-emerald-300">{t('visual:storyFrameCard.copied')}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3 h-3" />
-                <span>Copy</span>
+                <span>{t('visual:storyFrameCard.copy')}</span>
               </>
             )}
           </button>
@@ -217,13 +219,11 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
           className="hidden md:block rounded-xl bg-[#0B0D10]/90 border border-[#38bdf8]/30 p-3 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#7dd3fc]">
-              Regenerate Frame {frameNumStr} only (surrounding frames stay intact)
-            </span>
+            <span className="text-xs font-medium text-[#7dd3fc]">{t('visual:storyFrameCard.regenerateFrame')}{frameNumStr}{t('visual:storyFrameCard.onlySurroundingFramesStayIntact')}</span>
             <button
               type="button"
               onClick={() => setRegenPopoverOpen(false)}
-              aria-label="Close regenerate options"
+              aria-label={t('visual:storyFrameCard.closeRegenerateOptions')}
               className="text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -253,7 +253,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
                   void handleRunRegen(tweakText);
                 }
               }}
-              placeholder="Optional tweak (e.g. shorter, add Question Box, B-roll shot)..."
+              placeholder={t('visual:storyFrameCard.optionalTweakEGShorter')}
               className="flex-1 h-8 px-2.5 rounded-lg bg-[#111419] border border-white/[0.1] focus:border-[#38bdf8]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
             />
             <button
@@ -263,7 +263,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
             >
               <RefreshCw className="w-3 h-3" />
-              <span>Run</span>
+              <span>{t('visual:storyFrameCard.run')}</span>
             </button>
           </div>
         </div>
@@ -276,9 +276,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             <label
               htmlFor={`frame-visual-${frameIndex}`}
               className="block text-[11px] text-[#94A3B8] mb-1"
-            >
-              Visual Direction
-            </label>
+            >{t('visual:storyFrameCard.visualDirection')}</label>
             <input
               id={`frame-visual-${frameIndex}`}
               type="text"
@@ -291,9 +289,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             <label
               htmlFor={`frame-text-${frameIndex}`}
               className="block text-[11px] text-[#94A3B8] mb-1"
-            >
-              On-Screen Text
-            </label>
+            >{t('visual:storyFrameCard.onScreenText')}</label>
             <textarea
               id={`frame-text-${frameIndex}`}
               rows={2}
@@ -307,9 +303,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
               <label
                 htmlFor={`frame-spoken-${frameIndex}`}
                 className="block text-[11px] text-[#94A3B8] mb-1"
-              >
-                Spoken Script (Talking Head)
-              </label>
+              >{t('visual:storyFrameCard.spokenScriptTalkingHead')}</label>
               <textarea
                 id={`frame-spoken-${frameIndex}`}
                 rows={2}
@@ -319,7 +313,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
                     spokenScript: e.target.value.trim() ? e.target.value : null,
                   })
                 }
-                placeholder="Optional spoken line for camera clip..."
+                placeholder={t('visual:storyFrameCard.optionalSpokenLineForCamera')}
                 className="w-full px-3 py-2 rounded-lg bg-[#0B0D10] border border-white/[0.12] focus:border-[#38bdf8]/60 text-xs text-[#E2E8F0] outline-none resize-y"
               />
             </div>
@@ -329,14 +323,14 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
         <div className="space-y-2.5">
           {frame.visualCue && (
             <div className="text-xs text-[#94A3B8] leading-relaxed">
-              <span className="text-[11px] font-medium text-[#64748B] mr-1.5">Visual:</span>
+              <span className="text-[11px] font-medium text-[#64748B] mr-1.5">{t('visual:storyFrameCard.visual')}</span>
               <span className="text-[#CBD5E1]">{frame.visualCue}</span>
             </div>
           )}
 
           {/* On-Screen Overlay Text */}
           <div className="rounded-xl bg-[#0B0D10]/75 border border-white/[0.06] px-3.5 py-2.5">
-            <div className="text-[11px] text-[#64748B] mb-1">On-Screen Text</div>
+            <div className="text-[11px] text-[#64748B] mb-1">{t('visual:storyFrameCard.onScreenText')}</div>
             <p className="text-sm text-[#F8FAFC] leading-relaxed font-medium">
               {frame.onScreenText}
             </p>
@@ -345,8 +339,8 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
           {/* Spoken Script (ONLY rendered when present & non-empty) */}
           {frame.spokenScript && frame.spokenScript.trim().length > 0 && (
             <div className="text-xs text-[#CBD5E1] leading-relaxed">
-              <span className="text-[11px] font-medium text-[#94A3B8] mr-1.5">Spoken:</span>
-              <span className="italic text-[#E2E8F0]">&ldquo;{frame.spokenScript}&rdquo;</span>
+              <span className="text-[11px] font-medium text-[#94A3B8] mr-1.5">{t('visual:storyFrameCard.spoken')}</span>
+              <span className="italic text-[#E2E8F0]">{t('visual:storyFrameCard.ldquo')}{frame.spokenScript}{t('visual:storyFrameCard.rdquo')}</span>
             </div>
           )}
         </div>
@@ -385,7 +379,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
         </div>
       ) : frame.interactiveSticker ? (
         <div className="text-xs text-[#22D3EE] pt-0.5">
-          <span className="text-[#94A3B8] mr-1.5">Sticker:</span>
+          <span className="text-[#94A3B8] mr-1.5">{t('visual:storyFrameCard.sticker')}</span>
           <span>{frame.interactiveSticker}</span>
         </div>
       ) : null}
@@ -393,7 +387,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
       {/* Retention Note Footer */}
       {frame.retentionNote && (
         <div className="pt-2 border-t border-white/[0.06] text-[11px] text-[#94A3B8] leading-snug">
-          <span className="text-[#64748B] mr-1">Retention:</span>
+          <span className="text-[#64748B] mr-1">{t('visual:storyFrameCard.retention')}</span>
           <span>{frame.retentionNote}</span>
         </div>
       )}

@@ -6,6 +6,7 @@ import {
   summarizeVisualSlideState,
   type VisualCompositionPresetId,
 } from '../../utils/visualCarouselPolishModel';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 interface VisualStageCompositionBarProps {
   slide: VisualSlide;
@@ -20,6 +21,8 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
   activePresetId,
   onApplyPreset,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const summary = useMemo(
     () => summarizeVisualSlideState(slide, aspectRatio),
     [slide, aspectRatio]
@@ -43,15 +46,13 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
           </span>
           <span>{summary.scrimStatusLabel}</span>
         </div>
-        <span className="hidden sm:inline text-[11px] text-[#64748B]">
-          1-tap framing presets keep your photo &amp; text intact
-        </span>
+        <span className="hidden sm:inline text-[11px] text-[#64748B]">{t('visual:stageComposition.k1TapFramingPresetsKeep')}</span>
       </div>
 
       {/* 1-Tap Composition Presets */}
       <div
         role="group"
-        aria-label="Quick framing presets"
+        aria-label={t('visual:stageComposition.quickFramingPresets')}
         className="grid grid-cols-2 2xl:grid-cols-4 gap-1.5"
       >
         {VISUAL_COMPOSITION_PRESETS.map((preset) => {

@@ -760,12 +760,15 @@ export function getAudioTrackSource(
 }
 
 export function normalizeSoundKeySegment(raw: string | null | undefined): string {
-  return String(raw || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+  const value = String(raw || '');
+  const hasCyrillic = /\p{Script=Cyrillic}/u.test(value);
+  const normalized = hasCyrillic
+    ? value.normalize('NFC')
+    : value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  return normalized
     .toLowerCase()
     .replace(/^@+/, '')
-    .replace(/[^a-z0-9\u0400-\u04ff]+/gi, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 export interface DnaTransitionBridgeProps {
   nicheLabel?: string;
@@ -16,6 +17,8 @@ export const DnaTransitionBridge: React.FC<DnaTransitionBridgeProps> = ({
   onComplete,
   durationMs = 400,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [fadingOut, setFadingOut] = useState(false);
 
   useEffect(() => {
@@ -42,12 +45,9 @@ export const DnaTransitionBridge: React.FC<DnaTransitionBridgeProps> = ({
         <div className="mx-auto w-10 h-10 rounded-xl bg-[#38bdf8]/15 border border-[#38bdf8]/40 flex items-center justify-center">
           <Sparkles className="w-5 h-5 text-[#8b5cf6]" aria-hidden="true" />
         </div>
-        <h2 className="font-display text-lg font-semibold text-[#F8FAFC] tracking-tight">
-          Opening VideoRadar for {nicheLabel}
+        <h2 className="font-display text-lg font-semibold text-[#F8FAFC] tracking-tight">{t('workspace:dnaBridge.openingVideoradarFor')}{nicheLabel}
         </h2>
-        <p className="text-xs text-[#A1A1AA]">
-          Pick any viral outlier to generate your first shoot-ready output.
-        </p>
+        <p className="text-xs text-[#A1A1AA]">{t('workspace:dnaBridge.pickAnyViralOutlierTo')}</p>
       </div>
     </div>
   );

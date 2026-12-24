@@ -213,6 +213,8 @@ import {
   colorDnaToCarouselAdjustments,
 } from '../utils/colorLutUtils';
 import { exportCarouselSlidesToReelVideo } from '../utils/carouselVideoExport';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { buildUnicodeSafeFontStack, sanitizeDownloadFilename } from '../utils/visualI18nUtils.ts';
 
 interface PhotoCarouselDesignerProps {
   deck: CarouselDeck;
@@ -318,6 +320,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   visualKit = null,
   defaultCta = '',
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   useEffect(() => {
     ensureDisplayFontsLoaded();
     ensureDesignStudioFontsLoaded();
@@ -2559,11 +2563,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         aspectRatio,
         { slideIndex: safeSlideIdx, totalSlides: deck.slides.length }
       );
-      const slug = (deck.title || 'carousel')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 36);
+      const slug = sanitizeDownloadFilename(deck.title, 'carousel', 36);
       const filename = `${slug || 'carousel'}-slide-${String(safeSlideIdx + 1).padStart(2, '0')}-${aspectRatio.replace(':', 'x')}.png`;
       triggerBinaryDownload(pngBytes, 'image/png', filename);
       setExportToast(`Exported ${filename} (${getExportDimensions(aspectRatio).label})`);
@@ -2609,11 +2609,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
       }
 
       const zipBytes = buildStoredZipArchive(files);
-      const slug = (deck.title || 'carousel')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 36);
+      const slug = sanitizeDownloadFilename(deck.title, 'carousel', 36);
       const filename = `${slug || 'carousel'}-${deck.slides.length}slides-${aspectRatio.replace(':', 'x')}.zip`;
       triggerBinaryDownload(zipBytes, 'application/zip', filename);
       setExportToast(
@@ -2711,11 +2707,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         onProgress: (pct) => setReelExportProgress(pct),
       });
 
-      const slug = (deck.title || 'carousel')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 32);
+      const slug = sanitizeDownloadFilename(deck.title, 'carousel', 32);
       const url = URL.createObjectURL(blob);
       createdUrls.push(url);
       const link = document.createElement('a');
@@ -2825,7 +2817,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             <div
               className="inline-flex items-center rounded-xl bg-[#0B0D10]/80 border border-white/[0.06] p-0.5 shrink-0"
               role="tablist"
-              aria-label="Carousel Studio mode"
+              aria-label={tVis('visual:photoCarousel.carouselStudioMode')}
             >
               <button
                 type="button"
@@ -2838,9 +2830,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
-              >
-                Photo Designer
-              </button>
+              >{tVis('visual:photoCarousel.photoDesigner')}</button>
               <button
                 type="button"
                 role="tab"
@@ -2852,9 +2842,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
-              >
-                Copy Planner
-              </button>
+              >{tVis('visual:photoCarousel.copyPlanner')}</button>
             </div>
           )}
 
@@ -2865,7 +2853,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             {isEditingDeckTitle || !onSelectDeck || allDecks.length <= 1 ? (
               <input
                 type="text"
-                aria-label="Carousel deck title"
+                aria-label={tVis('visual:photoCarousel.carouselDeckTitle')}
                 title={deck.title || 'Untitled Carousel'}
                 value={deck.title}
                 autoFocus={isEditingDeckTitle}
@@ -2878,7 +2866,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 onChange={(e) =>
                   onSaveDeck({ ...deck, title: e.target.value, updatedAt: new Date().toISOString() })
                 }
-                placeholder="Untitled Carousel..."
+                placeholder={tVis('visual:photoCarousel.untitledCarousel')}
                 className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.10] rounded-lg min-w-[200px] md:max-w-[260px] xl:max-w-[340px] focus:outline-none focus:border-[#38bdf8]/60 truncate"
               />
             ) : (
@@ -2924,12 +2912,12 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             <button
               type="button"
               onClick={onCreateNewDeck}
-              aria-label="New carousel deck"
-              title="Create new carousel deck"
+              aria-label={tVis('visual:photoCarousel.newCarouselDeck')}
+              title={tVis('visual:photoCarousel.createNewCarouselDeck')}
               className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#F8FAFC] bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] hover:border-[#38bdf8]/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
-              <span>New</span>
+              <span>{tVis('visual:photoCarousel.new')}</span>
             </button>
           )}
 
@@ -2987,7 +2975,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 className="inline-flex items-center gap-0.5 font-mono text-[10px] text-emerald-400 whitespace-nowrap"
               >
                 <Check className="w-3 h-3" />
-                <span className="hidden lg:inline">Clean</span>
+                <span className="hidden lg:inline">{tVis('visual:photoCarousel.clean')}</span>
               </span>
             ) : (
               <button
@@ -2996,8 +2984,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 onClick={handleQuickFixActiveLayout}
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] text-rose-300 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 rounded-lg cursor-pointer whitespace-nowrap"
               >
-                <ShieldAlert className="w-3 h-3" />
-                Fix ({activeLayoutIssues.length})
+                <ShieldAlert className="w-3 h-3" />{tVis('visual:photoCarousel.fix')}{activeLayoutIssues.length})
               </button>
             )}
           </div>
@@ -3012,7 +2999,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
           <div
             data-testid="carousel-desktop-aspect-toggle"
             role="group"
-            aria-label="Canvas aspect ratio preview"
+            aria-label={tVis('visual:photoCarousel.canvasAspectRatioPreview')}
             className="inline-flex items-center rounded-xl bg-[#0B0D10]/80 border border-white/[0.06] p-0.5"
           >
             {(['4:5', '3:4', '16:9'] as const).map((ratio) => (
@@ -3044,7 +3031,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             data-testid="desktop-toggle-guides-btn"
             onClick={() => setShowSafeZones((prev) => !prev)}
             aria-pressed={showSafeZones}
-            title="Toggle AI placement guides & safe margins"
+            title={tVis('visual:photoCarousel.toggleAiPlacementGuidesSafe')}
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
               showSafeZones
                 ? 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/40'
@@ -3052,15 +3039,15 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             }`}
           >
             {showSafeZones ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            <span className="hidden lg:inline">Guides</span>
+            <span className="hidden lg:inline">{tVis('visual:photoCarousel.guides')}</span>
           </button>
 
           <button
             type="button"
             disabled={undoStack.length === 0}
             onClick={handleUndo}
-            aria-label="Undo edit"
-            title="Undo"
+            aria-label={tVis('visual:photoCarousel.undoEdit')}
+            title={tVis('visual:photoCarousel.undo')}
             className="p-1.5 text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-xl disabled:opacity-30 transition-colors cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
@@ -3070,8 +3057,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             type="button"
             disabled={redoStack.length === 0}
             onClick={handleRedo}
-            aria-label="Redo edit"
-            title="Redo"
+            aria-label={tVis('visual:photoCarousel.redoEdit')}
+            title={tVis('visual:photoCarousel.redo')}
             className="p-1.5 text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-xl disabled:opacity-30 transition-colors cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
@@ -3081,7 +3068,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             type="button"
             data-testid="desktop-toolbar-snapshot-btn"
             onClick={handleQuickSnapshot}
-            title="Save Version Snapshot"
+            title={tVis('visual:photoCarousel.saveVersionSnapshot')}
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
               snapshotSavedPulse
                 ? 'bg-[#38bdf8] text-[#0B0D10] border-[#38bdf8] font-semibold'
@@ -3096,12 +3083,12 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             type="button"
             data-testid="desktop-carousel-expand-preview-btn"
             onClick={() => setIsPreviewExpanded(true)}
-            aria-label="Expand fullscreen preview"
-            title="Zoom fullscreen preview (Esc to close)"
+            aria-label={tVis('visual:photoCarousel.expandFullscreenPreview')}
+            title={tVis('visual:photoCarousel.zoomFullscreenPreviewEscTo')}
             className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#D4D4D8] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" />
-            <span className="hidden lg:inline">Zoom</span>
+            <span className="hidden lg:inline">{tVis('visual:photoCarousel.zoom')}</span>
           </button>
 
           <span className="w-px h-5 bg-white/[0.08] shrink-0" aria-hidden="true" />
@@ -3112,7 +3099,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               data-testid="carousel-desktop-director-polish-btn"
               disabled={isPolishingDeck}
               onClick={onRunDirectorPolish}
-              title="Run 2nd-pass Director Quality Gate upgrade on cover hook and slide progression"
+              title={tVis('visual:photoCarousel.run2ndPassDirectorQuality')}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#7DE3ED] bg-[#2BB3C0]/12 hover:bg-[#2BB3C0]/20 border border-[#2BB3C0]/30 rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
             >
               {isPolishingDeck ? (
@@ -3173,7 +3160,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               ) : (
                 <Download className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
-              <span>Export</span>
+              <span>{tVis('visual:photoCarousel.export')}</span>
               <ChevronDown className="w-3 h-3 text-[#A1A1AA]" />
             </button>
 
@@ -3194,9 +3181,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs text-[#F8FAFC] hover:bg-white/[0.07] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Download className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    Export Slide PNG
-                  </span>
+                    <Download className="w-3.5 h-3.5 text-[#2BB3C0]" />{tVis('visual:photoCarousel.exportSlidePng')}</span>
                   <span className="font-mono text-[10px] text-[#71717A]">S{safeSlideIdx + 1}</span>
                 </button>
                 <button
@@ -3210,9 +3195,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-[#38bdf8] hover:bg-[#38bdf8]/12 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <FolderArchive className="w-3.5 h-3.5" />
-                    Download All (.zip)
-                  </span>
+                    <FolderArchive className="w-3.5 h-3.5" />{tVis('visual:photoCarousel.downloadAllZip')}</span>
                   <span className="font-mono text-[10px] opacity-80">{deck.slides.length}</span>
                 </button>
                 <div className="my-1 border-t border-white/[0.07]" />
@@ -3226,7 +3209,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
                 >
                   <Smartphone className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                  <span>IG Swipe &amp; Grid Preview</span>
+                  <span>{tVis('visual:photoCarousel.igSwipeAmpGridPreview')}</span>
                 </button>
                 <button
                   type="button"
@@ -3238,9 +3221,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <History className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    Version Snapshots
-                  </span>
+                    <History className="w-3.5 h-3.5 text-[#38bdf8]" />{tVis('visual:photoCarousel.versionSnapshots')}</span>
                   <span className="font-mono text-[10px] text-[#71717A]">
                     {deck.snapshots?.length ?? 0}
                   </span>
@@ -3263,20 +3244,19 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           <input
             type="text"
-            aria-label="Carousel deck title"
+            aria-label={tVis('visual:photoCarousel.carouselDeckTitle')}
             value={deck.title}
             onChange={(e) =>
               onSaveDeck({ ...deck, title: e.target.value, updatedAt: new Date().toISOString() })
             }
-            placeholder="Carousel title..."
+            placeholder={tVis('visual:photoCarousel.carouselTitle')}
             className="hidden sm:block px-2 py-1 text-xs font-semibold text-[#F1F5F6] bg-[#070C10] border border-[#22333D] rounded w-36 md:w-44 focus:outline-none focus:border-[#2BB3C0]"
           />
 
           <span
             data-testid="carousel-canvas-slide-number"
             className="font-mono text-[11px] font-semibold text-[#F1F5F6] tabular-nums whitespace-nowrap"
-          >
-            Slide {String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
+          >{tVis('visual:photoCarousel.slide')}{String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
             {String(deck.slides.length).padStart(2, '0')}
           </span>
 
@@ -3305,9 +3285,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               data-testid="carousel-layout-status"
               className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-[#6EE7B7] whitespace-nowrap"
             >
-              <Check className="w-3 h-3" />
-              Clean
-            </span>
+              <Check className="w-3 h-3" />{tVis('visual:photoCarousel.clean')}</span>
           ) : (
             <button
               type="button"
@@ -3315,8 +3293,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               onClick={handleQuickFixActiveLayout}
               className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] text-[#FCA5A5] bg-[#3B1519] hover:bg-[#521C22] border border-[#F87171]/50 rounded cursor-pointer whitespace-nowrap"
             >
-              <ShieldAlert className="w-3 h-3" />
-              Fix ({activeLayoutIssues.length})
+              <ShieldAlert className="w-3 h-3" />{tVis('visual:photoCarousel.fix')}{activeLayoutIssues.length})
             </button>
           )}
         </div>
@@ -3326,7 +3303,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
           <div
             data-testid="canvas-aspect-ratio-toggle"
             role="group"
-            aria-label="Canvas aspect ratio preview"
+            aria-label={tVis('visual:photoCarousel.canvasAspectRatioPreview')}
             className="hidden md:inline-flex items-center rounded border border-[#24353F] bg-[#070B0E] p-0.5"
           >
             {(['4:5', '3:4', '16:9'] as const).map((ratio) => (
@@ -3358,22 +3335,20 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             data-testid="toggle-ai-lines-btn"
             onClick={() => setShowSafeZones((prev) => !prev)}
             aria-pressed={showSafeZones}
-            title="Toggle AI analysis lines and safe margins"
+            title={tVis('visual:photoCarousel.toggleAiAnalysisLinesAnd')}
             className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded border cursor-pointer whitespace-nowrap ${
               showSafeZones
                 ? 'bg-[#2BB3C0]/20 text-[#7DE3ED] border-[#2BB3C0]'
                 : 'bg-[#0D1418] text-[#8CA0AB] border-[#1E2E37] hover:text-[#F1F5F6]'
             }`}
           >
-            {showSafeZones ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-            Guides
-          </button>
+            {showSafeZones ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}{tVis('visual:photoCarousel.guides')}</button>
 
           <button
             type="button"
             disabled={undoStack.length === 0}
             onClick={handleUndo}
-            aria-label="Undo edit"
+            aria-label={tVis('visual:photoCarousel.undoEdit')}
             className="p-1.5 text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#1E2E37] rounded disabled:opacity-30 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
@@ -3383,7 +3358,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             type="button"
             disabled={redoStack.length === 0}
             onClick={handleRedo}
-            aria-label="Redo edit"
+            aria-label={tVis('visual:photoCarousel.redoEdit')}
             className="p-1.5 text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#1E2E37] rounded disabled:opacity-30 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
@@ -3393,7 +3368,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             type="button"
             data-testid="toolbar-snapshot-btn"
             onClick={handleQuickSnapshot}
-            title="Save Version Snapshot"
+            title={tVis('visual:photoCarousel.saveVersionSnapshot')}
             className={`hidden md:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border cursor-pointer whitespace-nowrap ${
               snapshotSavedPulse
                 ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
@@ -3408,13 +3383,13 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             type="button"
             data-testid="carousel-expand-preview-btn"
             onClick={() => setIsPreviewExpanded(true)}
-            aria-label="Expand fullscreen preview"
-            title="Expand fullscreen preview (Esc to close)"
+            aria-label={tVis('visual:photoCarousel.expandFullscreenPreview')}
+            title={tVis('visual:photoCarousel.expandFullscreenPreviewEscTo')}
             className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-0 px-2 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0D1418] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer whitespace-nowrap"
           >
             <Maximize2 className="w-3 h-3 text-[#2BB3C0]" />
-            <span className="sm:hidden">Full</span>
-            <span className="hidden sm:inline">Zoom</span>
+            <span className="sm:hidden">{tVis('visual:photoCarousel.full')}</span>
+            <span className="hidden sm:inline">{tVis('visual:photoCarousel.zoom')}</span>
           </button>
 
           <button
@@ -3428,7 +3403,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             ) : (
               <Download className="w-3 h-3 text-[#2BB3C0]" />
             )}
-            <span>PNG</span>
+            <span>{tVis('visual:photoCarousel.png')}</span>
           </button>
 
           <button
@@ -3442,7 +3417,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             ) : (
               <FolderArchive className="w-3 h-3" />
             )}
-            <span>ZIP</span>
+            <span>{tVis('visual:photoCarousel.zip')}</span>
           </button>
         </div>
       </div>
@@ -3471,7 +3446,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 )}
                 <button
                   type="button"
-                  aria-label="Dismiss notice"
+                  aria-label={tVis('visual:photoCarousel.dismissNotice')}
                   onClick={() => {
                     setAiError(null);
                     setAiStatus(null);
@@ -3510,7 +3485,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   )}
                   <button
                     type="button"
-                    aria-label="Dismiss notice"
+                    aria-label={tVis('visual:photoCarousel.dismissNotice')}
                     onClick={() => {
                       setAiError(null);
                       setAiStatus(null);
@@ -3528,7 +3503,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         {deck.slides.length > 1 && (
           <button
             type="button"
-            aria-label="Previous slide"
+            aria-label={tVis('visual:photoCarousel.previousSlide')}
             disabled={safeSlideIdx === 0}
             onClick={() => {
               setIsPlayingPreview(false);
@@ -3544,7 +3519,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         {deck.slides.length > 1 && (
           <button
             type="button"
-            aria-label="Next slide"
+            aria-label={tVis('visual:photoCarousel.nextSlide')}
             disabled={safeSlideIdx >= deck.slides.length - 1}
             onClick={() => {
               setIsPlayingPreview(false);
@@ -3647,7 +3622,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     className="absolute bottom-3 right-3 z-30 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0B141A]/90 hover:bg-[#13222C] border border-[#2BB3C0]/55 rounded shadow cursor-pointer"
                   >
                     <ImagePlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    <span>Add Photo</span>
+                    <span>{tVis('visual:photoCarousel.addPhoto')}</span>
                   </button>
                 </div>
               ) : (
@@ -3666,8 +3641,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   }}
                 >
                   <ImagePlus className="w-5 h-5 text-[#9FB3BE]" />
-                  <p className="text-[11px] sm:text-xs text-[#E2EBEE]/85 max-w-[230px] leading-snug">
-                    Use Slides below or upload a photo for Slide {safeSlideIdx + 1}.
+                  <p className="text-[11px] sm:text-xs text-[#E2EBEE]/85 max-w-[230px] leading-snug">{tVis('visual:photoCarousel.useSlidesBelowOrUpload')}{safeSlideIdx + 1}.
                   </p>
                   <button
                     type="button"
@@ -3676,8 +3650,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       singleUploadInputRef.current?.click();
                     }}
                     className="mt-0.5 px-2.5 py-1 text-[11px] font-medium text-[#F1F5F6] bg-[#101C23]/95 hover:bg-[#192B36] border border-[#2BB3C0]/70 rounded shadow cursor-pointer"
-                  >
-                    Upload Photo · Slide {safeSlideIdx + 1}
+                  >{tVis('visual:photoCarousel.uploadPhotoSlide')}{safeSlideIdx + 1}
                   </button>
                 </div>
               )}
@@ -3793,9 +3766,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                           height: `${zone.h}%`,
                         }}
                       >
-                        <span className="inline-block px-1 py-0.5 text-[9px] font-mono bg-black/85 text-[#38bdf8]">
-                          Key Visual: {zone.label} (+{CAROUSEL_VISUAL_ELEMENT_SAFE_MARGIN_PCT}% margin)
-                        </span>
+                        <span className="inline-block px-1 py-0.5 text-[9px] font-mono bg-black/85 text-[#38bdf8]">{tVis('visual:photoCarousel.keyVisual')}{zone.label} (+{CAROUSEL_VISUAL_ELEMENT_SAFE_MARGIN_PCT}{tVis('visual:photoCarousel.margin')}</span>
                       </div>
                     </React.Fragment>
                   );
@@ -3911,7 +3882,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       return (
                         <div
                           style={{
-                            fontFamily: `"${layer.fontFamily}", sans-serif`,
+                            fontFamily: buildUnicodeSafeFontStack(layer.fontFamily),
                             fontSize: `${fontSizePx}px`,
                             fontWeight: layer.fontWeight,
                             lineHeight: layer.lineHeight,
@@ -3937,7 +3908,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                                 style={
                                   seg.accent
                                     ? {
-                                        fontFamily: `"${layer.accentFontFamily}", cursive, serif`,
+                                        fontFamily: buildUnicodeSafeFontStack(layer.accentFontFamily),
                                         color: layer.accentColor,
                                         fontSize:
                                           layer.accentFontFamily === 'Caveat' ||
@@ -4038,7 +4009,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             </span>
             <button
               type="button"
-              aria-label="Decrease selected text size"
+              aria-label={tVis('visual:photoCarousel.decreaseSelectedTextSize')}
               onClick={() =>
                 updateActiveLayer({ fontSize: Math.max(18, activeLayer.fontSize - 4) })
               }
@@ -4048,7 +4019,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Increase selected text size"
+              aria-label={tVis('visual:photoCarousel.increaseSelectedTextSize')}
               onClick={() =>
                 updateActiveLayer({ fontSize: Math.min(140, activeLayer.fontSize + 4) })
               }
@@ -4064,9 +4035,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 setActiveDockGroup('text');
               }}
               className="px-1.5 md:px-2 py-0.5 text-[10px] font-medium text-[#D7E2E7] hover:text-white bg-[#0F1B22] md:bg-white/[0.04] border border-[#233440] md:border-white/[0.08] rounded md:rounded-lg cursor-pointer whitespace-nowrap"
-            >
-              Edit Text
-            </button>
+            >{tVis('visual:photoCarousel.editText')}</button>
             <button
               type="button"
               onClick={() => {
@@ -4074,9 +4043,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 setActiveDockGroup('fonts');
               }}
               className="px-1.5 md:px-2 py-0.5 text-[10px] font-medium text-[#D7E2E7] hover:text-white bg-[#0F1B22] md:bg-white/[0.04] border border-[#233440] md:border-white/[0.08] rounded md:rounded-lg cursor-pointer whitespace-nowrap"
-            >
-              Fonts
-            </button>
+            >{tVis('visual:photoCarousel.fonts')}</button>
             <button
               type="button"
               onClick={() => {
@@ -4084,9 +4051,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 setActiveDockGroup('colors');
               }}
               className="px-1.5 md:px-2 py-0.5 text-[10px] font-medium text-[#D7E2E7] hover:text-white bg-[#0F1B22] md:bg-white/[0.04] border border-[#233440] md:border-white/[0.08] rounded md:rounded-lg cursor-pointer whitespace-nowrap"
-            >
-              Colors
-            </button>
+            >{tVis('visual:photoCarousel.colors')}</button>
           </div>
         )}
         </>
@@ -4107,10 +4072,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   className="fixed inset-0 z-[95] flex flex-col bg-[#07090D]/95 backdrop-blur-xl overflow-hidden"
                 >
                   <div className="shrink-0 px-6 py-4 px-safe pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-3">
-                    <span className="px-3 py-1.5 rounded-xl bg-[#0D1016]/90 backdrop-blur-xl border border-white/[0.1] font-mono text-xs font-semibold text-[#F8FAFC] truncate">
-                      Slide {String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
-                      {String(deck.slides.length).padStart(2, '0')} · Drag text directly
-                    </span>
+                    <span className="px-3 py-1.5 rounded-xl bg-[#0D1016]/90 backdrop-blur-xl border border-white/[0.1] font-mono text-xs font-semibold text-[#F8FAFC] truncate">{tVis('visual:photoCarousel.slide')}{String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
+                      {String(deck.slides.length).padStart(2, '0')}{tVis('visual:photoCarousel.dragTextDirectly')}</span>
                     <button
                       type="button"
                       data-testid="carousel-collapse-preview-btn"
@@ -4118,7 +4081,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 text-[#070B0E] text-xs font-semibold cursor-pointer shadow-lg shrink-0"
                     >
                       <Minimize2 className="w-3.5 h-3.5" />
-                      <span>Done</span>
+                      <span>{tVis('visual:photoCarousel.done')}</span>
                     </button>
                   </div>
                   <div className="flex-1 min-h-0 relative flex items-center justify-center px-6 pb-16">
@@ -4164,9 +4127,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               onClick={() => bulkUploadInputRef.current?.click()}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold text-[#0B0D10] md:bg-[#38bdf8] md:hover:bg-sky-400 bg-[#10242D] text-[#7DE3ED] md:text-[#0B0D10] border border-[#2BB3C0]/55 md:border-transparent rounded-lg cursor-pointer whitespace-nowrap"
             >
-              <Upload className="w-3 h-3" />
-              Upload
-            </button>
+              <Upload className="w-3 h-3" />{tVis('visual:photoCarousel.upload')}</button>
           ) : null
         }
       >

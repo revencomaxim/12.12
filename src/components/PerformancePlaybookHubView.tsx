@@ -22,6 +22,7 @@ import {
 } from '../utils/performancePlaybookModel';
 import { PostPublishCheckinModal } from './PostPublishCheckinModal';
 import { HeartLoopPanel } from './HeartLoopPanel';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface PerformancePlaybookHubViewProps {
   scripts: ScriptBlueprint[];
@@ -79,6 +80,8 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
   onOpenQuickCreateScript,
   onDraftNextScriptFromWinner,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [checkinScript, setCheckinScript] = useState<ScriptBlueprint | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -130,15 +133,10 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
         <div className="min-w-0 space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.09em] text-[#38bdf8]">
             <BarChart3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Post-Publish Feedback Loop</span>
+            <span>{t('workspace:playbookHub.postPublishFeedbackLoop')}</span>
           </div>
-          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#F8FAFC]">
-            Results &amp; Winning Hooks
-          </h1>
-          <p className="text-xs sm:text-sm text-[#94A3B8] max-w-2xl leading-relaxed">
-            Log real performance in 10 seconds to rank which hooks and video formats drive views,
-            saves, and followers — and automatically sharpen your AI Playbook.
-          </p>
+          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#F8FAFC]">{t('workspace:playbookHub.resultsAmpWinningHooks')}</h1>
+          <p className="text-xs sm:text-sm text-[#94A3B8] max-w-2xl leading-relaxed">{t('workspace:playbookHub.logRealPerformanceIn10')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -164,7 +162,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.12] text-[#f7f8f8] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-              <span>Draft Next Script from Winners</span>
+              <span>{t('workspace:playbookHub.draftNextScriptFromWinners')}</span>
             </button>
           )}
           {activeScripts.length > 0 ? (
@@ -175,7 +173,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Log Video Result</span>
+              <span>{t('workspace:playbookHub.logVideoResult')}</span>
             </button>
           ) : (
             onOpenQuickCreateScript && (
@@ -186,7 +184,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                 className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Create First Script (60s)</span>
+                <span>{t('workspace:playbookHub.createFirstScript60s')}</span>
               </button>
             )
           )}
@@ -201,17 +199,13 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                Pick a script to log post-publish results
-              </h2>
-              <p className="text-xs text-[#94A3B8]">
-                Posted and filmed scripts appear first, or update any previously logged video.
-              </p>
+              <h2 className="text-sm font-semibold text-[#F8FAFC]">{t('workspace:playbookHub.pickAScriptToLog')}</h2>
+              <p className="text-xs text-[#94A3B8]">{t('workspace:playbookHub.postedAndFilmedScriptsAppear')}</p>
             </div>
             <button
               type="button"
               onClick={() => setPickerOpen(false)}
-              aria-label="Close picker"
+              aria-label={t('workspace:playbookHub.closePicker')}
               className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -242,7 +236,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                       {stage.label}
                     </span>
                     {hasLog && (
-                      <span className="text-[10px] font-mono text-[#38bdf8]">Update Result</span>
+                      <span className="text-[10px] font-mono text-[#38bdf8]">{t('workspace:playbookHub.updateResult')}</span>
                     )}
                   </div>
                   <p className="text-xs font-semibold text-[#F8FAFC] truncate">
@@ -262,34 +256,31 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
       >
         <div className="rounded-2xl bg-[#11151B] border border-white/[0.08] p-3.5 sm:p-4 space-y-1">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-            <span>Logged Videos</span>
+            <span>{t('workspace:playbookHub.loggedVideos')}</span>
             <CheckCircle2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
           </div>
           <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {analytics.loggedCount}
           </div>
           <p className="text-[11px] text-[#64748B]">
-            {analytics.pendingCheckinScripts.length} awaiting check-in
-          </p>
+            {analytics.pendingCheckinScripts.length}{t('workspace:playbookHub.awaitingCheckIn')}</p>
         </div>
 
         <div className="rounded-2xl bg-[#11151B] border border-white/[0.08] p-3.5 sm:p-4 space-y-1">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-            <span>Breakout Rate</span>
+            <span>{t('workspace:playbookHub.breakoutRate')}</span>
             <Flame className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
           </div>
           <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-emerald-300">
             {analytics.loggedCount > 0 ? `${analytics.breakoutRatePct}%` : '—'}
           </div>
           <p className="text-[11px] text-[#64748B]">
-            {analytics.breakoutCount} breakout · {analytics.solidCount} solid · {analytics.flopCount}{' '}
-            flop
-          </p>
+            {analytics.breakoutCount}{' '}{t('workspace:playbookHub.breakout')}{' '}{analytics.solidCount}{' '}{t('workspace:playbookHub.solid')}{' '}{analytics.flopCount}{' '}{t('workspace:playbookHub.flop')}</p>
         </div>
 
         <div className="rounded-2xl bg-[#11151B] border border-white/[0.08] p-3.5 sm:p-4 space-y-1">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-            <span>Avg Views / Post</span>
+            <span>{t('workspace:playbookHub.avgViewsPost')}</span>
             <TrendingUp className="w-3.5 h-3.5 text-[#22c55e]" aria-hidden="true" />
           </div>
           <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
@@ -304,16 +295,15 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
 
         <div className="rounded-2xl bg-[#11151B] border border-white/[0.08] p-3.5 sm:p-4 space-y-1">
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-            <span>Growth &amp; Saves</span>
+            <span>{t('workspace:playbookHub.growthAmpSaves')}</span>
             <Users className="w-3.5 h-3.5 text-[#7DE3ED]" aria-hidden="true" />
           </div>
           <div className="text-xl sm:text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
             {analytics.totalFollowers > 0 ? `+${formatCompactMetric(analytics.totalFollowers)}` : '—'}
           </div>
           <p className="text-[11px] text-[#64748B]">
-            {formatCompactMetric(analytics.totalSaves)} saves ·{' '}
-            {formatCompactMetric(analytics.totalShares)} shares
-          </p>
+            {formatCompactMetric(analytics.totalSaves)}{' '}{t('workspace:playbookHub.saves')}{' '}
+            {formatCompactMetric(analytics.totalShares)}{t('workspace:playbookHub.shares')}</p>
         </div>
       </div>
 
@@ -336,16 +326,11 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#f7f8f8]">
-                Ready for 10-Second Result Check-In
-              </h2>
-              <p className="text-xs text-[#8a8f98]">
-                Log how these videos performed so your Winning Hooks leaderboard updates live.
-              </p>
+              <h2 className="text-sm font-semibold text-[#f7f8f8]">{t('workspace:playbookHub.readyFor10SecondResult')}</h2>
+              <p className="text-xs text-[#8a8f98]">{t('workspace:playbookHub.logHowTheseVideosPerformed')}</p>
             </div>
             <span className="text-[11px] font-mono text-[#38bdf8] px-2 py-0.5 rounded bg-[#38bdf8]/12 border border-[#38bdf8]/30">
-              {analytics.pendingCheckinScripts.length} pending
-            </span>
+              {analytics.pendingCheckinScripts.length}{t('workspace:playbookHub.pending')}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -367,9 +352,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         type="button"
                         onClick={() => onOpenScript(script.id)}
                         className="text-[11px] text-[#94A3B8] hover:text-white cursor-pointer"
-                      >
-                        Open Script
-                      </button>
+                      >{t('workspace:playbookHub.openScript')}</button>
                     </div>
                     <h3 className="text-xs sm:text-sm font-semibold text-[#F8FAFC] truncate">
                       {script.title || 'Untitled Script'}
@@ -383,7 +366,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                     className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.12] text-[#f7f8f8] text-xs font-semibold cursor-pointer transition-colors"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-                    <span>Log 10s Result</span>
+                    <span>{t('workspace:playbookHub.log10sResult')}</span>
                   </button>
                 </div>
               );
@@ -401,9 +384,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
           <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[#191a1f] border border-white/[0.10] text-[#d0d6e0] mx-auto">
             <Trophy className="w-5 h-5" aria-hidden="true" />
           </div>
-          <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC]">
-            Unlock your Winning Hooks &amp; Format Leaderboard
-          </h2>
+          <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC]">{t('workspace:playbookHub.unlockYourWinningHooksAmp')}</h2>
           <p className="text-xs sm:text-sm text-[#94A3B8] max-w-lg mx-auto leading-relaxed">
             {activeScripts.length > 0
               ? 'Log your first post-publish result above to see which hook styles and video formats outperform your baseline — and train your AI Playbook automatically.'
@@ -417,7 +398,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                 className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Log First Video Result</span>
+                <span>{t('workspace:playbookHub.logFirstVideoResult')}</span>
               </button>
             ) : (
               onOpenQuickCreateScript && (
@@ -427,7 +408,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                   className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[42px] px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>60s Reel → Script</span>
+                  <span>{t('workspace:playbookHub.k60sReelScript')}</span>
                 </button>
               )
             )}
@@ -443,7 +424,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
             >
               <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.08em] text-[#c4b5fd]">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Active AI Playbook Signals</span>
+                <span>{t('workspace:playbookHub.activeAiPlaybookSignals')}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 {analytics.synthesizedTakeaways.map((signal, idx) => (
@@ -467,12 +448,8 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-                    Winning Hook Styles
-                  </h2>
-                  <p className="text-xs text-[#94A3B8]">
-                    Ranked by average views &amp; breakout consistency from Beat 1 openers.
-                  </p>
+                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">{t('workspace:playbookHub.winningHookStyles')}</h2>
+                  <p className="text-xs text-[#94A3B8]">{t('workspace:playbookHub.rankedByAverageViewsAmp')}</p>
                 </div>
                 <Trophy className="w-4 h-4 text-[#22c55e] shrink-0" aria-hidden="true" />
               </div>
@@ -497,15 +474,14 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                             {entry.pattern}
                           </span>
                           <span className="text-[11px] font-mono text-[#64748B]">
-                            ({entry.count} {entry.count === 1 ? 'post' : 'posts'})
+                            ({t('workspace:plurals.posts', { count: entry.count })})
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2 text-xs font-mono tabular-nums shrink-0">
                           {entry.avgViews > 0 && (
                             <span className="text-[#F8FAFC] font-semibold">
-                              {formatCompactMetric(entry.avgViews)} avg
-                            </span>
+                              {formatCompactMetric(entry.avgViews)}{t('workspace:playbookHub.avg')}</span>
                           )}
                           {entry.liftVsBaselinePct !== 0 && (
                             <span
@@ -516,10 +492,9 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                               }`}
                             >
                               {entry.liftVsBaselinePct > 0 ? '+' : ''}
-                              {entry.liftVsBaselinePct}% vs avg
-                            </span>
+                              {entry.liftVsBaselinePct}{t('workspace:playbookHub.vsAvg')}</span>
                           )}
-                          <span className="text-emerald-300">{entry.breakoutRatePct}% hit</span>
+                          <span className="text-emerald-300">{entry.breakoutRatePct}{t('workspace:playbookHub.hit')}</span>
                         </div>
                       </div>
 
@@ -533,9 +508,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                       </div>
 
                       {entry.topHookExample && (
-                        <p className="text-[11px] text-[#94A3B8] line-clamp-1">
-                          Top opener: &ldquo;{entry.topHookExample}&rdquo;
-                        </p>
+                        <p className="text-[11px] text-[#94A3B8] line-clamp-1">{t('workspace:playbookHub.topOpenerLdquo')}{entry.topHookExample}{t('workspace:playbookHub.rdquo')}</p>
                       )}
                     </div>
                   );
@@ -550,12 +523,8 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-                    Winning Formats
-                  </h2>
-                  <p className="text-xs text-[#94A3B8]">
-                    Which filming styles convert reach into followers.
-                  </p>
+                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">{t('workspace:playbookHub.winningFormats')}</h2>
+                  <p className="text-xs text-[#94A3B8]">{t('workspace:playbookHub.whichFilmingStylesConvertReach')}</p>
                 </div>
                 <BarChart3 className="w-4 h-4 text-[#7DE3ED] shrink-0" aria-hidden="true" />
               </div>
@@ -591,10 +560,9 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                       </div>
                       <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B]">
                         <span>
-                          {entry.count} {entry.count === 1 ? 'video' : 'videos'} ·{' '}
-                          {entry.breakoutRatePct}% breakout
-                        </span>
-                        <span>+{formatCompactMetric(entry.totalFollowers)} followers</span>
+                          {t('workspace:plurals.videos', { count: entry.count })} ·{' '}
+                          {entry.breakoutRatePct}{t('workspace:playbookHub.breakout2')}</span>
+                        <span>+{formatCompactMetric(entry.totalFollowers)}{' '}{t('workspace:playbookHub.followers')}</span>
                       </div>
                     </div>
                   );
@@ -612,9 +580,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2">
                   <Flame className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-                    Breakouts to Repeat
-                  </h2>
+                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">{t('workspace:playbookHub.breakoutsToRepeat')}</h2>
                 </div>
                 <span className="text-[11px] font-mono text-emerald-300">
                   {analytics.topBreakouts.length}{' '}
@@ -623,9 +589,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               </div>
 
               {analytics.topBreakouts.length === 0 ? (
-                <p className="text-xs text-[#64748B] py-4">
-                  Log a Breakout video to lock in its hook blueprint and pacing rules here.
-                </p>
+                <p className="text-xs text-[#64748B] py-4">{t('workspace:playbookHub.logABreakoutVideoTo')}</p>
               ) : (
                 <div className="space-y-2.5">
                   {analytics.topBreakouts.map((item) => (
@@ -650,8 +614,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         <div className="text-right font-mono tabular-nums shrink-0">
                           {item.views > 0 && (
                             <div className="text-xs font-semibold text-emerald-300">
-                              {formatCompactMetric(item.views)} views
-                            </div>
+                              {formatCompactMetric(item.views)}{t('workspace:playbookHub.views')}</div>
                           )}
                           {item.saves > 0 && (
                             <div className="inline-flex items-center gap-1 text-[10.5px] text-[#94A3B8]">
@@ -662,24 +625,20 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         </div>
                       </div>
                       {item.log.lesson && (
-                        <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                          &ldquo;{item.log.lesson}&rdquo;
-                        </p>
+                        <p className="text-xs text-[#CBD5E1] leading-relaxed">{t('workspace:playbookHub.ldquo')}{item.log.lesson}{t('workspace:playbookHub.rdquo')}</p>
                       )}
                       <div className="flex items-center justify-between pt-1 border-t border-white/[0.05]">
                         <button
                           type="button"
                           onClick={() => setCheckinScript(item.script)}
                           className="text-[11px] text-[#94A3B8] hover:text-white cursor-pointer"
-                        >
-                          Edit Result
-                        </button>
+                        >{t('workspace:playbookHub.editResult')}</button>
                         <button
                           type="button"
                           onClick={() => onOpenScript(item.script.id)}
                           className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer"
                         >
-                          <span>Inspect Script</span>
+                          <span>{t('workspace:playbookHub.inspectScript')}</span>
                           <ArrowRight className="w-3 h-3" aria-hidden="true" />
                         </button>
                       </div>
@@ -696,9 +655,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2">
                   <TrendingDown className="w-4 h-4 text-rose-400" aria-hidden="true" />
-                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">
-                    Flop Guardrails to Avoid
-                  </h2>
+                  <h2 className="text-sm sm:text-base font-semibold text-[#F8FAFC]">{t('workspace:playbookHub.flopGuardrailsToAvoid')}</h2>
                 </div>
                 <span className="text-[11px] font-mono text-rose-300">
                   {analytics.recentGuardrails.length}{' '}
@@ -707,10 +664,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
               </div>
 
               {analytics.recentGuardrails.length === 0 ? (
-                <p className="text-xs text-[#64748B] py-4">
-                  No underperforming posts logged yet. When a video drops off early, log it here so
-                  the AI avoids repeating that mistake.
-                </p>
+                <p className="text-xs text-[#64748B] py-4">{t('workspace:playbookHub.noUnderperformingPostsLoggedYet')}</p>
               ) : (
                 <div className="space-y-2.5">
                   {analytics.recentGuardrails.map((item) => (
@@ -734,13 +688,11 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                         </div>
                         {item.views > 0 && (
                           <span className="text-xs font-mono tabular-nums text-rose-300 shrink-0">
-                            {formatCompactMetric(item.views)} views
-                          </span>
+                            {formatCompactMetric(item.views)}{t('workspace:playbookHub.views')}</span>
                         )}
                       </div>
                       {item.log.lesson && (
-                        <p className="text-xs text-rose-200/90 leading-relaxed">
-                          Avoid: {item.log.lesson}
+                        <p className="text-xs text-rose-200/90 leading-relaxed">{t('workspace:playbookHub.avoid')}{item.log.lesson}
                         </p>
                       )}
                       <div className="flex items-center justify-between pt-1 border-t border-white/[0.05]">
@@ -748,16 +700,14 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                           type="button"
                           onClick={() => setCheckinScript(item.script)}
                           className="text-[11px] text-[#94A3B8] hover:text-white cursor-pointer"
-                        >
-                          Edit Result
-                        </button>
+                        >{t('workspace:playbookHub.editResult')}</button>
                         <button
                           type="button"
                           onClick={() => onOpenScript(item.script.id)}
                           className="inline-flex items-center gap-1 text-[11px] font-medium text-[#CBD5E1] hover:text-white cursor-pointer"
                         >
                           <FileText className="w-3 h-3" aria-hidden="true" />
-                          <span>Rewrite Hook</span>
+                          <span>{t('workspace:playbookHub.rewriteHook')}</span>
                         </button>
                       </div>
                     </div>

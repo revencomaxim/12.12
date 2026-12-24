@@ -32,6 +32,7 @@ import type {
 } from '../types/aiBoard';
 import type { IdeaNote, ScriptBlueprint } from '../types/script';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type LibraryDockTab = 'boards' | 'prompts' | 'vault' | 'templates';
 
@@ -115,6 +116,8 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
   onSaveCurrentBoardAsTemplate,
   onDeleteCustomTemplate,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi } = useLanguage();
   const [openTab, setOpenTab] = useState<LibraryDockTab | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -410,7 +413,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                       onLaunchFiveStepSystem();
                       setOpenTab(null);
                     }}
-                    title="Launch 5-Step Content System"
+                    title={tUi('board:libraryDock.launch5StepContentSystem')}
                     className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
                       isLightTheme
                         ? 'text-slate-700 hover:bg-slate-900/6'
@@ -418,7 +421,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                     }`}
                   >
                     <Sparkles className="w-3 h-3 text-[#8b5cf6]" />
-                    <span>5-Step</span>
+                    <span>{tUi('board:libraryDock.n5Step')}</span>
                   </button>
                   <button
                     type="button"
@@ -430,7 +433,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#ffffff] hover:bg-[#e5e7eb] text-black cursor-pointer transition-colors"
                   >
                     <Plus className="w-3 h-3" />
-                    <span>New</span>
+                    <span>{tUi('board:libraryDock.new')}</span>
                   </button>
                 </>
               )}
@@ -443,7 +446,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#ffffff] hover:bg-[#e5e7eb] text-black cursor-pointer transition-colors"
                 >
                   <Plus className="w-3 h-3" />
-                  <span>New</span>
+                  <span>{tUi('board:libraryDock.new')}</span>
                 </button>
               )}
 
@@ -455,13 +458,13 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[#38bdf8] hover:bg-[#38bdf8]/28 cursor-pointer transition-colors"
                 >
                   <Star className="w-3 h-3" />
-                  <span>Save Current</span>
+                  <span>{tUi('board:libraryDock.saveCurrent')}</span>
                 </button>
               )}
 
               <button
                 type="button"
-                aria-label="Close library panel"
+                aria-label={tUi('board:libraryDock.closeLibraryPanel')}
                 onClick={() => setOpenTab(null)}
                 className={`w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
                   isLightTheme
@@ -484,7 +487,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                     type="text"
                     value={boardSearch}
                     onChange={(e) => setBoardSearch(e.target.value)}
-                    placeholder="Search boards..."
+                    placeholder={tUi('board:libraryDock.searchBoards')}
                     className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-none ${inputClass}`}
                   />
                 </div>
@@ -520,9 +523,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
 
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 space-y-1.5">
                 {filteredBoards.length === 0 ? (
-                  <div className="py-8 text-center text-xs opacity-60">
-                    No {boardFilter} boards match your filter.
-                  </div>
+                  <div className="py-8 text-center text-xs opacity-60">{tUi('board:libraryDock.no')}{' '}{boardFilter}{' '}{tUi('board:libraryDock.boardsMatchYourFilter')}{' '}</div>
                 ) : (
                   filteredBoards.map((board) => {
                     const isCurrent = board.id === activeBoardId;
@@ -558,7 +559,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                               />
                               <button
                                 type="submit"
-                                aria-label="Save board name"
+                                aria-label={tUi('board:libraryDock.saveBoardName')}
                                 className="w-6 h-6 rounded-lg bg-[#ffffff] text-black inline-flex items-center justify-center cursor-pointer shrink-0"
                               >
                                 <Check className="w-3.5 h-3.5" />
@@ -582,7 +583,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                 <span className="text-xs font-semibold truncate">{board.title}</span>
                               </div>
                               <div className="mt-0.5 text-[10px] opacity-60 flex items-center gap-2">
-                                <span>{board.nodes.length} cards</span>
+                                <span>{board.nodes.length}{' '}{tUi('board:libraryDock.cards')}</span>
                                 {board.folderId && (
                                   <span className="inline-flex items-center gap-0.5 truncate">
                                     <Folder className="w-2.5 h-2.5 shrink-0" />
@@ -599,7 +600,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                 <>
                                   <button
                                     type="button"
-                                    title="Restore board"
+                                    title={tUi('board:libraryDock.restoreBoard')}
                                     onClick={() => onRestoreBoard(board.id)}
                                     className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-emerald-400 hover:bg-emerald-500/15 cursor-pointer"
                                   >
@@ -607,7 +608,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    title="Delete permanently"
+                                    title={tUi('board:libraryDock.deletePermanently')}
                                     onClick={() => onDeleteBoardPermanently(board.id)}
                                     className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                                   >
@@ -618,7 +619,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                 <>
                                   <button
                                     type="button"
-                                    title="Rename board"
+                                    title={tUi('board:libraryDock.renameBoard')}
                                     onClick={() => {
                                       setRenamingBoardId(board.id);
                                       setRenameDraft(board.title);
@@ -653,7 +654,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    title="Move to trash"
+                                    title={tUi('board:libraryDock.moveToTrash')}
                                     onClick={() => onSoftDeleteBoard(board.id)}
                                     className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-rose-400/80 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                                   >
@@ -667,7 +668,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
 
                         {boardFilter !== 'trash' && folders.length > 0 && !isRenaming && (
                           <div className="mt-2 pt-1.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
-                            <span className="text-[10px] opacity-55">Folder</span>
+                            <span className="text-[10px] opacity-55">{tUi('board:libraryDock.folder')}</span>
                             <div className="w-36 min-w-0">
                               <ObsidianSelect
                                 size="sm"
@@ -676,7 +677,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                 onChange={(val) =>
                                   onMoveBoardToFolder(board.id, val || undefined)
                                 }
-                                placeholder="No folder"
+                                placeholder={tUi('board:libraryDock.noFolder')}
                                 options={[
                                   { value: '', label: 'No folder' },
                                   ...folders.map((folder) => ({
@@ -706,7 +707,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                     type="text"
                     value={promptSearch}
                     onChange={(e) => setPromptSearch(e.target.value)}
-                    placeholder="Search prompts or /commands..."
+                    placeholder={tUi('board:libraryDock.searchPromptsOrCommands')}
                     className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-none ${inputClass}`}
                   />
                 </div>
@@ -722,14 +723,14 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         required
                         value={newPromptLabel}
                         onChange={(e) => setNewPromptLabel(e.target.value)}
-                        placeholder="Prompt title"
+                        placeholder={tUi('board:libraryDock.promptTitle')}
                         className={`px-2 py-1.5 rounded-lg border text-xs focus:outline-none ${inputClass}`}
                       />
                       <input
                         type="text"
                         value={newPromptCommand}
                         onChange={(e) => setNewPromptCommand(e.target.value)}
-                        placeholder="/command (optional)"
+                        placeholder={tUi('board:libraryDock.commandOptional')}
                         className={`px-2 py-1.5 rounded-lg border text-xs font-mono focus:outline-none ${inputClass}`}
                       />
                     </div>
@@ -738,7 +739,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                       rows={2}
                       value={newPromptText}
                       onChange={(e) => setNewPromptText(e.target.value)}
-                      placeholder="Write the prompt instructions..."
+                      placeholder={tUi('board:libraryDock.writeThePromptInstructions')}
                       className={`w-full px-2 py-1.5 rounded-lg border text-xs resize-none focus:outline-none ${inputClass}`}
                     />
                     <div className="flex items-center justify-end gap-1.5">
@@ -746,15 +747,11 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         type="button"
                         onClick={() => setCreatingPrompt(false)}
                         className="px-2.5 py-1 rounded-lg text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
-                      >
-                        Cancel
-                      </button>
+                      >{tUi('board:libraryDock.cancel')}{' '}</button>
                       <button
                         type="submit"
                         className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#ffffff] text-black hover:bg-[#e5e7eb] cursor-pointer"
-                      >
-                        Save Prompt
-                      </button>
+                      >{tUi('board:libraryDock.savePrompt')}{' '}</button>
                     </div>
                   </form>
                 )}
@@ -762,7 +759,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
 
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 space-y-1.5">
                 {filteredPrompts.length === 0 ? (
-                  <div className="py-8 text-center text-xs opacity-60">No prompts found.</div>
+                  <div className="py-8 text-center text-xs opacity-60">{tUi('board:libraryDock.noPromptsFound')}</div>
                 ) : (
                   filteredPrompts.map((prompt) => (
                     <div
@@ -784,7 +781,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         {prompt.isCustom && (
                           <button
                             type="button"
-                            title="Delete custom prompt"
+                            title={tUi('board:libraryDock.deleteCustomPrompt')}
                             onClick={() => onDeleteCustomPrompt(prompt.id)}
                             className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-rose-400/80 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
                           >
@@ -806,7 +803,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                           }`}
                         >
                           <Plus className="w-3 h-3" />
-                          <span>Add Node</span>
+                          <span>{tUi('board:libraryDock.addNode')}</span>
                         </button>
                         <button
                           type="button"
@@ -817,7 +814,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                           className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[#38bdf8] hover:bg-[#38bdf8]/28 cursor-pointer transition-colors"
                         >
                           <Play className="w-3 h-3" />
-                          <span>Run in AI Agent</span>
+                          <span>{tUi('board:libraryDock.runInAiAgent')}</span>
                         </button>
                       </div>
                     </div>
@@ -837,7 +834,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                     type="text"
                     value={vaultSearch}
                     onChange={(e) => setVaultSearch(e.target.value)}
-                    placeholder="Search saved vault, hooks, notes, scripts..."
+                    placeholder={tUi('board:libraryDock.searchSavedVaultHooksNotesScripts')}
                     className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-none ${inputClass}`}
                   />
                 </div>
@@ -874,9 +871,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
 
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 space-y-1.5">
                 {unifiedVaultEntries.length === 0 ? (
-                  <div className="py-8 text-center text-xs opacity-60">
-                    Nothing saved here yet. Save hooks, notes, or scripts to pull them onto your canvas.
-                  </div>
+                  <div className="py-8 text-center text-xs opacity-60">{tUi('board:libraryDock.nothingSavedHereYetSaveHooks')}{' '}</div>
                 ) : (
                   unifiedVaultEntries.slice(0, 40).map((entry) => (
                     <div
@@ -920,7 +915,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/16 border border-[#38bdf8]/40 text-[#38bdf8] hover:bg-[#38bdf8]/26 cursor-pointer transition-colors"
                       >
                         <Plus className="w-3 h-3" />
-                        <span>Add to Canvas</span>
+                        <span>{tUi('board:libraryDock.addToCanvas')}</span>
                       </button>
                     </div>
                   ))
@@ -939,7 +934,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                     type="text"
                     value={templateSearch}
                     onChange={(e) => setTemplateSearch(e.target.value)}
-                    placeholder="Search board templates..."
+                    placeholder={tUi('board:libraryDock.searchBoardTemplates')}
                     className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs focus:outline-none ${inputClass}`}
                   />
                 </div>
@@ -947,9 +942,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
 
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 space-y-1.5">
                 {filteredTemplates.length === 0 ? (
-                  <div className="py-8 text-center text-xs opacity-60">
-                    No templates match your search.
-                  </div>
+                  <div className="py-8 text-center text-xs opacity-60">{tUi('board:libraryDock.noTemplatesMatchYourSearch')}{' '}</div>
                 ) : (
                   filteredTemplates.map(({ template, isCustom }) => (
                     <div
@@ -969,7 +962,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         {isCustom && (
                           <button
                             type="button"
-                            title="Delete custom template"
+                            title={tUi('board:libraryDock.deleteCustomTemplate')}
                             onClick={() => onDeleteCustomTemplate(template.id)}
                             className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-rose-400/80 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
                           >
@@ -986,7 +979,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#38bdf8]/16 border border-[#38bdf8]/40 text-[#38bdf8] hover:bg-[#38bdf8]/26 cursor-pointer transition-colors"
                       >
                         <Sparkles className="w-3 h-3" />
-                        <span>Use Template</span>
+                        <span>{tUi('board:libraryDock.useTemplate')}</span>
                       </button>
                     </div>
                   ))
@@ -1000,7 +993,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
       {/* Bottom-Right Floating Glass Library Pill */}
       <div
         role="tablist"
-        aria-label="Board Library"
+        aria-label={tUi('board:libraryDock.boardLibrary')}
         data-testid="aiboard-library-pill"
         className={`pointer-events-auto inline-flex items-center gap-0.5 xl:gap-1 p-1 xl:p-1.5 rounded-2xl border ${pillSurface}`}
       >

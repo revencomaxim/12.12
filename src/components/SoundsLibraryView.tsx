@@ -55,6 +55,8 @@ import {
 } from '../utils/audioClipUtils';
 import { splitIntoMasonryColumns, useIsDesktop } from '../hooks/useIsDesktop';
 import { SoundScrubber } from './SoundScrubber';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatNumber } from '../i18n/formatters';
 
 interface SoundsLibraryViewProps {
   mode: 'library' | 'saved';
@@ -179,6 +181,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
     onPeakWindowResolved,
     preferredAudioFormat = 'wav',
   }) => {
+  const { t } = useLanguage();
     const durationStr = formatDurationMs(track.duration_ms);
     const usageLabel = formatTrackUsageDisplay(track);
     const isCatalogTrack = getAudioTrackSource(track) === 'catalog';
@@ -375,7 +378,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 }`}
               >
                 <Film className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                <span>Reels</span>
+                <span>{t('explore:soundsLibrary.reels')}</span>
               </button>
 
               <button
@@ -389,14 +392,14 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 }`}
               >
                 <Scissors className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                <span>Trim Clip</span>
+                <span>{t('explore:soundsLibrary.trimClip')}</span>
               </button>
 
               <button
                 type="button"
                 data-testid={`sound-peak-drop-btn-${track.audio_id}`}
                 onClick={() => onJumpToPeakDrop(track)}
-                title="Jump straight to the song's Peak Drop and play"
+                title={t('explore:soundsLibrary.jumpStraightToTheSongS')}
                 className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border text-xs md:text-[11px] font-medium cursor-pointer transition-all duration-200 ${
                   isPeakFlashing
                     ? 'border-[#7c3aed]/70 bg-[#7c3aed]/20 text-[#c4b5fd]'
@@ -404,7 +407,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 }`}
               >
                 <Flame className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-sky-400" />
-                <span>Peak Drop</span>
+                <span>{t('explore:soundsLibrary.peakDrop')}</span>
               </button>
             </div>
 
@@ -420,7 +423,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     data-testid={`sound-download-wav-btn-${track.audio_id}`}
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'wav')}
-                    title="Download uncompressed 16-bit PCM .WAV ready for DaVinci Resolve / Premiere / CapCut"
+                    title={t('explore:soundsLibrary.downloadUncompressed16BitPcmWav')}
                     className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-sky-500/45 bg-sky-500/[0.12] text-sky-300 hover:border-sky-400/70 hover:bg-sky-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'wav' ? (
@@ -434,9 +437,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                         : 'Download .WAV'}
                     </span>
                     {!isDownloading && (
-                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">
-                        NLE
-                      </span>
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">{t('explore:soundsLibrary.nle')}{' '}</span>
                     )}
                   </button>
                   <button
@@ -444,13 +445,13 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     data-testid={`sound-download-m4a-btn-${track.audio_id}`}
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'm4a')}
-                    title="Download compact .M4A audio"
+                    title={t('explore:soundsLibrary.downloadCompactM4aAudio')}
                     className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-3 md:px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-xs md:text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'm4a' ? (
                       <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-sky-400" />
                     ) : (
-                      <span>.M4A</span>
+                      <span>{t('explore:soundsLibrary.m4a')}</span>
                     )}
                   </button>
                 </>
@@ -461,7 +462,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     data-testid={`sound-download-m4a-btn-${track.audio_id}`}
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'm4a')}
-                    title="Download compact .M4A audio"
+                    title={t('explore:soundsLibrary.downloadCompactM4aAudio')}
                     className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-sky-500/45 bg-sky-500/[0.12] text-sky-300 hover:border-sky-400/70 hover:bg-sky-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'm4a' ? (
@@ -475,9 +476,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                         : 'Download .M4A'}
                     </span>
                     {!isDownloading && (
-                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">
-                        Pref
-                      </span>
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">{t('explore:soundsLibrary.pref')}{' '}</span>
                     )}
                   </button>
                   <button
@@ -485,13 +484,13 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     data-testid={`sound-download-wav-btn-${track.audio_id}`}
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'wav')}
-                    title="Download uncompressed .WAV for NLE timelines"
+                    title={t('explore:soundsLibrary.downloadUncompressedWavForNleTimelines')}
                     className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-3 md:px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-xs md:text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'wav' ? (
                       <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-sky-400" />
                     ) : (
-                      <span>.WAV</span>
+                      <span>{t('explore:soundsLibrary.wav')}</span>
                     )}
                   </button>
                 </>
@@ -506,12 +505,10 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
             {isLoadingReels ? (
               <div className="flex items-center gap-2 text-xs text-[#A1A1AA] py-2">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
-                <span>Loading Reels using this audio...</span>
+                <span>{t('explore:soundsLibrary.loadingReelsUsingThisAudio')}</span>
               </div>
             ) : trackReels.length === 0 ? (
-              <div className="text-xs text-[#71717A] py-1">
-                No linked Reels indexed for this track yet.
-              </div>
+              <div className="text-xs text-[#71717A] py-1">{t('explore:soundsLibrary.noLinkedReelsIndexedForThis')}{' '}</div>
             ) : (
               <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                 {trackReels.slice(0, 8).map((reel) => (
@@ -526,8 +523,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                         {reel.title || reel.caption || `@${reel.creator_handle}`}
                       </div>
                       <div className="text-[11px] font-mono tabular-nums text-[#71717A] truncate">
-                        @{reel.creator_handle} · {formatCompactMetric(reel.views)} views
-                      </div>
+                        @{reel.creator_handle} · {formatCompactMetric(reel.views)}{' '}{t('explore:soundsLibrary.views')}{' '}</div>
                     </div>
                     <ExternalLink className="w-3.5 h-3.5 text-[#71717A] shrink-0" />
                   </button>
@@ -553,6 +549,8 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   onAdaptSoundInStudio,
   preferredAudioFormat = 'wav',
 }) => {
+  useRequireNamespace('explore');
+  const { t: tUi, language: uiLanguage } = useLanguage();
   const isDesktop = useIsDesktop();
   const [tracks, setTracks] = useState<GlobalAudioTrackRow[]>([]);
   const [totalCached, setTotalCached] = useState<number>(0);
@@ -1550,7 +1548,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           setPulling(false);
           setStatusNotice(
             data.warning ||
-              `Found ${dedupedPulled.length} unique ${dedupedPulled.length === 1 ? 'track' : 'tracks'}.`
+              tUi('explore:soundsLibrary.foundUniqueTracks', { count: dedupedPulled.length })
           );
           return { addedCount: dedupedPulled.length };
         } else if (pullMode === 'search') {
@@ -1794,16 +1792,19 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                 <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]" aria-hidden="true" />
                 <span>
                   {autoRefreshStatus === 'refreshing'
-                    ? 'Auto-updating · Live'
-                    : 'Auto-updated · Live'}
+                    ? tUi('explore:soundsLibrary.autoUpdatingLive')
+                    : tUi('explore:soundsLibrary.autoUpdatedLive')}
                 </span>
               </span>
             )}
           </div>
           <p className="text-xs sm:text-sm text-[#A1A1AA] mt-1">
             {mode === 'saved'
-              ? 'Bookmarked audio tracks ready for your next shoot or edit.'
-              : `Rising Instagram audio & catalog previews · ${displayedCount.toLocaleString()} unique ${displayedCount === 1 ? 'track' : 'tracks'}.`}
+              ? tUi('explore:soundsLibrary.bookmarkedTracksHint')
+              : tUi('explore:soundsLibrary.risingAudioTracksCount', {
+                  count: displayedCount,
+                  formatted: formatNumber(displayedCount, uiLanguage),
+                })}
           </p>
         </div>
 
@@ -1848,7 +1849,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               <Music className="w-3.5 h-3.5" />
-              <span>Browse Sounds Library</span>
+              <span>{tUi('explore:soundsLibrary.browseSoundsLibrary')}</span>
             </button>
           )}
         </div>
@@ -1884,7 +1885,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
             {searchQuery && (
               <button
                 type="button"
-                aria-label="Clear sound search"
+                aria-label={tUi('explore:soundsLibrary.clearSoundSearch')}
                 onClick={() => setSearchQuery('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#71717A] hover:text-[#F8FAFC] cursor-pointer"
               >
@@ -1907,7 +1908,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           <div className="flex flex-wrap items-center gap-2 max-w-full shrink-0">
             <div
               role="group"
-              aria-label="Sort audio tracks"
+              aria-label={tUi('explore:soundsLibrary.sortAudioTracks')}
               className="flex items-center gap-1 overflow-x-auto scrollbar-none rounded-lg border border-white/[0.08] bg-[#111419] p-1 max-w-full shrink-0"
             >
               {SORT_OPTIONS.map((opt) => {
@@ -1937,7 +1938,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
             {sort !== 'saved' && (
               <div
                 role="group"
-                aria-label="Audio source filter"
+                aria-label={tUi('explore:soundsLibrary.audioSourceFilter')}
                 data-testid="sounds-original-audio-toggle"
                 className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111419] p-1 shrink-0"
               >
@@ -1953,9 +1954,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                       ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                       : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                   }`}
-                >
-                  Music Only
-                </button>
+                >{tUi('explore:soundsLibrary.musicOnly')}{' '}</button>
                 <button
                   type="button"
                   aria-pressed={includeOriginalAudio}
@@ -1968,9 +1967,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                       ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                       : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                   }`}
-                >
-                  + Original Audio
-                </button>
+                >{tUi('explore:soundsLibrary.originalAudio')}{' '}</button>
               </div>
             )}
           </div>
@@ -1986,8 +1983,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Dna className="w-4 h-4 text-sky-400 shrink-0" />
-              <div className="text-xs text-[#F8FAFC] font-medium truncate">
-                Curated for your Creator DNA:{' '}
+              <div className="text-xs text-[#F8FAFC] font-medium truncate">{tUi('explore:soundsLibrary.curatedForYourCreatorDna')}{' '}
                 <span className="text-sky-300">
                   {dnaSummary || dnaContext.niche || 'Short-form Creator Mix'}
                 </span>
@@ -2000,7 +1996,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-300 hover:text-sky-200 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${pulling ? 'animate-spin' : ''}`} />
-              <span>Refresh DNA Mix</span>
+              <span>{tUi('explore:soundsLibrary.refreshDnaMix')}</span>
             </button>
           </div>
           {dnaQueries.length > 0 && (
@@ -2049,7 +2045,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setDownloadToast(null)}
-            aria-label="Dismiss download notice"
+            aria-label={tUi('explore:soundsLibrary.dismissDownloadNotice')}
             className="text-sky-300/80 hover:text-sky-100 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -2125,7 +2121,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-xs font-semibold cursor-pointer"
                 >
                   <Dna className="w-3.5 h-3.5" />
-                  <span>Pull DNA Mix</span>
+                  <span>{tUi('explore:soundsLibrary.pullDnaMix')}</span>
                 </button>
               ) : (
                 <button
@@ -2139,7 +2135,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   }`}
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${pulling ? 'animate-spin' : ''}`} />
-                  <span>Pull Trending Sounds</span>
+                  <span>{tUi('explore:soundsLibrary.pullTrendingSounds')}</span>
                 </button>
               )}
             </div>
@@ -2151,7 +2147,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-xs font-semibold cursor-pointer"
               >
                 <Music className="w-3.5 h-3.5" />
-                <span>Explore Sounds Library</span>
+                <span>{tUi('explore:soundsLibrary.exploreSoundsLibrary')}</span>
               </button>
             )
           )}
@@ -2231,7 +2227,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#111419]/80 px-3.5 py-1.5 text-[11px] font-mono text-[#A1A1AA]"
                 >
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
-                  <span>Loading more tracks...</span>
+                  <span>{tUi('explore:soundsLibrary.loadingMoreTracks')}</span>
                 </div>
               ) : prefetchError ? (
                 <button
@@ -2241,9 +2237,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                     void loadNextBatch({ ignoreCooldown: true });
                   }}
                   className="text-xs text-[#A1A1AA] hover:text-sky-300 underline underline-offset-4 cursor-pointer transition-colors"
-                >
-                  Couldn&apos;t load next batch · Retry
-                </button>
+                >{tUi('explore:soundsLibrary.couldnTLoadNextBatchRetry')}{' '}</button>
               ) : null}
             </div>
           )}

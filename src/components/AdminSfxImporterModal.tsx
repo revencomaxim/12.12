@@ -28,6 +28,7 @@ import {
   type SfxImportJob,
   type SfxLicenseType,
 } from '../types/sfxLibrary';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface AdminSfxImporterModalProps {
   isOpen: boolean;
@@ -120,6 +121,8 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
   onClose,
   onCatalogMutated,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<ImporterTabId>('presets');
   const [presets, setPresets] = useState<CuratedSfxPackPresetStatus[]>([]);
   const [starterPack, setStarterPack] = useState<StarterPackStatus | null>(null);
@@ -660,7 +663,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
       className="hidden md:flex fixed inset-0 z-[90] items-center justify-center bg-black/75 backdrop-blur-md p-6"
       role="dialog"
       aria-modal="true"
-      aria-label="Fill SFX Vault — Admin Pack Importer"
+      aria-label={t('workspace:adminSfxImporter.fillSfxVaultAdminPack')}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -673,12 +676,8 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               <Package className="w-4 h-4 text-[#38bdf8]" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-semibold text-[#F8FAFC] truncate">
-                Fill SFX Vault — Admin Pack Importer
-              </h2>
-              <p className="text-xs text-[#94A3B8] truncate">
-                100% browser-based CC0 pack imports, ZIP uploads, and Cloudflare R2 syncing
-              </p>
+              <h2 className="text-base font-semibold text-[#F8FAFC] truncate">{t('workspace:adminSfxImporter.fillSfxVaultAdminPack')}</h2>
+              <p className="text-xs text-[#94A3B8] truncate">{t('workspace:adminSfxImporter.k100BrowserBasedCc0Pack')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -693,7 +692,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               ) : (
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               )}
-              <span>Verify Audio Integrity</span>
+              <span>{t('workspace:adminSfxImporter.verifyAudioIntegrity')}</span>
             </button>
             <button
               type="button"
@@ -706,12 +705,12 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               ) : (
                 <Database className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
-              <span>Test R2 &amp; DB Connection</span>
+              <span>{t('workspace:adminSfxImporter.testR2AmpDbConnection')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Pack Importer"
+              aria-label={t('workspace:adminSfxImporter.closePackImporter')}
               className="p-2 rounded-lg text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
@@ -733,24 +732,17 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <HardDrive className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
-                    <span className="text-xs font-semibold text-[#F8FAFC] truncate">
-                      Cloudflare R2 Storage
-                    </span>
+                    <span className="text-xs font-semibold text-[#F8FAFC] truncate">{t('workspace:adminSfxImporter.cloudflareR2Storage')}</span>
                   </div>
                   {connTestResult.r2.ok ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 shrink-0">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Connected
-                    </span>
+                      <CheckCircle2 className="w-3.5 h-3.5" />{t('workspace:adminSfxImporter.connected')}</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400 shrink-0">
-                      <XCircle className="w-3.5 h-3.5" />
-                      Failed
-                    </span>
+                      <XCircle className="w-3.5 h-3.5" />{t('workspace:adminSfxImporter.failed')}</span>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">
-                  Bucket/Bridge: {connTestResult.r2.bucketConfigured ? 'OK' : 'Missing'} · Public URL:{' '}
+                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">{t('workspace:adminSfxImporter.bucketBridge')}{connTestResult.r2.bucketConfigured ? 'OK' : 'Missing'}{' '}{t('workspace:adminSfxImporter.publicUrl')}{' '}
                   {connTestResult.r2.publicUrlConfigured ? 'OK' : 'Missing'}
                 </p>
                 {connTestResult.r2.error && (
@@ -770,24 +762,17 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Database className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
-                    <span className="text-xs font-semibold text-[#F8FAFC] truncate">
-                      Supabase public.sfx_library
-                    </span>
+                    <span className="text-xs font-semibold text-[#F8FAFC] truncate">{t('workspace:adminSfxImporter.supabasePublicSfxLibrary')}</span>
                   </div>
                   {connTestResult.supabase.ok ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 shrink-0">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Ready
-                    </span>
+                      <CheckCircle2 className="w-3.5 h-3.5" />{t('workspace:adminSfxImporter.ready')}</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400 shrink-0">
-                      <XCircle className="w-3.5 h-3.5" />
-                      Failed
-                    </span>
+                      <XCircle className="w-3.5 h-3.5" />{t('workspace:adminSfxImporter.failed')}</span>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">
-                  Table: {connTestResult.supabase.tableExists ? 'Verified' : 'Missing'} · Active Rows:{' '}
+                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">{t('workspace:adminSfxImporter.table')}{connTestResult.supabase.tableExists ? 'Verified' : 'Missing'}{' '}{t('workspace:adminSfxImporter.activeRows')}{' '}
                   {connTestResult.supabase.rowCount}
                 </p>
                 {connTestResult.supabase.error && (
@@ -813,9 +798,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                       : 'text-rose-400'
                   }`}
                 />
-                <span className="text-xs font-semibold text-[#F8FAFC]">
-                  Live R2 Audio Integrity Sample ({audioInspectResult.samples.length} file
-                  {audioInspectResult.samples.length === 1 ? '' : 's'})
+                <span className="text-xs font-semibold text-[#F8FAFC]">{t('workspace:adminSfxImporter.liveR2AudioIntegritySample')}{audioInspectResult.samples.length}{t('workspace:adminSfxImporter.file')}{audioInspectResult.samples.length === 1 ? '' : 's'})
                 </span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -827,14 +810,14 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[11px] font-semibold text-[#0B0D10] cursor-pointer transition-colors"
                   >
                     <RefreshCw className="w-3 h-3" />
-                    <span>Re-Import &amp; Repair All Packs</span>
+                    <span>{t('workspace:adminSfxImporter.reImportAmpRepairAll')}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setAudioInspectResult(null)}
                   className="p-1 rounded text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
-                  aria-label="Dismiss Audio Integrity Report"
+                  aria-label={t('workspace:adminSfxImporter.dismissAudioIntegrityReport')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -842,9 +825,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
             </div>
 
             {audioInspectResult.samples.length === 0 ? (
-              <p className="text-xs text-[#94A3B8]">
-                No active sounds found in the catalog yet. Import a pack first, then re-run Verify Audio Integrity.
-              </p>
+              <p className="text-xs text-[#94A3B8]">{t('workspace:adminSfxImporter.noActiveSoundsFoundIn')}</p>
             ) : (
               <div className="grid grid-cols-1 gap-2">
                 {audioInspectResult.samples.map((sample) => {
@@ -947,10 +928,10 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     {trackedJob.processedFiles} / {trackedJob.totalFiles}
                   </span>
                 )}
-                <span className="text-emerald-400">{trackedJob.uploadedCount} uploaded</span>
-                <span className="text-sky-300">{trackedJob.skippedCount} skipped</span>
+                <span className="text-emerald-400">{trackedJob.uploadedCount}{' '}{t('workspace:adminSfxImporter.uploaded')}</span>
+                <span className="text-sky-300">{trackedJob.skippedCount}{' '}{t('workspace:adminSfxImporter.skipped')}</span>
                 {trackedJob.failedCount > 0 && (
-                  <span className="text-rose-400 font-semibold">{trackedJob.failedCount} failed</span>
+                  <span className="text-rose-400 font-semibold">{trackedJob.failedCount}{' '}{t('workspace:adminSfxImporter.failed2')}</span>
                 )}
                 {!isJobRunning && (trackedJob.status === 'failed' || trackedJob.failedCount > 0) && (
                   <button
@@ -960,7 +941,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[11px] font-sans font-semibold text-[#0B0D10] cursor-pointer transition-colors"
                   >
                     <RefreshCw className={`w-3 h-3 ${actionBusy ? 'animate-spin' : ''}`} />
-                    <span>Retry Failed Packs</span>
+                    <span>{t('workspace:adminSfxImporter.retryFailedPacks')}</span>
                   </button>
                 )}
               </div>
@@ -986,7 +967,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
             )}
             {trackedJob.batch && trackedJob.batch.failedPacks.length > 0 && (
               <p className="mt-1.5 text-[11px] text-sky-300">
-                {trackedJob.batch.failedPacks.length} pack(s) reported errors:{' '}
+                {trackedJob.batch.failedPacks.length}{' '}{t('workspace:adminSfxImporter.packSReportedErrors')}{' '}
                 {trackedJob.batch.failedPacks.map((fp) => fp.label).join(', ')}
               </p>
             )}
@@ -1088,22 +1069,16 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-gradient-to-r from-[#38bdf8]/12 via-[#111419] to-[#0B0D10]/90 border border-[#38bdf8]/35">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-[#F8FAFC]">
-                      Auto-Fill Entire SFX Vault
-                    </span>
+                    <span className="text-sm font-semibold text-[#F8FAFC]">{t('workspace:adminSfxImporter.autoFillEntireSfxVault')}</span>
                     {!loadingPresets && presets.length > 0 && missingPackCount === 0 ? (
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-                        All Packs Synced
-                      </span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">{t('workspace:adminSfxImporter.allPacksSynced')}</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-[#38bdf8]/20 border border-[#38bdf8]/35 text-[10px] font-semibold uppercase tracking-wide text-[#38bdf8]">
                         {missingPackCount > 0 ? `${missingPackCount} Missing` : 'Smallest First'}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#94A3B8] mt-0.5">
-                    Queues the 24 Starter Sounds and every CC0 GitHub pack sequentially — automatically converting 24-bit/float/metadata WAVs to clean 16-bit PCM normalized to -1 dBFS.
-                  </p>
+                  <p className="text-xs text-[#94A3B8] mt-0.5">{t('workspace:adminSfxImporter.queuesThe24StarterSounds')}</p>
                   <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#CBD5E1] cursor-pointer select-none">
                     <input
                       type="checkbox"
@@ -1111,7 +1086,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                       onChange={(e) => setOverwriteAllPacks(e.target.checked)}
                       className="rounded border-white/20 bg-[#0B0D10] text-[#38bdf8] focus:ring-[#38bdf8]/40 cursor-pointer"
                     />
-                    <span>Overwrite / Re-Import All Packs (re-encode &amp; replace existing R2 audio files)</span>
+                    <span>{t('workspace:adminSfxImporter.overwriteReImportAllPacks')}</span>
                   </label>
                 </div>
                 <button
@@ -1139,21 +1114,14 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#0B0D10]/80 border border-white/[0.08]">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-[#F8FAFC]">
-                      YouTuMax 24-Sound Starter Pack
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[10px] font-semibold uppercase tracking-wide text-[#38bdf8]">
-                      Original · Instant
-                    </span>
+                    <span className="text-sm font-semibold text-[#F8FAFC]">{t('workspace:adminSfxImporter.youtumax24SoundStarterPack')}</span>
+                    <span className="px-2 py-0.5 rounded bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[10px] font-semibold uppercase tracking-wide text-[#38bdf8]">{t('workspace:adminSfxImporter.originalInstant')}</span>
                     {starterPack && starterPack.importedCount > 0 && (
-                      <span className="text-[11px] text-emerald-400 font-medium">
-                        Already Imported: {starterPack.importedCount} / {starterPack.expectedCount}
+                      <span className="text-[11px] text-emerald-400 font-medium">{t('workspace:adminSfxImporter.alreadyImported')}{starterPack.importedCount} / {starterPack.expectedCount}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#94A3B8] mt-0.5">
-                    Synthesizes 24 crisp 44.1kHz WAV editor sounds (whooshes, sub hits, risers, clicks, foley, chimes) in ~3 seconds.
-                  </p>
+                  <p className="text-xs text-[#94A3B8] mt-0.5">{t('workspace:adminSfxImporter.synthesizes24Crisp441khz')}</p>
                 </div>
                 <button
                   type="button"
@@ -1162,14 +1130,12 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Seed 24 Starter Sounds</span>
+                  <span>{t('workspace:adminSfxImporter.seed24StarterSounds')}</span>
                 </button>
               </div>
 
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                  Verified CC0 1.0 / Public Domain GitHub Packs
-                </h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">{t('workspace:adminSfxImporter.verifiedCc010Public')}</h3>
                 <button
                   type="button"
                   onClick={() => void fetchPresetsAndActiveJob()}
@@ -1177,14 +1143,14 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="inline-flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingPresets ? 'animate-spin' : ''}`} />
-                  <span>Refresh Status</span>
+                  <span>{t('workspace:adminSfxImporter.refreshStatus')}</span>
                 </button>
               </div>
 
               {loadingPresets && presets.length === 0 ? (
                 <div className="py-12 flex items-center justify-center gap-2 text-xs text-[#94A3B8]">
                   <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
-                  <span>Loading curated packs...</span>
+                  <span>{t('workspace:adminSfxImporter.loadingCuratedPacks')}</span>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3">
@@ -1198,9 +1164,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                           <span className="text-sm font-semibold text-[#F8FAFC]">
                             {preset.label}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold uppercase text-emerald-300">
-                            CC0 1.0
-                          </span>
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold uppercase text-emerald-300">{t('workspace:adminSfxImporter.cc010')}</span>
                           <span className="text-[11px] font-mono text-[#94A3B8]">
                             {preset.approxCountLabel} · {preset.approxSizeLabel}
                           </span>
@@ -1218,11 +1182,9 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                           </a>
                           <span className="text-white/20">•</span>
                           {preset.isImported ? (
-                            <span className="text-emerald-400 font-medium">
-                              Already Imported: {preset.importedCount} sounds
-                            </span>
+                            <span className="text-emerald-400 font-medium">{t('workspace:adminSfxImporter.alreadyImported')}{preset.importedCount}{t('workspace:adminSfxImporter.sounds')}</span>
                           ) : (
-                            <span className="text-[#64748B]">Not Imported</span>
+                            <span className="text-[#64748B]">{t('workspace:adminSfxImporter.notImported')}</span>
                           )}
                         </div>
                       </div>
@@ -1250,17 +1212,13 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
           {/* TAB 2: Import From ZIP / GitHub URL */}
           {activeTab === 'url' && (
             <form onSubmit={(e) => void handleStartUrlImport(e)} className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-[#0B0D10]/80 border border-white/[0.08] text-xs text-[#94A3B8]">
-                Paste any direct <span className="text-[#F8FAFC] font-medium">HTTPS .zip</span> URL or a public{' '}
-                <span className="text-[#F8FAFC] font-medium">GitHub repository URL</span> (e.g.,{' '}
-                <code className="text-sky-300">https://github.com/owner/repo</code>). GitHub links automatically resolve{' '}
-                <code className="text-[#E2E8F0]">main.zip</code> with <code className="text-[#E2E8F0]">master.zip</code> fallback.
-              </div>
+              <div className="p-3.5 rounded-xl bg-[#0B0D10]/80 border border-white/[0.08] text-xs text-[#94A3B8]">{t('workspace:adminSfxImporter.pasteAnyDirect')}<span className="text-[#F8FAFC] font-medium">{t('workspace:adminSfxImporter.httpsZip')}</span>{' '}{t('workspace:adminSfxImporter.urlOrAPublic')}{' '}
+                <span className="text-[#F8FAFC] font-medium">{t('workspace:adminSfxImporter.githubRepositoryUrl')}</span>{' '}{t('workspace:adminSfxImporter.eG')}{' '}
+                <code className="text-sky-300">https://github.com/owner/repo</code>{t('workspace:adminSfxImporter.githubLinksAutomaticallyResolve')}{' '}
+                <code className="text-[#E2E8F0]">main.zip</code>{' '}{t('workspace:adminSfxImporter.with')}{' '}<code className="text-[#E2E8F0]">master.zip</code>{t('workspace:adminSfxImporter.fallback')}</div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-[#CBD5E1]">
-                  ZIP or GitHub Repo URL
-                </label>
+                <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.zipOrGithubRepoUrl')}</label>
                 <input
                   type="url"
                   required
@@ -1273,18 +1231,18 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">Source Name</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.sourceName')}</label>
                   <input
                     type="text"
                     required
                     value={urlSourceName}
                     onChange={(e) => setUrlSourceName(e.target.value)}
-                    placeholder="My CC0 Pack"
+                    placeholder={t('workspace:adminSfxImporter.myCc0Pack')}
                     className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">License</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.license')}</label>
                   <ObsidianSelect
                     value={urlLicense}
                     onChange={(v) => setUrlLicense(v === 'original' ? 'original' : 'cc0')}
@@ -1296,9 +1254,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">
-                    Force Category (Optional)
-                  </label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.forceCategoryOptional')}</label>
                   <ObsidianSelect
                     value={urlCategory}
                     onChange={setUrlCategory}
@@ -1307,14 +1263,12 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">
-                    Subfolder Path Filter (Optional)
-                  </label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.subfolderPathFilterOptional')}</label>
                   <input
                     type="text"
                     value={urlPathPrefix}
                     onChange={(e) => setUrlPathPrefix(e.target.value)}
-                    placeholder="e.g. samples/sfx"
+                    placeholder={t('workspace:adminSfxImporter.eGSamplesSfx')}
                     className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
                   />
                 </div>
@@ -1327,7 +1281,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {actionBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
-                  <span>Start URL Import</span>
+                  <span>{t('workspace:adminSfxImporter.startUrlImport')}</span>
                 </button>
               </div>
             </form>
@@ -1367,17 +1321,12 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-[#F8FAFC]">{zipFile.name}</p>
                     <p className="text-xs text-[#94A3B8]">
-                      {(zipFile.size / (1024 * 1024)).toFixed(1)} MB · Click or drop to replace
-                    </p>
+                      {(zipFile.size / (1024 * 1024)).toFixed(1)}{t('workspace:adminSfxImporter.mbClickOrDropTo')}</p>
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    <p className="text-sm font-medium text-[#F8FAFC]">
-                      Drop a <span className="text-[#38bdf8]">.zip</span> SFX pack here or click to browse
-                    </p>
-                    <p className="text-xs text-[#94A3B8]">
-                      Streams up to 150 MB directly to temp storage · Supports .mp3, .wav, .ogg inside nested folders
-                    </p>
+                    <p className="text-sm font-medium text-[#F8FAFC]">{t('workspace:adminSfxImporter.dropA')}<span className="text-[#38bdf8]">{t('workspace:adminSfxImporter.zip')}</span>{t('workspace:adminSfxImporter.sfxPackHereOrClick')}</p>
+                    <p className="text-xs text-[#94A3B8]">{t('workspace:adminSfxImporter.streamsUpTo150Mb')}</p>
                   </div>
                 )}
               </div>
@@ -1385,7 +1334,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
               {zipUploadPct !== null && (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-[#CBD5E1]">
-                    <span>Uploading ZIP to server...</span>
+                    <span>{t('workspace:adminSfxImporter.uploadingZipToServer')}</span>
                     <span className="font-mono text-[#38bdf8]">{zipUploadPct}%</span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
@@ -1399,18 +1348,18 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">Source Name</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.sourceName')}</label>
                   <input
                     type="text"
                     required
                     value={zipSourceName}
                     onChange={(e) => setZipSourceName(e.target.value)}
-                    placeholder="My Uploaded Pack"
+                    placeholder={t('workspace:adminSfxImporter.myUploadedPack')}
                     className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#475569]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">License</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.license')}</label>
                   <ObsidianSelect
                     value={zipLicense}
                     onChange={(v) => setZipLicense(v === 'original' ? 'original' : 'cc0')}
@@ -1419,7 +1368,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">Force Category</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.forceCategory')}</label>
                   <ObsidianSelect
                     value={zipCategory}
                     onChange={setZipCategory}
@@ -1436,7 +1385,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {actionBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                  <span>Upload &amp; Extract Pack</span>
+                  <span>{t('workspace:adminSfxImporter.uploadAmpExtractPack')}</span>
                 </button>
               </div>
             </form>
@@ -1472,23 +1421,19 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   onChange={(e) => handleSelectIndividualFiles(e.target.files)}
                 />
                 <FileAudio className="w-8 h-8 text-[#38bdf8] mx-auto mb-2" />
-                <p className="text-sm font-medium text-[#F8FAFC]">
-                  Drop up to 20 <span className="text-[#38bdf8]">.mp3 / .wav / .ogg</span> files or click to browse
-                </p>
-                <p className="text-xs text-[#94A3B8] mt-1">Max 15 MB per file · Auto-categorized &amp; indexed</p>
+                <p className="text-sm font-medium text-[#F8FAFC]">{t('workspace:adminSfxImporter.dropUpTo20')}<span className="text-[#38bdf8]">{t('workspace:adminSfxImporter.mp3WavOgg')}</span>{t('workspace:adminSfxImporter.filesOrClickToBrowse')}</p>
+                <p className="text-xs text-[#94A3B8] mt-1">{t('workspace:adminSfxImporter.max15MbPerFile')}</p>
               </div>
 
               {soundFiles.length > 0 && (
                 <div className="p-3 rounded-xl bg-[#0B0D10]/80 border border-white/[0.08] space-y-1.5 max-h-36 overflow-y-auto">
                   <div className="flex items-center justify-between text-[11px] text-[#94A3B8] pb-1 border-b border-white/[0.06]">
-                    <span>{soundFiles.length} file(s) staged</span>
+                    <span>{soundFiles.length}{' '}{t('workspace:adminSfxImporter.fileSStaged')}</span>
                     <button
                       type="button"
                       onClick={() => setSoundFiles([])}
                       className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                    >
-                      Clear all
-                    </button>
+                    >{t('workspace:adminSfxImporter.clearAll')}</button>
                   </div>
                   {soundFiles.map((f, idx) => (
                     <div
@@ -1497,8 +1442,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     >
                       <span className="truncate">{f.name}</span>
                       <span className="font-mono text-[11px] text-[#64748B] shrink-0 ml-2">
-                        {(f.size / 1024).toFixed(0)} KB
-                      </span>
+                        {(f.size / 1024).toFixed(0)}{t('workspace:adminSfxImporter.kb')}</span>
                     </div>
                   ))}
                 </div>
@@ -1506,25 +1450,25 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
 
               {filesUploadSummary && (
                 <div className="flex items-center gap-4 px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] text-xs font-mono">
-                  <span className="text-emerald-400">{filesUploadSummary.uploadedCount} uploaded</span>
-                  <span className="text-sky-300">{filesUploadSummary.skippedCount} skipped</span>
-                  <span className="text-rose-400">{filesUploadSummary.failedCount} failed</span>
+                  <span className="text-emerald-400">{filesUploadSummary.uploadedCount}{' '}{t('workspace:adminSfxImporter.uploaded')}</span>
+                  <span className="text-sky-300">{filesUploadSummary.skippedCount}{' '}{t('workspace:adminSfxImporter.skipped')}</span>
+                  <span className="text-rose-400">{filesUploadSummary.failedCount}{' '}{t('workspace:adminSfxImporter.failed2')}</span>
                 </div>
               )}
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">Source Name</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.sourceName')}</label>
                   <input
                     type="text"
                     value={filesSourceName}
                     onChange={(e) => setFilesSourceName(e.target.value)}
-                    placeholder="Admin Upload"
+                    placeholder={t('workspace:adminSfxImporter.adminUpload')}
                     className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D10] border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">License</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.license')}</label>
                   <ObsidianSelect
                     value={filesLicense}
                     onChange={(v) => setFilesLicense(v === 'original' ? 'original' : 'cc0')}
@@ -1533,7 +1477,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#CBD5E1]">Category</label>
+                  <label className="block text-xs font-medium text-[#CBD5E1]">{t('workspace:adminSfxImporter.category')}</label>
                   <ObsidianSelect
                     value={filesCategory}
                     onChange={setFilesCategory}
@@ -1550,7 +1494,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {filesUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                  <span>Upload {soundFiles.length > 0 ? `${soundFiles.length} Sound(s)` : 'Sounds'}</span>
+                  <span>{t('workspace:adminSfxImporter.upload')}{' '}{soundFiles.length > 0 ? `${soundFiles.length} Sound(s)` : 'Sounds'}</span>
                 </button>
               </div>
             </form>

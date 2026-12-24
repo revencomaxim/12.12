@@ -5,6 +5,8 @@ import type {
   IdeaNotePriority,
   ReminderPreset,
 } from '../types/script';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
+import { getIntlLocale } from '../i18n/formatters.ts';
 
 export const IDEA_NOTE_CATEGORY_LABELS: Record<IdeaNoteCategory, string> = {
   'film-idea': 'Film Idea',
@@ -443,45 +445,123 @@ export function sortNotesForDisplay(notes: IdeaNote[], nowMs: number = Date.now(
   });
 }
 
+export interface NotesFormatOptions {
+  uiLanguage?: UiLanguage;
+  t?: (key: string, params?: Record<string, string | number>) => string;
+}
+
 /**
  * Human-readable relative label for reminder timestamps and note capture age.
  */
-export function formatReminderStatus(note: IdeaNote, nowMs: number = Date.now()): string {
-  if (note.status === 'implemented') return 'Implemented';
-  if (!note.remindAt) return 'No reminder set';
+export function formatReminderStatus(
+  note: IdeaNote,
+  nowMs: number = Date.now(),
+  options?: NotesFormatOptions
+): string {
+  const tr = (key: string, fallback: string, params?: Record<string, string | number>): string => {
+    if (!options?.t) return fallback;
+    const resolved = options.t(key, params);
+    return resolved && resolved !== key ? resolved : fallback;
+  };
+  const locale = getIntlLocale(options?.uiLanguage ?? 'en');
+
+  if (note.status === 'implemented') {
+    return tr('explore:notes.reminder.implemented', 'Implemented');
+  }
+  if (!note.remindAt) {
+    return tr('explore:notes.reminder.none', 'No reminder set');
+  }
   const targetMs = Date.parse(note.remindAt);
-  if (!Number.isFinite(targetMs)) return 'No reminder set';
+  if (!Number.isFinite(targetMs)) {
+    return tr('explore:notes.reminder.none', 'No reminder set');
+  }
 
   const diffMs = targetMs - nowMs;
   if (diffMs <= 0) {
     const overdueMins = Math.max(1, Math.floor(Math.abs(diffMs) / 60000));
-    if (overdueMins < 60) return `Reminder due (${overdueMins}m ago)`;
+    if (overdueMins < 60) {
+      return tr('explore:notes.reminder.dueMins', `Reminder due (${overdueMins}m ago)`, { count: overdueMins });
+    }
     const overdueHours = Math.floor(overdueMins / 60);
-    if (overdueHours < 24) return `Reminder due (${overdueHours}h ago)`;
+    if (overdueHours < 24) {
+      return tr('explore:notes.reminder.dueHours', `Reminder due (${overdueHours}h ago)`, { count: overdueHours });
+    }
     const overdueDays = Math.floor(overdueHours / 24);
-    return `Reminder due (${overdueDays}d ago)`;
+    return tr('explore:notes.reminder.dueDays', `Reminder due (${overdueDays}d ago)`, { count: overdueDays });
   }
 
   const mins = Math.ceil(diffMs / 60000);
-  if (mins < 60) return `Reminds in ${mins}m`;
+  if (mins < 60) {
+    return tr('explore:notes.reminder.inMins', `Reminds in ${mins}m`, { count: mins });
+  }
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `Reminds in ${hours}h`;
+  if (hours < 24) {
+    return tr('explore:notes.reminder.inHours', `Reminds in ${hours}h`, { count: hours });
+  }
   const d = new Date(targetMs);
-  return `Reminds ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  const dateStr = d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  const timeStr = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  return tr('explore:notes.reminder.atDate', `Reminds ${dateStr} at ${timeStr}`, {
+    date: dateStr,
+    time: timeStr,
+  });
 }
 
-export function formatRelativeAge(isoDate: string, nowMs: number = Date.now()): string {
+export function formatRelativeAge(
+  isoDate: string,
+  nowMs: number = Date.now(),
+  options?: NotesFormatOptions
+): string {
+  const tr = (key: string, fallback: string, params?: Record<string, string | number>): string => {
+    if (!options?.t) return fallback;
+    const resolved = options.t(key, params);
+    return resolved && resolved !== key ? resolved : fallback;
+  };
+  const uiLang = options?.uiLanguage ?? 'en';
+  const locale = getIntlLocale(uiLang);
+
   const parsed = Date.parse(isoDate);
-  if (!Number.isFinite(parsed)) return 'Just now';
+  if (!Number.isFinite(parsed)) return tr('explore:time.justNow', 'Just now');
   const diffSec = Math.max(0, Math.floor((nowMs - parsed) / 1000));
-  if (diffSec < 60) return 'Just now';
+  if (diffSec < 60) return tr('explore:time.justNow', 'Just now');
+
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) {
+    if (options?.t) return tr('explore:time.minsAgo', `${mins}m ago`, { count: mins });
+    if (uiLang !== 'en') {
+      try {
+        return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'narrow' }).format(-mins, 'minute');
+      } catch {
+        // fallback below
+      }
+    }
+    return `${mins}m ago`;
+  }
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) {
+    if (options?.t) return tr('explore:time.hoursAgo', `${hours}h ago`, { count: hours });
+    if (uiLang !== 'en') {
+      try {
+        return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'narrow' }).format(-hours, 'hour');
+      } catch {
+        // fallback below
+      }
+    }
+    return `${hours}h ago`;
+  }
   const days = Math.floor(hours / 24);
-  if (days < 14) return `${days}d ago`;
-  return new Date(parsed).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (days < 14) {
+    if (options?.t) return tr('explore:time.daysAgo', `${days}d ago`, { count: days });
+    if (uiLang !== 'en') {
+      try {
+        return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'narrow' }).format(-days, 'day');
+      } catch {
+        // fallback below
+      }
+    }
+    return `${days}d ago`;
+  }
+  return new Date(parsed).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 export const MAX_NOTE_HASHTAGS = 8;
@@ -559,18 +639,21 @@ const STOP_WORDS = new Set([
 
 /**
  * Normalizes a single hashtag token into clean lowercase `#word` format
- * preserving letters/numbers cleanly across EN/RO text.
+ * preserving letters/numbers across Latin (diacritic-folded) and Cyrillic scripts.
  */
 export function normalizeHashtag(raw: string): string {
-  const ascii = String(raw || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  const str = String(raw || '').trim();
+  const hasCyrillic = /\p{Script=Cyrillic}/u.test(str);
+  const folded = hasCyrillic
+    ? str.normalize('NFC')
+    : str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const clean = folded
     .trim()
     .replace(/^#+/, '')
-    .replace(/[^a-zA-Z0-9_]+/g, '')
+    .replace(/[^\p{L}\p{N}_]+/gu, '')
     .toLowerCase();
-  if (ascii.length < 2) return '';
-  return `#${ascii.slice(0, 36)}`;
+  if (clean.length < 2) return '';
+  return `#${clean.slice(0, 36)}`;
 }
 
 /**
@@ -601,11 +684,12 @@ export function sanitizeNoteHashtags(
 }
 
 /**
- * Extracts explicit inline `#hashtags` already typed inside note text.
+ * Extracts explicit inline `#hashtags` already typed inside note text
+ * (supports Latin, European diacritics, and Cyrillic).
  */
 export function extractInlineHashtags(text: string): string[] {
   if (!text) return [];
-  const matches = text.match(/(?:^|\s)#([a-zA-Z0-9_\u00C0-\u024F]{2,36})/g) || [];
+  const matches = text.match(/(?:^|\s)#([\p{L}\p{N}_]{2,36})/gu) || [];
   return sanitizeNoteHashtags(matches, MAX_NOTE_HASHTAGS);
 }
 
@@ -653,12 +737,14 @@ export function generateNoteHashtags(input: {
   const catTags = CATEGORY_DEFAULT_HASHTAGS[input.category] || CATEGORY_DEFAULT_HASHTAGS.spark;
   if (catTags[0]) pushTag(catTags[0]);
 
-  // 4. Add niche tag if calibrated (e.g. "Fitness & Filmmaking" -> #fitness)
+  // 4. Add niche tag if calibrated (e.g. "Fitness & Filmmaking" -> #fitness, "Фитнес" -> #фитнес)
   if (input.niche && result.length < limit) {
-    const nicheWords = input.niche
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .split(/[^a-zA-Z0-9]+/)
+    const nicheHasCyrillic = /\p{Script=Cyrillic}/u.test(input.niche);
+    const nicheNormalized = nicheHasCyrillic
+      ? input.niche.normalize('NFC')
+      : input.niche.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const nicheWords = nicheNormalized
+      .split(/[^\p{L}\p{N}]+/u)
       .map((w) => w.trim().toLowerCase())
       .filter((w) => w.length >= 4 && !STOP_WORDS.has(w) && w !== 'content' && w !== 'creator');
     if (nicheWords[0]) {
@@ -669,11 +755,13 @@ export function generateNoteHashtags(input: {
   // 5. Fallback keyword extraction from content if fewer than 3 tags matched
   if (result.length < Math.min(3, limit) && combined) {
     const freq = new Map<string, number>();
-    const words = combined
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
+    const combinedHasCyrillic = /\p{Script=Cyrillic}/u.test(combined);
+    const combinedNormalized = combinedHasCyrillic
+      ? combined.normalize('NFC')
+      : combined.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const words = combinedNormalized
       .toLowerCase()
-      .split(/[^a-z0-9]+/)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter((w) => w.length >= 4 && w.length <= 22 && !STOP_WORDS.has(w) && !/^\d+$/.test(w));
 
     for (const w of words) {

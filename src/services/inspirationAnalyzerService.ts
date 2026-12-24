@@ -11,6 +11,8 @@ import {
   type InspirationAnalysisResult,
   type InspirationReelInput,
 } from '../utils/creatorNervousSystem.ts';
+import { buildAiLanguageDirective } from '../../server/requestLanguage.ts';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
 
 const MAX_THUMBNAIL_BYTES = 4 * 1024 * 1024;
 const ANALYZER_MODEL = 'gemini-4-hydrogen';
@@ -95,9 +97,16 @@ export function normalizeCreatorDnaInput(raw: unknown): CreatorNervousSystemCont
 export async function analyzeInspirationReel(params: {
   reel: InspirationReelInput;
   creatorDna?: unknown;
+  uiLanguage?: UiLanguage;
+  contentLanguage?: string;
 }): Promise<InspirationAnalysisResult> {
   const dnaCtx = normalizeCreatorDnaInput(params.creatorDna);
   const { reel } = params;
+  const languageDirective = buildAiLanguageDirective({
+    uiLanguage: params.uiLanguage ?? 'en',
+    contentLanguage: params.contentLanguage,
+    scope: 'chat_and_coaching',
+  });
 
   const thumbnailCandidate =
     (reel.remoteThumbnailUrl && /^https:\/\//i.test(reel.remoteThumbnailUrl)
@@ -147,6 +156,9 @@ CRITICAL FORMAT DETECTION RULES:
    - Invite the creator to drop their raw, messy, unfiltered thoughts ("don't worry about wording or structure — just brain-dump your angle, story, or offer idea").
    - If Missing DNA Fields are listed (${dnaCtx.missingBusinessFields.length > 0 ? dnaCtx.missingBusinessFields.join(', ') : 'none'}), gently include 1–2 quick optional questions about their business/offer/audience so you can tailor it and save it to their Creator DNA.
    - NEVER use the word "Copilot". Always act as their AI Agent partner.
+
+LANGUAGE RULE:
+${languageDirective}
 
 REFERENCE REEL DATA:
 ${reelFacts}

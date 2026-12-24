@@ -8,6 +8,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { MobileSheet } from './MobileSheet';
+import { useLanguage, useRequireNamespace } from '../../i18n/LanguageContext';
 
 export interface MobileQuickCreateSheetProps {
   open: boolean;
@@ -30,6 +31,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
   onOpenVideoEditor,
   onCreateNewBoard,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const actions: Array<{
     id: string;
     label: string;
@@ -107,7 +110,7 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       onClose={onClose}
       overlayId="mobile-quick-create-sheet"
       testId="mobile-quick-create-sheet"
-      title="Quick Create"
+      title={t('workspace:mobileQuickCreate.quickCreate')}
       subtitle="Start capturing or building in one tap"
       heightMode="auto"
     >

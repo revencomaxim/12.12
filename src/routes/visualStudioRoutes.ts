@@ -19,6 +19,11 @@ import {
   withCredits,
   type CreditStore,
 } from '../../server/creditsService.ts';
+import {
+  buildAiLanguageDirective,
+  getRequestUiLanguage,
+  localizeServerError,
+} from '../../server/requestLanguage.ts';
 
 export const VISUAL_STUDIO_ALLOWED_PACKS = [
   'night-cinema',
@@ -185,12 +190,13 @@ export function createVisualStudioRouter(
       unknown
     >;
 
+    const uiLanguage = getRequestUiLanguage(req);
     const parsedImg = parseValidatedImageDataUrl(body.imageDataUrl);
     if (!parsedImg.ok) {
       return res.status(parsedImg.status).json({
         ok: false,
         code: parsedImg.code,
-        error: parsedImg.error,
+        error: localizeServerError(parsedImg.code, uiLanguage, parsedImg.error).error,
       });
     }
 
@@ -201,18 +207,30 @@ export function createVisualStudioRouter(
       typeof body.storyContext === 'string' ? body.storyContext.trim().slice(0, 320) : '';
     const creatorNiche =
       typeof body.creatorNiche === 'string' ? body.creatorNiche.trim().slice(0, 140) : '';
+    const contentLanguage =
+      typeof body.contentLanguage === 'string'
+        ? body.contentLanguage.trim()
+        : typeof body.outputLanguage === 'string'
+          ? body.outputLanguage.trim()
+          : undefined;
+    const artDirLangDirective = buildAiLanguageDirective({
+      uiLanguage,
+      contentLanguage,
+      scope: 'script_and_content',
+    });
 
     const systemPrompt = [
       'You are a world-class Editorial Art Director for Instagram Stories (9:16) and Feed Posts (4:5).',
       'Analyze the provided photo lighting, subject position, visual noise, and tone.',
+      artDirLangDirective,
       'Return ONLY valid JSON with these exact keys:',
       '{',
       '  "recommendedPack": one of ["night-cinema","raw-documentary","clean-tech","sport-performance","editorial-magazine","warm-minimalist"],',
       '  "safeTextZone": one of ["top","middle","bottom"] (pick the cleanest low-clutter area that never covers faces or primary subject),',
       '  "recommendedScrim": integer 0 to 80 (gradient scrim strength for crisp text contrast),',
-      '  "hookSuggestions": array of EXACTLY 3 punchy, natural, zero-cliche headline hooks (max 10 words each),',
-      '  "ctaSuggestion": short crisp CTA pill label (2 to 5 words),',
-      '  "rationale": 1 concise sentence explaining the visual art direction choice.',
+      '  "hookSuggestions": array of EXACTLY 3 punchy, natural, zero-cliche headline hooks (max 10 words each, in the content language),',
+      '  "ctaSuggestion": short crisp CTA pill label (2 to 5 words, in the content language),',
+      '  "rationale": 1 concise sentence explaining the visual art direction choice (in the creator UI language).',
       '}',
     ].join('\n');
 
@@ -324,15 +342,15 @@ export function createVisualStudioRouter(
         return res.status(504).json({
           ok: false,
           code: 'AI_TIMEOUT',
-          error: 'AI Art Director timed out. Please try again.',
-          ...(refunded ? { refunded: true, refundNotice: 'No credits were charged.' } : {}),
+          error: localizeServerError('AI_ART_DIRECTOR_TIMEOUT', uiLanguage, 'AI Art Director timed out. Please try again.').error,
+          ...(refunded ? { refunded: true, refundNotice: localizeServerError('NO_CREDITS_CHARGED', uiLanguage, 'No credits were charged.').error } : {}),
         });
       }
       return res.status(502).json({
         ok: false,
         code: 'AI_ART_DIRECTOR_FAILED',
         error: sanitizeAiErrorMessageForUi(err),
-        ...(refunded ? { refunded: true, refundNotice: 'No credits were charged.' } : {}),
+        ...(refunded ? { refunded: true, refundNotice: localizeServerError('NO_CREDITS_CHARGED', uiLanguage, 'No credits were charged.').error } : {}),
       });
     } finally {
       clearTimeout(timer);
@@ -345,6 +363,7 @@ export function createVisualStudioRouter(
    * Free-tier non-owner users requesting Pro/2K receive HTTP 403 PLAN_UPGRADE_REQUIRED.
    */
   router.post('/generate-image', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    const uiLanguage = getRequestUiLanguage(req);
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
       string,
       unknown
@@ -354,7 +373,7 @@ export function createVisualStudioRouter(
       return res.status(400).json({
         ok: false,
         code: 'PROMPT_REQUIRED',
-        error: 'Provide a visual prompt to generate an image.',
+        error: localizeServerError('PROMPT_REQUIRED', uiLanguage, 'Provide a visual prompt to generate an image.').error,
       });
     }
 
@@ -458,7 +477,7 @@ export function createVisualStudioRouter(
         ok: false,
         code: 'VISUAL_IMAGE_FAILED',
         error: sanitizeAiErrorMessageForUi(err),
-        ...(refunded ? { refunded: true, refundNotice: 'No credits were charged.' } : {}),
+        ...(refunded ? { refunded: true, refundNotice: localizeServerError('NO_CREDITS_CHARGED', uiLanguage, 'No credits were charged.').error } : {}),
       });
     }
   });

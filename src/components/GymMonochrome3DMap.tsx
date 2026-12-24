@@ -26,6 +26,7 @@ import {
 import { SceneLocation, SceneShot, SceneZone } from '../types/script';
 import { FLOOR_TWO_ELEVATION, getZoneCenter3D } from '../utils/sceneDirectorUtils';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type FloorViewMode = 'both' | 'floor1' | 'floor2';
 export type CameraPresetMode = 'isometric' | 'top' | 'low';
@@ -992,6 +993,8 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
   onAddShotInZone,
   fillContainer = false,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [mapMode, setMapMode] = useState<MapRenderMode>(readSavedMapMode);
@@ -1914,9 +1917,9 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
         <div className="flex items-start justify-between gap-2 px-4 py-3 border-b border-zinc-800 bg-[#111114]">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-400">
-              <span>FLOOR {selectedZone.floor}</span>
+              <span>{tVis('visual:gymMap3d.floor')}{' '}{selectedZone.floor}</span>
               <span>·</span>
-              <span className="tabular-nums">{shotsInSelectedZone.length} SHOTS HERE</span>
+              <span className="tabular-nums">{shotsInSelectedZone.length}{' '}{tVis('visual:gymMap3d.shotsHere')}</span>
             </div>
             <h3 className="text-sm font-semibold text-white mt-0.5 leading-snug">
               {selectedZone.name}
@@ -1925,7 +1928,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           <button
             type="button"
             onClick={() => onSelectZone(null)}
-            aria-label="Close location popover"
+            aria-label={tVis('visual:gymMap3d.closeLocationPopover')}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -1936,9 +1939,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           <p className="text-xs text-zinc-300 leading-relaxed">{selectedZone.description}</p>
 
           <div className="rounded-lg border border-zinc-800 bg-[#111114] px-3 py-2">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-              Lighting Profile
-            </p>
+            <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">{tVis('visual:gymMap3d.lightingProfile')}</p>
             <p className="text-[11px] text-zinc-200 mt-0.5 leading-snug">
               {selectedZone.lightingProfile}
             </p>
@@ -1946,30 +1947,24 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">
-                What To Film Here
-              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white">{tVis('visual:gymMap3d.whatToFilmHere')}</p>
               <button
                 type="button"
                 onClick={() => onAddShotInZone(selectedZone)}
                 className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-white hover:text-black transition-colors cursor-pointer"
               >
-                <Plus className="w-3 h-3" />
-                Add Shot
-              </button>
+                <Plus className="w-3 h-3" />{tVis('visual:gymMap3d.addShot')}</button>
             </div>
 
             {shotsInSelectedZone.length === 0 ? (
               <div className="rounded-lg border border-dashed border-zinc-800 p-3 text-center">
-                <p className="text-xs text-zinc-400">No shots pinned in this room yet.</p>
+                <p className="text-xs text-zinc-400">{tVis('visual:gymMap3d.noShotsPinnedInThis')}</p>
                 <button
                   type="button"
                   onClick={() => onAddShotInZone(selectedZone)}
                   className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200 transition-colors cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Pin Shot Here
-                </button>
+                  <Plus className="w-3.5 h-3.5" />{tVis('visual:gymMap3d.pinShotHere')}</button>
               </div>
             ) : (
               <div className={inlineMode ? 'grid grid-cols-1 md:grid-cols-2 gap-2' : 'space-y-2'}>
@@ -2037,9 +2032,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                               type="button"
                               onClick={() => onSelectShot(shot.id)}
                               className="shrink-0 font-medium text-white underline underline-offset-2 hover:text-zinc-300 cursor-pointer"
-                            >
-                              Inspect
-                            </button>
+                            >{tVis('visual:gymMap3d.inspect')}</button>
                           </div>
                         </div>
                       </div>
@@ -2053,9 +2046,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           {selectedZone.signatureAngles.length > 0 && (
             <div className="pt-2 border-t border-zinc-800">
               <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 mb-1.5 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-zinc-400" />
-                Signature Angles in This Spot
-              </p>
+                <Sparkles className="w-3 h-3 text-zinc-400" />{tVis('visual:gymMap3d.signatureAnglesInThisSpot')}</p>
               <ul className="space-y-1">
                 {selectedZone.signatureAngles.map((angle, i) => (
                   <li key={i} className="text-[11px] text-zinc-300 leading-snug">
@@ -2074,7 +2065,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
   const renderModeSwitcher = () => (
     <div
       role="group"
-      aria-label="Gym map visualization mode"
+      aria-label={tVis('visual:gymMap3d.gymMapVisualizationMode')}
       className="pointer-events-auto inline-flex items-center gap-0.5 rounded-lg border border-zinc-800 bg-[#09090b] p-0.5"
     >
       <button
@@ -2086,9 +2077,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           mapMode === '2d' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
         }`}
       >
-        <MapIcon className="w-3 h-3" />
-        2D Blueprint
-      </button>
+        <MapIcon className="w-3 h-3" />{tVis('visual:gymMap3d.k2dBlueprint')}</button>
       <button
         type="button"
         onClick={() => handleSetMapMode('3d')}
@@ -2098,9 +2087,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           mapMode === '3d' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
         }`}
       >
-        <Box className="w-3 h-3" />
-        3D Lite
-      </button>
+        <Box className="w-3 h-3" />{tVis('visual:gymMap3d.k3dLite')}</button>
       <button
         type="button"
         onClick={() => handleSetMapMode('off')}
@@ -2110,9 +2097,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           mapMode === 'off' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
         }`}
       >
-        <Cpu className="w-3 h-3" />
-        AI Context Only
-      </button>
+        <Cpu className="w-3 h-3" />{tVis('visual:gymMap3d.aiContextOnly')}</button>
     </div>
   );
 
@@ -2135,12 +2120,9 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white truncate">
-                {location.name} · AI Spatial Memory Active
-              </p>
+                {location.name}{tVis('visual:gymMap3d.aiSpatialMemoryActive')}</p>
               <p className="text-[11px] text-zinc-400">
-                {location.zones.length} mapped zones across {location.floors} floor
-                {location.floors > 1 ? 's' : ''} loaded · Compact Mode
-              </p>
+                {location.zones.length}{' '}{tVis('visual:gymMap3d.mappedZonesAcross')}{' '}{location.floors}{tVis('visual:gymMap3d.floor2')}{location.floors > 1 ? 's' : ''}{tVis('visual:gymMap3d.loadedCompactMode')}</p>
             </div>
           </div>
           {renderModeSwitcher()}
@@ -2223,8 +2205,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
         <div className="px-3 py-1.5 border-b border-zinc-800/80 bg-[#0c0c10] flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-400">
           <span className="text-zinc-200 font-semibold">{floorHeading}</span>
           <span>
-            {zonesSubset.length} zones · {shotsSubset.length} pins
-          </span>
+            {zonesSubset.length}{' '}{tVis('visual:gymMap3d.zones')}{' '}{shotsSubset.length}{tVis('visual:gymMap3d.pins')}</span>
         </div>
         <div className="flex-1 min-h-0 flex items-center justify-center p-1.5">
           <svg
@@ -2451,7 +2432,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                 <span className="sm:hidden font-mono text-zinc-400 ml-1.5">({shots.length})</span>
               </p>
               <p className="hidden sm:block text-[10px] text-zinc-400">
-                {show2D ? '2D Blueprint' : '3D Space View'} · Click any room or pin ({shots.length})
+                {show2D ? '2D Blueprint' : '3D Space View'}{' '}{tVis('visual:gymMap3d.clickAnyRoomOrPin')}{shots.length})
               </p>
             </div>
           </div>
@@ -2499,7 +2480,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           </div>
           <div className="relative z-10 flex items-center justify-between px-1.5 py-0.5 bg-black/75 text-[9px] font-mono text-[#7DE3ED]">
             <span>{activeViewfinderShot.shotCode}</span>
-            <span>{focalMm}mm · {vfAspect}</span>
+            <span>{focalMm}{tVis('visual:gymMap3d.mm')}{' '}{vfAspect}</span>
           </div>
           <div className="relative z-10 px-1.5 py-0.5 bg-black/75 text-[8px] font-mono text-zinc-200 truncate">
             {isPlayingAnimatic ? `ANIMATIC · ${activeViewfinderShot.title}` : activeViewfinderShot.title}
@@ -2513,8 +2494,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           data-testid="previs-animatic-banner"
           className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-lg bg-[#09090b]/95 border border-[#38bdf8]/70 text-center max-w-[90%] shadow-xl"
         >
-          <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-            Pre-Vis Animatic · Shot {activeViewfinderShot.shotCode} · {focalMm}mm ({vfAspect})
+          <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">{tVis('visual:gymMap3d.preVisAnimaticShot')}{activeViewfinderShot.shotCode} · {focalMm}{tVis('visual:gymMap3d.mm2')}{vfAspect})
           </div>
           <div className="text-xs font-medium text-white truncate">
             {activeViewfinderShot.title} — {activeViewfinderShot.movementAndAction}
@@ -2611,10 +2591,10 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                   type="button"
                   onClick={() => setShowFovCones((v) => !v)}
                   className="ml-1 inline-flex items-center gap-1 rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-300 hover:border-zinc-600 hover:text-white transition-colors cursor-pointer"
-                  title="Toggle camera FOV sightline cones"
+                  title={tVis('visual:gymMap3d.toggleCameraFovSightlineCones')}
                 >
                   {showFovCones ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  <span className="hidden sm:inline">FOV</span>
+                  <span className="hidden sm:inline">{tVis('visual:gymMap3d.fov')}</span>
                 </button>
 
                 {!show2D && (
@@ -2628,11 +2608,9 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                         className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono cursor-pointer ${
                           showViewfinder ? 'bg-[#2BB3C0] text-[#05080A] font-semibold' : 'text-zinc-400 hover:text-white'
                         }`}
-                        title="Toggle Optical Viewfinder Picture-in-Picture"
+                        title={tVis('visual:gymMap3d.toggleOpticalViewfinderPictureIn')}
                       >
-                        <Aperture className="w-3 h-3" />
-                        VF
-                      </button>
+                        <Aperture className="w-3 h-3" />{tVis('visual:gymMap3d.vf')}</button>
                       {([16, 24, 35, 50, 85] as const).map((mm) => (
                         <button
                           key={mm}
@@ -2665,7 +2643,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                       <Sun className="w-3 h-3 text-[#38bdf8]" />
                       <input
                         type="range"
-                        aria-label="Sun time of day"
+                        aria-label={tVis('visual:gymMap3d.sunTimeOfDay')}
                         min={6}
                         max={22}
                         step={0.5}
@@ -2684,7 +2662,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                           )
                         }
                         className="px-1.5 py-0.5 text-[9px] font-mono rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700 cursor-pointer"
-                        title="Cycle practical key-light Kelvin color temperature"
+                        title={tVis('visual:gymMap3d.cyclePracticalKeyLightKelvin')}
                       >
                         {keyKelvin}
                       </button>
@@ -2715,7 +2693,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                         handlePresetChange('isometric');
                       }}
                       className="inline-flex items-center gap-1 rounded-md border border-zinc-800 px-2 py-1 text-[11px] text-zinc-400 hover:border-zinc-600 hover:text-white transition-colors cursor-pointer"
-                      title="Reset 3D view"
+                      title={tVis('visual:gymMap3d.reset3dView')}
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                     </button>
@@ -2736,14 +2714,10 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
           >
             {hudCollapsed ? (
               <>
-                <ChevronUp className="w-3.5 h-3.5" />
-                Controls
-              </>
+                <ChevronUp className="w-3.5 h-3.5" />{tVis('visual:gymMap3d.controls')}</>
             ) : (
               <>
-                <ChevronDown className="w-3.5 h-3.5" />
-                Hide
-              </>
+                <ChevronDown className="w-3.5 h-3.5" />{tVis('visual:gymMap3d.hide')}</>
             )}
           </button>
         </div>

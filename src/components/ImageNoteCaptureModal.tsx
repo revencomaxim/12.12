@@ -31,6 +31,9 @@ import {
   type ImageNoteTargetType,
   type UserImageNoteRow,
 } from '../types/imageNotes';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters';
+import type { UiLanguage } from '../i18n/supportedLanguages';
 
 export interface ImageNoteCaptureModalProps {
   open: boolean;
@@ -94,9 +97,9 @@ function formatDestinationBadge(note: UserImageNoteRow): string {
   return 'Standalone Note';
 }
 
-function formatShortDate(iso: string): string {
+function formatShortDate(iso: string, lang: UiLanguage): string {
   try {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString(getIntlLocale(lang), {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -117,6 +120,8 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
   onNotesChanged,
   onDesignInVisualStudio,
 }) => {
+  useRequireNamespace('explore');
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState<ModalTab>('capture');
 
   // Capture New tab state
@@ -612,7 +617,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
       data-testid="image-note-capture-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="Image-Capture Notes"
+      aria-label={t('explore:imageNoteCapture.imageCaptureNotes')}
       className="hidden md:flex fixed inset-0 z-[120] items-center justify-center bg-black/75 backdrop-blur-md p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -626,19 +631,15 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
               <Camera className="w-4 h-4 text-[#38bdf8]" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-semibold tracking-tight text-[#F8FAFC]">
-                Image-Capture Notes
-              </h2>
-              <p className="text-xs text-[#8A99A8] truncate">
-                Capture, upload, or paste a reference frame, jot your note, and attach it to a Script, Storyboard, or Idea.
-              </p>
+              <h2 className="text-base font-semibold tracking-tight text-[#F8FAFC]">{t('explore:imageNoteCapture.imageCaptureNotes')}{' '}</h2>
+              <p className="text-xs text-[#8A99A8] truncate">{t('explore:imageNoteCapture.captureUploadOrPasteAReference')}{' '}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             <div
               role="tablist"
-              aria-label="Image Notes mode"
+              aria-label={t('explore:imageNoteCapture.imageNotesMode')}
               className="inline-flex items-center rounded-xl bg-[#111720] border border-white/[0.08] p-1"
             >
               <button
@@ -652,9 +653,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                     : 'text-[#9BAAB8] hover:text-white'
                 }`}
-              >
-                Capture New
-              </button>
+              >{t('explore:imageNoteCapture.captureNew')}{' '}</button>
               <button
                 type="button"
                 role="tab"
@@ -666,8 +665,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
                     : 'text-[#9BAAB8] hover:text-white'
                 }`}
-              >
-                Saved Notes ({notes.length})
+              >{t('explore:imageNoteCapture.savedNotes')}{notes.length})
               </button>
             </div>
 
@@ -675,7 +673,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
               type="button"
               data-testid="image-notes-close-btn"
               onClick={onClose}
-              aria-label="Close Image-Capture Notes"
+              aria-label={t('explore:imageNoteCapture.closeImageCaptureNotes')}
               className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.08] flex items-center justify-center text-[#9BAAB8] hover:text-white cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
@@ -690,9 +688,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
               {/* Left Column: 3 Image Input Methods + Live Preview */}
               <div className="col-span-5 flex flex-col gap-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#9BAAB8]">
-                    1. Reference Image
-                  </span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#9BAAB8]">{t('explore:imageNoteCapture.n1ReferenceImage')}{' '}</span>
                   <button
                     type="button"
                     data-testid="image-notes-camera-toggle-btn"
@@ -730,17 +726,13 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                       className="w-full aspect-[4/3] object-cover bg-black"
                     />
                     <div className="p-3 flex items-center justify-between gap-2 bg-[#0E131B] border-t border-white/[0.08]">
-                      <span className="text-[11px] text-[#8A99A8]">
-                        Live webcam preview
-                      </span>
+                      <span className="text-[11px] text-[#8A99A8]">{t('explore:imageNoteCapture.liveWebcamPreview')}{' '}</span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={stopCameraStream}
                           className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] text-xs text-[#CBD5E1] cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                        >{t('explore:imageNoteCapture.cancel')}{' '}</button>
                         <button
                           type="button"
                           data-testid="image-notes-snap-frame-btn"
@@ -748,7 +740,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer"
                         >
                           <Camera className="w-3.5 h-3.5" />
-                          <span>Capture Frame</span>
+                          <span>{t('explore:imageNoteCapture.captureFrame')}</span>
                         </button>
                       </div>
                     </div>
@@ -761,7 +753,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     <div className="relative bg-[#07090D] flex items-center justify-center max-h-72 overflow-hidden">
                       <img
                         src={previewUrl}
-                        alt="Captured reference preview"
+                        alt={t('explore:imageNoteCapture.capturedReferencePreview')}
                         className="w-full max-h-72 object-contain"
                       />
                     </div>
@@ -775,9 +767,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                         data-testid="image-notes-replace-clear-btn"
                         onClick={clearSelectedFile}
                         className="text-xs font-medium text-sky-300 hover:text-sky-200 cursor-pointer shrink-0"
-                      >
-                        Replace / Clear
-                      </button>
+                      >{t('explore:imageNoteCapture.replaceClear')}{' '}</button>
                     </div>
                   </div>
                 ) : (
@@ -804,12 +794,8 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                       <Upload className="w-5 h-5 text-[#38bdf8]" />
                     </div>
                     <div className="space-y-1">
-                      <p className="text-sm font-medium text-[#F8FAFC]">
-                        Drop an image or browse files
-                      </p>
-                      <p className="text-xs text-[#8A99A8]">
-                        JPG, PNG, or WebP · up to 10 MB
-                      </p>
+                      <p className="text-sm font-medium text-[#F8FAFC]">{t('explore:imageNoteCapture.dropAnImageOrBrowseFiles')}{' '}</p>
+                      <p className="text-xs text-[#8A99A8]">{t('explore:imageNoteCapture.jpgPngOrWebpUpTo')}{' '}</p>
                     </div>
                     <div className="flex items-center gap-2 pt-1">
                       <button
@@ -817,13 +803,11 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                         data-testid="image-notes-choose-file-btn"
                         onClick={() => fileInputRef.current?.click()}
                         className="px-3.5 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.10] text-xs font-medium text-white cursor-pointer transition-colors"
-                      >
-                        Choose File
-                      </button>
+                      >{t('explore:imageNoteCapture.chooseFile')}{' '}</button>
                     </div>
                     <div className="inline-flex items-center gap-1.5 text-[11px] text-[#7E90A0] pt-1">
                       <Clipboard className="w-3.5 h-3.5 text-[#38bdf8]" />
-                      <span>Or press Ctrl+V / Cmd+V anywhere to paste a screenshot</span>
+                      <span>{t('explore:imageNoteCapture.orPressCtrlVCmdV')}</span>
                     </div>
                   </div>
                 )}
@@ -848,9 +832,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     <label
                       htmlFor="image-note-textarea"
                       className="text-xs font-semibold uppercase tracking-wider text-[#9BAAB8]"
-                    >
-                      2. Quick Note
-                    </label>
+                    >{t('explore:imageNoteCapture.n2QuickNote')}{' '}</label>
                     <span className="text-[11px] text-[#6B7A8A] tabular-nums">
                       {noteText.length}/{MAX_IMAGE_NOTE_TEXT_LENGTH}
                     </span>
@@ -862,20 +844,18 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     maxLength={MAX_IMAGE_NOTE_TEXT_LENGTH}
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
-                    placeholder="Add a note — framing, lighting, hook angle, B-roll idea..."
+                    placeholder={t('explore:imageNoteCapture.addANoteFramingLightingHook')}
                     className="w-full rounded-xl bg-[#090D13] border border-white/[0.12] focus:border-[#38bdf8] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-[#5F7080] outline-none resize-none"
                   />
                 </div>
 
                 {/* Destination Picker */}
                 <div className="space-y-2.5">
-                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#9BAAB8]">
-                    3. Attach To
-                  </span>
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#9BAAB8]">{t('explore:imageNoteCapture.n3AttachTo')}{' '}</span>
                   <div
                     className="grid grid-cols-2 gap-2"
                     role="radiogroup"
-                    aria-label="Image note destination"
+                    aria-label={t('explore:imageNoteCapture.imageNoteDestination')}
                   >
                     {DESTINATION_OPTIONS.map((opt) => {
                       const Icon = opt.icon;
@@ -926,13 +906,9 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                       <label
                         htmlFor="image-note-script-select"
                         className="block text-[11px] font-medium text-[#9BAAB8] mb-1"
-                      >
-                        Select Script from active profile
-                      </label>
+                      >{t('explore:imageNoteCapture.selectScriptFromActiveProfile')}{' '}</label>
                       {scripts.length === 0 ? (
-                        <div className="rounded-xl bg-[#090D13] border border-white/[0.08] px-3 py-2 text-xs text-[#8A99A8]">
-                          No scripts in this profile yet. Save as Standalone Note or Idea instead.
-                        </div>
+                        <div className="rounded-xl bg-[#090D13] border border-white/[0.08] px-3 py-2 text-xs text-[#8A99A8]">{t('explore:imageNoteCapture.noScriptsInThisProfileYet')}{' '}</div>
                       ) : (
                         <select
                           id="image-note-script-select"
@@ -941,7 +917,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                           onChange={(e) => setTargetId(e.target.value)}
                           className="w-full rounded-xl bg-[#090D13] border border-white/[0.14] focus:border-[#38bdf8] px-3 py-2 text-xs text-[#F8FAFC] outline-none"
                         >
-                          <option value="">Choose a script...</option>
+                          <option value="">{t('explore:imageNoteCapture.chooseAScript')}</option>
                           {scripts.map((s) => (
                             <option key={s.id} value={s.id}>
                               {s.title || 'Untitled Script'}
@@ -957,13 +933,9 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                       <label
                         htmlFor="image-note-storyboard-select"
                         className="block text-[11px] font-medium text-[#9BAAB8] mb-1"
-                      >
-                        Select Storyboard from active profile
-                      </label>
+                      >{t('explore:imageNoteCapture.selectStoryboardFromActiveProfile')}{' '}</label>
                       {storyboards.length === 0 ? (
-                        <div className="rounded-xl bg-[#090D13] border border-white/[0.08] px-3 py-2 text-xs text-[#8A99A8]">
-                          No storyboards in this profile yet. Save as Standalone Note or Idea instead.
-                        </div>
+                        <div className="rounded-xl bg-[#090D13] border border-white/[0.08] px-3 py-2 text-xs text-[#8A99A8]">{t('explore:imageNoteCapture.noStoryboardsInThisProfileYet')}{' '}</div>
                       ) : (
                         <select
                           id="image-note-storyboard-select"
@@ -972,7 +944,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                           onChange={(e) => setTargetId(e.target.value)}
                           className="w-full rounded-xl bg-[#090D13] border border-white/[0.14] focus:border-[#38bdf8] px-3 py-2 text-xs text-[#F8FAFC] outline-none"
                         >
-                          <option value="">Choose a storyboard...</option>
+                          <option value="">{t('explore:imageNoteCapture.chooseAStoryboard')}</option>
                           {storyboards.map((b) => (
                             <option key={b.id} value={b.id}>
                               {b.title || 'Untitled Storyboard'}
@@ -991,7 +963,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     className="flex items-center gap-1.5 text-xs font-medium text-[#9BAAB8]"
                   >
                     <Tag className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    <span>Quick Tags (optional, comma-separated)</span>
+                    <span>{t('explore:imageNoteCapture.quickTagsOptionalCommaSeparated')}</span>
                   </label>
                   <input
                     id="image-note-tags-input"
@@ -999,7 +971,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     type="text"
                     value={tagsInput}
                     onChange={(e) => setTagsInput(e.target.value)}
-                    placeholder="lighting, b-roll, hook"
+                    placeholder={t('explore:imageNoteCapture.lightingBRollHook')}
                     className="w-full rounded-xl bg-[#090D13] border border-white/[0.12] focus:border-[#38bdf8] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder-[#5F7080] outline-none"
                   />
                 </div>
@@ -1019,9 +991,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     type="button"
                     onClick={onClose}
                     className="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-[#CBD5E1] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
+                  >{t('explore:imageNoteCapture.cancel')}{' '}</button>
                   <button
                     type="button"
                     data-testid="image-notes-save-btn"
@@ -1032,12 +1002,12 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     {isSaving ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Saving Image Note...</span>
+                        <span>{t('explore:imageNoteCapture.savingImageNote')}</span>
                       </>
                     ) : (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Save Image Note</span>
+                        <span>{t('explore:imageNoteCapture.saveImageNote')}</span>
                       </>
                     )}
                   </button>
@@ -1074,7 +1044,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  <span>Capture New</span>
+                  <span>{t('explore:imageNoteCapture.captureNew')}</span>
                 </button>
               </div>
 
@@ -1090,7 +1060,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
               {isLoadingNotes ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-[#8A99A8]">
                   <Loader2 className="w-5 h-5 animate-spin text-[#38bdf8]" />
-                  <span>Loading your saved image notes...</span>
+                  <span>{t('explore:imageNoteCapture.loadingYourSavedImageNotes')}</span>
                 </div>
               ) : filteredNotes.length === 0 ? (
                 <div className="py-16 rounded-2xl border border-dashed border-white/[0.10] bg-[#090D13] flex flex-col items-center justify-center gap-3 text-center px-6">
@@ -1101,9 +1071,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                         ? 'No visual notes saved for this profile yet'
                         : 'No notes match this filter'}
                     </p>
-                    <p className="text-xs text-[#7E90A0]">
-                      Drop an image, paste a screenshot, or capture a quick lighting frame to build your visual reference library.
-                    </p>
+                    <p className="text-xs text-[#7E90A0]">{t('explore:imageNoteCapture.dropAnImagePasteAScreenshot')}{' '}</p>
                   </div>
                 </div>
               ) : (
@@ -1127,13 +1095,13 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                           ) : (
                             <div className="flex flex-col items-center gap-1.5 text-[#5D6D7D] text-xs">
                               <ImageIcon className="w-5 h-5" />
-                              <span>Loading image...</span>
+                              <span>{t('explore:imageNoteCapture.loadingImage')}</span>
                             </div>
                           )}
                           {thumbUrl && (
                             <button
                               type="button"
-                              aria-label="Enlarge image preview"
+                              aria-label={t('explore:imageNoteCapture.enlargeImagePreview')}
                               onClick={() => setLightboxNote(note)}
                               className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/70 hover:bg-black/90 text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                             >
@@ -1153,12 +1121,12 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                 maxLength={MAX_IMAGE_NOTE_TEXT_LENGTH}
                                 value={editNoteText}
                                 onChange={(e) => setEditNoteText(e.target.value)}
-                                placeholder="Update note..."
+                                placeholder={t('explore:imageNoteCapture.updateNote')}
                                 className="w-full rounded-lg bg-[#0D131C] border border-white/[0.14] focus:border-[#38bdf8] px-2.5 py-2 text-xs text-white outline-none resize-none"
                               />
                               <div className="grid grid-cols-2 gap-1.5">
                                 <select
-                                  aria-label="Destination type"
+                                  aria-label={t('explore:imageNoteCapture.destinationType')}
                                   value={editTargetType}
                                   onChange={(e) => {
                                     const next = e.target.value as ImageNoteTargetType;
@@ -1173,20 +1141,20 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                   }}
                                   className="rounded-lg bg-[#0D131C] border border-white/[0.14] px-2 py-1.5 text-xs text-white outline-none"
                                 >
-                                  <option value="standalone">Standalone Note</option>
-                                  <option value="script">Attach to Script</option>
-                                  <option value="storyboard">Attach to Storyboard</option>
-                                  <option value="idea">Save as Idea</option>
+                                  <option value="standalone">{t('explore:imageNoteCapture.standaloneNote')}</option>
+                                  <option value="script">{t('explore:imageNoteCapture.attachToScript')}</option>
+                                  <option value="storyboard">{t('explore:imageNoteCapture.attachToStoryboard')}</option>
+                                  <option value="idea">{t('explore:imageNoteCapture.saveAsIdea')}</option>
                                 </select>
 
                                 {editTargetType === 'script' && (
                                   <select
-                                    aria-label="Target script"
+                                    aria-label={t('explore:imageNoteCapture.targetScript')}
                                     value={editTargetId}
                                     onChange={(e) => setEditTargetId(e.target.value)}
                                     className="rounded-lg bg-[#0D131C] border border-white/[0.14] px-2 py-1.5 text-xs text-white outline-none"
                                   >
-                                    <option value="">Choose script...</option>
+                                    <option value="">{t('explore:imageNoteCapture.chooseScript')}</option>
                                     {scripts.map((s) => (
                                       <option key={s.id} value={s.id}>
                                         {s.title || 'Untitled Script'}
@@ -1197,12 +1165,12 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
 
                                 {editTargetType === 'storyboard' && (
                                   <select
-                                    aria-label="Target storyboard"
+                                    aria-label={t('explore:imageNoteCapture.targetStoryboard')}
                                     value={editTargetId}
                                     onChange={(e) => setEditTargetId(e.target.value)}
                                     className="rounded-lg bg-[#0D131C] border border-white/[0.14] px-2 py-1.5 text-xs text-white outline-none"
                                   >
-                                    <option value="">Choose storyboard...</option>
+                                    <option value="">{t('explore:imageNoteCapture.chooseStoryboard')}</option>
                                     {storyboards.map((b) => (
                                       <option key={b.id} value={b.id}>
                                         {b.title || 'Untitled Storyboard'}
@@ -1216,7 +1184,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                 type="text"
                                 value={editTagsInput}
                                 onChange={(e) => setEditTagsInput(e.target.value)}
-                                placeholder="Tags (comma-separated)"
+                                placeholder={t('explore:imageNoteCapture.tagsCommaSeparated')}
                                 className="w-full rounded-lg bg-[#0D131C] border border-white/[0.14] px-2.5 py-1.5 text-xs text-white outline-none"
                               />
 
@@ -1225,9 +1193,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                   type="button"
                                   onClick={() => setEditingNoteId(null)}
                                   className="px-2.5 py-1 rounded-lg bg-white/[0.05] text-xs text-[#CBD5E1] cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
+                                >{t('explore:imageNoteCapture.cancel')}{' '}</button>
                                 <button
                                   type="button"
                                   disabled={isUpdatingNote}
@@ -1239,7 +1205,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                   ) : (
                                     <Check className="w-3 h-3" />
                                   )}
-                                  <span>Save</span>
+                                  <span>{t('explore:imageNoteCapture.save')}</span>
                                 </button>
                               </div>
                             </div>
@@ -1247,7 +1213,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                             <>
                               <p className="text-xs text-[#E2E8F0] leading-relaxed whitespace-pre-wrap break-words line-clamp-3">
                                 {note.note_text || (
-                                  <span className="text-[#6B7A8A] italic">No note text added.</span>
+                                  <span className="text-[#6B7A8A] italic">{t('explore:imageNoteCapture.noNoteTextAdded')}</span>
                                 )}
                               </p>
 
@@ -1266,7 +1232,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
 
                               <div className="mt-auto pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
                                 <span className="text-[11px] text-[#6B7A8A]">
-                                  {formatShortDate(note.created_at)}
+                                  {formatShortDate(note.created_at, language)}
                                 </span>
                                 <div className="flex items-center gap-1.5">
                                   {onDesignInVisualStudio && (
@@ -1279,21 +1245,21 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                       }}
                                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/40 text-[11px] font-medium text-[#7dd3fc] cursor-pointer"
                                     >
-                                      <span>Design in Visual Studio</span>
+                                      <span>{t('explore:imageNoteCapture.designInVisualStudio')}</span>
                                     </button>
                                   )}
                                   <button
                                     type="button"
-                                    aria-label="Edit image note"
+                                    aria-label={t('explore:imageNoteCapture.editImageNote')}
                                     onClick={() => beginEditNote(note)}
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] text-[11px] text-[#CBD5E1] cursor-pointer"
                                   >
                                     <Edit3 className="w-3 h-3" />
-                                    <span>Edit</span>
+                                    <span>{t('explore:imageNoteCapture.edit')}</span>
                                   </button>
                                   <button
                                     type="button"
-                                    aria-label="Delete image note"
+                                    aria-label={t('explore:imageNoteCapture.deleteImageNote')}
                                     disabled={deletingNoteId === note.id}
                                     onClick={() => void handleDeleteNote(note.id)}
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-red-500/20 text-[11px] text-[#9BAAB8] hover:text-red-300 cursor-pointer disabled:opacity-50"
@@ -1303,7 +1269,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                     ) : (
                                       <Trash2 className="w-3 h-3" />
                                     )}
-                                    <span>Delete</span>
+                                    <span>{t('explore:imageNoteCapture.delete')}</span>
                                   </button>
                                 </div>
                               </div>
@@ -1325,13 +1291,13 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Full image preview"
+          aria-label={t('explore:imageNoteCapture.fullImagePreview')}
           className="fixed inset-0 z-[130] bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-8"
           onClick={() => setLightboxNote(null)}
         >
           <button
             type="button"
-            aria-label="Close full preview"
+            aria-label={t('explore:imageNoteCapture.closeFullPreview')}
             onClick={() => setLightboxNote(null)}
             className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
           >

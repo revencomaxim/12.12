@@ -39,6 +39,7 @@ import { SceneDockGroupId } from '../utils/studioDockUtils';
 import { SceneShotFramingVisual } from './SceneShotFramingVisual';
 import { ObsidianSelect } from './ObsidianSelect';
 import type { SceneReadinessSummary } from '../utils/visualPrepTemplates';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface SceneDirectorDockPanelsProps {
   activeGroup: SceneDockGroupId;
@@ -159,18 +160,16 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
   onStepShot,
   onCopyShotList,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const renderEmptyLocationPlanState = (panelName: string) => (
     <div
       data-testid="scene-empty-location-state"
       className="rounded-lg border border-[#1E2F39] bg-[#0B1217] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
       <div className="space-y-1 min-w-0">
-        <p className="text-xs font-semibold text-[#F1F5F6]">
-          No scenes planned for {activeLocation.name} yet
-        </p>
-        <p className="text-[11px] text-[#8CA0AB]">
-          Shots stay strictly bound to each room so angles never cross between locations. Generate a custom shot list for this room or pin a shot from the Rooms tab.
-        </p>
+        <p className="text-xs font-semibold text-[#F1F5F6]">{t('visual:sceneDirectorDock.noScenesPlannedFor')}{activeLocation.name}{t('visual:sceneDirectorDock.yet')}</p>
+        <p className="text-[11px] text-[#8CA0AB]">{t('visual:sceneDirectorDock.shotsStayStrictlyBoundTo')}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0">
         {onCreateQuickStarterPlan && (
@@ -181,7 +180,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             className="min-h-[36px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2BB3C0]/60 bg-[#0D1E26] hover:bg-[#142D38] px-3 py-2 text-xs font-semibold text-[#7DE3ED] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Zap className="w-3.5 h-3.5 text-[#38bdf8]" />
-            <span>Instant 5-Shot Starter</span>
+            <span>{t('visual:sceneDirectorDock.instant5ShotStarter')}</span>
           </button>
         )}
         <button
@@ -223,8 +222,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
                   : 'bg-[#0C1419] text-[#8CA0AB] border border-[#1E2E37] hover:text-white'
               }`}
-            >
-              All ({activePlan.shots.length})
+            >{t('visual:sceneDirectorDock.all')}{activePlan.shots.length})
             </button>
             <button
               type="button"
@@ -235,8 +233,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   : 'bg-[#0C1419] text-[#38bdf8] border border-[#38bdf8]/35 hover:border-[#38bdf8]'
               }`}
             >
-              <Sparkles className="w-3 h-3" />
-              Impossible ({impossibleCount})
+              <Sparkles className="w-3 h-3" />{t('visual:sceneDirectorDock.impossible')}{impossibleCount})
             </button>
             {SCENE_SHOT_CATEGORIES.filter((c) => c.id !== 'impossible').map((cat) => (
               <button
@@ -263,7 +260,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 className="inline-flex items-center gap-1 rounded border border-[#1E2E37] bg-[#0C1419] hover:border-[#2BB3C0] px-2 py-1 text-[10px] font-medium text-[#D7E2E7] hover:text-white cursor-pointer whitespace-nowrap"
               >
                 <Copy className="w-3 h-3 text-[#2BB3C0]" />
-                <span className="hidden sm:inline">Copy List</span>
+                <span className="hidden sm:inline">{t('visual:sceneDirectorDock.copyList')}</span>
               </button>
             )}
             <div className="flex items-center gap-1">
@@ -287,9 +284,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
 
         {/* Horizontal Shot Strip */}
         {filteredShots.length === 0 ? (
-          <div className="rounded-lg border border-[#1C2A33] bg-[#0B1217] p-4 text-center text-xs text-[#8CA0AB]">
-            No shots match this filter. Switch back to &ldquo;All&rdquo; to view the full A-to-Z sequence.
-          </div>
+          <div className="rounded-lg border border-[#1C2A33] bg-[#0B1217] p-4 text-center text-xs text-[#8CA0AB]">{t('visual:sceneDirectorDock.noShotsMatchThisFilter')}</div>
         ) : (
           <div className="flex items-stretch gap-2 overflow-x-auto pb-1 no-scrollbar">
             {filteredShots.map((shot) => {
@@ -363,9 +358,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                         onInspectShot(shot.id, shot.zoneId);
                       }}
                       className="text-[#38bdf8] hover:text-[#38bdf8] font-semibold uppercase tracking-wider shrink-0 cursor-pointer"
-                    >
-                      Frame →
-                    </button>
+                    >{t('visual:sceneDirectorDock.frame')}</button>
                   </div>
                 </div>
               );
@@ -433,8 +426,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
         <div className="flex-1 min-w-0 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#18252E]">
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">
-                SHOT [{selectedShot.shotCode}] · {selectedShot.timecode} · {selectedShot.phase}
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">{t('visual:sceneDirectorDock.shot')}{selectedShot.shotCode}] · {selectedShot.timecode} · {selectedShot.phase}
                 {sceneReadiness && (
                   <span className="text-[#38bdf8] ml-1.5">· {sceneReadiness.statusLabel}</span>
                 )}
@@ -447,7 +439,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   <button
                     type="button"
                     data-testid="scene-inspector-prev-shot-btn"
-                    aria-label="Previous shot"
+                    aria-label={t('visual:sceneDirectorDock.previousShot')}
                     onClick={() => onStepShot(-1)}
                     className="min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[26px] flex items-center justify-center text-[#9FB3BE] hover:text-white hover:bg-[#132028] cursor-pointer"
                   >
@@ -456,7 +448,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   <button
                     type="button"
                     data-testid="scene-inspector-next-shot-btn"
-                    aria-label="Next shot"
+                    aria-label={t('visual:sceneDirectorDock.nextShot')}
                     onClick={() => onStepShot(1)}
                     className="min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[26px] flex items-center justify-center border-l border-[#24353F] text-[#9FB3BE] hover:text-white hover:bg-[#132028] cursor-pointer"
                   >
@@ -468,24 +460,24 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 <button
                   type="button"
                   data-testid="scene-inspector-duplicate-shot-btn"
-                  title="Duplicate shot as an alternate angle"
+                  title={t('visual:sceneDirectorDock.duplicateShotAsAnAlternate')}
                   onClick={() => onDuplicateShot(selectedShot.id)}
                   className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded border border-[#24353F] bg-[#0D1418] hover:border-[#2BB3C0] px-2 py-1 text-[11px] font-medium text-[#D7E2E7] hover:text-white cursor-pointer"
                 >
                   <Copy className="w-3 h-3 text-[#2BB3C0]" />
-                  <span className="hidden sm:inline">Dup</span>
+                  <span className="hidden sm:inline">{t('visual:sceneDirectorDock.dup')}</span>
                 </button>
               )}
               {onCopyShotList && (
                 <button
                   type="button"
                   data-testid="scene-inspector-copy-list-btn"
-                  title="Copy full scene shot list"
+                  title={t('visual:sceneDirectorDock.copyFullSceneShotList')}
                   onClick={onCopyShotList}
                   className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded border border-[#24353F] bg-[#0D1418] hover:border-[#38bdf8]/70 px-2 py-1 text-[11px] font-medium text-[#D7E2E7] hover:text-white cursor-pointer"
                 >
-                  <span className="hidden sm:inline">Copy List</span>
-                  <span className="sm:hidden">List</span>
+                  <span className="hidden sm:inline">{t('visual:sceneDirectorDock.copyList')}</span>
+                  <span className="sm:hidden">{t('visual:sceneDirectorDock.list')}</span>
                 </button>
               )}
               <button
@@ -506,16 +498,13 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             <div className="rounded border border-[#1A2932] bg-[#0B1217] p-2">
               <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E] flex items-center gap-1">
-                <Camera className="w-3 h-3 text-[#2BB3C0]" /> Camera Placement
-              </span>
+                <Camera className="w-3 h-3 text-[#2BB3C0]" />{t('visual:sceneDirectorDock.cameraPlacement')}</span>
               <p className="text-[11px] text-[#E2EBEE] mt-0.5 leading-snug">
                 {selectedShot.cameraPlacement}
               </p>
             </div>
             <div className="rounded border border-[#1A2932] bg-[#0B1217] p-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                Lens, FPS & Lighting
-              </span>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">{t('visual:sceneDirectorDock.lensFpsLighting')}</span>
               <p className="font-mono text-[11px] text-[#7DE3ED] mt-0.5">
                 {selectedShot.lensAndSettings}
               </p>
@@ -524,17 +513,13 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               </p>
             </div>
             <div className="rounded border border-[#1A2932] bg-[#0B1217] p-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-                Foreground / Impossible Trick
-              </span>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">{t('visual:sceneDirectorDock.foregroundImpossibleTrick')}</span>
               <p className="text-[11px] text-[#7dd3fc] mt-0.5 leading-snug">
                 {selectedShot.foregroundTrick}
               </p>
             </div>
             <div className="rounded border border-[#1A2932] bg-[#0B1217] p-2">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">
-                Solo Rig & Sound Cue
-              </span>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">{t('visual:sceneDirectorDock.soloRigSoundCue')}</span>
               <p className="text-[11px] text-[#D7E2E7] mt-0.5 leading-snug">
                 {selectedShot.soloRigTip}
               </p>
@@ -546,15 +531,13 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             <label
               htmlFor="scene-shot-overlay-input"
               className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E] shrink-0"
-            >
-              On-Screen Text:
-            </label>
+            >{t('visual:sceneDirectorDock.onScreenText')}</label>
             <input
               id="scene-shot-overlay-input"
               type="text"
               value={selectedShot.onScreenText || ''}
               onChange={(e) => onUpdateShotText(selectedShot.id, e.target.value)}
-              placeholder="e.g., ZERO NOISE."
+              placeholder={t('visual:sceneDirectorDock.eGZeroNoise')}
               className="flex-1 rounded border border-[#22333D] bg-[#070C10] px-2.5 py-1 text-xs text-white placeholder-[#5B727E] focus:border-[#2BB3C0] focus:outline-none"
             />
           </div>
@@ -567,9 +550,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
     return (
       <div className="space-y-3" data-testid="scene-dock-panel-director">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E] shrink-0 mr-1">
-            Plans:
-          </span>
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7D939E] shrink-0 mr-1">{t('visual:sceneDirectorDock.plans')}</span>
           {plans.map((p) => {
             const isSel = p.id === activePlan.id;
             return (
@@ -605,25 +586,20 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           <div className="rounded-lg border border-[#1B2A33] bg-[#0B1217] p-2.5">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">
-              Visual Story Arc
-            </p>
+            <p className="text-[10px] font-mono uppercase tracking-wider text-[#7DE3ED]">{t('visual:sceneDirectorDock.visualStoryArc')}</p>
             <p className="text-[11px] text-[#D7E2E7] mt-1 leading-relaxed">
               {activePlan.visualStoryArc}
             </p>
           </div>
           <div className="rounded-lg border border-[#1B2A33] bg-[#0B1217] p-2.5">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">
-              Lighting · {activeVibeShortLabel}
+            <p className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">{t('visual:sceneDirectorDock.lighting')}{activeVibeShortLabel}
             </p>
             <p className="text-[11px] text-[#D7E2E7] mt-1 leading-relaxed">
               {activePlan.lightingBlueprint}
             </p>
           </div>
           <div className="rounded-lg border border-[#1B2A33] bg-[#0B1217] p-2.5">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-              Solo Shoot Flow ({activePlan.shots.length} Shots · {impossibleCount} Impossible)
-            </p>
+            <p className="text-[10px] font-mono uppercase tracking-wider text-[#8CA0AB]">{t('visual:sceneDirectorDock.soloShootFlow')}{activePlan.shots.length}{' '}{t('visual:sceneDirectorDock.shots')}{' '}{impossibleCount}{t('visual:sceneDirectorDock.impossible2')}</p>
             <p className="text-[11px] text-[#D7E2E7] mt-1 leading-relaxed">
               {activePlan.directorNotes}
             </p>
@@ -655,7 +631,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
           </div>
 
           <div className="flex items-center gap-1 text-[11px] text-[#8CA0AB]">
-            <span className="font-mono text-[10px] uppercase">Length:</span>
+            <span className="font-mono text-[10px] uppercase">{t('visual:sceneDirectorDock.length')}</span>
             {[30, 45, 60, 90].map((sec) => (
               <button
                 key={sec}
@@ -701,16 +677,14 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   onAddExercise();
                 }
               }}
-              placeholder="Add exercise..."
+              placeholder={t('visual:sceneDirectorDock.addExercise')}
               className="rounded border border-[#22333D] bg-[#070C10] px-2 py-0.5 text-[11px] text-white placeholder-[#5B727E] focus:border-[#2BB3C0] focus:outline-none w-32"
             />
             <button
               type="button"
               onClick={onAddExercise}
               className="rounded border border-[#243742] bg-[#101C23] px-2 py-0.5 text-[11px] font-medium text-white hover:border-[#2BB3C0] cursor-pointer"
-            >
-              Add
-            </button>
+            >{t('visual:sceneDirectorDock.add')}</button>
           </div>
         </div>
 
@@ -736,7 +710,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             type="text"
             value={directorPromptNote}
             onChange={(e) => onChangeDirectorPromptNote(e.target.value)}
-            placeholder="Optional director note (e.g. moody early morning, Floor 2 starry shot)..."
+            placeholder={t('visual:sceneDirectorDock.optionalDirectorNoteEG')}
             className="flex-1 rounded border border-[#22333D] bg-[#070C10] px-2.5 py-1.5 text-xs text-white placeholder-[#5B727E] focus:border-[#2BB3C0] focus:outline-none"
           />
           <button
@@ -759,13 +733,13 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               type="button"
               data-testid="scene-plan-rerun-fresh-btn"
               disabled={isGeneratingPlan}
-              title="Re-run fresh scene plan (bypass cache)"
-              aria-label="Re-run fresh scene plan"
+              title={t('visual:sceneDirectorDock.reRunFreshScenePlan')}
+              aria-label={t('visual:sceneDirectorDock.reRunFreshScenePlan2')}
               onClick={() => onGenerateScenePlan({ forceRefresh: true })}
               className="inline-flex items-center justify-center gap-1 rounded border border-[#24353F] hover:border-[#2BB3C0] bg-[#0B1217] px-3 py-1.5 text-xs font-medium text-[#D7E2E7] hover:text-white disabled:opacity-50 cursor-pointer shrink-0"
             >
               <RefreshCw className="w-3.5 h-3.5 text-[#2BB3C0]" />
-              <span>Re-run fresh</span>
+              <span>{t('visual:sceneDirectorDock.reRunFresh')}</span>
             </button>
           )}
         </div>
@@ -796,7 +770,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 type="button"
                 onClick={() => onDeleteLocation(activeLocation.id)}
                 className="ml-1 p-0.5 text-[#7D939E] hover:text-[#F87171] cursor-pointer"
-                title="Delete custom location"
+                title={t('visual:sceneDirectorDock.deleteCustomLocation')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -809,7 +783,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             className="inline-flex items-center gap-1 rounded bg-[#2BB3C0] hover:bg-[#3CC8D6] px-2.5 py-1 text-xs font-semibold text-[#070B0E] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Scan New Location</span>
+            <span>{t('visual:sceneDirectorDock.scanNewLocation')}</span>
           </button>
 
           {activeLocation.referenceVideoUrl && (
@@ -819,7 +793,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               className="inline-flex items-center gap-1 rounded border border-[#24353F] bg-[#0D1418] px-2.5 py-1 text-xs font-medium text-[#D7E2E7] hover:text-white cursor-pointer"
             >
               <Video className="w-3.5 h-3.5 text-[#2BB3C0]" />
-              <span>Walkthrough Clip</span>
+              <span>{t('visual:sceneDirectorDock.walkthroughClip')}</span>
             </button>
           )}
 
@@ -871,9 +845,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   title={`Pin new shot in ${z.name}`}
                   className="inline-flex items-center gap-0.5 rounded bg-[#162730] hover:bg-[#2BB3C0] hover:text-[#070B0E] px-1.5 py-0.5 text-[10px] font-semibold text-[#7DE3ED] transition-colors cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" />
-                  Pin
-                </button>
+                  <Plus className="w-3 h-3" />{t('visual:sceneDirectorDock.pin')}</button>
               </div>
             );
           })}
@@ -891,8 +863,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
           className="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-[#243742] bg-[#0D171D] hover:border-[#2BB3C0] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
         >
           <CheckSquare className="w-4 h-4 text-[#2BB3C0]" />
-          <span className="tabular-nums">
-            On-Set Checklist ({filmedCount}/{activePlan.shots.length})
+          <span className="tabular-nums">{t('visual:sceneDirectorDock.onSetChecklist')}{filmedCount}/{activePlan.shots.length})
           </span>
         </button>
 
@@ -904,7 +875,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             className="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-[#243742] bg-[#0D171D] hover:border-[#2BB3C0] px-3 py-2 text-xs font-semibold text-[#7DE3ED] cursor-pointer"
           >
             <Copy className="w-4 h-4" />
-            <span>Copy Shot List</span>
+            <span>{t('visual:sceneDirectorDock.copyShotList')}</span>
           </button>
         )}
 
@@ -914,7 +885,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
           className="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-lg border border-[#243742] bg-[#0D171D] hover:border-[#38bdf8] px-3 py-2 text-xs font-semibold text-[#E2EBEE] cursor-pointer"
         >
           <Layers className="w-4 h-4 text-[#38bdf8]" />
-          <span>Send to Storyboard</span>
+          <span>{t('visual:sceneDirectorDock.sendToStoryboard')}</span>
         </button>
 
         <button
@@ -923,7 +894,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
           className="inline-flex items-center gap-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] px-3.5 py-2 text-xs font-semibold text-[#070B0E] cursor-pointer"
         >
           <Send className="w-4 h-4" />
-          <span>Send to Script Writer</span>
+          <span>{t('visual:sceneDirectorDock.sendToScriptWriter')}</span>
         </button>
 
         {activeLocation.referenceVideoUrl && (
@@ -933,7 +904,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#243742] bg-[#0D171D] px-3 py-2 text-xs font-medium text-[#9FB3BE] hover:text-white cursor-pointer"
           >
             <Film className="w-4 h-4" />
-            <span>Watch Walkthrough</span>
+            <span>{t('visual:sceneDirectorDock.watchWalkthrough')}</span>
           </button>
         )}
       </div>

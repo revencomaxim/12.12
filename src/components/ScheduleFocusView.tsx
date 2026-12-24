@@ -28,6 +28,7 @@ import type { CopilotNextMoveChip, PulseOutlierInsight } from '../utils/copilotA
 import type { ReelContextAttachResult } from './ReelContextAttachModal';
 import type { DissectReelPayload, ReelWorkspaceTransferPayload } from '../types/reelsFeed';
 import type { DeviceOverrideOption } from '../utils/deviceUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface ScheduleFocusViewProps {
   initialSection?: 'calendar' | 'notes';
@@ -184,6 +185,8 @@ export const ScheduleFocusView: React.FC<ScheduleFocusViewProps> = ({
   onConsumeFocusedTimelineTab,
   onOpenReelByShortcode,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [section, setSection] = useState<'calendar' | 'notes'>(initialSection);
 
   useEffect(() => {
@@ -207,7 +210,7 @@ export const ScheduleFocusView: React.FC<ScheduleFocusViewProps> = ({
             }`}
           >
             <CalendarDays className="w-3.5 h-3.5" />
-            <span>Calendar &amp; Focus</span>
+            <span>{t('explore:scheduleFocus.calendarFocus')}</span>
           </button>
           <button
             type="button"
@@ -220,7 +223,7 @@ export const ScheduleFocusView: React.FC<ScheduleFocusViewProps> = ({
             }`}
           >
             <StickyNote className="w-3.5 h-3.5" />
-            <span>Priority Notes ({notes.length})</span>
+            <span>{t('explore:scheduleFocus.priorityNotes')}{notes.length})</span>
           </button>
         </div>
       </div>

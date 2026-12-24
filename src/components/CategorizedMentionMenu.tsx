@@ -16,6 +16,7 @@ import {
   type WorkspaceMentionCategoryId,
   type WorkspaceMentionItem,
 } from '../utils/workspaceMentionsUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface CategorizedMentionMenuProps {
   filtered: FilteredWorkspaceMentions;
@@ -57,6 +58,8 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
   onSelectSubType,
   onSelectItem,
 }) => {
+  useRequireNamespace('board');
+  const { t } = useLanguage();
   const { mode, categoryRows, activeCategoryMeta, subTypes, items } = filtered;
 
   return (
@@ -77,7 +80,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[var(--ab-surface-elevated,#181D28)] text-[var(--ab-text,#F3F4F6)] cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-3 h-3" />
-              <span>Categories</span>
+              <span>{t('board:mentionMenu.categories')}</span>
             </button>
             <span className="opacity-40">/</span>
             <span
@@ -113,9 +116,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
                 ? 'bg-[var(--ab-accent,#38bdf8)] text-[#070B0E] font-bold'
                 : 'bg-[var(--ab-surface-elevated,#181D28)] text-[var(--ab-muted,#94A3B8)] hover:text-white'
             }`}
-          >
-            All
-          </button>
+          >{t('board:mentionMenu.all')}{' '}</button>
           {subTypes.map((st) => (
             <button
               key={st.id}
@@ -180,9 +181,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
 
         {mode === 'search' && categoryRows.length > 0 && (
           <div className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 bg-[var(--ab-surface-elevated,#151923)]/70">
-            <span className="text-[9px] font-mono uppercase text-[var(--ab-muted,#94A3B8)] mr-1">
-              Sections:
-            </span>
+            <span className="text-[9px] font-mono uppercase text-[var(--ab-muted,#94A3B8)] mr-1">{t('board:mentionMenu.sections')}{' '}</span>
             {categoryRows.map((row) => (
               <button
                 key={row.meta.id}
@@ -249,9 +248,7 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
           })}
 
         {(mode === 'items' || mode === 'search') && items.length === 0 && (
-          <div className="px-3 py-4 text-center text-[11px] text-[var(--ab-muted,#94A3B8)]">
-            No items in this section yet.
-          </div>
+          <div className="px-3 py-4 text-center text-[11px] text-[var(--ab-muted,#94A3B8)]">{t('board:mentionMenu.noItemsInThisSectionYet')}{' '}</div>
         )}
       </div>
     </div>

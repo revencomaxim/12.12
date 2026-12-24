@@ -10,6 +10,7 @@ import {
 } from '../utils/minimizedVideoDetailsStore';
 import { getSafeR2MediaUrl, getSafeStreamProxyUrl } from '../types/reelsFeed';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 const ReelNativePlayerModal = lazyWithRetry(() =>
   import('./ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
@@ -24,6 +25,8 @@ const ReelNativePlayerModal = lazyWithRetry(() =>
  *   scroll offset, and cached AI breakdown intact.
  */
 export const MinimizedVideoDetailsHost: React.FC = () => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const snapshot = useMinimizedVideoDetails();
   const [thumbFailed, setThumbFailed] = useState(false);
 
@@ -148,7 +151,7 @@ export const MinimizedVideoDetailsHost: React.FC = () => {
         <button
           type="button"
           data-testid="minimized-video-details-dismiss"
-          aria-label="Dismiss minimized video details"
+          aria-label={t('explore:minimizedVideoHost.dismissMinimizedVideoDetails')}
           onClick={(e) => {
             e.stopPropagation();
             clearMinimizedVideoDetails();

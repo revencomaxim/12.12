@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters.ts';
 
 export interface GlobalVaultGrowthStatsView {
   totalCachedReels: number;
@@ -36,6 +38,8 @@ export function formatVaultCoverageLabel(pct: number | null | undefined): string
 }
 
 export const AdminVaultGrowthCard: React.FC = () => {
+  useRequireNamespace('workspace');
+  const { t, language } = useLanguage();
   const wallet = useBillingWallet();
   const [stats, setStats] = useState<GlobalVaultGrowthStatsView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -99,11 +103,9 @@ export const AdminVaultGrowthCard: React.FC = () => {
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8a8f98]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
-            <span>Shared Discovery Vault · Exact Supabase Counts</span>
+            <span>{t('workspace:adminVaultGrowth.sharedDiscoveryVaultExactSupabase')}</span>
           </div>
-          <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">
-            Global Vault Growth &amp; R2 Media Coverage
-          </h2>
+          <h2 className="text-base sm:text-lg font-semibold tracking-[-0.02em] text-[#f7f8f8] mt-0.5">{t('workspace:adminVaultGrowth.globalVaultGrowthAmpR2')}</h2>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -133,15 +135,13 @@ export const AdminVaultGrowthCard: React.FC = () => {
           className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
-            <span>Total Cached Reels</span>
+            <span>{t('workspace:adminVaultGrowth.totalCachedReels')}</span>
             <Database className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
             {loading && !stats ? '…' : formatVaultGrowthStatCount(stats?.totalCachedReels)}
           </div>
-          <div className="text-[11px] text-[#8a8f98] truncate">
-            global_reels permanent index
-          </div>
+          <div className="text-[11px] text-[#8a8f98] truncate">{t('workspace:adminVaultGrowth.globalReelsPermanentIndex')}</div>
         </div>
 
         <div
@@ -149,15 +149,13 @@ export const AdminVaultGrowthCard: React.FC = () => {
           className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
-            <span>Total Tracked Creators</span>
+            <span>{t('workspace:adminVaultGrowth.totalTrackedCreators')}</span>
             <Users className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
             {loading && !stats ? '…' : formatVaultGrowthStatCount(stats?.totalTrackedCreators)}
           </div>
-          <div className="text-[11px] text-[#8a8f98] truncate">
-            global_creators + numeric pk
-          </div>
+          <div className="text-[11px] text-[#8a8f98] truncate">{t('workspace:adminVaultGrowth.globalCreatorsNumericPk')}</div>
         </div>
 
         <div
@@ -165,7 +163,7 @@ export const AdminVaultGrowthCard: React.FC = () => {
           className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
-            <span>R2 Thumbnail Coverage</span>
+            <span>{t('workspace:adminVaultGrowth.r2ThumbnailCoverage')}</span>
             <ImageIcon className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#22c55e]">
@@ -183,7 +181,7 @@ export const AdminVaultGrowthCard: React.FC = () => {
           className="rounded-2xl border border-white/[0.09] bg-[#08090a] p-4 space-y-1.5 min-w-0"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.08em] text-[#8a8f98]">
-            <span>New Reels (Last 24h)</span>
+            <span>{t('workspace:adminVaultGrowth.newReelsLast24h')}</span>
             <Clock className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
           </div>
           <div className="text-xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
@@ -191,7 +189,7 @@ export const AdminVaultGrowthCard: React.FC = () => {
           </div>
           <div className="text-[11px] text-[#8a8f98] truncate">
             {stats?.checkedAt
-              ? `Updated ${new Date(stats.checkedAt).toLocaleTimeString()}`
+              ? t('workspace:adminVaultGrowth.updatedAtTime', { time: new Date(stats.checkedAt).toLocaleTimeString(getIntlLocale(language)) })
               : 'Head-only exact count'}
           </div>
         </div>

@@ -166,6 +166,8 @@ import {
   SETUP_GROUP_META,
   formatSceneRangeBadge,
 } from '../utils/visualBlueprintUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { getIntlLocale } from '../i18n/formatters';
 
 interface AiBoardCanvasProps {
   board: AiBoard;
@@ -306,6 +308,7 @@ const BoardCardMarkdownBody: React.FC<{
   onToggleExpand: () => void;
   onEnterEdit: () => void;
 }> = ({ content, placeholder, expanded, onToggleExpand, onEnterEdit }) => {
+  const { t: tUi } = useLanguage();
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [hasOverflow, setHasOverflow] = useState(false);
 
@@ -343,7 +346,7 @@ const BoardCardMarkdownBody: React.FC<{
       <div
         ref={bodyRef}
         onClick={onEnterEdit}
-        title="Click to edit note"
+        title={tUi('board:canvas.clickToEditNote')}
         className={`text-xs leading-relaxed text-[var(--ab-text)]/90 space-y-1 cursor-text select-text rounded px-1 -mx-1 py-0.5 hover:bg-white/[0.02] ${
           expanded ? '' : 'max-h-[190px] overflow-y-auto pr-1'
         }`}
@@ -522,6 +525,8 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
   creatorMemory,
   onApplyBrainPreferencesUpdate,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi, language: uiLanguage } = useLanguage();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -1798,7 +1803,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
       kind: 'board-group',
       id: group.id,
       title: `${group.title} Group`,
-      subtitle: `${members.length} card${members.length === 1 ? '' : 's'} on ${board.title}`,
+      subtitle: tUi('board:canvas.cardsOnBoard', { count: members.length, board: board.title }),
       snippet: members.map((m) => `${m.title}: ${(m.content || '').slice(0, 140)}`).join('\n').slice(0, 600),
     });
   };
@@ -2373,7 +2378,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           content: data.summary || '',
           highlights: data.highlights || [],
           scrapedDomain: data.domain,
-          scrapedAtLabel: data.scrapedAtLabel || 'Just now',
+          scrapedAtLabel: data.scrapedAtLabel || tUi('board:canvas.justNow'),
           updatedAt: new Date().toISOString(),
         });
         onNotify?.(`Refreshed scrape for ${data.domain || url}`);
@@ -2561,7 +2566,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               {
                 id: `hist-${Date.now()}`,
                 prompt: cfg.prompt,
-                createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                createdAt: new Date().toLocaleTimeString(getIntlLocale(uiLanguage), { hour: '2-digit', minute: '2-digit' }),
                 variants: cfg.variants,
               },
               ...prevHistory,
@@ -3042,8 +3047,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
       const rec = new SpeechRec();
       rec.continuous = true;
       rec.interimResults = true;
-      const htmlLang = (document.documentElement.lang || '').toLowerCase();
-      rec.lang = htmlLang.startsWith('ro') ? 'ro-RO' : 'en-US';
+      rec.lang = getIntlLocale(uiLanguage);
       rec.onresult = (ev) => {
         let spoken = '';
         for (let i = 0; i < ev.results.length; i++) {
@@ -3476,8 +3480,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             className={`ab-toolbar absolute top-3 md:top-[116px] left-1/2 -translate-x-1/2 ${LAYER_CLASS.CANVAS_HUD} px-4 py-2 rounded-xl border border-[var(--ab-accent)] shadow-xl flex items-center gap-2 text-xs font-medium`}
             style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-text)' }}
           >
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--ab-accent)]" />
-            YouTuMax AI is analyzing your {isIngestingUrl ? 'pasted URL' : 'PDF, audio, or image'}...
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--ab-accent)]" />{tUi('board:canvas.youtumaxAiIsAnalyzingYour')}{' '}{isIngestingUrl ? 'pasted URL' : 'PDF, audio, or image'}...
           </div>
         )}
 
@@ -3498,12 +3501,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   data-testid="ai-board-search-input"
                   value={boardSearchQuery}
                   onChange={(e) => setBoardSearchQuery(e.target.value)}
-                  placeholder="Find card on board..."
+                  placeholder={tUi('board:canvas.findCardOnBoard')}
                   className="bg-transparent text-xs text-[var(--ab-text)] focus:outline-none w-40 sm:w-48"
                 />
                 <button
                   type="button"
-                  aria-label="Close board search"
+                  aria-label={tUi('board:canvas.closeBoardSearch')}
                   onClick={() => {
                     setSearchOpen(false);
                     setBoardSearchQuery('');
@@ -3517,8 +3520,8 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               <button
                 type="button"
                 data-testid="ai-board-search-btn"
-                title="Search cards on board (⌘F)"
-                aria-label="Search cards on board"
+                title={tUi('board:canvas.searchCardsOnBoardF')}
+                aria-label={tUi('board:canvas.searchCardsOnBoard')}
                 onClick={() => {
                   setSearchOpen(true);
                   window.setTimeout(() => searchInputRef.current?.focus(), 30);
@@ -3547,7 +3550,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               ariaLabel="Board search results"
             >
               {searchMatches.length === 0 ? (
-                <div className="px-3 py-2.5 text-xs text-[var(--ab-muted)]">No matching cards found.</div>
+                <div className="px-3 py-2.5 text-xs text-[var(--ab-muted)]">{tUi('board:canvas.noMatchingCardsFound')}</div>
               ) : (
                 <div className="py-1">
                   {searchMatches.map((m) => (
@@ -3579,7 +3582,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               <button
                 type="button"
                 data-testid="ai-board-save-template-btn"
-                title="Save board as template"
+                title={tUi('board:canvas.saveBoardAsTemplate')}
                 onClick={onSaveAsTemplate}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
               >
@@ -3589,7 +3592,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             <button
               type="button"
               data-testid="ai-board-export-md-btn"
-              title="Export board to Markdown (.md)"
+              title={tUi('board:canvas.exportBoardToMarkdownMd')}
               onClick={handleExportMarkdown}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
             >
@@ -3617,12 +3620,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 data-testid="desktop-board-search-input"
                 value={boardSearchQuery}
                 onChange={(e) => setBoardSearchQuery(e.target.value)}
-                placeholder="Find card on this board..."
+                placeholder={tUi('board:canvas.findCardOnThisBoard')}
                 className="bg-transparent text-xs flex-1 focus:outline-none placeholder:opacity-50"
               />
               <button
                 type="button"
-                aria-label="Close board search"
+                aria-label={tUi('board:canvas.closeBoardSearch')}
                 onClick={() => {
                   setSearchOpen(false);
                   setBoardSearchQuery('');
@@ -3635,7 +3638,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             {boardSearchQuery.trim() ? (
               <div className="max-h-56 overflow-y-auto py-1">
                 {searchMatches.length === 0 ? (
-                  <div className="px-3 py-2.5 text-xs opacity-60">No matching cards found.</div>
+                  <div className="px-3 py-2.5 text-xs opacity-60">{tUi('board:canvas.noMatchingCardsFound')}</div>
                 ) : (
                   searchMatches.map((m) => (
                     <button
@@ -3659,9 +3662,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 )}
               </div>
             ) : (
-              <div className="px-3 py-2 text-[11px] opacity-60">
-                Type a card title, note, or hook to jump directly to it.
-              </div>
+              <div className="px-3 py-2 text-[11px] opacity-60">{tUi('board:canvas.typeACardTitleNoteOr')}{' '}</div>
             )}
           </div>
         )}
@@ -3674,33 +3675,30 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             className={`ab-toolbar absolute top-3 md:top-[116px] left-1/2 -translate-x-1/2 ${LAYER_CLASS.CANVAS_HUD} flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--ab-accent)] shadow-2xl text-xs font-semibold`}
             style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-text)' }}
           >
-            <span className="text-[var(--ab-accent)] tabular-nums pr-1">{selectedNodeIds.length} selected</span>
+            <span className="text-[var(--ab-accent)] tabular-nums pr-1">{selectedNodeIds.length}{' '}{tUi('board:canvas.selected')}</span>
             <button
               type="button"
               onClick={handleGroupSelectedNodes}
               className="px-2.5 py-1 rounded-lg border border-[var(--ab-border)] hover:border-[var(--ab-accent)] cursor-pointer inline-flex items-center gap-1"
             >
-              <FolderPlus className="w-3.5 h-3.5" /> Group
-            </button>
+              <FolderPlus className="w-3.5 h-3.5" />{' '}{tUi('board:canvas.group')}{' '}</button>
             <button
               type="button"
               onClick={handleDuplicateSelectedNodes}
               className="px-2.5 py-1 rounded-lg border border-[var(--ab-border)] hover:border-[var(--ab-accent)] cursor-pointer inline-flex items-center gap-1"
             >
-              <Copy className="w-3.5 h-3.5" /> Duplicate
-            </button>
+              <Copy className="w-3.5 h-3.5" />{' '}{tUi('board:canvas.duplicate')}{' '}</button>
             <button
               type="button"
               onClick={handleDeleteSelectedNodes}
               className="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-400 hover:bg-rose-500/10 cursor-pointer inline-flex items-center gap-1"
             >
-              <Trash2 className="w-3.5 h-3.5" /> Delete
-            </button>
+              <Trash2 className="w-3.5 h-3.5" />{' '}{tUi('board:canvas.delete')}{' '}</button>
             <button
               type="button"
               onClick={() => setSelectedNodeIds([])}
               className="p-1 text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-              aria-label="Clear selection"
+              aria-label={tUi('board:canvas.clearSelection')}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -3794,7 +3792,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     <div className="relative shrink-0" onPointerDown={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        aria-label="Change group icon"
+                        aria-label={tUi('board:canvas.changeGroupIcon')}
                         onClick={(e) => {
                           activeEmojiAnchorRef.current = e.currentTarget;
                           setGroupEmojiOpenId((cur) => (cur === group.id ? null : group.id));
@@ -3807,14 +3805,14 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     <div className="min-w-0 flex-1 flex items-center gap-1.5">
                       <input
                         type="text"
-                        aria-label="Group title"
+                        aria-label={tUi('board:canvas.groupTitle')}
                         value={group.title}
                         onPointerDown={(e) => e.stopPropagation()}
                         onChange={(e) => handleUpdateGroupTitle(group.id, e.target.value)}
                         className="bg-transparent font-semibold text-xs sm:text-[13px] leading-snug text-[var(--ab-text)] focus:outline-none min-w-0 flex-1 truncate"
                       />
                       <span className="text-[10px] font-mono tabular-nums text-[var(--ab-muted)] shrink-0">
-                        {memberCount} {memberCount === 1 ? 'card' : 'cards'}
+                        {tUi('board:canvas.cardsCount', { count: memberCount })}
                       </span>
                     </div>
                   </div>
@@ -3822,13 +3820,13 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     <button
                       type="button"
                       data-testid={`ai-board-group-add-note-${group.id}`}
-                      title="Add Note to Group"
+                      title={tUi('board:canvas.addNoteToGroup')}
                       aria-label={`Add Note to ${group.title}`}
                       onClick={() => handleAddNoteToGroup(group.id)}
                       className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-medium border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-muted)] hover:text-[#38bdf8] hover:border-[#38bdf8]/50 cursor-pointer whitespace-nowrap transition-colors"
                     >
                       <Plus className="w-2.5 h-2.5" />
-                      <span>Note</span>
+                      <span>{tUi('board:canvas.note')}</span>
                     </button>
                     {chatNodes.length > 0 && (
                       <button
@@ -3850,7 +3848,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     >
                       <button
                         type="button"
-                        title="Reflow & fit group around cards"
+                        title={tUi('board:canvas.reflowFitGroupAroundCards')}
                         onClick={() => handleFitGroupBox(group.id)}
                         className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-accent)] cursor-pointer"
                       >
@@ -3858,7 +3856,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       </button>
                       <button
                         type="button"
-                        title="Save group snapshot to Vault"
+                        title={tUi('board:canvas.saveGroupSnapshotToVault')}
                         onClick={() => {
                           const members = board.nodes.filter((n) =>
                             getGroupMemberNodeIds(group, board.nodes).includes(n.id)
@@ -3878,7 +3876,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       </button>
                       <button
                         type="button"
-                        title="Ungroup (keep cards on canvas)"
+                        title={tUi('board:canvas.ungroupKeepCardsOnCanvas')}
                         onClick={() => handleUngroup(group.id)}
                         className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
                       >
@@ -3910,7 +3908,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/10 hover:bg-[#38bdf8]/20 text-xs font-medium text-[#E9EEF2] cursor-pointer transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
-                      <span>Add Note</span>
+                      <span>{tUi('board:canvas.addNote')}</span>
                     </button>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -3923,7 +3921,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.18] text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer transition-colors"
                       >
                         <Link2 className="w-3 h-3" />
-                        <span>Paste Link</span>
+                        <span>{tUi('board:canvas.pasteLink')}</span>
                       </button>
                       <button
                         type="button"
@@ -3934,12 +3932,10 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-white/[0.18] text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer transition-colors"
                       >
                         <Upload className="w-3 h-3" />
-                        <span>Media</span>
+                        <span>{tUi('board:canvas.media')}</span>
                       </button>
                     </div>
-                    <div className="text-[11px] text-zinc-500">
-                      or double-click anywhere inside
-                    </div>
+                    <div className="text-[11px] text-zinc-500">{tUi('board:canvas.orDoubleClickAnywhereInside')}{' '}</div>
                   </div>
                 )}
 
@@ -3947,7 +3943,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 <button
                   type="button"
                   aria-label={`Drag wire from group ${group.title}`}
-                  title="Drag to AI Chat input port to wire this entire group"
+                  title={tUi('board:canvas.dragToAiChatInputPort')}
                   onPointerDown={(e) =>
                     handleStartWireFrom(
                       group.id,
@@ -4063,7 +4059,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         }}
                         className="cursor-pointer"
                       >
-                        <title>Disconnect wire</title>
+                        <title>{tUi('board:canvas.disconnectWire')}</title>
                         <circle r="8" fill="var(--ab-surface-elevated)" stroke="var(--ab-border)" strokeWidth="1" />
                         <text
                           textAnchor="middle"
@@ -4289,7 +4285,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       </button>
                       <button
                         type="button"
-                        title="Toggle background highlight"
+                        title={tUi('board:canvas.toggleBackgroundHighlight')}
                         onClick={() =>
                           handleUpdateNode(node.id, {
                             annotationStyle: {
@@ -4301,9 +4297,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         className={`px-1.5 py-0.5 rounded font-mono text-[10px] cursor-pointer ${
                           styleCfg.bgColor ? 'bg-sky-500/30 text-sky-300' : 'text-[var(--ab-muted)]'
                         }`}
-                      >
-                        BG
-                      </button>
+                      >{tUi('board:canvas.bg')}{' '}</button>
                       {['#F8FAFC', '#38bdf8', '#2BB3C0', '#10B981', '#EC4899'].map((col) => (
                         <button
                           key={col}
@@ -4462,7 +4456,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       }`}
                     />
                     <AutoResizeTextarea
-                      aria-label="Card title"
+                      aria-label={tUi('board:canvas.cardTitle')}
                       minHeight={22}
                       maxHeight={84}
                       rows={1}
@@ -4541,7 +4535,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       </span>
                       <button
                         type="button"
-                        title="Focus mode (F)"
+                        title={tUi('board:canvas.focusModeF')}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => setFullscreenNodeId(node.id)}
                         className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
@@ -4550,7 +4544,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       </button>
                       <button
                         type="button"
-                        title="Duplicate card"
+                        title={tUi('board:canvas.duplicateCard')}
                         aria-label={`Duplicate card ${node.title}`}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => handleDuplicateNode(node.id)}
@@ -4587,9 +4581,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                             onNotify?.(`Copied "${node.title}" transcript/text`);
                           }}
                           className="px-1.5 py-0.5 rounded border border-[var(--ab-border)] hover:border-[var(--ab-accent)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                        >
-                          Copy Text
-                        </button>
+                        >{tUi('board:canvas.copyText')}{' '}</button>
                       )}
                       {onOpenTeleprompter && node.content && (
                         <button
@@ -4598,17 +4590,14 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           onClick={() => onOpenTeleprompter(node.title, node.content)}
                           className="px-1.5 py-0.5 rounded border border-[#38bdf8]/40 bg-[#38bdf8]/10 text-[#38bdf8] font-semibold cursor-pointer inline-flex items-center gap-0.5"
                         >
-                          <Mic className="w-2.5 h-2.5" /> Record
-                        </button>
+                          <Mic className="w-2.5 h-2.5" />{' '}{tUi('board:canvas.record')}{' '}</button>
                       )}
                       {node.kind === 'link' && onToggleRightPanel && (
                         <button
                           type="button"
                           onClick={() => onToggleRightPanel('discover')}
                           className="px-1.5 py-0.5 rounded border border-white/[0.12] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                        >
-                          Discover
-                        </button>
+                        >{tUi('board:canvas.discover')}{' '}</button>
                       )}
                     </div>
                   </div>
@@ -4697,15 +4686,14 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           })
                         }
                         onExpandCardHeight={(nextH) => handleUpdateNode(node.id, { height: nextH })}
-                        placeholder="Describe thumbnail, ad static, or cover artwork..."
+                        placeholder={tUi('board:canvas.describeThumbnailAdStaticOrCover')}
                         className="rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] p-2 text-xs focus:outline-none focus:border-[var(--ab-accent)]"
                       />
 
                       <div className="flex items-center justify-between gap-1.5">
                         <label className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--ab-border)] text-[10px] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer">
                           <ImageIcon className="w-3 h-3" />
-                          <span>
-                            + Ref Image ({node.imageEditorConfig.referenceImages?.length || 0})
+                          <span>{tUi('board:canvas.refImage')}{node.imageEditorConfig.referenceImages?.length || 0})
                           </span>
                           <input
                             type="file"
@@ -4750,8 +4738,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                 onNotify?.('Restored previous image batch');
                               }}
                               className="px-2 py-1 rounded-md border border-[var(--ab-border)] text-[10px] text-sky-300 cursor-pointer"
-                            >
-                              History ({node.imageEditorConfig.history.length})
+                            >{tUi('board:canvas.history')}{node.imageEditorConfig.history.length})
                             </button>
                           )}
                       </div>
@@ -4789,9 +4776,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                     })
                                   }
                                   className="text-[var(--ab-accent)] font-bold shrink-0 cursor-pointer"
-                                >
-                                  + Card
-                                </button>
+                                >{tUi('board:canvas.card')}{' '}</button>
                               </div>
                             </div>
                           ))}
@@ -4844,8 +4829,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           }}
                           className="px-2 py-0.5 rounded border border-[var(--ab-border)] text-[10px] hover:border-cyan-400 text-cyan-300 cursor-pointer inline-flex items-center gap-1"
                         >
-                          <RefreshCw className="w-2.5 h-2.5" /> Sync
-                        </button>
+                          <RefreshCw className="w-2.5 h-2.5" />{' '}{tUi('board:canvas.sync')}{' '}</button>
                         <label className="inline-flex items-center gap-1 text-[10px] text-emerald-400 cursor-pointer">
                           <input
                             type="checkbox"
@@ -4858,9 +4842,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                 },
                               })
                             }
-                          />
-                          Auto-Sync
-                        </label>
+                          />{tUi('board:canvas.autoSync')}{' '}</label>
                       </div>
                       <div className="space-y-1.5">
                         {node.creatorProfileData.posts
@@ -4884,7 +4866,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                 <div className="flex items-center gap-1 shrink-0">
                                   <button
                                     type="button"
-                                    title="Save post to Swipe Vault"
+                                    title={tUi('board:canvas.savePostToSwipeVault')}
                                     onClick={() =>
                                       onSaveToVault({
                                         title: `${node.creatorProfileData!.handle}: ${p.title}`,
@@ -4895,9 +4877,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                       })
                                     }
                                     className="px-1.5 py-0.5 rounded border border-[var(--ab-border)] hover:border-sky-400 text-[10px] cursor-pointer"
-                                  >
-                                    Vault
-                                  </button>
+                                  >{tUi('board:canvas.vault')}{' '}</button>
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -4916,9 +4896,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                       )
                                     }
                                     className="px-1.5 py-0.5 rounded bg-[var(--ab-accent-soft)] text-[var(--ab-accent)] text-[10px] font-bold cursor-pointer"
-                                  >
-                                    + Drop
-                                  </button>
+                                  >{tUi('board:canvas.drop')}{' '}</button>
                                 </div>
                               </div>
                             );
@@ -5054,9 +5032,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
                             {structured.audioDirection && (
                               <div className="rounded-lg border border-white/[0.08] bg-[#121417] px-2.5 py-1.5 text-[11px] text-[#A1A1AA]">
-                                <span className="font-mono uppercase text-[9px] tracking-wider text-[#38bdf8] mr-1.5">
-                                  Audio
-                                </span>
+                                <span className="font-mono uppercase text-[9px] tracking-wider text-[#38bdf8] mr-1.5">{tUi('board:canvas.audio')}{' '}</span>
                                 {structured.audioDirection}
                               </div>
                             )}
@@ -5089,13 +5065,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                   </div>
                                 )}
                                 {item.onScreenText && (
-                                  <div className="text-[10px] font-mono uppercase text-[#38bdf8]">
-                                    Text: {item.onScreenText}
+                                  <div className="text-[10px] font-mono uppercase text-[#38bdf8]">{tUi('board:canvas.text')}{' '}{item.onScreenText}
                                   </div>
                                 )}
                                 {item.audioCue && (
-                                  <div className="text-[10px] text-[#A1A1AA]">
-                                    Cue: {item.audioCue}
+                                  <div className="text-[10px] text-[#A1A1AA]">{tUi('board:canvas.cue')}{' '}{item.audioCue}
                                   </div>
                                 )}
                                 {item.notes && (
@@ -5136,9 +5110,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                               }
                             }}
                             className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#F4F4F5] hover:bg-white text-[#0B0C0E] text-[11px] font-semibold cursor-pointer transition-colors truncate"
-                          >
-                            Open in Production Studio →
-                          </button>
+                          >{tUi('board:canvas.openInProductionStudio')}{' '}</button>
                           {structured && onStartFilmingFromReadyPost && (
                             <button
                               type="button"
@@ -5146,9 +5118,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                               onClick={() => onStartFilmingFromReadyPost(structured)}
                               className="px-2.5 py-1.5 rounded-lg border border-white/[0.12] bg-[#121417] hover:border-[#38bdf8]/50 text-[#E4E4E7] text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 shrink-0"
                             >
-                              <Film className="w-3 h-3 text-[#38bdf8]" />
-                              Filming
-                            </button>
+                              <Film className="w-3 h-3 text-[#38bdf8]" />{tUi('board:canvas.filming')}{' '}</button>
                           )}
                         </div>
                       </div>
@@ -5168,9 +5138,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           onClick={() => void spawnScrapedWebsiteNode(node.sourceUrl!, node.id)}
                           className="inline-flex items-center gap-1 text-[var(--ab-accent)] hover:underline cursor-pointer shrink-0"
                         >
-                          <RefreshCw className={`w-3 h-3 ${scrapingNodeId === node.id ? 'animate-spin' : ''}`} />
-                          Refresh
-                        </button>
+                          <RefreshCw className={`w-3 h-3 ${scrapingNodeId === node.id ? 'animate-spin' : ''}`} />{tUi('board:canvas.refresh')}{' '}</button>
                       )}
                     </div>
                   )}
@@ -5183,19 +5151,19 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     >
                       <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono">
                         <div className="rounded border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] px-2 py-1">
-                          <div className="opacity-65">CUTS</div>
+                          <div className="opacity-65">{tUi('board:canvas.cuts')}</div>
                           <div className="font-bold text-[#F1F5F6]">
                             {node.visualBlueprintData.blueprintSummary.totalCuts}
                           </div>
                         </div>
                         <div className="rounded border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] px-2 py-1">
-                          <div className="opacity-65">AVG CUT</div>
+                          <div className="opacity-65">{tUi('board:canvas.avgCut')}</div>
                           <div className="font-bold text-[#2BB3C0]">
                             {node.visualBlueprintData.blueprintSummary.averageShotLengthSec}s
                           </div>
                         </div>
                         <div className="rounded border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] px-2 py-1">
-                          <div className="opacity-65">&lt;3S HOOK</div>
+                          <div className="opacity-65">{tUi('board:canvas.n3sHook')}</div>
                           <div className="font-bold text-[#38bdf8]">
                             {node.visualBlueprintData.blueprintSummary.hookCutsFirst3Sec}
                           </div>
@@ -5242,8 +5210,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           })}
                           {node.visualBlueprintData.scenes.length > 8 && (
                             <span className="px-1.5 text-[10px] font-mono opacity-75 shrink-0">
-                              +{node.visualBlueprintData.scenes.length - 8} more
-                            </span>
+                              +{node.visualBlueprintData.scenes.length - 8}{' '}{tUi('board:canvas.more')}{' '}</span>
                           )}
                         </div>
                       )}
@@ -5261,7 +5228,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         className="w-full py-1.5 px-2.5 rounded-lg border border-white/[0.12] bg-[#121417] hover:border-[#38bdf8]/50 text-[#F4F4F5] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
-                        <span>Ask YouTuMax AI Agent About This Blueprint</span>
+                        <span>{tUi('board:canvas.askYoutumaxAiAgentAboutThis')}</span>
                       </button>
                     </div>
                   )}
@@ -5309,8 +5276,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                 onClick={() => setPlayingNodeId(null)}
                                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--ab-border)] text-[11px] font-medium text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
                               >
-                                <Square className="w-2.5 h-2.5 fill-current" /> Stop video
-                              </button>
+                                <Square className="w-2.5 h-2.5 fill-current" />{' '}{tUi('board:canvas.stopVideo')}{' '}</button>
                               {node.compressionLabel && (
                                 <span className="text-[10px] font-mono text-emerald-400 truncate">
                                   {node.compressionLabel}
@@ -5339,8 +5305,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                               onClick={() => setPlayingNodeId(null)}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--ab-border)] text-[11px] font-medium text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
                             >
-                              <Square className="w-2.5 h-2.5 fill-current" /> Stop video
-                            </button>
+                              <Square className="w-2.5 h-2.5 fill-current" />{' '}{tUi('board:canvas.stopVideo')}{' '}</button>
                           </div>
                         );
                       }
@@ -5359,9 +5324,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                             />
                           ) : (
                             <div className="w-full h-28 flex items-center justify-center text-[var(--ab-muted)] text-xs">
-                              <Film className="w-5 h-5 mr-1.5 text-[var(--ab-accent)]" />
-                              Compressed Video Ready
-                            </div>
+                              <Film className="w-5 h-5 mr-1.5 text-[var(--ab-accent)]" />{tUi('board:canvas.compressedVideoReady')}{' '}</div>
                           )}
                           {node.compressionLabel && (
                             <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 border border-emerald-500/40 text-[9px] font-mono text-emerald-300">
@@ -5379,7 +5342,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                 strokeWidth={2}
                                 className="animate-spin [animation-duration:2.6s]"
                               />
-                              <span>Analyzing format...</span>
+                              <span>{tUi('board:canvas.analyzingFormat')}</span>
                             </span>
                           )}
                           {node.analysisStatus === 'ready' && node.referenceAnalysis?.formatLabel && (
@@ -5400,7 +5363,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                               className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-black/85 hover:bg-[#ffffff] text-[#38bdf8] hover:text-[#0B0E11] border border-[#38bdf8]/50 text-[10px] font-semibold cursor-pointer transition-colors"
                             >
                               <RefreshCw className="w-2.5 h-2.5" />
-                              <span>Retry Analysis</span>
+                              <span>{tUi('board:canvas.retryAnalysis')}</span>
                             </button>
                           )}
                           {(canPlayDirectVideo || nodeEmbed?.isEmbeddable) && (
@@ -5411,8 +5374,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                               onClick={() => setPlayingNodeId(node.id)}
                               className="absolute bottom-2 right-2 px-2.5 py-1 rounded-md bg-black/80 hover:bg-[var(--ab-accent)] text-white border border-white/20 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
-                              <Play className="w-3 h-3 fill-current" /> Play
-                            </button>
+                              <Play className="w-3 h-3 fill-current" />{' '}{tUi('board:canvas.play')}{' '}</button>
                           )}
                         </div>
                       );
@@ -5464,7 +5426,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     (editingNoteNodeIds[node.id] ? (
                       <div onPointerDown={(e) => e.stopPropagation()}>
                         <AutoResizeTextarea
-                          aria-label="Card content"
+                          aria-label={tUi('board:canvas.cardContent')}
                           autoFocus
                           minHeight={84}
                           maxHeight={520}
@@ -5611,7 +5573,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     <button
                       type="button"
                       data-testid={`card-dictate-btn-${node.id}`}
-                      title="Dictate with voice directly into this card"
+                      title={tUi('board:canvas.dictateWithVoiceDirectlyIntoThis')}
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => handleToggleDirectDictation(node)}
                       className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap transition-colors ${
@@ -5630,7 +5592,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     <button
                       type="button"
                       data-testid={`card-attach-btn-${node.id}`}
-                      title="Attach music track, audio, image, or reference file"
+                      title={tUi('board:canvas.attachMusicTrackAudioImageOr')}
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => {
                         pendingAttachNodeIdRef.current = node.id;
@@ -5638,9 +5600,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       }}
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:text-[#38bdf8] cursor-pointer whitespace-nowrap"
                     >
-                      <Paperclip className="w-3 h-3" />
-                      + Music / File
-                    </button>
+                      <Paperclip className="w-3 h-3" />{tUi('board:canvas.musicFile')}{' '}</button>
                     {(node.kind === 'link' ||
                       node.kind === 'note' ||
                       node.kind === 'voice' ||
@@ -5653,9 +5613,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         onClick={() => void handleNodeToMindmap(node)}
                         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:text-[var(--ab-text)] disabled:opacity-40 cursor-pointer whitespace-nowrap"
                       >
-                        {isMindmapping ? <Loader2 className="w-3 h-3 animate-spin" /> : <GitBranch className="w-3 h-3" />}
-                        Mindmap
-                      </button>
+                        {isMindmapping ? <Loader2 className="w-3 h-3 animate-spin" /> : <GitBranch className="w-3 h-3" />}{tUi('board:canvas.mindmap')}{' '}</button>
                     )}
                   </div>
 
@@ -5671,7 +5629,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           platform: node.platform,
                         })
                       }
-                      title="Save card to Vault"
+                      title={tUi('board:canvas.saveCardToVault')}
                       className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
                     >
                       <BookmarkPlus className="w-3.5 h-3.5" />
@@ -5682,7 +5640,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenTeleprompter(node.title, node.content)}
-                            title="Record with Voice-Tracked Teleprompter"
+                            title={tUi('board:canvas.recordWithVoiceTrackedTeleprompter')}
                             className="p-1 rounded hover:text-rose-400 cursor-pointer"
                           >
                             <Mic className="w-3.5 h-3.5" />
@@ -5691,7 +5649,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         <button
                           type="button"
                           onClick={() => onSendToScriptStudio(node.title, node.content)}
-                          title="Send to Script Studio"
+                          title={tUi('board:canvas.sendToScriptStudio')}
                           className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
                         >
                           <Film className="w-3.5 h-3.5" />
@@ -5699,7 +5657,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         <button
                           type="button"
                           onClick={() => onSendToCarouselStudio(node.title, node.content)}
-                          title="Send to Carousel Designer"
+                          title={tUi('board:canvas.sendToCarouselDesigner')}
                           className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
                         >
                           <Layers className="w-3.5 h-3.5" />
@@ -5707,7 +5665,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenRepurposeWithText(node.title, node.content)}
-                          title="Send to Repurpose"
+                          title={tUi('board:canvas.sendToRepurpose')}
                           className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
                         >
                           <Repeat2 className="w-3.5 h-3.5" />
@@ -5722,7 +5680,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 <button
                   type="button"
                   aria-label={`Drag wire from ${node.title}`}
-                  title="Drag to AI Chat input port to connect this card"
+                  title={tUi('board:canvas.dragToAiChatInputPort2')}
                   onPointerDown={(e) =>
                     handleStartWireFrom(
                       node.id,
@@ -6041,7 +5999,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   <button
                     type="button"
                     data-testid="canvas-toolbox-more-btn"
-                    aria-label="More board tools"
+                    aria-label={tUi('board:canvas.moreBoardTools')}
                     aria-expanded={moreToolsOpen}
                     onClick={() => setMoreToolsOpen((o) => !o)}
                     className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]/70 ${
@@ -6058,9 +6016,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                           : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
                       }`}
-                    >
-                      More Tools
-                    </div>
+                    >{tUi('board:canvas.moreTools')}{' '}</div>
                   )}
 
                   {moreToolsOpen && (
@@ -6069,9 +6025,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       onWheel={(e) => e.stopPropagation()}
                       className={`absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 z-50 w-56 rounded-2xl border p-1.5 space-y-0.5 ${canvasGlassClass}`}
                     >
-                      <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider opacity-55">
-                        Add Blocks
-                      </div>
+                      <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider opacity-55">{tUi('board:canvas.addBlocks')}{' '}</div>
                       {extraDesktopTools.map((tool) => {
                         const Icon = tool.icon;
                         return (
@@ -6098,9 +6052,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         );
                       })}
                       <div className={`my-1 h-px ${dividerColor}`} />
-                      <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider opacity-55">
-                        Canvas Helpers
-                      </div>
+                      <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider opacity-55">{tUi('board:canvas.canvasHelpers')}{' '}</div>
                       {nextGuidedStep && (
                         <button
                           type="button"
@@ -6148,7 +6100,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         }`}
                       >
                         <LayoutGrid className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                        <span>Tidy Board Layout</span>
+                        <span>{tUi('board:canvas.tidyBoardLayout')}</span>
                       </button>
                       {chatNodes[0] && (
                         <button
@@ -6162,7 +6114,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           }`}
                         >
                           <MessageSquarePlus className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                          <span>Focus AI Chat Node</span>
+                          <span>{tUi('board:canvas.focusAiChatNode')}</span>
                           <span className="ml-auto font-mono text-[10px] opacity-50">Z</span>
                         </button>
                       )}
@@ -6178,7 +6130,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           }`}
                         >
                           <Keyboard className="w-3.5 h-3.5 opacity-80 shrink-0" />
-                          <span>Keyboard Shortcuts</span>
+                          <span>{tUi('board:canvas.keyboardShortcuts')}</span>
                           <span className="ml-auto font-mono text-[10px] opacity-50">?</span>
                         </button>
                       )}
@@ -6193,7 +6145,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     type="button"
                     data-testid="ai-board-undo-btn"
                     disabled={undoStack.length === 0}
-                    aria-label="Undo"
+                    aria-label={tUi('board:canvas.undo')}
                     onClick={handleUndo}
                     className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default transition-colors ${idleToolClass}`}
                   >
@@ -6206,8 +6158,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                         : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
                     }`}
-                  >
-                    Undo <span className="ml-1 font-mono text-[10px] opacity-55">⌘Z</span>
+                  >{tUi('board:canvas.undo')}{' '}<span className="ml-1 font-mono text-[10px] opacity-55">⌘Z</span>
                   </div>
                 </div>
                 <div className="relative group shrink-0">
@@ -6215,7 +6166,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     type="button"
                     data-testid="ai-board-redo-btn"
                     disabled={redoStack.length === 0}
-                    aria-label="Redo"
+                    aria-label={tUi('board:canvas.redo')}
                     onClick={handleRedo}
                     className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default transition-colors ${idleToolClass}`}
                   >
@@ -6228,8 +6179,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                         : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
                     }`}
-                  >
-                    Redo <span className="ml-1 font-mono text-[10px] opacity-55">⌘⇧Z</span>
+                  >{tUi('board:canvas.redo')}{' '}<span className="ml-1 font-mono text-[10px] opacity-55">⌘⇧Z</span>
                   </div>
                 </div>
 
@@ -6239,7 +6189,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   <div className="relative group">
                     <button
                       type="button"
-                      aria-label="Zoom out"
+                      aria-label={tUi('board:canvas.zoomOut')}
                       onClick={() => handleZoomBy(-0.12)}
                       className={`w-6 h-7 xl:w-7 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
                     >
@@ -6252,14 +6202,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                           : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
                       }`}
-                    >
-                      Zoom Out
-                    </div>
+                    >{tUi('board:canvas.zoomOut2')}{' '}</div>
                   </div>
                   <button
                     type="button"
-                    aria-label="Fit board to view"
-                    title="Reset & Fit View (1)"
+                    aria-label={tUi('board:canvas.fitBoardToView')}
+                    title={tUi('board:canvas.resetFitView1')}
                     onClick={() => handleFitViewport()}
                     className={`px-1 xl:px-1.5 h-7 xl:h-8 min-w-[34px] xl:min-w-[40px] rounded-xl border text-center cursor-pointer transition-colors ${idleToolClass}`}
                   >
@@ -6268,7 +6216,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   <div className="relative group">
                     <button
                       type="button"
-                      aria-label="Zoom in"
+                      aria-label={tUi('board:canvas.zoomIn')}
                       onClick={() => handleZoomBy(0.12)}
                       className={`w-6 h-7 xl:w-7 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
                     >
@@ -6281,14 +6229,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                           : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
                       }`}
-                    >
-                      Zoom In
-                    </div>
+                    >{tUi('board:canvas.zoomIn2')}{' '}</div>
                   </div>
                   <div className="relative group">
                     <button
                       type="button"
-                      aria-label="Fit board to view"
+                      aria-label={tUi('board:canvas.fitBoardToView')}
                       onClick={() => handleFitViewport()}
                       className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
                     >
@@ -6301,8 +6247,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                           : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
                       }`}
-                    >
-                      Fit View <span className="ml-1 font-mono text-[10px] opacity-55">1</span>
+                    >{tUi('board:canvas.fitView')}{' '}<span className="ml-1 font-mono text-[10px] opacity-55">1</span>
                     </div>
                   </div>
                 </div>
@@ -6350,7 +6295,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 <span>{suggestStepError}</span>
                 <button
                   type="button"
-                  aria-label="Dismiss suggestion error"
+                  aria-label={tUi('board:canvas.dismissSuggestionError')}
                   onClick={() => setSuggestStepError(null)}
                   className="cursor-pointer hover:text-white"
                 >
@@ -6367,8 +6312,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3" /> AI Recommended Next Information Group
-                    </div>
+                      <Sparkles className="w-3 h-3" />{' '}{tUi('board:canvas.aiRecommendedNextInformationGroup')}{' '}</div>
                     <h4 className="text-sm font-bold mt-0.5 flex items-center gap-1.5">
                       <span>{aiNextStepSuggestion.icon}</span>
                       <span>{aiNextStepSuggestion.groupTitle}</span>
@@ -6376,7 +6320,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   </div>
                   <button
                     type="button"
-                    aria-label="Close AI suggestion"
+                    aria-label={tUi('board:canvas.closeAiSuggestion')}
                     onClick={() => setAiNextStepSuggestion(null)}
                     className="p-1 rounded-lg opacity-70 hover:opacity-100 cursor-pointer"
                   >
@@ -6403,9 +6347,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     type="button"
                     onClick={() => setAiNextStepSuggestion(null)}
                     className="px-3 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs opacity-75 hover:opacity-100 cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
+                  >{tUi('board:canvas.dismiss')}{' '}</button>
                   <button
                     type="button"
                     data-testid="board-apply-ai-suggestion-btn"
@@ -6413,9 +6355,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                     style={{ backgroundColor: aiNextStepSuggestion.accentColor || '#2BB3C0' }}
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Suggested Step to Board
-                  </button>
+                    <Plus className="w-3.5 h-3.5" />{tUi('board:canvas.addSuggestedStepToBoard')}{' '}</button>
                 </div>
               </div>
             )}
@@ -6430,8 +6370,8 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           <button
             type="button"
             disabled={undoStack.length === 0}
-            title="Undo (⌘Z)"
-            aria-label="Undo"
+            title={tUi('board:canvas.undoZ')}
+            aria-label={tUi('board:canvas.undo')}
             onClick={handleUndo}
             className="p-1.5 rounded-lg opacity-75 hover:opacity-100 disabled:opacity-30 cursor-pointer"
           >
@@ -6440,8 +6380,8 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           <button
             type="button"
             disabled={redoStack.length === 0}
-            title="Redo (⌘⇧Z)"
-            aria-label="Redo"
+            title={tUi('board:canvas.redoZ')}
+            aria-label={tUi('board:canvas.redo')}
             onClick={handleRedo}
             className="p-1.5 rounded-lg opacity-75 hover:opacity-100 disabled:opacity-30 cursor-pointer"
           >
@@ -6452,7 +6392,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           />
           <button
             type="button"
-            aria-label="Zoom out"
+            aria-label={tUi('board:canvas.zoomOut')}
             onClick={() => handleZoomBy(-0.12)}
             className="p-1.5 rounded-lg opacity-75 hover:opacity-100 cursor-pointer"
           >
@@ -6461,7 +6401,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           <span className="px-1 min-w-[40px] text-center">{Math.round(viewport.zoom * 100)}%</span>
           <button
             type="button"
-            aria-label="Zoom in"
+            aria-label={tUi('board:canvas.zoomIn')}
             onClick={() => handleZoomBy(0.12)}
             className="p-1.5 rounded-lg opacity-75 hover:opacity-100 cursor-pointer"
           >
@@ -6472,13 +6412,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           />
           <button
             type="button"
-            aria-label="Fit board to view"
-            title="Fit View (1)"
+            aria-label={tUi('board:canvas.fitBoardToView')}
+            title={tUi('board:canvas.fitView1')}
             onClick={() => handleFitViewport()}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap font-sans font-medium"
           >
-            <Maximize2 className="w-3 h-3" /> Fit
-          </button>
+            <Maximize2 className="w-3 h-3" />{' '}{tUi('board:canvas.fit')}{' '}</button>
         </div>
 
         {/* Wire Hint */}
@@ -6486,9 +6425,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           <div
             className={`ab-toolbar absolute bottom-14 md:bottom-[78px] left-3 md:left-1/2 md:-translate-x-1/2 px-3 py-1.5 rounded-xl border border-[var(--ab-accent)] text-xs font-medium shadow-lg ${LAYER_CLASS.CANVAS_HUD}`}
             style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-text)' }}
-          >
-            Wiring <strong>{wireDraft.sourceLabel}</strong> — click the left <span className="font-mono">+</span> port on any AI Chat card (Esc to cancel)
-          </div>
+          >{tUi('board:canvas.wiring')}{' '}<strong>{wireDraft.sourceLabel}</strong>{' '}{tUi('board:canvas.clickTheLeft')}{' '}<span className="font-mono">+</span>{' '}{tUi('board:canvas.portOnAnyAiChatCard')}{' '}</div>
         )}
       </div>
 
@@ -6683,8 +6620,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       onClick={() => setFullscreenNodeId(null)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-semibold cursor-pointer"
                     >
-                      <Minimize2 className="w-3.5 h-3.5" /> Exit Focus (ESC)
-                    </button>
+                      <Minimize2 className="w-3.5 h-3.5" />{' '}{tUi('board:canvas.exitFocusEsc')}{' '}</button>
                   </div>
                   <textarea
                     value={fullscreenNode.content}
@@ -6726,11 +6662,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Link2 className="w-4 h-4 text-[var(--ab-accent)]" />
-                  <h3 className="text-base font-semibold">Add Social Video, Meta Ad, or Website URL</h3>
+                  <h3 className="text-base font-semibold">{tUi('board:canvas.addSocialVideoMetaAdOr')}</h3>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close URL modal"
+                  aria-label={tUi('board:canvas.closeUrlModal')}
                   onClick={() => {
                     pendingTargetGroupIdRef.current = null;
                     setLinkModalOpen(false);
@@ -6742,7 +6678,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-[var(--ab-muted)]">Analysis Mode</label>
+                <label className="block text-xs font-medium text-[var(--ab-muted)]">{tUi('board:canvas.analysisMode')}</label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
@@ -6774,7 +6710,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-[var(--ab-muted)] mb-1">Public URL</label>
+                  <label className="block text-xs font-medium text-[var(--ab-muted)] mb-1">{tUi('board:canvas.publicUrl')}</label>
                   <input
                     type="url"
                     required
@@ -6792,16 +6728,14 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 </div>
                 {linkIngestMode !== 'landing-page' && (
                   <div>
-                    <label className="block text-xs font-medium text-[var(--ab-muted)] mb-1">
-                      Optional transcript, ad copy, or notes
-                    </label>
+                    <label className="block text-xs font-medium text-[var(--ab-muted)] mb-1">{tUi('board:canvas.optionalTranscriptAdCopyOrNotes')}{' '}</label>
                     <AutoResizeTextarea
                       minHeight={80}
                       maxHeight={260}
                       rows={3}
                       value={linkNotesInput}
                       onChange={(e) => setLinkNotesInput(e.target.value)}
-                      placeholder="Paste key hook lines or what caught your eye..."
+                      placeholder={tUi('board:canvas.pasteKeyHookLinesOrWhat')}
                       className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs text-[var(--ab-text)] leading-relaxed focus:outline-none focus:border-[var(--ab-accent)]"
                     />
                   </div>
@@ -6822,9 +6756,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     setLinkModalOpen(false);
                   }}
                   className="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                >
-                  Cancel
-                </button>
+                >{tUi('board:canvas.cancel')}{' '}</button>
                 <button
                   type="submit"
                   disabled={isIngestingUrl || !linkUrlInput.trim()}
@@ -6858,7 +6790,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Upload Video or Files with Auto Hard Compression"
+            aria-label={tUi('board:canvas.uploadVideoOrFilesWithAuto')}
             data-testid="board-upload-modal"
             className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-black/70 backdrop-blur-sm flex items-center justify-center p-4`}
             onClick={() => {
@@ -6874,16 +6806,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold flex items-center gap-2">
-                    <Film className="w-4 h-4 text-pink-400" />
-                    Upload Video or Files to Board
-                  </h3>
-                  <p className="text-xs text-[var(--ab-muted)] mt-0.5">
-                    Videos are heavily compressed client-side before storing so they take ~90% less storage and play inline while AI Vision analyzes keyframes.
-                  </p>
+                    <Film className="w-4 h-4 text-pink-400" />{tUi('board:canvas.uploadVideoOrFilesToBoard')}{' '}</h3>
+                  <p className="text-xs text-[var(--ab-muted)] mt-0.5">{tUi('board:canvas.videosAreHeavilyCompressedClientSide')}{' '}</p>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close upload modal"
+                  aria-label={tUi('board:canvas.closeUploadModal')}
                   onClick={() => {
                     pendingTargetGroupIdRef.current = null;
                     setUploadModalOpen(false);
@@ -6895,9 +6823,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-                  Auto Hard Compression Level (Videos)
-                </div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">{tUi('board:canvas.autoHardCompressionLevelVideos')}{' '}</div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
@@ -6939,9 +6865,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer"
                   style={{ backgroundColor: 'var(--ab-accent)' }}
                 >
-                  <Film className="w-4 h-4" />
-                  Choose Video / Any File
-                </button>
+                  <Film className="w-4 h-4" />{tUi('board:canvas.chooseVideoAnyFile')}{' '}</button>
                 <button
                   type="button"
                   onClick={() => {
@@ -6951,9 +6875,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[var(--ab-border)] text-xs font-semibold text-[var(--ab-text)] hover:border-[var(--ab-accent)] inline-flex items-center justify-center gap-2 cursor-pointer"
                   style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
                 >
-                  <ImageIcon className="w-4 h-4 text-cyan-400" />
-                  Upload Reference Image
-                </button>
+                  <ImageIcon className="w-4 h-4 text-cyan-400" />{tUi('board:canvas.uploadReferenceImage')}{' '}</button>
               </div>
             </div>
           </div>

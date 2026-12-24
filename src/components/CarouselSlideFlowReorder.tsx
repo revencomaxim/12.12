@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, GripVertical, Plus } from 'lucide-react';
 import type { CarouselSlide } from '../utils/carouselUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface CarouselSlideFlowReorderProps {
   slides: CarouselSlide[];
@@ -23,6 +24,8 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
   maxSlides = 15,
   reorderNotice = null,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dropIdx, setDropIdx] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -149,9 +152,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-            Slide Flow · Drag to Reorder
-          </span>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">{t('visual:carouselSlideFlow.slideFlowDragToReorder')}</span>
           <span className="text-[11px] font-mono tabular-nums text-[#7D939E]">
             {slides.length}/{maxSlides}
           </span>
@@ -173,9 +174,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
               onClick={onAddSlide}
               className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#2BB3C0] bg-[#0D161C] hover:bg-[#13222B] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
             >
-              <Plus className="w-3 h-3" />
-              Add Slide
-            </button>
+              <Plus className="w-3 h-3" />{t('visual:carouselSlideFlow.addSlide')}</button>
           )}
         </div>
       </div>
@@ -184,7 +183,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
         ref={listRef}
         data-testid="planner-slide-flow-list"
         role="list"
-        aria-label="Reorderable carousel slides"
+        aria-label={t('visual:carouselSlideFlow.reorderableCarouselSlides')}
         className={`space-y-1.5 max-h-64 overflow-y-auto pr-0.5 ${dragIdx !== null ? 'select-none' : ''}`}
       >
         {slides.map((slide, idx) => {
@@ -214,7 +213,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                 role="presentation"
                 data-drag-handle="true"
                 data-testid={`planner-flow-handle-${idx + 1}`}
-                title="Drag to reorder slide"
+                title={t('visual:carouselSlideFlow.dragToReorderSlide')}
                 className={`p-1 rounded text-[#6E8591] hover:text-[#D7E2E7] touch-none shrink-0 ${
                   slides.length > 1 ? 'cursor-grab active:cursor-grabbing' : 'opacity-30'
                 }`}
@@ -271,7 +270,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                     aria-label={`Move Slide ${idx + 1} earlier`}
                     onClick={() => onReorderSlides(idx, idx - 1)}
                     className="p-1 text-[#7D939E] hover:text-[#F1F5F6] disabled:opacity-25 cursor-pointer"
-                    title="Move earlier"
+                    title={t('visual:carouselSlideFlow.moveEarlier')}
                   >
                     <ChevronUp className="w-3.5 h-3.5" />
                   </button>
@@ -281,7 +280,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                     aria-label={`Move Slide ${idx + 1} later`}
                     onClick={() => onReorderSlides(idx, idx + 1)}
                     className="p-1 text-[#7D939E] hover:text-[#F1F5F6] disabled:opacity-25 cursor-pointer"
-                    title="Move later"
+                    title={t('visual:carouselSlideFlow.moveLater')}
                   >
                     <ChevronDown className="w-3.5 h-3.5" />
                   </button>

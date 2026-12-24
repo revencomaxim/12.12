@@ -62,6 +62,7 @@ import {
   VideoTaxonomySelectorBar,
   toTaxonomyRequestPayload,
 } from './VideoTaxonomySelectorBar';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface BrainstormViewProps {
   userId?: string;
@@ -160,6 +161,8 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
   requestedToolTab = null,
   onOpenVisualStudio,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [activeTool, setActiveTool] = useState<BrainstormToolTab>('interview');
 
   useEffect(() => {
@@ -628,27 +631,22 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
             className="text-xs font-mono text-[#7D939E] truncate"
             title={`${activeHandleLabel} · ${activeNicheLabel}`}
           >
-            {activeHandleLabel} · {activeNicheLabel} · Target ~{targetSeconds}s (~{wordMin}–{wordMax} words)
-            {performanceWinsCount > 0 && (
+            {activeHandleLabel} · {activeNicheLabel}{' '}{t('workspace:brainstorm.target')}{targetSeconds}s (~{wordMin}–{wordMax}{t('workspace:brainstorm.words')}{performanceWinsCount > 0 && (
               <span className="text-[#34D399]">
-                {' '}
-                · Learning from {performanceWinsCount} logged{' '}
-                {performanceWinsCount === 1 ? 'result' : 'results'}
+                {' '}{t('workspace:brainstorm.learningFrom')}{t('workspace:plurals.results', { count: performanceWinsCount })}
               </span>
             )}
           </p>
-          <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#F1F5F6] leading-[1.05] [text-wrap:balance]">
-            Turn raw ideas into high-retention Reels
-          </h1>
+          <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#F1F5F6] leading-[1.05] [text-wrap:balance]">{t('workspace:brainstorm.turnRawIdeasIntoHigh')}</h1>
         </div>
 
         {/* Quiet 3-Step Workflow Index (Interview & Sparks workflow only) */}
         {activeTool === 'interview' && (
           <aside className="lg:col-span-4 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-5 space-y-3">
-            <div className="text-xs font-semibold text-[#7D939E]">Workflow Progression</div>
+            <div className="text-xs font-semibold text-[#7D939E]">{t('workspace:brainstorm.workflowProgression')}</div>
             <ol className="space-y-2.5 text-sm">
               <li className="flex items-baseline justify-between gap-2">
-                <span className="font-medium text-[#F1F5F6]">01. Raw Thought & Context</span>
+                <span className="font-medium text-[#F1F5F6]">{t('workspace:brainstorm.k01RawThoughtContext')}</span>
                 <span className="font-mono text-xs tabular-nums text-[#2BB3C0]">
                   {session.rawThought.trim() ? 'Ready' : 'Step 1'}
                 </span>
@@ -658,9 +656,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   className={
                     session.questions.length > 0 ? 'font-medium text-[#F1F5F6]' : 'text-[#7D939E]'
                   }
-                >
-                  02. AI Personalization Interview
-                </span>
+                >{t('workspace:brainstorm.k02AiPersonalizationInterview')}</span>
                 <span className="font-mono text-xs tabular-nums text-[#7D939E]">
                   {session.questions.length > 0
                     ? `${answeredCount}/${session.questions.length} answered`
@@ -672,9 +668,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   className={
                     session.ideas.length > 0 ? 'font-medium text-[#F1F5F6]' : 'text-[#7D939E]'
                   }
-                >
-                  03. Original Episode Pitches
-                </span>
+                >{t('workspace:brainstorm.k03OriginalEpisodePitches')}</span>
                 <span className="font-mono text-xs tabular-nums text-[#7D939E]">
                   {session.ideas.length > 0 ? `${session.ideas.length} pitches` : 'Pending'}
                 </span>
@@ -686,7 +680,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
 
       {/* Brainstorm Studio Power-Up Tool Switcher */}
       <nav
-        aria-label="Brainstorm tools"
+        aria-label={t('workspace:brainstorm.brainstormTools')}
         data-testid="brainstorm-tool-switcher"
         className="flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap md:justify-center pb-1 border-b border-[#1A2830]"
       >
@@ -761,26 +755,20 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           <section aria-labelledby="stage-1-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between gap-4">
-            <h2 id="stage-1-heading" className="font-display text-2xl font-bold text-[#F1F5F6]">
-              01. What are you thinking about?
-            </h2>
+            <h2 id="stage-1-heading" className="font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstorm.k01WhatAreYouThinking')}</h2>
             {(session.rawThought || session.questions.length > 0) && (
               <button
                 type="button"
                 onClick={onResetSession}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Start Fresh
-              </button>
+                <RotateCcw className="w-3.5 h-3.5" />{t('workspace:brainstorm.startFresh')}</button>
             )}
           </div>
 
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label htmlFor="raw-thought-input" className="block text-xs font-semibold text-[#A2B3BC]">
-                Your raw idea, hot take, mistake you see creators making, or technique you want to teach
-              </label>
+              <label htmlFor="raw-thought-input" className="block text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstorm.yourRawIdeaHotTake')}</label>
               <VoiceDictationButton
                 compact
                 hideInlineError
@@ -807,15 +795,13 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   <>
                     <Mic className="w-3.5 h-3.5 shrink-0 animate-pulse text-[#F87171]" />
                     <span>
-                      <strong className="font-semibold">Listening...</strong> Speak your raw idea naturally, then click the red button to transcribe.
-                    </span>
+                      <strong className="font-semibold">{t('workspace:brainstorm.listening')}</strong>{t('workspace:brainstorm.speakYourRawIdeaNaturally')}</span>
                   </>
                 ) : (
                   <>
                     <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[#2BB3C0]" />
                     <span>
-                      <strong className="font-semibold">Transcribing...</strong> Converting your voice note into clean text.
-                    </span>
+                      <strong className="font-semibold">{t('workspace:brainstorm.transcribing')}</strong>{t('workspace:brainstorm.convertingYourVoiceNoteInto')}</span>
                   </>
                 )}
               </div>
@@ -832,7 +818,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  aria-label="Dismiss dictation error"
+                  aria-label={t('workspace:brainstorm.dismissDictationError')}
                   onClick={() => {
                     setIdeaDictationError(null);
                     setIdeaDictationStatus('idle');
@@ -872,9 +858,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           <div className="space-y-2.5" data-testid="starter-sparks-section">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <p className="text-xs font-medium text-[#7D939E]">
-                  Or start from a {activeNicheLabel} spark:
-                </p>
+                <p className="text-xs font-medium text-[#7D939E]">{t('workspace:brainstorm.orStartFromA')}{activeNicheLabel}{t('workspace:brainstorm.spark')}</p>
                 <span
                   data-testid="sparks-source-status"
                   className="text-[11px] font-mono tabular-nums text-[#5B707B]"
@@ -898,20 +882,20 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   data-testid="refresh-sparks-vault-btn"
                   onClick={handleRefreshSparksFromVault}
                   disabled={isRefreshingSparks}
-                  aria-label="Refresh starter spark ideas from your Reference Vault"
-                  title="Pull 4 fresh sparks directly from your Reference Vault, auto-vaulted Banger winners, and Idea Notes (instant, 0 AI tokens)"
+                  aria-label={t('workspace:brainstorm.refreshStarterSparkIdeasFrom')}
+                  title={t('workspace:brainstorm.pull4FreshSparksDirectly')}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#34D399] hover:text-[#6EE7B7] bg-[#0B221B]/70 hover:bg-[#0F2D24] border border-[#34D399]/40 hover:border-[#34D399]/75 rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Refresh from Vault</span>
+                  <span>{t('workspace:brainstorm.refreshFromVault')}</span>
                 </button>
                 <button
                   type="button"
                   data-testid="refresh-sparks-ai-btn"
                   onClick={() => void handleRefreshSparksWithGemini()}
                   disabled={isRefreshingSparks}
-                  aria-label="Refresh starter spark ideas with Gemini"
-                  title="Generate 4 brand-new spark ideas with Gemini (automatic 4h rotations are 100% free from the 1,000-spark local bank)"
+                  aria-label={t('workspace:brainstorm.refreshStarterSparkIdeasWith')}
+                  title={t('workspace:brainstorm.generate4BrandNewSpark')}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] hover:bg-[#16232B] border border-[#24353F] hover:border-[#2BB3C0]/60 rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   <RefreshCw
@@ -953,10 +937,9 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           <div className="pt-3 border-t border-[#1A2830] space-y-4">
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-                <span className="text-xs font-semibold text-[#A2B3BC]">Target Video Length</span>
+                <span className="text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstorm.targetVideoLength')}</span>
                 <span className="text-xs font-mono tabular-nums text-[#2BB3C0]">
-                  ~{targetSeconds}s · {wordMin}–{wordMax} spoken words
-                </span>
+                  ~{targetSeconds}s · {wordMin}–{wordMax}{t('workspace:brainstorm.spokenWords')}</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {VIDEO_LENGTH_PRESETS.map((sec) => {
@@ -983,9 +966,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   );
                 })}
                 <div className="inline-flex items-center gap-1.5 ml-1">
-                  <label htmlFor="brainstorm-custom-length" className="text-xs text-[#7D939E]">
-                    Custom:
-                  </label>
+                  <label htmlFor="brainstorm-custom-length" className="text-xs text-[#7D939E]">{t('workspace:brainstorm.custom')}</label>
                   <input
                     id="brainstorm-custom-length"
                     type="number"
@@ -1004,15 +985,13 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                     }
                     className="w-16 px-2 py-1 text-xs font-mono tabular-nums text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
-                  <span className="text-xs text-[#7D939E]">sec</span>
+                  <span className="text-xs text-[#7D939E]">{t('workspace:brainstorm.sec')}</span>
                 </div>
               </div>
             </div>
 
             <div>
-              <label htmlFor="niche-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
-                Niche / Subject Focus
-              </label>
+              <label htmlFor="niche-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:brainstorm.nicheSubjectFocus')}</label>
               <input
                 id="niche-input"
                 type="text"
@@ -1024,7 +1003,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                     updatedAt: new Date().toISOString(),
                   })
                 }
-                placeholder="Your niche (e.g. Fitness + Nutrition, SaaS Marketing, Education...)"
+                placeholder={t('workspace:brainstorm.yourNicheEGFitness')}
                 className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] transition-colors"
               />
             </div>
@@ -1032,9 +1011,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
 
           {styleProfiles.length > 0 && (
             <div>
-              <label htmlFor="style-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
-                Script Style Blueprint
-              </label>
+              <label htmlFor="style-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:brainstorm.scriptStyleBlueprint')}</label>
               <div className="w-full sm:w-80">
                 <ObsidianSelect
                   id="style-select"
@@ -1076,9 +1053,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-            <p className="text-xs text-[#7D939E]">
-              AI will ask 4 targeted questions to pull out your real settings, numbers, and visual proof.
-            </p>
+            <p className="text-xs text-[#7D939E]">{t('workspace:brainstorm.aiWillAsk4Targeted')}</p>
             <button
               type="button"
               onClick={() => handleGenerateQuestions(false)}
@@ -1087,9 +1062,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
             >
               {isLoadingQuestions ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Preparing Interview...
-                </>
+                  <Loader2 className="w-4 h-4 animate-spin" />{t('workspace:brainstorm.preparingInterview')}</>
               ) : (
                 <>
                   {session.questions.length > 0
@@ -1105,8 +1078,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
         {/* Right Rail: Style DNA Summary & Recent Brainstorms */}
         <aside className="lg:col-span-4 space-y-6">
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-5 space-y-3">
-            <h3 className="font-display text-lg font-bold text-[#F1F5F6]">
-              Active Blueprint Structure (~{targetSeconds}s)
+            <h3 className="font-display text-lg font-bold text-[#F1F5F6]">{t('workspace:brainstorm.activeBlueprintStructure')}{targetSeconds}s)
             </h3>
             <p className="text-xs text-[#A2B3BC] leading-relaxed">{activeStyle.hookPattern}</p>
             <div className="divide-y divide-[#1A2830] border-t border-[#1A2830] pt-2">
@@ -1123,9 +1095,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
 
           {pastSessions.length > 0 && (
             <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-5 space-y-3">
-              <h3 className="font-display text-lg font-bold text-[#F1F5F6]">
-                Recent Brainstorms
-              </h3>
+              <h3 className="font-display text-lg font-bold text-[#F1F5F6]">{t('workspace:brainstorm.recentBrainstorms')}</h3>
               <div className="divide-y divide-[#1A2830]">
                 {pastSessions.slice(0, 5).map((past) => (
                   <button
@@ -1138,8 +1108,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                       {stripMarkdownPlainText(past.rawThought) || past.rawThought}
                     </div>
                     <div className="mt-1 text-xs font-mono tabular-nums text-[#7D939E]">
-                      {past.questions.length} Qs · {past.ideas.length}{' '}
-                      {past.ideas.length === 1 ? 'pitch' : 'pitches'}
+                      {past.questions.length}{' '}{t('workspace:brainstorm.qs')}{' '}{t('workspace:plurals.pitches', { count: past.ideas.length })}
                     </div>
                   </button>
                 ))}
@@ -1159,11 +1128,8 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
             <div>
               <p className="text-xs font-mono tabular-nums text-[#2BB3C0]">
-                {answeredCount} of {session.questions.length} answered
-              </p>
-              <h2 id="stage-2-heading" className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">
-                02. Answer to Make These Ideas Unmistakably Yours
-              </h2>
+                {answeredCount}{' '}{t('workspace:brainstorm.of')}{' '}{session.questions.length}{t('workspace:brainstorm.answered')}</p>
+              <h2 id="stage-2-heading" className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstorm.k02AnswerToMakeThese')}</h2>
             </div>
 
             <button
@@ -1172,9 +1138,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               disabled={isLoadingQuestions}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#263842] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Ask 4 Deeper Questions
-            </button>
+              <Plus className="w-3.5 h-3.5" />{t('workspace:brainstorm.ask4DeeperQuestions')}</button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1224,12 +1188,12 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                       {qStatus === 'listening' ? (
                         <>
                           <Mic className="w-3 h-3 shrink-0 animate-pulse text-[#F87171]" />
-                          <span>Listening... click Stop when finished.</span>
+                          <span>{t('workspace:brainstorm.listeningClickStopWhenFinished')}</span>
                         </>
                       ) : (
                         <>
                           <Loader2 className="w-3 h-3 shrink-0 animate-spin text-[#2BB3C0]" />
-                          <span>Transcribing your answer...</span>
+                          <span>{t('workspace:brainstorm.transcribingYourAnswer')}</span>
                         </>
                       )}
                     </div>
@@ -1242,7 +1206,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                       <span>{qError}</span>
                       <button
                         type="button"
-                        aria-label="Dismiss answer dictation error"
+                        aria-label={t('workspace:brainstorm.dismissAnswerDictationError')}
                         onClick={() =>
                           setQuestionDictationState((prev) => ({
                             ...prev,
@@ -1278,9 +1242,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
             ref={stage2CtaRef}
             className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[#1A2830]"
           >
-            <p className="text-xs text-[#7D939E]">
-              Skip any question you want—AI will focus hardest on the ones you answer.
-            </p>
+            <p className="text-xs text-[#7D939E]">{t('workspace:brainstorm.skipAnyQuestionYouWant')}</p>
             <button
               type="button"
               onClick={handleGenerateIdeas}
@@ -1289,13 +1251,9 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
             >
               {isLoadingIdeas ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Synthesizing Original Pitches...
-                </>
+                  <Loader2 className="w-4 h-4 animate-spin" />{t('workspace:brainstorm.synthesizingOriginalPitches')}</>
               ) : (
-                <>
-                  Synthesize 3 Original Episode Pitches
-                  <ArrowRight className="w-4 h-4" />
+                <>{t('workspace:brainstorm.synthesize3OriginalEpisodePitches')}<ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
@@ -1312,9 +1270,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <h2 id="stage-3-heading" className="font-display text-3xl font-bold text-[#F1F5F6]">
-                03. Your Personalized Episode Pitches
-              </h2>
+              <h2 id="stage-3-heading" className="font-display text-3xl font-bold text-[#F1F5F6]">{t('workspace:brainstorm.k03YourPersonalizedEpisodePitches')}</h2>
             </div>
           </div>
 
@@ -1327,9 +1283,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               <div className="flex items-start gap-2.5 min-w-0">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#F87171]" aria-hidden="true" />
                 <div className="space-y-0.5 min-w-0">
-                  <p className="font-semibold text-[#FECACA] leading-snug">
-                    Couldn&apos;t generate a complete script for &ldquo;{draftError.idea.title}&rdquo;
-                  </p>
+                  <p className="font-semibold text-[#FECACA] leading-snug">{t('workspace:brainstorm.couldnAposTGenerateA')}{draftError.idea.title}{t('workspace:brainstorm.rdquo')}</p>
                   <p className="text-xs text-[#FCA5A5]/90 leading-relaxed break-words">
                     {draftError.message}
                   </p>
@@ -1343,12 +1297,10 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   onClick={() => void handleDraftIdeaClick(draftError.idea)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${draftingIdeaId === draftError.idea.id ? 'animate-spin' : ''}`} />
-                  Retry
-                </button>
+                  <RefreshCw className={`w-3.5 h-3.5 ${draftingIdeaId === draftError.idea.id ? 'animate-spin' : ''}`} />{t('workspace:brainstorm.retry')}</button>
                 <button
                   type="button"
-                  aria-label="Dismiss script draft error"
+                  aria-label={t('workspace:brainstorm.dismissScriptDraftError')}
                   onClick={() => setDraftError(null)}
                   className="p-1 text-[#FCA5A5]/75 hover:text-[#FECACA] rounded cursor-pointer transition-colors"
                 >
@@ -1368,8 +1320,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                 >
                   <div className="space-y-4">
                     <div>
-                      <div className="text-xs font-mono tabular-nums text-[#2BB3C0]">
-                        Pitch {String(idx + 1).padStart(2, '0')} · {idea.targetLength}
+                      <div className="text-xs font-mono tabular-nums text-[#2BB3C0]">{t('workspace:brainstorm.pitch')}{String(idx + 1).padStart(2, '0')} · {idea.targetLength}
                       </div>
                       <h3 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
                         {idea.title}
@@ -1379,23 +1330,23 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
 
                     <dl className="space-y-3 text-sm border-t border-[#1A2830] pt-4">
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Opening Hook Angle</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">{t('workspace:brainstorm.openingHookAngle')}</dt>
                         <dd className="mt-0.5 text-[#E2EBEE] leading-relaxed">{idea.contrarianAngle}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Visual Proof Concept</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">{t('workspace:brainstorm.visualProofConcept')}</dt>
                         <dd className="mt-0.5 text-[#E2EBEE] leading-relaxed">{idea.visualHookConcept}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Core Insight / Twist</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">{t('workspace:brainstorm.coreInsightTwist')}</dt>
                         <dd className="mt-0.5 text-[#E2EBEE] leading-relaxed">{idea.secretSauceTwist}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Why It&apos;s Original to You</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">{t('workspace:brainstorm.whyItAposSOriginal')}</dt>
                         <dd className="mt-0.5 text-[#A2B3BC] leading-relaxed">{idea.whyOriginal}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Next-Episode Bridge</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">{t('workspace:brainstorm.nextEpisodeBridge')}</dt>
                         <dd className="mt-0.5 text-[#8CA0AB] leading-relaxed">{idea.nextDayBridge}</dd>
                       </div>
                     </dl>
@@ -1409,13 +1360,9 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   >
                     {isDrafting ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Writing Full Blueprint...
-                      </>
+                        <Loader2 className="w-4 h-4 animate-spin" />{t('workspace:brainstorm.writingFullBlueprint')}</>
                     ) : (
-                      <>
-                        Draft Full Script
-                        <ArrowRight className="w-4 h-4" />
+                      <>{t('workspace:brainstorm.draftFullScript')}<ArrowRight className="w-4 h-4" />
                       </>
                     )}
                   </button>

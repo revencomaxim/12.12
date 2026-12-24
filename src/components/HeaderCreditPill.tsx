@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CalendarClock, Coins, Infinity as InfinityIcon, PlusCircle, Sparkles, Zap } from 'lucide-react';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface HeaderCreditPillProps {
   /** Compact mode for the Mobile OS top bar (`< md`) */
@@ -20,6 +21,8 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
   compact = false,
   onOpenPlanUsage,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const wallet = useBillingWallet();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -103,7 +106,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
         {isOwner ? (
           <>
             <InfinityIcon className="w-3.5 h-3.5 text-[#22c55e] shrink-0" aria-hidden="true" />
-            <span className={compact ? 'hidden min-[430px]:inline' : ''}>Owner</span>
+            <span className={compact ? 'hidden min-[430px]:inline' : ''}>{t('workspace:creditPill.owner')}</span>
           </>
         ) : (
           <>
@@ -116,9 +119,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
               ✦
             </span>
             <span>{wallet.totalCredits.toLocaleString()}</span>
-            <span className={compact ? 'hidden min-[430px]:inline text-[#8a8f98] text-[10px]' : 'text-[#8a8f98] text-[10px]'}>
-              cr
-            </span>
+            <span className={compact ? 'hidden min-[430px]:inline text-[#8a8f98] text-[10px]' : 'text-[#8a8f98] text-[10px]'}>{t('workspace:creditPill.cr')}</span>
           </>
         )}
       </button>
@@ -126,7 +127,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
       {!compact && popoverOpen && (
         <div
           role="dialog"
-          aria-label="Credit Wallet Summary"
+          aria-label={t('workspace:creditPill.creditWalletSummary')}
           data-testid="header-credit-popover"
           className="absolute right-0 mt-2 w-72 rounded-2xl border border-white/[0.12] bg-[#111215]/98 backdrop-blur-xl p-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] z-50 space-y-3"
         >
@@ -147,7 +148,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
             <div className="rounded-xl border border-white/[0.09] bg-[#191a1f] p-2.5">
               <div className="flex items-center gap-1 text-[#8a8f98]">
                 <Zap className="w-3 h-3 text-[#d0d6e0]" />
-                <span>Monthly</span>
+                <span>{t('workspace:creditPill.monthly')}</span>
               </div>
               <div className="font-mono text-sm font-semibold text-[#f7f8f8] mt-0.5 tabular-nums">
                 {isOwner ? '∞' : `${wallet.monthlyCredits}/${wallet.monthlyCreditCap}`}
@@ -156,18 +157,17 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
             <div className="rounded-xl border border-white/[0.09] bg-[#191a1f] p-2.5">
               <div className="flex items-center gap-1 text-[#8a8f98]">
                 <Coins className="w-3 h-3 text-[#22c55e]" />
-                <span>Top-Up</span>
+                <span>{t('workspace:creditPill.topUp')}</span>
               </div>
               <div className="font-mono text-sm font-semibold text-[#f7f8f8] mt-0.5 tabular-nums">
-                {wallet.topupCredits.toLocaleString()} cr
-              </div>
+                {wallet.topupCredits.toLocaleString()}{t('workspace:creditPill.cr')}</div>
             </div>
           </div>
 
           {wallet.nextCreditResetAt && (
             <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
               <CalendarClock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
-              <span>Next monthly reset: {formatShortReset(wallet.nextCreditResetAt)}</span>
+              <span>{t('workspace:creditPill.nextMonthlyReset')}{' '}{formatShortReset(wallet.nextCreditResetAt)}</span>
             </div>
           )}
 
@@ -186,12 +186,12 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
               {wallet.planTier === 'free' ? (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Upgrade</span>
+                  <span>{t('workspace:creditPill.upgrade')}</span>
                 </>
               ) : (
                 <>
                   <PlusCircle className="w-3.5 h-3.5" />
-                  <span>Top Up</span>
+                  <span>{t('workspace:creditPill.topUp2')}</span>
                 </>
               )}
             </button>
@@ -202,9 +202,7 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
                 onOpenPlanUsage();
               }}
               className="inline-flex items-center justify-center min-h-[38px] px-3 rounded-full border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
-            >
-              Plan &amp; Usage
-            </button>
+            >{t('workspace:creditPill.planAmpUsage')}</button>
           </div>
         </div>
       )}

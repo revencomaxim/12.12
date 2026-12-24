@@ -6,6 +6,7 @@ import {
   normalizeCreatorOnCameraPersona,
   type CreatorOnCameraPersona,
 } from '../types/creatorPersonalization';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type FeedMemoryCategory = 'niche' | 'keyword' | 'format' | 'creator';
 export type FeedMemoryAddCategory = 'niche' | 'keyword' | 'creator';
@@ -99,6 +100,8 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
   onClearAll,
   onChangeCreatorPersona,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const isMobile = useIsMobileViewport();
   const [addCategory, setAddCategory] = useState<FeedMemoryAddCategory>('keyword');
   const [addValue, setAddValue] = useState<string>('');
@@ -154,9 +157,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       <div className="rounded-[10px] border border-[#222B35] bg-[#0F141A] p-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-body text-[13px] font-semibold text-[#F3F5F7]">
-              Use Feed Memory for VideoRadar
-            </p>
+            <p className="font-body text-[13px] font-semibold text-[#F3F5F7]">{t('explore:feedMemoryDrawer.useFeedMemoryForVideoradar')}{' '}</p>
             <p className="font-mono text-[11px] text-[#8D99A6] mt-0.5">
               {memory.memoryEnabled
                 ? 'ON: ~65% matched / ~35% fresh discovery'
@@ -167,7 +168,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             type="button"
             role="switch"
             aria-checked={memory.memoryEnabled}
-            aria-label="Use Feed Memory for VideoRadar"
+            aria-label={t('explore:feedMemoryDrawer.useFeedMemoryForVideoradar')}
             data-testid="feed-memory-master-toggle"
             disabled={isUpdating}
             onClick={() => void onToggleEnabled(!memory.memoryEnabled)}
@@ -190,16 +191,12 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
         {diagnostics && memory.memoryEnabled && (
           <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 font-mono text-[10px] text-[#9BBAC0]">
             {diagnostics.tunedMode === 'broad_100' ? (
-              <span data-testid="feed-memory-metric-sort-notice">
-                Metric sort active · Switch to Fresh Mix for 65/35 Feed Memory
-              </span>
+              <span data-testid="feed-memory-metric-sort-notice">{t('explore:feedMemoryDrawer.metricSortActiveSwitchToFresh')}{' '}</span>
             ) : (
               <>
-                <span data-testid="feed-memory-matched-slots">
-                  Matched slots: {diagnostics.tasteGuidedCount}
+                <span data-testid="feed-memory-matched-slots">{t('explore:feedMemoryDrawer.matchedSlots')}{' '}{diagnostics.tasteGuidedCount}
                 </span>
-                <span data-testid="feed-memory-fresh-slots">
-                  Fresh discovery slots: {diagnostics.explorationCount}
+                <span data-testid="feed-memory-fresh-slots">{t('explore:feedMemoryDrawer.freshDiscoverySlots')}{' '}{diagnostics.explorationCount}
                 </span>
               </>
             )}
@@ -214,9 +211,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
         className="rounded-[10px] border border-[#222B35] bg-[#0F141A] p-3 space-y-2.5"
       >
         <div className="flex flex-col gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">
-            Add preference manually
-          </span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:feedMemoryDrawer.addPreferenceManually')}{' '}</span>
           <div className="grid grid-cols-3 gap-1.5">
             {ADD_CATEGORY_OPTIONS.map((opt) => {
               const selected = addCategory === opt.id;
@@ -263,7 +258,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 rounded-[8px] bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] font-body text-[12px] font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Add</span>
+            <span>{t('explore:feedMemoryDrawer.add')}</span>
           </button>
         </div>
 
@@ -277,9 +272,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       {/* 3. Stored Niches & Topics */}
       <div className="space-y-1.5" data-testid="feed-memory-section-niches">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">
-            Stored Niches & Topics
-          </span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:feedMemoryDrawer.storedNichesTopics')}{' '}</span>
           <span className="font-mono text-[10px] text-[#64748B]">{memory.niches.length}</span>
         </div>
         {memory.niches.length > 0 ? (
@@ -293,7 +286,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 {item.source === 'pinned' && (
                   <span
                     className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] mr-1.5 shrink-0"
-                    title="Pinned preference"
+                    title={t('explore:feedMemoryDrawer.pinnedPreference')}
                   />
                 )}
                 <span className="font-mono text-[11px] truncate max-w-[200px] py-1">
@@ -313,16 +306,14 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             ))}
           </div>
         ) : (
-          <p className="font-body text-[11px] text-[#64748B]">No niches saved yet.</p>
+          <p className="font-body text-[11px] text-[#64748B]">{t('explore:feedMemoryDrawer.noNichesSavedYet')}</p>
         )}
       </div>
 
       {/* 4. Stored Keywords & Angles */}
       <div className="space-y-1.5" data-testid="feed-memory-section-keywords">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">
-            Stored Keywords & Angles
-          </span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:feedMemoryDrawer.storedKeywordsAngles')}{' '}</span>
           <span className="font-mono text-[10px] text-[#64748B]">{memory.keywords.length}</span>
         </div>
         {memory.keywords.length > 0 ? (
@@ -336,7 +327,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 {item.source === 'pinned' && (
                   <span
                     className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] mr-1.5 shrink-0"
-                    title="Pinned preference"
+                    title={t('explore:feedMemoryDrawer.pinnedPreference')}
                   />
                 )}
                 <span className="font-mono text-[11px] truncate max-w-[200px] py-1">
@@ -356,7 +347,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             ))}
           </div>
         ) : (
-          <p className="font-body text-[11px] text-[#64748B]">No keywords saved yet.</p>
+          <p className="font-body text-[11px] text-[#64748B]">{t('explore:feedMemoryDrawer.noKeywordsSavedYet')}</p>
         )}
       </div>
 
@@ -364,9 +355,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       {memory.formats.length > 0 && (
         <div className="space-y-1.5" data-testid="feed-memory-section-formats">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">
-              Preferred Formats
-            </span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:feedMemoryDrawer.preferredFormats')}{' '}</span>
             <span className="font-mono text-[10px] text-[#64748B]">{memory.formats.length}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -399,9 +388,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       {memory.creators.length > 0 && (
         <div className="space-y-1.5" data-testid="feed-memory-section-creators">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">
-              Saved Creators
-            </span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:feedMemoryDrawer.savedCreators')}{' '}</span>
             <span className="font-mono text-[10px] text-[#64748B]">{memory.creators.length}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -414,7 +401,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 {item.source === 'pinned' && (
                   <span
                     className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] mr-1.5 shrink-0"
-                    title="Pinned creator"
+                    title={t('explore:feedMemoryDrawer.pinnedCreator')}
                   />
                 )}
                 <span className="font-mono text-[11px] truncate max-w-[180px] py-1">
@@ -438,11 +425,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
 
       {totalStoredItems === 0 && (
         <div className="rounded-[10px] border border-dashed border-[#26303B] bg-[#0F141A]/70 px-3 py-2.5">
-          <p className="font-body text-[12px] leading-relaxed text-[#94A3B8]">
-            Click <span className="text-[#F3F5F7] font-medium">More like this</span> on any Reel or
-            add a topic above. VideoRadar remembers your choices permanently across logins until you
-            remove an item.
-          </p>
+          <p className="font-body text-[12px] leading-relaxed text-[#94A3B8]">{t('explore:feedMemoryDrawer.click')}{' '}<span className="text-[#F3F5F7] font-medium">{t('explore:feedMemoryDrawer.moreLikeThis')}</span>{' '}{t('explore:feedMemoryDrawer.onAnyReelOrAddA')}{' '}</p>
         </div>
       )}
 
@@ -450,10 +433,8 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       <div className="space-y-2 pt-1 border-t border-white/[0.06]" data-testid="feed-memory-section-persona">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6]">
-            <UserRound className="w-3 h-3 text-[#38bdf8]" aria-hidden="true" />
-            On-Camera Persona
-          </span>
-          <span className="font-mono text-[10px] text-[#8a8f98]">Synced with Creator DNA</span>
+            <UserRound className="w-3 h-3 text-[#38bdf8]" aria-hidden="true" />{t('explore:feedMemoryDrawer.onCameraPersona')}{' '}</span>
+          <span className="font-mono text-[10px] text-[#8a8f98]">{t('explore:feedMemoryDrawer.syncedWithCreatorDna')}</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {CREATOR_ON_CAMERA_PERSONA_OPTIONS.map((opt) => {
@@ -483,9 +464,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
 
   const footerContent = (
     <div className="space-y-2.5">
-      <p className="font-mono text-[10px] leading-relaxed text-[#8D99A6]">
-        Saved to your account · Used permanently for future batches until you remove an item
-      </p>
+      <p className="font-mono text-[10px] leading-relaxed text-[#8D99A6]">{t('explore:feedMemoryDrawer.savedToYourAccountUsedPermanently')}{' '}</p>
 
       {hasAnyClearableMemory && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -506,18 +485,14 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             </button>
           ) : (
             <div className="flex flex-wrap items-center gap-2 w-full justify-between rounded-[8px] border border-[#f43f5e]/35 bg-[#f43f5e]/10 px-2.5 py-2">
-              <span className="font-body text-[12px] text-[#fda4af]">
-                Clear all saved items?
-              </span>
+              <span className="font-body text-[12px] text-[#fda4af]">{t('explore:feedMemoryDrawer.clearAllSavedItems')}{' '}</span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="feed-memory-cancel-clear-btn"
                   onClick={() => setConfirmClearStep(false)}
                   className="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-3 rounded-[7px] border border-white/[0.12] bg-[#191a1f] text-[#d0d6e0] font-body text-[11px] font-medium cursor-pointer"
-                >
-                  Cancel
-                </button>
+                >{t('explore:feedMemoryDrawer.cancel')}{' '}</button>
                 <button
                   type="button"
                   data-testid="feed-memory-confirm-clear-btn"
@@ -540,7 +515,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
       <MobileSheet
         open={open}
         onClose={onClose}
-        title="Feed Memory"
+        title={t('explore:feedMemoryDrawer.feedMemory')}
         subtitle={headerSubtitle}
         overlayId="videoradar-feed-memory"
         testId="videoradar-feed-memory-sheet"
@@ -556,21 +531,21 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
     <div
       data-testid="videoradar-feed-memory-drawer"
       role="dialog"
-      aria-label="VideoRadar Feed Memory"
+      aria-label={t('explore:feedMemoryDrawer.videoradarFeedMemory')}
       className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-[380px] sm:w-[420px] max-w-[calc(100vw-2rem)] max-h-[min(78vh,680px)] flex flex-col rounded-[14px] border border-[#222B35] bg-[#13181E] shadow-2xl z-40 overflow-hidden"
     >
       <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-white/[0.06] shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" aria-hidden="true" />
-            <h3 className="font-body text-[14px] font-semibold text-[#f7f8f8]">Feed Memory</h3>
+            <h3 className="font-body text-[14px] font-semibold text-[#f7f8f8]">{t('explore:feedMemoryDrawer.feedMemory')}</h3>
           </div>
           <p className="font-mono text-[10px] text-[#8D99A6] mt-0.5 truncate">{headerSubtitle}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close Feed Memory"
+          aria-label={t('explore:feedMemoryDrawer.closeFeedMemory')}
           data-testid="feed-memory-close-btn"
           className="inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-[7px] text-[#8D99A6] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
         >

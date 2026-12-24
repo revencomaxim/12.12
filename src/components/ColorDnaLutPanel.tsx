@@ -8,6 +8,8 @@ import {
   generateCube3DLut,
 } from '../utils/colorLutUtils';
 import { triggerTextFileDownload } from '../utils/nleExportUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { sanitizeDownloadFilename } from '../utils/visualI18nUtils.ts';
 
 interface ColorDnaLutPanelProps {
   onApplyColorDna: (dna: ColorDnaProfile, scope: 'slide' | 'deck') => void;
@@ -18,6 +20,8 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
   onApplyColorDna,
   activeDnaName,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [extractedDna, setExtractedDna] = useState<ColorDnaProfile>(() => ({
     name: FILM_EMULATION_PRESETS[0].name,
@@ -77,10 +81,7 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
 
   const handleDownloadCubeLut = () => {
     const cubeContent = generateCube3DLut(extractedDna, 17);
-    const slug = (extractedDna.name || 'youtumax-look')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
+    const slug = sanitizeDownloadFilename(extractedDna.name, 'youtumax-look', 48);
     triggerTextFileDownload(`${slug || 'youtumax-look'}.cube`, cubeContent, 'text/plain;charset=utf-8');
     setStatusMsg(`Downloaded ${slug || 'youtumax-look'}.cube (17×17×17 3D LUT)`);
   };
@@ -95,9 +96,7 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Film className="w-3.5 h-3.5 text-[#38bdf8]" />
-          <span className="text-[11px] font-semibold text-[#F1F5F6]">
-            Film Stock &amp; Color DNA → .cube LUT
-          </span>
+          <span className="text-[11px] font-semibold text-[#F1F5F6]">{t('visual:colorDnaLut.filmStockAmpColorDna')}</span>
           {activeDnaName && (
             <span className="text-[10px] font-mono text-[#2BB3C0]">· {activeDnaName}</span>
           )}
@@ -116,18 +115,14 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17262F] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
           >
-            <Pipette className="w-3 h-3 text-[#2BB3C0]" />
-            Sample Film Still
-          </button>
+            <Pipette className="w-3 h-3 text-[#2BB3C0]" />{t('visual:colorDnaLut.sampleFilmStill')}</button>
           <button
             type="button"
             data-testid="download-cube-lut-btn"
             onClick={handleDownloadCubeLut}
             className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded cursor-pointer"
           >
-            <Download className="w-3 h-3" />
-            Export .cube LUT
-          </button>
+            <Download className="w-3 h-3" />{t('visual:colorDnaLut.exportCubeLut')}</button>
         </div>
       </div>
 
@@ -173,7 +168,7 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
         {sourceThumb && (
           <img
             src={sourceThumb}
-            alt="Sampled film still"
+            alt={t('visual:colorDnaLut.sampledFilmStill')}
             className="w-12 h-12 rounded object-cover border border-[#24353F] shrink-0"
           />
         )}
@@ -223,9 +218,7 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
             }}
             className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer"
           >
-            <Sparkles className="w-3 h-3" />
-            Slide
-          </button>
+            <Sparkles className="w-3 h-3" />{t('visual:colorDnaLut.slide')}</button>
           <button
             type="button"
             data-testid="apply-color-dna-deck-btn"
@@ -235,15 +228,12 @@ export const ColorDnaLutPanel: React.FC<ColorDnaLutPanelProps> = ({
             }}
             className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-[#7DE3ED] bg-[#10242D] hover:bg-[#173340] border border-[#2BB3C0]/50 rounded cursor-pointer"
           >
-            <Upload className="w-3 h-3" />
-            All Slides
-          </button>
+            <Upload className="w-3 h-3" />{t('visual:colorDnaLut.allSlides')}</button>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#7D939E]">
-        <span>
-          Contrast {mapped.contrast}% · Sat {mapped.saturation}% · Halo {mapped.halation}% · Grain {mapped.grain}%
+        <span>{t('visual:colorDnaLut.contrast')}{mapped.contrast}{t('visual:colorDnaLut.sat')}{' '}{mapped.saturation}{t('visual:colorDnaLut.halo')}{' '}{mapped.halation}{t('visual:colorDnaLut.grain')}{' '}{mapped.grain}%
         </span>
         {statusMsg && <span className="text-[#2BB3C0]">{statusMsg}</span>}
       </div>

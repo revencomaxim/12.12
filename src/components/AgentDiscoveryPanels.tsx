@@ -25,6 +25,7 @@ import type {
   VaultItem,
 } from '../types/aiBoard';
 import { aiFetch } from '../utils/aiClientUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type RightDockPanelKind = 'discover' | 'vault' | 'meta-ads';
 
@@ -70,6 +71,8 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
   onSaveToVault,
   theme,
 }) => {
+  useRequireNamespace('board');
+  const { t: tUi } = useLanguage();
   const isLight = theme === 'light';
 
   // Discover state
@@ -252,18 +255,15 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
           <h3 className="text-xs font-bold uppercase tracking-wider text-violet-400 flex items-center gap-1.5">
             {activePanel === 'discover' && (
               <>
-                <Flame size={14} /> Find &amp; Save Top Creators (D)
-              </>
+                <Flame size={14} />{' '}{tUi('board:discoveryPanels.findSaveTopCreatorsD')}{' '}</>
             )}
             {activePanel === 'vault' && (
               <>
-                <Archive size={14} /> Cross-Board Vault Drawer (V)
-              </>
+                <Archive size={14} />{' '}{tUi('board:discoveryPanels.crossBoardVaultDrawerV')}{' '}</>
             )}
             {activePanel === 'meta-ads' && (
               <>
-                <Megaphone size={14} /> Search Our Ads Library (ADS)
-              </>
+                <Megaphone size={14} />{' '}{tUi('board:discoveryPanels.searchOurAdsLibraryAds')}{' '}</>
             )}
           </h3>
           <p className="text-[11px] text-slate-400 mt-0.5">
@@ -279,7 +279,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
               type="button"
               onClick={() => setAdsExpanded((e) => !e)}
               title={adsExpanded ? 'Dock side panel' : 'Open as modal'}
-              aria-label="Toggle modal size"
+              aria-label={tUi('board:discoveryPanels.toggleModalSize')}
               className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800/30 cursor-pointer"
             >
               {adsExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -288,7 +288,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close right dock drawer"
+            aria-label={tUi('board:discoveryPanels.closeRightDockDrawer')}
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800/30 cursor-pointer"
           >
             <X size={15} />
@@ -341,7 +341,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void runCreatorSearch();
                   }}
-                  placeholder="Search creator @handle, topic, or niche..."
+                  placeholder={tUi('board:discoveryPanels.searchCreatorHandleTopicOrNiche')}
                   className={`w-full pl-8 pr-2.5 py-1.5 rounded-lg border text-xs focus:outline-none ${
                     isLight
                       ? 'bg-slate-50 border-slate-200 text-slate-900'
@@ -361,7 +361,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
 
             {/* Min Views Filter Pills */}
             <div className="flex items-center justify-between gap-1 text-[10px]">
-              <span className="text-slate-400 font-semibold uppercase">Min Views:</span>
+              <span className="text-slate-400 font-semibold uppercase">{tUi('board:discoveryPanels.minViews')}</span>
               <div className="flex items-center gap-1">
                 {(['all', '100K+', '500K+', '1M+'] as const).map((mv) => (
                   <button
@@ -413,8 +413,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                     onClick={() => creators.slice(0, 4).forEach((c) => handleSaveCreatorToVault(c))}
                     className="text-[11px] font-bold text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <BookmarkPlus size={11} /> Save Top 4
-                  </button>
+                    <BookmarkPlus size={11} />{' '}{tUi('board:discoveryPanels.saveTop4')}{' '}</button>
                 )}
                 <button
                   type="button"
@@ -430,8 +429,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                   }}
                   className="text-[11px] font-bold text-violet-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <Sparkles size={11} /> + Board Top 4
-                </button>
+                  <Sparkles size={11} />{' '}{tUi('board:discoveryPanels.boardTop4')}{' '}</button>
               </div>
             </div>
           </div>
@@ -475,7 +473,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                             href={c.sourceUrl}
                             target="_blank"
                             rel="noreferrer"
-                            title="Open creator/post link"
+                            title={tUi('board:discoveryPanels.openCreatorPostLink')}
                             className="text-slate-400 hover:text-violet-400"
                           >
                             <ExternalLink size={11} />
@@ -527,8 +525,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                           : 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25'
                       }`}
                     >
-                      <UserPlus size={12} /> Creator Card
-                    </button>
+                      <UserPlus size={12} />{' '}{tUi('board:discoveryPanels.creatorCard')}{' '}</button>
                     <button
                       type="button"
                       onClick={() =>
@@ -540,9 +537,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                         })
                       }
                       className="px-2.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-[11px] font-bold cursor-pointer"
-                    >
-                      + Post
-                    </button>
+                    >{tUi('board:discoveryPanels.post')}{' '}</button>
                   </div>
                 </div>
               );
@@ -560,7 +555,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                 type="text"
                 value={vaultQuery}
                 onChange={(e) => setVaultQuery(e.target.value)}
-                placeholder="Search saved hooks, videos, groups..."
+                placeholder={tUi('board:discoveryPanels.searchSavedHooksVideosGroups')}
                 className={`w-full pl-8 pr-2.5 py-1.5 rounded-lg border text-xs focus:outline-none ${
                   isLight
                     ? 'bg-slate-50 border-slate-200 text-slate-900'
@@ -572,9 +567,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
 
           <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
             {filteredVault.length === 0 ? (
-              <div className="text-xs text-slate-400 text-center py-6">
-                No matching Vault items yet. Select any card or Group on your board and click Save to Vault.
-              </div>
+              <div className="text-xs text-slate-400 text-center py-6">{tUi('board:discoveryPanels.noMatchingVaultItemsYetSelect')}{' '}</div>
             ) : (
               filteredVault.map((item) => (
                 <div
@@ -592,8 +585,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                       onClick={() => onDropVaultItem(item)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-[11px] font-bold cursor-pointer"
                     >
-                      <Plus size={11} /> Drop on Board
-                    </button>
+                      <Plus size={11} />{' '}{tUi('board:discoveryPanels.dropOnBoard')}{' '}</button>
                   </div>
                   <div className="text-xs font-bold">{item.title}</div>
                   <p className="text-[11px] text-slate-400 line-clamp-3">{item.content}</p>
@@ -618,9 +610,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                       ? 'border-slate-200 text-slate-600'
                       : 'border-[#1F2E38] text-slate-400'
                 }`}
-              >
-                Keyword / Brand
-              </button>
+              >{tUi('board:discoveryPanels.keywordBrand')}{' '}</button>
               <button
                 type="button"
                 onClick={() => setAdSearchMode('facebook-page')}
@@ -631,9 +621,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                       ? 'border-slate-200 text-slate-600'
                       : 'border-[#1F2E38] text-slate-400'
                 }`}
-              >
-                Facebook Page URL
-              </button>
+              >{tUi('board:discoveryPanels.facebookPageUrl')}{' '}</button>
             </div>
 
             <div className="flex gap-1.5">
@@ -686,15 +674,15 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                     <span className="font-bold text-violet-400">
                       {ad.brandName} · {ad.format}
                     </span>
-                    <span className="text-slate-400 tabular-nums">{ad.activeDays}d active</span>
+                    <span className="text-slate-400 tabular-nums">{ad.activeDays}{tUi('board:discoveryPanels.dActive')}</span>
                   </div>
                   <div className="text-xs font-bold leading-snug">{ad.headline}</div>
                   <p className={`text-[11px] leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
                     {ad.primaryText}
                   </p>
-                  <div className="text-[11px] text-cyan-400">Hook: {ad.hookAngle}</div>
+                  <div className="text-[11px] text-cyan-400">{tUi('board:discoveryPanels.hook')}{' '}{ad.hookAngle}</div>
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-slate-400 truncate">CTA: {ad.ctaLabel}</span>
+                    <span className="text-[11px] text-slate-400 truncate">{tUi('board:discoveryPanels.cta')}{' '}{ad.ctaLabel}</span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {onSaveToVault && (
                         <button
@@ -715,8 +703,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                         onClick={() => onDropMetaAd(ad)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-[11px] font-bold cursor-pointer"
                       >
-                        <Plus size={11} /> Board
-                      </button>
+                        <Plus size={11} />{' '}{tUi('board:discoveryPanels.board')}{' '}</button>
                     </div>
                   </div>
                 </div>

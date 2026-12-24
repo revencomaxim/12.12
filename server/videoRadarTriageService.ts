@@ -922,7 +922,7 @@ function extractPillarTokensAndPhrases(pillars: string[]): {
     if (!lower) continue;
     phrases.add(lower);
     for (const word of lower.split(/\s+/)) {
-      const clean = word.replace(/[^a-z0-9]/g, '');
+      const clean = word.replace(/[^\p{L}\p{N}]/gu, '');
       if (clean.length >= 3 && !GENERIC_PILLAR_STOPWORDS.has(clean)) {
         tokens.add(clean);
         if (clean.endsWith('ing') && clean.length >= 6) {
@@ -968,7 +968,7 @@ function countPillarMatches(text: string, pillars: string[]): number {
         hits += 2;
       }
     } else {
-      const re = new RegExp(`\\b${escapeRegExp(phrase)}[a-z]{0,3}\\b`, 'i');
+      const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(phrase)}[\\p{L}]{0,3}(?![\\p{L}\\p{N}])`, 'iu');
       if (re.test(hay) && !matchedKeys.has(phrase)) {
         matchedKeys.add(phrase);
         hits += 1;
@@ -980,7 +980,7 @@ function countPillarMatches(text: string, pillars: string[]): number {
   if (hits < 2) {
     for (const token of tokens) {
       if (matchedKeys.has(token)) continue;
-      const re = new RegExp(`\\b${escapeRegExp(token)}[a-z]{0,4}\\b`, 'i');
+      const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(token)}[\\p{L}]{0,4}(?![\\p{L}\\p{N}])`, 'iu');
       if (re.test(hay)) {
         matchedKeys.add(token);
         hits += 1;

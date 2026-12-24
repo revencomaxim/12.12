@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Bookmark, LayoutTemplate, Trash2 } from 'lucide-react';
 import { IDEA_NOTE_CATEGORY_LABELS } from '../utils/notesUtils';
 import type { QuickNoteTemplate } from '../utils/notesCalendarTemplates';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface QuickNoteTemplatesBarProps {
   builtInTemplates: readonly QuickNoteTemplate[];
@@ -20,6 +21,8 @@ export const QuickNoteTemplatesBar: React.FC<QuickNoteTemplatesBarProps> = ({
   onApplyTemplate,
   onDeleteCustomTemplate,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [scope, setScope] = useState<TemplateScope>('all');
 
   const visibleTemplates = useMemo(() => {
@@ -36,17 +39,13 @@ export const QuickNoteTemplatesBar: React.FC<QuickNoteTemplatesBarProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <LayoutTemplate className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">
-            Reusable Templates &amp; Patterns
-          </span>
-          <span className="hidden sm:inline text-xs text-[#7F919D] truncate">
-            · 1-tap structured capture or save any note below
-          </span>
+          <span className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">{t('explore:quickNoteTemplates.reusableTemplatesPatterns')}{' '}</span>
+          <span className="hidden sm:inline text-xs text-[#7F919D] truncate">{t('explore:quickNoteTemplates.n1TapStructuredCaptureOrSave')}{' '}</span>
         </div>
 
         <div
           role="group"
-          aria-label="Filter note templates"
+          aria-label={t('explore:quickNoteTemplates.filterNoteTemplates')}
           className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#090C10] border border-white/[0.08]"
         >
           {(
@@ -77,9 +76,7 @@ export const QuickNoteTemplatesBar: React.FC<QuickNoteTemplatesBarProps> = ({
       </div>
 
       {visibleTemplates.length === 0 ? (
-        <div className="px-3 py-2.5 rounded-lg border border-dashed border-white/[0.1] bg-[#0A0D12] text-xs text-[#8C9AA6]">
-          No saved templates yet. Click <span className="text-[#F1F5F6] font-medium">Save as Template</span> on any winning note below to reuse its structure anytime.
-        </div>
+        <div className="px-3 py-2.5 rounded-lg border border-dashed border-white/[0.1] bg-[#0A0D12] text-xs text-[#8C9AA6]">{t('explore:quickNoteTemplates.noSavedTemplatesYetClick')}{' '}<span className="text-[#F1F5F6] font-medium">{t('explore:quickNoteTemplates.saveAsTemplate')}</span>{' '}{t('explore:quickNoteTemplates.onAnyWinningNoteBelowTo')}{' '}</div>
       ) : (
         <div className="flex items-stretch gap-2 overflow-x-auto scrollbar-none pb-1 -mx-1 px-1">
           {visibleTemplates.map((tpl) => {
@@ -106,7 +103,7 @@ export const QuickNoteTemplatesBar: React.FC<QuickNoteTemplatesBarProps> = ({
                     {tpl.isCustom && (
                       <Bookmark
                         className="w-3 h-3 text-[#38bdf8] shrink-0"
-                        aria-label="Custom saved template"
+                        aria-label={t('explore:quickNoteTemplates.customSavedTemplate')}
                       />
                     )}
                   </div>

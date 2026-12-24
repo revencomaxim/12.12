@@ -18,6 +18,7 @@ import {
   type CreatorDnaPresetId,
   type DnaPersonalizationSubTabId,
 } from '../utils/creatorDnaPulseModel';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface CreatorDnaQuickStartStripProps {
   record: CreatorProfileRecord;
@@ -36,6 +37,8 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
   onOpenChannelPulse,
   onOpenScriptStudio,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [applyMode, setApplyMode] = useState<'fill-missing' | 'replace'>('fill-missing');
   const [appliedPresetId, setAppliedPresetId] = useState<CreatorDnaPresetId | null>(null);
@@ -87,7 +90,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
 
   return (
     <section
-      aria-label="Creator DNA readiness and quick-start"
+      aria-label={t('workspace:dnaQuickStart.creatorDnaReadinessAndQuick')}
       data-testid="dna-readiness-strip"
       className="pt-4 border-t border-white/[0.06] space-y-3.5"
     >
@@ -95,9 +98,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
         {/* Readiness Score + Bar */}
         <div className="flex-1 min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
-              DNA Readiness
-            </span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">{t('workspace:dnaQuickStart.dnaReadiness')}</span>
             <span
               data-testid="dna-readiness-score"
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-mono font-semibold tabular-nums ${statusTone}`}
@@ -107,8 +108,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
               <span>{readiness.statusLabel}</span>
             </span>
             <span className="text-[11px] text-[#64748B] font-mono tabular-nums">
-              {readiness.completedCount}/{readiness.totalCount} blocks calibrated
-            </span>
+              {readiness.completedCount}/{readiness.totalCount}{t('workspace:dnaQuickStart.blocksCalibrated')}</span>
           </div>
 
           <div className="w-full max-w-md h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
@@ -137,7 +137,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
             }`}
           >
             <Wand2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span>Quick-Start Presets</span>
+            <span>{t('workspace:dnaQuickStart.quickStartPresets')}</span>
             {presetsOpen ? (
               <ChevronUp className="w-3.5 h-3.5 shrink-0" />
             ) : (
@@ -154,12 +154,12 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
             {copiedBrief ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="text-emerald-300">Brief Copied</span>
+                <span className="text-emerald-300">{t('workspace:dnaQuickStart.briefCopied')}</span>
               </>
             ) : (
               <>
                 <ClipboardCopy className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
-                <span>Copy Voice Brief</span>
+                <span>{t('workspace:dnaQuickStart.copyVoiceBrief')}</span>
               </>
             )}
           </button>
@@ -172,7 +172,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
               className="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[36px] px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:border-sky-400/45 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
             >
               <TrendingUp className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span>Channel Pulse</span>
+              <span>{t('workspace:dnaQuickStart.channelPulse')}</span>
             </button>
           )}
 
@@ -184,7 +184,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
               className="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[36px] px-3 py-1.5 rounded-xl bg-cyan-500/12 border border-cyan-400/30 hover:border-cyan-400/60 text-xs font-medium text-cyan-200 transition-colors cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-              <span>Write Script</span>
+              <span>{t('workspace:dnaQuickStart.writeScript')}</span>
               <ArrowRight className="w-3 h-3 shrink-0" />
             </button>
           )}
@@ -194,7 +194,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
       {/* Missing-Block Jump Strip */}
       {readiness.missingChecks.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-[#64748B] mr-1">Jump to finish:</span>
+          <span className="text-[11px] text-[#64748B] mr-1">{t('workspace:dnaQuickStart.jumpToFinish')}</span>
           {readiness.missingChecks.slice(0, 5).map((item) => {
             const isCurrentTab = activeSubTab === item.tab;
             return (
@@ -227,16 +227,14 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
             <div className="space-y-0.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F8FAFC]">
                 <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                <span>1-Tap Creator DNA Archetypes</span>
+                <span>{t('workspace:dnaQuickStart.k1TapCreatorDnaArchetypes')}</span>
               </div>
-              <p className="text-[11px] text-[#94A3B8]">
-                Calibrate positioning, tone, taboo words, DM CTAs, lighting, and cadence in one tap. Your handle and profile name stay untouched.
-              </p>
+              <p className="text-[11px] text-[#94A3B8]">{t('workspace:dnaQuickStart.calibratePositioningToneTabooWords')}</p>
             </div>
 
             <div
               role="group"
-              aria-label="Preset apply mode"
+              aria-label={t('workspace:dnaQuickStart.presetApplyMode')}
               className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0D1117] border border-white/[0.08] self-start sm:self-auto shrink-0"
             >
               <button
@@ -248,9 +246,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                     ? 'bg-sky-500 text-[#090B0E] font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
-              >
-                Fill Missing
-              </button>
+              >{t('workspace:dnaQuickStart.fillMissing')}</button>
               <button
                 type="button"
                 aria-pressed={applyMode === 'replace'}
@@ -260,9 +256,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                     ? 'bg-sky-500 text-[#090B0E] font-semibold'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
-              >
-                Replace Strategy
-              </button>
+              >{t('workspace:dnaQuickStart.replaceStrategy')}</button>
             </div>
           </div>
 
@@ -301,7 +295,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                     {justApplied ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Applied · Save to Lock</span>
+                        <span>{t('workspace:dnaQuickStart.appliedSaveToLock')}</span>
                       </>
                     ) : (
                       <span>

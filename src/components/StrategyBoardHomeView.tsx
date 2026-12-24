@@ -32,6 +32,7 @@ import type { CreatorProfile } from '../utils/onboardingUtils';
 import type { IdeaNote, ReasoningLevel, ScriptBlueprint } from '../types/script';
 import { StrategyBoardAgentPanel } from './StrategyBoardAgentPanel';
 import { subscribeEcosystemEvent } from '../utils/ecosystemBus';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface StrategyBoardHomeViewProps {
   userId: string;
@@ -101,6 +102,8 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
   refreshSignal = 0,
   onShowToast,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [items, setItems] = useState<StrategyBoardItem[]>([]);
   const [isUsingStarterCards, setIsUsingStarterCards] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -394,9 +397,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
         <>
           <header className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#38bdf8] shrink-0">
-                PINNED REEL
-              </span>
+              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#38bdf8] shrink-0">{t('workspace:strategyHome.pinnedReel')}</span>
               <span className="text-[12px] text-[#f7f8f8] truncate">
                 @{String(p.creator_handle || 'creator').replace(/^@/, '')}
               </span>
@@ -438,9 +439,8 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
 
           <footer className="flex items-center justify-between gap-2 pt-2 border-t border-[#222B35]">
             <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums truncate">
-              {formatCompactMetric(p.views)} VIEWS ·{' '}
-              {formatEngagementPercent(p.engagement_rate, p.views)} ENG
-            </span>
+              {formatCompactMetric(p.views)}{' '}{t('workspace:strategyHome.views')}{' '}
+              {formatEngagementPercent(p.engagement_rate, p.views)}{t('workspace:strategyHome.eng')}</span>
             {shortcode && shortcode !== 'starter-reel-ref' && onOpenReelByShortcode && (
               <button
                 type="button"
@@ -450,7 +450,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                 }}
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38bdf8] hover:underline cursor-pointer shrink-0"
               >
-                <span>Open</span>
+                <span>{t('workspace:strategyHome.open')}</span>
                 <ExternalLink className="w-3 h-3" />
               </button>
             )}
@@ -465,34 +465,26 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
         <>
           <header className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#222B35]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="shrink-0 px-2 py-0.5 rounded-[6px] bg-[#123138] border border-[#1D4D57] font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
-                VIDEO BREAKDOWN
-              </span>
+              <span className="shrink-0 px-2 py-0.5 rounded-[6px] bg-[#123138] border border-[#1D4D57] font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">{t('workspace:strategyHome.videoBreakdown')}</span>
               <h2 className="font-title text-[14px] font-semibold text-[#F3F5F7] truncate">
                 {item.title}
               </h2>
             </div>
             {item.is_selected && (
-              <span className="shrink-0 font-mono text-[10px] text-[#38bdf8]">
-                SELECTED
-              </span>
+              <span className="shrink-0 font-mono text-[10px] text-[#38bdf8]">{t('workspace:strategyHome.selected')}</span>
             )}
           </header>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
             <div className="md:col-span-4 space-y-1">
-              <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                HOOK FORMULA
-              </div>
+              <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">{t('workspace:strategyHome.hookFormula')}</div>
               <p className="text-[12px] leading-[1.45] text-[#F3F5F7]">
                 {p.hook_formula || item.body}
               </p>
             </div>
 
             <div className="md:col-span-5 space-y-1">
-              <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                PACING BEAT SHEET
-              </div>
+              <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">{t('workspace:strategyHome.pacingBeatSheet')}</div>
               {beats.length > 0 ? (
                 <ul className="space-y-1 font-mono text-[11px] tabular-nums">
                   {beats.slice(0, 3).map((b, idx) => (
@@ -510,9 +502,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
             </div>
 
             <div className="md:col-span-3 space-y-1">
-              <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                CONTRAST MECHANISM
-              </div>
+              <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">{t('workspace:strategyHome.contrastMechanism')}</div>
               <p className="text-[12px] leading-[1.45] text-[#D6DEE6]">
                 {p.contrast_mechanism || 'High-contrast opening proof before verbal context.'}
               </p>
@@ -528,9 +518,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
         <>
           <header className="flex items-center justify-between gap-2 pb-2 border-b border-[#222B35]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="shrink-0 px-2 py-0.5 rounded-[6px] bg-[#123138] font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
-                SHOOT-READY SCRIPT
-              </span>
+              <span className="shrink-0 px-2 py-0.5 rounded-[6px] bg-[#123138] font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">{t('workspace:strategyHome.shootReadyScript')}</span>
               <h2 className="font-title text-[13px] font-semibold text-[#F3F5F7] truncate">
                 {item.title}
               </h2>
@@ -549,12 +537,8 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
 
           {rows.length > 0 ? (
             <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-              <div className="font-label text-[10px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                SPOKEN LINE
-              </div>
-              <div className="font-label text-[10px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                SHOT / LIGHTING
-              </div>
+              <div className="font-label text-[10px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">{t('workspace:strategyHome.spokenLine')}</div>
+              <div className="font-label text-[10px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">{t('workspace:strategyHome.shotLighting')}</div>
               {rows.slice(0, 2).map((row, idx) => (
                 <React.Fragment key={idx}>
                   <p className="text-[12px] leading-[1.4] text-[#F3F5F7]">{row.spoken}</p>
@@ -643,7 +627,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#191a1f] border border-white/[0.10] hover:border-white/[0.20] text-[12px] font-medium text-[#f7f8f8] transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
-              <span>Add Note</span>
+              <span>{t('workspace:strategyHome.addNote')}</span>
             </button>
 
             <button
@@ -652,7 +636,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#1D4D57] text-[12px] font-medium text-[#C2CBD4] hover:text-[#F3F5F7] transition-colors cursor-pointer"
             >
               <Film className="w-3.5 h-3.5 text-[#38B27A]" />
-              <span>Pull from VideoRadar</span>
+              <span>{t('workspace:strategyHome.pullFromVideoradar')}</span>
             </button>
 
             {isUsingStarterCards && (
@@ -675,7 +659,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#8b5cf6]/12 border border-[#8b5cf6]/30 hover:bg-[#8b5cf6]/20 text-[12px] font-semibold text-[#f7f8f8] transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#a78bfa]" />
-                <span>Launch Starter Workspace</span>
+                <span>{t('workspace:strategyHome.launchStarterWorkspace')}</span>
               </button>
             )}
 
@@ -685,7 +669,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                 onClick={() => void handleClearSelection()}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[#38bdf8]/12 border border-[#38bdf8]/30 text-[11px] font-mono text-[#38bdf8] hover:border-[#38bdf8]/50 cursor-pointer"
               >
-                <span>{selectedItems.length} selected</span>
+                <span>{selectedItems.length}{' '}{t('workspace:strategyHome.selected2')}</span>
                 <X className="w-3 h-3 text-[#8D99A6]" />
               </button>
             )}
@@ -698,7 +682,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#2E3A47] text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] transition-colors cursor-pointer"
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Node &amp; Brand Studio</span>
+            <span>{t('workspace:strategyHome.nodeAmpBrandStudio')}</span>
           </button>
         </div>
 
@@ -709,9 +693,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
             className="mb-4 max-w-md bg-[#111215] border border-white/[0.14] rounded-[10px] p-3.5 space-y-2.5 relative z-20"
           >
             <div className="flex items-center justify-between">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#38bdf8]">
-                NEW STRATEGY BOARD NOTE
-              </span>
+              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#38bdf8]">{t('workspace:strategyHome.newStrategyBoardNote')}</span>
               <button
                 type="button"
                 onClick={() => setNoteComposerOpen(false)}
@@ -724,14 +706,14 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               type="text"
               value={newNoteTitle}
               onChange={(e) => setNewNoteTitle(e.target.value)}
-              placeholder="Note title (e.g. Q4 Hook Hypothesis)"
+              placeholder={t('workspace:strategyHome.noteTitleEGQ4')}
               className="w-full px-3 py-1.5 rounded-[6px] bg-[#191a1f] border border-white/[0.10] text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/60"
             />
             <textarea
               rows={3}
               value={newNoteBody}
               onChange={(e) => setNewNoteBody(e.target.value)}
-              placeholder="Write ideas or separate lines for checklist items..."
+              placeholder={t('workspace:strategyHome.writeIdeasOrSeparateLines')}
               className="w-full px-3 py-1.5 rounded-[6px] bg-[#191a1f] border border-white/[0.10] text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/60"
             />
             <div className="flex justify-end gap-2">
@@ -739,25 +721,19 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                 type="button"
                 onClick={() => setNoteComposerOpen(false)}
                 className="px-3 py-1.5 rounded-[6px] text-[12px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
-              >
-                Cancel
-              </button>
+              >{t('workspace:strategyHome.cancel')}</button>
               <button
                 type="submit"
                 data-testid="board-save-note-btn"
                 className="px-3 py-1.5 rounded-[6px] bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[12px] font-semibold cursor-pointer"
-              >
-                Pin to Board
-              </button>
+              >{t('workspace:strategyHome.pinToBoard')}</button>
             </div>
           </form>
         )}
 
         {/* Spatial Canvas Stage */}
         {loading ? (
-          <div className="flex-1 flex items-center justify-center text-[13px] text-[#8D99A6] font-mono">
-            Loading Strategy Board...
-          </div>
+          <div className="flex-1 flex items-center justify-center text-[13px] text-[#8D99A6] font-mono">{t('workspace:strategyHome.loadingStrategyBoard')}</div>
         ) : (
           <div className="flex-1">
             {/* Desktop Coordinate Spatial Canvas */}

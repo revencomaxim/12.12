@@ -16,6 +16,7 @@ import {
   type BillingSubscriptionStatus,
   type UpgradeModalTrigger,
 } from '../utils/billingEvents';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface BillingLedgerEntry {
   id: string;
@@ -105,6 +106,8 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
   userId,
   children,
 }) => {
+  useRequireNamespace('workspace');
+  const { t } = useLanguage();
   const [state, setState] = useState(DEFAULT_WALLET_STATE);
   const [checkoutToast, setCheckoutToast] = useState<{
     tone: 'success' | 'neutral';
@@ -401,7 +404,7 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
             <button
               type="button"
               onClick={() => setCheckoutToast(null)}
-              aria-label="Dismiss notification"
+              aria-label={t('workspace:billing.dismissNotification')}
               className="inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-full hover:bg-white/[0.08] text-current/70 hover:text-current cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />

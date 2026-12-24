@@ -3,6 +3,7 @@ import { Eye, Sparkles } from 'lucide-react';
 import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
 import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface CreatorVisualKitPreviewProps {
   visualKit: CreatorPersonalization['visualKit'];
@@ -17,6 +18,8 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
   niche,
   instagramHandle,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   useEffect(() => {
     ensureDesignStudioFontsLoaded();
   }, []);
@@ -62,12 +65,12 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
       <div className="w-full flex items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 text-xs font-medium text-[#CBD5E1]">
           <Eye className="w-3.5 h-3.5 text-cyan-400" />
-          <span>Live Cover Preview</span>
+          <span>{t('visual:visualKitPreview.liveCoverPreview')}</span>
         </div>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] border border-white/[0.08] px-2.5 py-0.5 text-[11px] font-mono text-[#94A3B8] whitespace-nowrap shrink-0">
           <span>{visualKit.defaultAspectRatio}</span>
           <span>·</span>
-          <span>{visualKit.defaultSlideCount} slides</span>
+          <span>{visualKit.defaultSlideCount}{' '}{t('visual:visualKitPreview.slides')}</span>
         </div>
       </div>
 
@@ -126,9 +129,7 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
               color: visualKit.secondaryAccentHex,
               fontFamily: pairing.accentFont,
             }}
-          >
-            01 · CAROUSEL COVER
-          </div>
+          >{t('visual:visualKitPreview.k01CarouselCover')}</div>
           <div
             className="text-xl leading-[1.08] text-[#F8FAFC] break-words"
             style={{
@@ -144,9 +145,7 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
           <p
             className="text-xs leading-relaxed text-[#CBD5E1]/90"
             style={{ fontFamily: pairing.bodyFont }}
-          >
-            Built automatically from your active font pairing, scrim depth, and palette.
-          </p>
+          >{t('visual:visualKitPreview.builtAutomaticallyFromYourActive')}</p>
 
           <div className="pt-2 flex items-center justify-between gap-2 border-t border-white/[0.1]">
             {visualKit.showWatermark ? (
@@ -157,7 +156,7 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
                 {watermarkText}
               </span>
             ) : (
-              <span className="text-[11px] text-[#64748B] italic">Watermark hidden</span>
+              <span className="text-[11px] text-[#64748B] italic">{t('visual:visualKitPreview.watermarkHidden')}</span>
             )}
             <span
               className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
@@ -165,28 +164,26 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
                 backgroundColor: visualKit.primaryAccentHex,
                 color: '#090B0E',
               }}
-            >
-              Swipe →
-            </span>
+            >{t('visual:visualKitPreview.swipe')}</span>
           </div>
         </div>
       </div>
 
       <div className="w-full grid grid-cols-3 gap-2 text-center pt-1">
         <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-2.5 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-[#64748B]">Headline</div>
+          <div className="text-[10px] uppercase tracking-wider text-[#64748B]">{t('visual:visualKitPreview.headline')}</div>
           <div className="text-[11px] font-medium text-[#E2E8F0] truncate mt-0.5">
             {pairing.headlineFont}
           </div>
         </div>
         <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-2.5 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-[#64748B]">Body</div>
+          <div className="text-[10px] uppercase tracking-wider text-[#64748B]">{t('visual:visualKitPreview.body')}</div>
           <div className="text-[11px] font-medium text-[#E2E8F0] truncate mt-0.5">
             {pairing.bodyFont}
           </div>
         </div>
         <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-2.5 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-[#64748B]">Scrim</div>
+          <div className="text-[10px] uppercase tracking-wider text-[#64748B]">{t('visual:visualKitPreview.scrim')}</div>
           <div className="text-[11px] font-medium text-[#E2E8F0] capitalize mt-0.5">
             {visualKit.scrimIntensity}
           </div>

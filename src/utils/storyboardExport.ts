@@ -4,6 +4,11 @@ import {
   generateThreeMinuteSetupChecklist,
   kelvinToColorHex,
 } from './storyboardUtils';
+import {
+  buildUnicodeSafeCanvasFont,
+  sanitizeDownloadFilename,
+  wrapUnicodeCanvasLines,
+} from './visualI18nUtils.ts';
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -96,28 +101,17 @@ function wrapLines(
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = (text || '').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-  const lines: string[] = [];
-  let current = words[0];
-
-  for (let i = 1; i < words.length; i++) {
-    const candidate = `${current} ${words[i]}`;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      lines.push(current);
-      current = words[i];
-      if (lines.length >= maxLines) break;
-    }
-  }
-  if (lines.length < maxLines && current) {
-    lines.push(current);
-  }
-  if (lines.length === maxLines && words.length > 0) {
+  const lines = wrapUnicodeCanvasLines(
+    text,
+    maxWidth,
+    (candidate) => ctx.measureText(candidate).width,
+    maxLines
+  );
+  if (lines.length === maxLines && lines.length > 0) {
     const lastIdx = lines.length - 1;
     if (ctx.measureText(lines[lastIdx]).width > maxWidth) {
-      lines[lastIdx] = `${lines[lastIdx].slice(0, 26)}…`;
+      const chars = Array.from(lines[lastIdx]);
+      lines[lastIdx] = `${chars.slice(0, 26).join('')}…`;
     }
   }
   return lines;
@@ -198,7 +192,7 @@ function drawFrameSilhouette(
     ctx.fillRect(x + 8, y + 8, 66, 18);
     ctx.fillRect(x + w - 74, y + 8, 66, 18);
     ctx.fillStyle = '#E2EBEE';
-    ctx.font = 'bold 10px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 10, 700, false, 'mono');
     ctx.fillText((frame.splitLeftLabel || 'BEFORE').slice(0, 10), x + 12, y + 20);
     ctx.fillStyle = '#38bdf8';
     ctx.fillText((frame.splitRightLabel || 'AFTER').slice(0, 10), x + w - 70, y + 20);
@@ -209,7 +203,7 @@ function drawFrameSilhouette(
     ctx.fillStyle = 'rgba(7, 11, 14, 0.78)';
     ctx.fillRect(x + 10, y + h - 54, w - 20, 42);
     ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 11, 700, false, 'sans');
     const textLines = wrapLines(ctx, frame.onScreenText.toUpperCase(), w - 30, 2);
     textLines.forEach((line, i) => {
       ctx.fillText(line, x + 15, y + h - 36 + i * 14);
@@ -246,16 +240,16 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
   ctx.stroke();
 
   ctx.fillStyle = '#2BB3C0';
-  ctx.font = 'bold 13px monospace';
+  ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 13, 700, false, 'mono');
   ctx.fillText('YOUTUMAX · SHOOT SHEET & VISUAL PLAN', 56, 56);
 
   ctx.fillStyle = '#F1F5F6';
-  ctx.font = 'bold 30px sans-serif';
+  ctx.font = buildUnicodeSafeCanvasFont('Inter', 30, 700, false, 'sans');
   ctx.fillText((board.title || 'Untitled Project').slice(0, 56), 56, 94);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 16px monospace';
+  ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 16, 700, false, 'mono');
   ctx.fillText(
     `${board.aspectRatio} · ~${board.totalDurationSeconds}s · ${board.lightingPresetName}`,
     width - 56,
@@ -273,7 +267,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
   const gap = 20;
 
   ctx.fillStyle = '#8CA0AB';
-  ctx.font = 'bold 13px monospace';
+  ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 13, 700, false, 'mono');
   ctx.fillText('1. LIVE 9:16 STORYBOARD FRAMES', startX, startY - 8);
 
   for (let i = 0; i < framesToRender.length; i++) {
@@ -296,7 +290,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     const previewH = 186;
 
     ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 12px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 12, 700, false, 'mono');
     ctx.fillText(`#${i + 1} ${f.timeSegment}`, cx + 12, cy + 24);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#2BB3C0';
@@ -328,18 +322,18 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     }
 
     ctx.fillStyle = '#F1F5F6';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 13, 700, false, 'sans');
     ctx.fillText((f.section || `Beat ${i + 1}`).slice(0, 32), cx + 12, previewY + previewH + 22);
 
     ctx.fillStyle = '#A2B3BC';
-    ctx.font = '12px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 12, 400, false, 'sans');
     const cueLines = wrapLines(ctx, f.visualCue, cardW - 24, 2);
     cueLines.forEach((line, lIdx) => {
       ctx.fillText(line, cx + 12, previewY + previewH + 42 + lIdx * 16);
     });
 
     ctx.fillStyle = '#7D939E';
-    ctx.font = '11px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 11, 400, false, 'sans');
     const spokenLines = wrapLines(ctx, f.spokenScript ? `"${f.spokenScript}"` : '', cardW - 24, 2);
     spokenLines.forEach((line, lIdx) => {
       ctx.fillText(line, cx + 12, previewY + previewH + 78 + lIdx * 14);
@@ -353,7 +347,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
   const mapH = 400;
 
   ctx.fillStyle = '#8CA0AB';
-  ctx.font = 'bold 13px monospace';
+  ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 13, 700, false, 'mono');
   ctx.fillText('2. TOP-DOWN DARKROOM LIGHTING & CAMERA MAP', mapX, startY - 8);
 
   ctx.fillStyle = '#090F13';
@@ -406,11 +400,11 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     ctx.fill();
 
     ctx.fillStyle = '#E2EBEE';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 11, 700, false, 'sans');
     ctx.textAlign = 'center';
     ctx.fillText(node.label.slice(0, 22), nx, ny + 22);
     ctx.fillStyle = '#7D939E';
-    ctx.font = '10px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 10, 400, false, 'mono');
     ctx.fillText(
       node.kind === 'camera' ? `${node.lensMm || 28}mm` : `${node.kelvin}K · ${node.intensity}%`,
       nx,
@@ -432,7 +426,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
   ctx.stroke();
 
   ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 13px monospace';
+  ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 13, 700, false, 'mono');
   ctx.fillText('3. 3-MINUTE SOLO SETUP CHECKLIST', chkX + 16, chkY + 26);
 
   const checklist = generateThreeMinuteSetupChecklist(board.lightingNodes).slice(0, 6);
@@ -443,16 +437,16 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     ctx.fill();
 
     ctx.fillStyle = '#2BB3C0';
-    ctx.font = 'bold 11px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 11, 700, false, 'mono');
     ctx.fillText(`0${item.stepNumber}`, chkX + 24, iy + 5);
 
     ctx.fillStyle = '#F1F5F6';
-    ctx.font = 'bold 12px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 12, 700, false, 'sans');
     ctx.fillText(item.label.slice(0, 38), chkX + 54, iy + 5);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#8CA0AB';
-    ctx.font = '10px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 10, 400, false, 'mono');
     ctx.fillText(item.spec.slice(0, 30), chkX + chkW - 24, iy + 5);
     ctx.textAlign = 'left';
   });
@@ -470,7 +464,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
   ctx.stroke();
 
   ctx.fillStyle = '#2BB3C0';
-  ctx.font = 'bold 13px monospace';
+  ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 13, 700, false, 'mono');
   ctx.fillText('4. SECOND-BY-SECOND REFERENCE CUES & ON-SCREEN TEXT SCHEDULE', tlX + 20, tlY + 28);
 
   const cues = board.timelineCues.slice(0, 9);
@@ -484,7 +478,7 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     ctx.fillRect(tlX + 16, cy - 16, 4, 32);
 
     ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 12px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 12, 700, false, 'mono');
     ctx.fillText(
       `${formatSecondsCompact(cue.startSec)}–${formatSecondsCompact(cue.endSec)}`,
       tlX + 30,
@@ -492,34 +486,30 @@ export async function exportProductionBoardPng(board: ProductionBoard): Promise<
     );
 
     ctx.fillStyle = '#2BB3C0';
-    ctx.font = 'bold 11px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 11, 700, false, 'mono');
     ctx.fillText(`[${cue.cueType.toUpperCase()}]`, tlX + 150, cy + 4);
 
     ctx.fillStyle = '#F1F5F6';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 13, 700, false, 'sans');
     ctx.fillText((cue.title || '').slice(0, 26), tlX + 240, cy + 4);
 
     ctx.fillStyle = '#A2B3BC';
-    ctx.font = '12px sans-serif';
+    ctx.font = buildUnicodeSafeCanvasFont('Inter', 12, 400, false, 'sans');
     ctx.fillText((cue.actionNote || '').slice(0, 68), tlX + 470, cy + 4);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 12px monospace';
+    ctx.font = buildUnicodeSafeCanvasFont('JetBrains Mono', 12, 700, false, 'mono');
     ctx.fillText((cue.onScreenText || '').slice(0, 34), tlX + tlW - 30, cy + 4);
     ctx.textAlign = 'left';
   });
 
-  const safeSlug = (board.title || 'youtumax-shoot-sheet')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 48);
+  const safeSlug = sanitizeDownloadFilename(board.title, 'youtumax-shoot-sheet', 48);
 
   const url = canvas.toDataURL('image/png');
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${safeSlug || 'youtumax-shoot-sheet'}.png`;
+  a.download = `${safeSlug}.png`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

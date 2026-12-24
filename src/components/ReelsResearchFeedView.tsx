@@ -29,8 +29,9 @@ import {
 } from '../utils/trackedChannelIntelligence';
 import { TRACKED_CHANNELS_SYNC_EVENT } from './TrackedChannelsIntelligenceView';
 import { aiFetch } from '../utils/aiClientUtils';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { getUiLanguageMeta } from '../i18n/supportedLanguages';
+import { getLocalizedNicheLabel } from '../i18n/nicheLabels';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
 import { PUBLIC_PLANS, formatEurCents } from '../utils/publicPricingCatalog';
 import { emitEcosystemEvent } from '../utils/ecosystemBus';
@@ -380,6 +381,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   isActiveTab = true,
   freshResetNonce = 0,
 }) => {
+  useRequireNamespace('explore');
+  const { t: tUi } = useLanguage();
   const normalizedCreatorPersona = useMemo(
     () => normalizeCreatorOnCameraPersona(creatorPersona),
     [creatorPersona]
@@ -7596,7 +7599,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           <button
             type="button"
             onClick={() => setStatusStripDismissed(true)}
-            aria-label="Dismiss status strip"
+            aria-label={tUi('explore:reelsResearchFeed.dismissStatusStrip')}
             className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
@@ -7608,7 +7611,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       {showFirstWinActivationBanner && (
         <div
           role="region"
-          aria-label="First-win quick start"
+          aria-label={tUi('explore:reelsResearchFeed.firstWinQuickStart')}
           data-testid="first-win-activation-banner"
           className="mb-3 rounded-xl border border-white/[0.09] bg-[#111215] px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0 max-w-full overflow-hidden"
         >
@@ -7617,7 +7620,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ffffff] text-[10px] font-bold text-[#08090a]">
                 1
               </span>
-              <span className="truncate">Pick a starter Reel</span>
+              <span className="truncate">{tUi('explore:reelsResearchFeed.pickAStarterReel')}</span>
             </li>
             <li className="hidden sm:inline text-[#8a8f98] text-xs select-none" aria-hidden="true">
               →
@@ -7626,7 +7629,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#d0d6e0]">
                 2
               </span>
-              <span className="truncate">Click Adapt Script (5 cr)</span>
+              <span className="truncate">{tUi('explore:reelsResearchFeed.clickAdaptScript5Cr')}</span>
             </li>
             <li className="hidden sm:inline text-[#8a8f98] text-xs select-none" aria-hidden="true">
               →
@@ -7635,7 +7638,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#d0d6e0]">
                 3
               </span>
-              <span className="truncate">Get your DNA Shoot Plan</span>
+              <span className="truncate">{tUi('explore:reelsResearchFeed.getYourDnaShootPlan')}</span>
             </li>
           </ol>
           <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 min-w-0">
@@ -7645,16 +7648,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 data-testid="first-win-start-blank-studio-btn"
                 onClick={onStartBlankInStudio}
                 className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Or Start From 4 Blueprints →
-              </button>
+              >{tUi('explore:reelsResearchFeed.orStartFrom4Blueprints')}{' '}</button>
             )}
             {onDismissFirstWinActivationBanner && (
               <button
                 type="button"
                 data-testid="first-win-dismiss-btn"
                 onClick={onDismissFirstWinActivationBanner}
-                aria-label="Dismiss activation banner"
+                aria-label={tUi('explore:reelsResearchFeed.dismissActivationBanner')}
                 className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -7672,7 +7673,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         {/* Slim Stop-0 Top Controls: Discover | For You + Single Search | Filters | Batch New Row */}
         {!(activeTab === 'tracked' && !isSearchActive && trackedHandles.length === 0) && (
         <section
-          aria-label="VideoRadar controls"
+          aria-label={tUi('explore:reelsResearchFeed.videoradarControls')}
           data-testid="videoradar-compact-controls"
           className={`scroll-mt-28 md:scroll-mt-20 ${
             enableMobileCardSnap ? 'max-md:snap-start md:snap-none ' : ''
@@ -7688,9 +7689,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="font-mono text-[11px] text-[#8a8f98] truncate max-w-[300px] sm:max-w-[520px]"
                 >
                   {radarScope === 'my_niche'
-                    ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
-                      'DNA-tailored creators & fresh breakout videos'
-                    : 'Adjacent high-craft storytelling & creative peers outside your core niche'}
+                    ? getLocalizedNicheLabel(
+                        sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche),
+                        tUi
+                      ) || tUi('explore:reelsResearchFeed.dnaTailoredFallback')
+                    : tUi('explore:reelsResearchFeed.adjacentCraftFallback')}
                 </span>
               </div>
 
@@ -7794,15 +7797,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   }`}
                 >
                   <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    Tracked Only{trackedHandlesSet.size > 0 ? ` (${trackedHandlesSet.size})` : ''}
+                  <span>{tUi('explore:reelsResearchFeed.trackedOnly')}{trackedHandlesSet.size > 0 ? ` (${trackedHandlesSet.size})` : ''}
                   </span>
                 </button>
 
                 <div
                   data-testid="videoradar-scope-switcher"
                   role="tablist"
-                  aria-label="Creator radar scope"
+                  aria-label={tUi('explore:reelsResearchFeed.creatorRadarScope')}
                   className="relative z-20 w-fit inline-flex items-center p-1 rounded-full bg-[#111215] border border-white/[0.09] gap-1 shrink-0"
                 >
                   {RADAR_SCOPE_OPTIONS.map((item) => {
@@ -7849,14 +7851,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data-testid="vault-instant-search-input"
                   value={vaultSearchQuery}
                   onChange={(e) => setVaultSearchQuery(e.target.value)}
-                  placeholder="Search saved reels, @handles, tags..."
-                  aria-label="Search saved Vault reels"
+                  placeholder={tUi('explore:reelsResearchFeed.searchSavedReelsHandlesTags')}
+                  aria-label={tUi('explore:reelsResearchFeed.searchSavedVaultReels')}
                   className="w-full min-w-0 min-h-[44px] md:min-h-[40px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] pl-9 pr-11 md:pr-8 py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                 />
                 {vaultSearchQuery && (
                   <button
                     type="button"
-                    aria-label="Clear Vault search"
+                    aria-label={tUi('explore:reelsResearchFeed.clearVaultSearch')}
                     onClick={() => setVaultSearchQuery('')}
                     className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                   >
@@ -7892,8 +7894,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       }
                     }
                   }}
-                  placeholder="Search topics, niches, or handles..."
-                  aria-label="Search topics, creators, hashtags, or audio"
+                  placeholder={tUi('explore:reelsResearchFeed.searchTopicsNichesOrHandles')}
+                  aria-label={tUi('explore:reelsResearchFeed.searchTopicsCreatorsHashtagsOrAudio')}
                   className="w-full min-w-0 min-h-[44px] md:min-h-[40px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] pl-9 pr-8 py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                 />
                 {universalQuery && (
@@ -7907,7 +7909,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         setLocalPreview(null);
                       }
                     }}
-                    aria-label="Clear search query"
+                    aria-label={tUi('explore:reelsResearchFeed.clearSearchQuery')}
                     className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -7928,7 +7930,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
-                <span>Filters</span>
+                <span>{tUi('explore:reelsResearchFeed.filters')}</span>
                 {extraFilterCount > 0 && (
                   <span
                     data-testid="videoradar-filters-count-badge"
@@ -7964,11 +7966,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 {isRadarLockedForFree ? (
                   <>
                     <Lock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
-                    <span className="hidden sm:inline">Pull Fresh Videos</span>
-                    <span className="sm:hidden">Pull Fresh</span>
-                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/[0.14] bg-[#111215] text-[#d0d6e0] tabular-nums">
-                      Starter+
-                    </span>
+                    <span className="hidden sm:inline">{tUi('explore:reelsResearchFeed.pullFreshVideos')}</span>
+                    <span className="sm:hidden">{tUi('explore:reelsResearchFeed.pullFresh')}</span>
+                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/[0.14] bg-[#111215] text-[#d0d6e0] tabular-nums">{tUi('explore:reelsResearchFeed.starter')}{' '}</span>
                   </>
                 ) : (
                   <>
@@ -8003,9 +8003,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="font-mono text-[10px] text-[#8a8f98] truncate min-w-0"
                 >
                   {radarScope === 'my_niche'
-                    ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
-                      'Your niche feed'
-                    : 'Creative Inspo'}
+                    ? getLocalizedNicheLabel(
+                        sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche),
+                        tUi
+                      ) || tUi('explore:reelsResearchFeed.yourNicheFeed')
+                    : tUi('explore:reelsResearchFeed.creativeInspo')}
                 </span>
               </div>
               <span className="h-2.5 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
@@ -8029,7 +8031,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             >
               <div
                 role="group"
-                aria-label="Filter Vault by auto-detected category"
+                aria-label={tUi('explore:reelsResearchFeed.filterVaultByAutoDetectedCategory')}
                 className="flex items-center flex-wrap gap-1.5 min-w-0"
               >
                 <button
@@ -8045,8 +8047,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
                       : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                   }`}
-                >
-                  All Saved ({reels.length})
+                >{tUi('explore:reelsResearchFeed.allSaved')}{reels.length})
                 </button>
 
                 <button
@@ -8061,7 +8062,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   }`}
                 >
                   <span className="text-[#22c55e]">✦</span>
-                  <span>Ready to Adapt ({vaultReadyCount})</span>
+                  <span>{tUi('explore:reelsResearchFeed.readyToAdapt')}{vaultReadyCount})</span>
                 </button>
 
                 {vaultCategories.map(({ category, count }) => {
@@ -8095,12 +8096,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               <div
                 data-testid="videoradar-format-filter-bar"
                 role="group"
-                aria-label="Filter by video format"
+                aria-label={tUi('explore:reelsResearchFeed.filterByVideoFormat')}
                 className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-1.5 pb-0.5 min-w-0 max-w-full"
               >
                 <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8a8f98] shrink-0 pr-1">
                   <Film className="w-3 h-3 text-[#8a8f98]" />
-                  <span>Format</span>
+                  <span>{tUi('explore:reelsResearchFeed.format')}</span>
                 </span>
                 <button
                   type="button"
@@ -8112,9 +8113,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
                       : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                   }`}
-                >
-                  All Formats
-                </button>
+                >{tUi('explore:reelsResearchFeed.allFormats')}{' '}</button>
                 {VIDEO_RADAR_FORMATS.map((fmt) => {
                   const isSelected = selectedFormat === fmt.id;
                   return (
@@ -8146,7 +8145,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-white/[0.09] bg-[#111215] px-3 py-1.5 text-[11px] text-[#8a8f98]"
             >
               <span className="font-mono tabular-nums text-[#f7f8f8]">
-                {localPreview.cachedCount} cached{' '}
+                {localPreview.cachedCount}{' '}{tUi('explore:reelsResearchFeed.cached')}{' '}
                 {localPreview.cachedCount === 1 ? 'match' : 'matches'}
               </span>
               <div className="flex items-center gap-3">
@@ -8160,9 +8159,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       })
                     }
                     className="font-semibold text-[#d0d6e0] hover:text-[#f7f8f8] hover:underline cursor-pointer"
-                  >
-                    Show cached
-                  </button>
+                  >{tUi('explore:reelsResearchFeed.showCached')}{' '}</button>
                 )}
                 <button
                   type="button"
@@ -8174,9 +8171,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     })
                   }
                   className="font-semibold text-[#f7f8f8] hover:underline cursor-pointer"
-                >
-                  Search Live Instagram →
-                </button>
+                >{tUi('explore:reelsResearchFeed.searchLiveInstagram')}{' '}</button>
               </div>
             </div>
           )}
@@ -8188,9 +8183,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               className="flex flex-wrap items-center justify-between gap-2.5 rounded-[8px] bg-[#123138]/75 border border-[#1D4D57] px-3 py-2"
             >
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <span className="font-body text-[12px] text-[#F3F5F7] truncate">
-                  Search:{' '}
-                  <strong className="text-[#38bdf8]">&ldquo;{activeSearchQuery}&rdquo;</strong>
+                <span className="font-body text-[12px] text-[#F3F5F7] truncate">{tUi('explore:reelsResearchFeed.search')}{' '}
+                  <strong className="text-[#38bdf8]">{"“"}{activeSearchQuery}{"”"}</strong>
                 </span>
                 {activeSearchMeta && (
                   <span
@@ -8243,7 +8237,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     {(isLoadingInitial || isLoadingMore) && (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     )}
-                    <span>↻ Pull More</span>
+                    <span>{tUi('explore:reelsResearchFeed.pullMore')}</span>
                   </button>
                 )}
                 <button
@@ -8253,7 +8247,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[30px] px-3 md:px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38bdf8] text-[#F3F5F7] font-body text-[11px] font-medium cursor-pointer"
                 >
                   <ArrowLeft className="w-3 h-3" />
-                  <span>Back</span>
+                  <span>{tUi('explore:reelsResearchFeed.back')}</span>
                 </button>
                 <button
                   type="button"
@@ -8265,7 +8259,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[30px] px-3 md:px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38B27A] text-[#38B27A] font-body text-[11px] font-medium cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
-                  <span>Save Topic</span>
+                  <span>{tUi('explore:reelsResearchFeed.saveTopic')}</span>
                 </button>
               </div>
             </div>
@@ -8418,7 +8412,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               type="button"
               onClick={() => setToastMessage(null)}
               className="text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-              aria-label="Dismiss notification"
+              aria-label={tUi('explore:reelsResearchFeed.dismissNotification')}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -8442,8 +8436,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 {coldStartSeeding || radarStatus?.radarStatus === 'seeding'
                   ? 'Building your DNA Radar — scouting similar creators & fresh breakout videos...'
                   : (
-                    <>
-                      Adapting VideoRadar to{' '}
+                    <>{tUi('explore:reelsResearchFeed.adaptingVideoradarTo')}{' '}
                       <strong className="text-[#F8FAFC] font-semibold">
                         {canonicalProfileNiche || activeTopicDisplay || 'your profile'}
                       </strong>
@@ -8478,20 +8471,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#222B35] bg-[#0B0E11] text-[#38bdf8]">
               <Film className="h-5 w-5" />
             </div>
-            <h3 className="mt-4 text-[15px] font-semibold text-[#F3F5F7]">
-              Discovery feed is temporarily unavailable
-            </h3>
-            <p className="mt-2 mx-auto max-w-md text-[13px] leading-relaxed text-[#8D99A6]">
-              Live video discovery is offline right now. Try refreshing in a moment, or continue working in your Saved Library and Script Studio.
-            </p>
+            <h3 className="mt-4 text-[15px] font-semibold text-[#F3F5F7]">{tUi('explore:reelsResearchFeed.discoveryFeedIsTemporarilyUnavailable')}{' '}</h3>
+            <p className="mt-2 mx-auto max-w-md text-[13px] leading-relaxed text-[#8D99A6]">{tUi('explore:reelsResearchFeed.liveVideoDiscoveryIsOfflineRight')}{' '}</p>
             <button
               type="button"
               onClick={() => void fetchFeed()}
               className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] hover:border-[#38bdf8] transition-colors cursor-pointer"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Try again
-            </button>
+              <RefreshCw className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.tryAgain')}{' '}</button>
           </div>
         ) : reels.length === 0 && (feedError || liveFetchError) ? (
           <div
@@ -8501,9 +8488,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#222B35] bg-[#0B0E11] text-[#38bdf8]">
               <Film className="h-4.5 w-4.5" />
             </div>
-            <h3 className="mt-3.5 text-[14px] font-semibold text-[#F3F5F7]">
-              Live discovery is temporarily at capacity
-            </h3>
+            <h3 className="mt-3.5 text-[14px] font-semibold text-[#F3F5F7]">{tUi('explore:reelsResearchFeed.liveDiscoveryIsTemporarilyAtCapacity')}{' '}</h3>
             <p className="mt-1.5 mx-auto max-w-md text-[12.5px] leading-relaxed text-[#8D99A6]">
               {(() => {
                 const rawMsg = String(liveFetchError?.message || feedError || '').trim();
@@ -8525,10 +8510,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:bg-sky-400 cursor-pointer"
                 >
                   <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Upgrade to Starter</span>
-                  <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 tabular-nums">
-                    Starter+
-                  </span>
+                  <span>{tUi('explore:reelsResearchFeed.upgradeToStarter')}</span>
+                  <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 tabular-nums">{tUi('explore:reelsResearchFeed.starter')}{' '}</span>
                 </button>
               ) : (
                 <button
@@ -8537,9 +8520,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   onClick={() => void fetchFeed(activeTab !== 'vault' ? { force: true } : undefined)}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Try again
-                </button>
+                  <RefreshCw className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.tryAgain')}{' '}</button>
               )}
             </div>
           </div>
@@ -8607,9 +8588,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   disabled={isLoadingInitial}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
-                  <Search className="h-3.5 w-3.5" />
-                  Search &ldquo;{universalQuery.trim()}&rdquo;
-                </button>
+                  <Search className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.search2')}{universalQuery.trim()}{"”"}{' '}</button>
               )}
               {isSearchActive && activeSearchQuery && searchOriginRef.current === 'universal' && (
                 <button
@@ -8627,9 +8606,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   disabled={isLoadingInitial}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
-                  <Search className="h-3.5 w-3.5" />
-                  Pull More
-                </button>
+                  <Search className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.pullMore2')}{' '}</button>
               )}
               {(isSearchActive || universalQuery.trim()) && (
                 <button
@@ -8638,27 +8615,21 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   onClick={handleExitSearchMode}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#38bdf8] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Clear Search
-                </button>
+                  <ArrowLeft className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.clearSearch')}{' '}</button>
               )}
               {selectedFormat !== 'all' && (
                 <button
                   type="button"
                   onClick={() => handleFormatChange('all')}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38bdf8] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
-                >
-                  All Formats
-                </button>
+                >{tUi('explore:reelsResearchFeed.allFormats')}{' '}</button>
               )}
               {minViews !== '' && (
                 <button
                   type="button"
                   onClick={() => handleMinViewsChange('')}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38bdf8] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
-                >
-                  Show All Views
-                </button>
+                >{tUi('explore:reelsResearchFeed.showAllViews')}{' '}</button>
               )}
               {(hasActiveFilters || emptyReason === 'filters_too_strict') && (
                 <button
@@ -8667,9 +8638,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   onClick={handleResetFilters}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38bdf8] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Filters
-                </button>
+                  <RotateCcw className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.resetFilters')}{' '}</button>
               )}
               {!isSearchActive && activeTab === 'all' && (
                 isRadarLockedForFree ? (
@@ -8680,10 +8649,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:bg-sky-400 cursor-pointer"
                   >
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Load Fresh Videos</span>
-                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 tabular-nums">
-                      Starter+
-                    </span>
+                    <span>{tUi('explore:reelsResearchFeed.loadFreshVideos')}</span>
+                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 tabular-nums">{tUi('explore:reelsResearchFeed.starter')}{' '}</span>
                   </button>
                 ) : (
                   <button
@@ -8720,9 +8687,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   onClick={() => handleRadarScopeChange('adjacent_craft')}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#38bdf8] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#8b5cf6]" />
-                  Try Creative Inspo
-                </button>
+                  <Sparkles className="h-3.5 w-3.5 text-[#8b5cf6]" />{tUi('explore:reelsResearchFeed.tryCreativeInspo')}{' '}</button>
               )}
               {activeTab === 'tracked' && (
                 <button
@@ -8731,9 +8696,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   onClick={() => setShowTrackChannelModal(true)}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
                 >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  + Track Channel
-                </button>
+                  <UserPlus className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.trackChannel')}{' '}</button>
               )}
               {activeTab !== 'tracked' && (
                 <button
@@ -8741,9 +8704,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   onClick={() => setShowAddUrlModal(true)}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
-                  <Link2 className="h-3.5 w-3.5" />
-                  + Add URL
-                </button>
+                  <Link2 className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.addUrl')}{' '}</button>
               )}
             </div>
           </div>
@@ -8757,7 +8718,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 style={{ height: `${slidingWindow.topSpacerPx}px` }}
               />
               <section
-                aria-label="Outlier Reels Grid"
+                aria-label={tUi('explore:reelsResearchFeed.outlierReelsGrid')}
                 data-testid="videoradar-reels-grid"
                 className={`${getVideoRadarGridClass(isAiDrawerOpen)} [overflow-anchor:none]`}
                 style={{ gridTemplateColumns: `repeat(${gridColumnCount}, minmax(0, 1fr))` }}
@@ -8856,12 +8817,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <div className="relative mx-auto mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.12] bg-[#191a1f] text-[#f7f8f8]">
                     <Lock className="h-4 w-4" aria-hidden="true" />
                   </div>
-                  <h3 className="relative text-[16px] font-semibold tracking-[-0.02em] text-[#f7f8f8]">
-                    You&apos;ve reached the 12-video Free preview
-                  </h3>
-                  <p className="relative mt-2 mx-auto max-w-lg text-[13px] leading-relaxed text-[#8a8f98]">
-                    Upgrade to Starter ({STARTER_MONTHLY_PRICE_LABEL}/mo) for unlimited scroll &amp; fresh pulls, or adapt any of these 12 reels right now with your 30 free credits.
-                  </p>
+                  <h3 className="relative text-[16px] font-semibold tracking-[-0.02em] text-[#f7f8f8]">{tUi('explore:reelsResearchFeed.youVeReachedThe12Video')}{' '}</h3>
+                  <p className="relative mt-2 mx-auto max-w-lg text-[13px] leading-relaxed text-[#8a8f98]">{tUi('explore:reelsResearchFeed.upgradeToStarter2')}{STARTER_MONTHLY_PRICE_LABEL}{tUi('explore:reelsResearchFeed.moForUnlimitedScrollFreshPulls')}{' '}</p>
                   <div className="relative mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
                     <button
                       type="button"
@@ -8870,7 +8827,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-[13px] font-semibold transition-colors cursor-pointer"
                     >
                       <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Upgrade to Starter ({STARTER_MONTHLY_PRICE_LABEL}/mo)</span>
+                      <span>{tUi('explore:reelsResearchFeed.upgradeToStarter2')}{STARTER_MONTHLY_PRICE_LABEL}{tUi('explore:reelsResearchFeed.mo')}</span>
                     </button>
                     {onStartBlankInStudio && (
                       <button
@@ -8879,7 +8836,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         onClick={onStartBlankInStudio}
                         className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-[#f7f8f8] text-[13px] font-medium transition-colors cursor-pointer"
                       >
-                        <span>Create From 4 Blueprints</span>
+                        <span>{tUi('explore:reelsResearchFeed.createFrom4Blueprints')}</span>
                       </button>
                     )}
                   </div>
@@ -8902,7 +8859,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="inline-flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium text-[#8a8f98]"
                 >
                   <Loader2 className="h-3 w-3 animate-spin text-[#8b5cf6]" />
-                  <span>Pulling fresh matches in the background...</span>
+                  <span>{tUi('explore:reelsResearchFeed.pullingFreshMatchesInTheBackground')}</span>
                 </div>
               ) : liveFetchError && !hasMoreWindowed && !hasMoreLocal ? (
                 <div
@@ -8926,7 +8883,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] rounded-[6px] border border-white/[0.14] bg-[#191a1f] hover:border-white/[0.26] px-3.5 py-1.5 font-body text-[11px] font-medium text-[#f7f8f8] transition-colors cursor-pointer shrink-0"
                     >
                       {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
-                      <span>↻ Try Fresh Pull</span>
+                      <span>{tUi('explore:reelsResearchFeed.tryFreshPull')}</span>
                       <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
                         {isRadarLockedForFree ? 'Starter+' : '3 cr'}
                       </span>
@@ -8975,10 +8932,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#38bdf8]/55 bg-[#191a1f] hover:bg-[#38bdf8]/15 px-4 py-2 font-body text-[12px] font-semibold text-[#7dd3fc] transition-colors cursor-pointer"
                           >
                             <Lock className="h-3.5 w-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-                            <span>Pull Fresh Videos</span>
-                            <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-[#38bdf8]/40 text-[#7dd3fc]/90 tabular-nums">
-                              Starter+
-                            </span>
+                            <span>{tUi('explore:reelsResearchFeed.pullFreshVideos')}</span>
+                            <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-[#38bdf8]/40 text-[#7dd3fc]/90 tabular-nums">{tUi('explore:reelsResearchFeed.starter')}{' '}</span>
                           </button>
                         ) : (
                           <button
@@ -9008,7 +8963,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             onClick={handleResetFilters}
                             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#222B35] bg-[#0B0E11] hover:border-[#1D4D57] px-4 py-2 font-body text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] transition-colors cursor-pointer"
                           >
-                            <span>Clear Filters</span>
+                            <span>{tUi('explore:reelsResearchFeed.clearFilters')}</span>
                           </button>
                         )}
                       </>
@@ -9022,10 +8977,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 >
                   <span className="font-mono text-[11px] text-[#8a8f98] tabular-nums text-center">
                     {backgroundScoutingActive && !isRadarLockedForFree
-                      ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Pulling fresh matches in the background...`
+                      ? tUi('explore:reelsResearchFeed.showingVideosPullingFresh', { count: filteredReels.length })
                       : hasActiveFilters
-                        ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · End of cached matches for this filter`
-                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · End of cached vault for this session`}
+                        ? tUi('explore:reelsResearchFeed.showingVideosEndOfFilter', { count: filteredReels.length })
+                        : tUi('explore:reelsResearchFeed.showingVideosEndOfSession', { count: filteredReels.length })}
                   </span>
                   {activeTab !== 'vault' && activeMode === 'feed' && (
                     <div className="flex flex-wrap items-center justify-center gap-2">
@@ -9036,7 +8991,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           onClick={handleShowAllFormats}
                           className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] bg-[#ffffff] hover:bg-[#e5e7eb] px-4 py-2 font-body text-[12px] font-semibold text-[#08090a] transition-colors cursor-pointer"
                         >
-                          <span>Show All Formats</span>
+                          <span>{tUi('explore:reelsResearchFeed.showAllFormats')}</span>
                         </button>
                       )}
                       {isRadarLockedForFree ? (
@@ -9047,10 +9002,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-[#38bdf8]/55 bg-[#191a1f] hover:bg-[#38bdf8]/15 px-4 py-2 font-body text-[12px] font-semibold text-[#7dd3fc] transition-colors cursor-pointer"
                         >
                           <Lock className="h-3.5 w-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-                          <span>Pull Fresh Videos</span>
-                          <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-[#38bdf8]/40 text-[#7dd3fc]/90 tabular-nums">
-                            Starter+
-                          </span>
+                          <span>{tUi('explore:reelsResearchFeed.pullFreshVideos')}</span>
+                          <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-[#38bdf8]/40 text-[#7dd3fc]/90 tabular-nums">{tUi('explore:reelsResearchFeed.starter')}{' '}</span>
                         </button>
                       ) : (
                         <button
@@ -9080,7 +9033,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           onClick={handleResetFilters}
                           className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[8px] border border-white/[0.09] bg-[#111215] hover:border-white/[0.18] px-4 py-2 font-body text-[12px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
                         >
-                          <span>Clear Filters</span>
+                          <span>{tUi('explore:reelsResearchFeed.clearFilters')}</span>
                         </button>
                       )}
                     </div>
@@ -9142,21 +9095,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-title text-[15px] font-semibold text-[#F3F5F7]">
-                  Add Niche Topic &amp; Scout
-                </h3>
+                <h3 className="font-title text-[15px] font-semibold text-[#F3F5F7]">{tUi('explore:reelsResearchFeed.addNicheTopicScout')}{' '}</h3>
                 <button
                   type="button"
                   onClick={() => !isScoutingNiche && setShowScoutNicheModal(false)}
                   className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
-                  aria-label="Close scout topic modal"
+                  aria-label={tUi('explore:reelsResearchFeed.closeScoutTopicModal')}
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="mt-1.5 text-[12px] text-[#8D99A6]">
-                Discover breakout high-view Reels for a topic. Protected by a 12-hour niche cooldown so your library stays fast.
-              </p>
+              <p className="mt-1.5 text-[12px] text-[#8D99A6]">{tUi('explore:reelsResearchFeed.discoverBreakoutHighViewReelsFor')}{' '}</p>
 
               {(() => {
                 const inputKey = normalizeNicheKey(nicheScoutInput);
@@ -9172,7 +9121,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       type="text"
                       value={nicheScoutInput}
                       onChange={(e) => setNicheScoutInput(e.target.value)}
-                      placeholder="e.g. Filmmaking, AI Founders, Coffee"
+                      placeholder={tUi('explore:reelsResearchFeed.eGFilmmakingAiFoundersCoffee')}
                       autoFocus
                       className="w-full min-h-[44px] md:min-h-[38px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-base md:text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#38bdf8] focus:outline-none"
                     />
@@ -9180,9 +9129,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     {matchesProfileCooldown && (
                       <div className="flex items-center gap-2 rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[12px] text-[#F3F5F7]">
                         <Clock className="h-3.5 w-3.5 shrink-0 text-[#38bdf8]" />
-                        <span>
-                          Cooldown active for this niche ({cooldownText} left). Existing library videos are ready below.
-                        </span>
+                        <span>{tUi('explore:reelsResearchFeed.cooldownActiveForThisNiche')}{cooldownText}{' '}{tUi('explore:reelsResearchFeed.leftExistingLibraryVideosAreReady')}{' '}</span>
                       </div>
                     )}
 
@@ -9196,9 +9143,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         onClick={() => setShowScoutNicheModal(false)}
                         disabled={isScoutingNiche}
                         className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-                      >
-                        Cancel
-                      </button>
+                      >{tUi('explore:reelsResearchFeed.cancel')}{' '}</button>
                       <button
                         type="submit"
                         disabled={isScoutingNiche || matchesProfileCooldown}
@@ -9207,17 +9152,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         {isScoutingNiche ? (
                           <>
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Scouting…</span>
+                            <span>{tUi('explore:reelsResearchFeed.scouting')}</span>
                           </>
                         ) : matchesProfileCooldown ? (
                           <>
                             <Clock className="h-3.5 w-3.5" />
-                            <span>Cooldown ({cooldownText})</span>
+                            <span>{tUi('explore:reelsResearchFeed.cooldown')}{cooldownText})</span>
                           </>
                         ) : (
                           <>
                             <Compass className="h-3.5 w-3.5" />
-                            <span>Scout Topic</span>
+                            <span>{tUi('explore:reelsResearchFeed.scoutTopic')}</span>
                           </>
                         )}
                       </button>
@@ -9242,21 +9187,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-title text-[15px] font-semibold text-[#F3F5F7]">
-                  Track Instagram Channel
-                </h3>
+                <h3 className="font-title text-[15px] font-semibold text-[#F3F5F7]">{tUi('explore:reelsResearchFeed.trackInstagramChannel')}{' '}</h3>
                 <button
                   type="button"
                   onClick={() => !isSyncingChannel && setShowTrackChannelModal(false)}
                   className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-[6px] p-1 text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
-                  aria-label="Close track channel modal"
+                  aria-label={tUi('explore:reelsResearchFeed.closeTrackChannelModal')}
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="mt-1.5 text-[12px] text-[#8D99A6]">
-                Enter any public Instagram creator handle or profile link to mirror covers and score outliers against their channel median.
-              </p>
+              <p className="mt-1.5 text-[12px] text-[#8D99A6]">{tUi('explore:reelsResearchFeed.enterAnyPublicInstagramCreatorHandle')}{' '}</p>
 
               <form
                 className="mt-4 space-y-3"
@@ -9284,9 +9225,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     onClick={() => setShowTrackChannelModal(false)}
                     disabled={isSyncingChannel}
                     className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3.5 py-2 text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
+                  >{tUi('explore:reelsResearchFeed.cancel')}{' '}</button>
                   <button
                     type="submit"
                     disabled={isSyncingChannel}
@@ -9295,12 +9234,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     {isSyncingChannel ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>Syncing Reels…</span>
+                        <span>{tUi('explore:reelsResearchFeed.syncingReels')}</span>
                       </>
                     ) : (
                       <>
                         <UserPlus className="h-3.5 w-3.5" />
-                        <span>Track &amp; Sync</span>
+                        <span>{tUi('explore:reelsResearchFeed.trackSync')}</span>
                       </>
                     )}
                   </button>
@@ -9323,28 +9262,24 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-title text-[15px] font-semibold tracking-[-0.02em] text-[#f7f8f8]">
-                  Add Instagram Reel URL
-                </h3>
+                <h3 className="font-title text-[15px] font-semibold tracking-[-0.02em] text-[#f7f8f8]">{tUi('explore:reelsResearchFeed.addInstagramReelUrl')}{' '}</h3>
                 <button
                   type="button"
                   onClick={() => !isIngestingUrl && setShowAddUrlModal(false)}
                   className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] rounded-[6px] p-1 text-[#8a8f98] hover:bg-[#191a1f] hover:text-[#f7f8f8] cursor-pointer"
-                  aria-label="Close add video URL modal"
+                  aria-label={tUi('explore:reelsResearchFeed.closeAddVideoUrlModal')}
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="mt-1.5 text-[12px] text-[#8a8f98]">
-                Paste any Instagram Reel link—including mobile <code className="text-[#f7f8f8]">/share/</code> links. Both HD MP4 and cover are cached to your Vault (already cached reels cost 0 cr).
-              </p>
+              <p className="mt-1.5 text-[12px] text-[#8a8f98]">{tUi('explore:reelsResearchFeed.pasteAnyInstagramReelLinkIncluding')}{' '}<code className="text-[#f7f8f8]">/share/</code>{' '}{tUi('explore:reelsResearchFeed.linksBothHdMp4AndCover')}{' '}</p>
 
               <form className="mt-4 space-y-3" onSubmit={handleIngestUrl}>
                 <input
                   type="url"
                   value={reelUrlInput}
                   onChange={(e) => setReelUrlInput(e.target.value)}
-                  placeholder="Paste Instagram Reel link..."
+                  placeholder={tUi('explore:reelsResearchFeed.pasteInstagramReelLink')}
                   autoFocus
                   className="w-full min-h-[44px] md:min-h-[38px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] px-3 py-2 text-base md:text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                 />
@@ -9359,9 +9294,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     onClick={() => setShowAddUrlModal(false)}
                     disabled={isIngestingUrl}
                     className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] px-3.5 py-2 text-[12px] font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
+                  >{tUi('explore:reelsResearchFeed.cancel')}{' '}</button>
                   <button
                     type="submit"
                     disabled={isIngestingUrl}
@@ -9370,12 +9303,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     {isIngestingUrl ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>Mirroring HD Video…</span>
+                        <span>{tUi('explore:reelsResearchFeed.mirroringHdVideo')}</span>
                       </>
                     ) : (
                       <>
                         <Link2 className="h-3.5 w-3.5" />
-                        <span>Save &amp; Play</span>
+                        <span>{tUi('explore:reelsResearchFeed.savePlay')}</span>
                         <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/80 tabular-nums">
                           2 cr
                         </span>
@@ -9426,7 +9359,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
-            <span>Filters</span>
+            <span>{tUi('explore:reelsResearchFeed.filters')}</span>
             {floatingFilterCount > 0 && (
               <span
                 data-testid="videoradar-floating-filters-badge"

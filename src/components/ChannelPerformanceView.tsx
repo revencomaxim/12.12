@@ -33,6 +33,7 @@ import type {
   GlobalReelItem,
   ReelWorkspaceTransferPayload,
 } from '../types/reelsFeed';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface ChannelPerformanceViewProps {
   igPulseState: InstagramDailyPulseState;
@@ -94,6 +95,8 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
   onSendReelToBoardAgent,
   onAdaptInStudio,
 }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [attachingInsight, setAttachingInsight] = useState<PulseOutlierInsight | null>(null);
   const [playingReel, setPlayingReel] = useState<GlobalReelItem | null>(null);
 
@@ -179,13 +182,9 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-[#38bdf8]" />
-              <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                CHANNEL ANALYTICS · PERSONAL FEED
-              </span>
+              <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:channelPerformance.channelAnalyticsPersonalFeed')}{' '}</span>
             </div>
-            <h1 className="font-title text-[22px] font-semibold text-[#F3F5F7]">
-              My Channel Performance
-            </h1>
+            <h1 className="font-title text-[22px] font-semibold text-[#F3F5F7]">{t('explore:channelPerformance.myChannelPerformance')}{' '}</h1>
             <p className="text-[13px] text-[#8D99A6]">
               {cleanHandle
                 ? `Live Instagram Pulse & personal outlier detection scoped strictly to @${cleanHandle}.`
@@ -209,7 +208,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
               className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-cyan-400/50 text-[12px] font-medium text-[#CBD5E1] cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Creator DNA</span>
+              <span>{t('explore:channelPerformance.creatorDna')}</span>
             </button>
           </div>
         </header>
@@ -247,9 +246,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
           <div className="bg-[#111215] border border-white/[0.09] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-[#c4b5fd] shrink-0" />
-              <span className="text-[13px] text-[#d0d6e0]">
-                Sync your Instagram channel below to highlight your highest-performing personal outlier Reel.
-              </span>
+              <span className="text-[13px] text-[#d0d6e0]">{t('explore:channelPerformance.syncYourInstagramChannelBelowTo')}{' '}</span>
             </div>
             <button
               type="button"

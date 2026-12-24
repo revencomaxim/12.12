@@ -59,6 +59,7 @@ import {
   computeSceneReadiness,
   duplicateSceneShot,
 } from '../utils/visualPrepTemplates';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface SceneDirectorViewProps {
   locations: SceneLocation[];
@@ -112,6 +113,8 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
   onSendToStoryboard,
   onSendToScript,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const activeLocation = useMemo(
     () =>
       locations.find((l) => l.id === activeLocationId) ||
@@ -592,7 +595,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             )}
             <span className="font-mono text-[10px] text-[#7DE3ED] tabular-nums whitespace-nowrap shrink-0">
               {filmedCount}/{activePlan?.shots.length || 0}
-              <span className="hidden sm:inline"> filmed</span>
+              <span className="hidden sm:inline">{' '}{t('visual:sceneDirector.filmed')}</span>
               {sceneReadiness.totalShots > 0 && (
                 <span className="hidden md:inline text-[#38bdf8]"> · {sceneReadiness.percentFilmed}%</span>
               )}
@@ -627,7 +630,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             className="inline-flex items-center gap-1 rounded border border-[#24353F] bg-[#0D1418] hover:border-[#2BB3C0] px-2 sm:px-2.5 py-1 text-[11px] font-medium text-[#E2EBEE] cursor-pointer whitespace-nowrap"
           >
             <CheckSquare className="w-3 h-3 text-[#2BB3C0]" />
-            <span>On-Set</span>
+            <span>{t('visual:sceneDirector.onSet')}</span>
           </button>
 
           <button
@@ -636,7 +639,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             className="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded bg-[#38bdf8] hover:bg-[#38bdf8] px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] cursor-pointer whitespace-nowrap"
           >
             <Sparkles className="w-3 h-3" />
-            <span>AI Shoot</span>
+            <span>{t('visual:sceneDirector.aiShoot')}</span>
           </button>
 
           <button
@@ -654,12 +657,12 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             {isFullscreen ? (
               <>
                 <Minimize2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Exit Full</span>
+                <span className="hidden sm:inline">{t('visual:sceneDirector.exitFull')}</span>
               </>
             ) : (
               <>
                 <Maximize2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Full</span>
+                <span className="hidden sm:inline">{t('visual:sceneDirector.full')}</span>
               </>
             )}
           </button>
@@ -681,7 +684,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             <span className="truncate">{statusError || statusToast}</span>
             <button
               type="button"
-              aria-label="Dismiss status message"
+              aria-label={t('visual:sceneDirector.dismissStatusMessage')}
               onClick={() => {
                 setStatusError(null);
                 setStatusToast(null);
@@ -695,9 +698,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
 
         <Suspense
           fallback={
-            <div className="w-full h-full min-h-[360px] flex items-center justify-center bg-[#090F13] text-xs font-mono text-[#7D939E]">
-              Loading 3D studio map...
-            </div>
+            <div className="w-full h-full min-h-[360px] flex items-center justify-center bg-[#090F13] text-xs font-mono text-[#7D939E]">{t('visual:sceneDirector.loading3dStudioMap')}</div>
           }
         >
           <GymMonochrome3DMap
@@ -737,8 +738,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
               onClick={() => setActiveDockGroup('inspector')}
               className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-[#7DE3ED] bg-[#10242D] border border-[#2BB3C0]/55 rounded cursor-pointer whitespace-nowrap"
             >
-              <Camera className="w-3 h-3" />
-              Inspect [{selectedShot.shotCode}]
+              <Camera className="w-3 h-3" />{t('visual:sceneDirector.inspect')}{selectedShot.shotCode}]
             </button>
           ) : null
         }
@@ -869,13 +869,13 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-medium text-white">
                 <Film className="w-4 h-4 text-zinc-400" />
-                <span>{activeLocation.name} · Spatial Walkthrough Reference</span>
+                <span>{activeLocation.name}{' '}{t('visual:sceneDirector.spatialWalkthroughReference')}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowWalkthroughModal(false)}
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
-                aria-label="Close walkthrough preview"
+                aria-label={t('visual:sceneDirector.closeWalkthroughPreview')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -890,9 +890,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             </div>
             <div className="px-4 py-2.5 border-t border-zinc-800 text-[11px] text-zinc-400 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5">
-                <Clapperboard className="w-3.5 h-3.5" />
-                Scrub real angles to verify sightlines on the 3D map
-              </span>
+                <Clapperboard className="w-3.5 h-3.5" />{t('visual:sceneDirector.scrubRealAnglesToVerify')}</span>
             </div>
           </div>
         </div>

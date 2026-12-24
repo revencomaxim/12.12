@@ -8,6 +8,7 @@ import {
   CarouselSlideLayoutPreviewKind,
 } from '../utils/carouselSlideLayouts';
 import { sortWithFavoritesFirst } from '../utils/carouselFavoritesUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface SlideLayoutLibraryPanelProps {
   appliedPresetId?: string;
@@ -138,6 +139,8 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
   onToggleFavorite,
   onApplyLayout,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<'all' | CarouselSlideLayoutCategory>('all');
   const [preserveCopy, setPreserveCopy] = useState(true);
 
@@ -154,10 +157,8 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
       {/* Header + Copy Preservation Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-xs font-semibold text-[#F1F5F6]">Slide Layout Library</h4>
-          <p className="text-[10px] text-[#7D939E]">
-            Apply structured compositions to Slide {String(activeSlideNumber).padStart(2, '0')} while keeping your photo.
-          </p>
+          <h4 className="text-xs font-semibold text-[#F1F5F6]">{t('visual:slideLayout.slideLayoutLibrary')}</h4>
+          <p className="text-[10px] text-[#7D939E]">{t('visual:slideLayout.applyStructuredCompositionsToSlide')}{String(activeSlideNumber).padStart(2, '0')}{t('visual:slideLayout.whileKeepingYourPhoto')}</p>
         </div>
 
         <label className="inline-flex items-center gap-1.5 px-2 py-1 text-[10px] font-mono text-[#D7E2E7] bg-[#080D11] border border-[#1E2E37] rounded cursor-pointer select-none">
@@ -168,12 +169,12 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
             onChange={(e) => setPreserveCopy(e.target.checked)}
             className="accent-[#2BB3C0] cursor-pointer"
           />
-          <span>Keep Slide Copy</span>
+          <span>{t('visual:slideLayout.keepSlideCopy')}</span>
         </label>
       </div>
 
       {/* Category Filter Row */}
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter slide layouts by category">
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('visual:slideLayout.filterSlideLayoutsByCategory')}>
         {CAROUSEL_SLIDE_LAYOUT_CATEGORIES.map((cat) => {
           const active = selectedCategory === cat.id;
           return (
@@ -267,8 +268,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
                   data-testid={`apply-layout-slide-${layout.id}`}
                   onClick={() => onApplyLayout(layout, 'current', preserveCopy)}
                   className="flex-1 py-1 text-[10px] font-medium text-[#E2EBEE] bg-[#121D24] hover:bg-[#192832] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
-                >
-                  Apply to Slide {String(activeSlideNumber).padStart(2, '0')}
+                >{t('visual:slideLayout.applyToSlide')}{String(activeSlideNumber).padStart(2, '0')}
                 </button>
                 {totalSlides > 1 && (
                   <button
@@ -277,9 +277,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
                     onClick={() => onApplyLayout(layout, 'all', preserveCopy)}
                     className="px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
                     title={`Apply ${layout.name} layout across all ${totalSlides} slides`}
-                  >
-                    All
-                  </button>
+                  >{t('visual:slideLayout.all')}</button>
                 )}
               </div>
             </div>

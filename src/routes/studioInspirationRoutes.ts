@@ -2,6 +2,7 @@ import express, { type Response } from 'express';
 import { requireVerifiedUserOrGuest, type AuthRequest } from '../middleware/auth.ts';
 import { analyzeInspirationReel } from '../services/inspirationAnalyzerService.ts';
 import type { InspirationReelInput } from '../utils/creatorNervousSystem.ts';
+import { getRequestUiLanguage } from '../../server/requestLanguage.ts';
 
 function boundString(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
@@ -49,9 +50,16 @@ export function createStudioInspirationRouter() {
           beatSheet: boundString(rawReel.beatSheet, 2000) || undefined,
         };
 
+        const uiLanguage = getRequestUiLanguage(req);
+        const contentLanguage =
+          typeof body.contentLanguage === 'string' && body.contentLanguage.trim()
+            ? body.contentLanguage.trim().slice(0, 40)
+            : undefined;
         const analysis = await analyzeInspirationReel({
           reel,
           creatorDna: body.creatorDna,
+          uiLanguage,
+          contentLanguage,
         });
 
         return res.json({

@@ -2822,6 +2822,12 @@ async function createServer() {
         }),
         ...(sparksTaxonomy ? { taxonomySelection: sparksTaxonomy } : {}),
       });
+      const sparksUiLang = getRequestUiLanguage(req);
+      const sparksLangDirective = buildAiLanguageDirective({
+        uiLanguage: sparksUiLang,
+        contentLanguage: sparksBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const sparksBrainBlock = compileBrainPromptBlock(sparksBrainCtx);
       const useFilmmakingAngles = creator.includesFilmmaking || isFilmmakingNiche(safeNiche);
       const sparksTaxonomyKey = serializeTaxonomyForCacheKey(sparksTaxonomy);
@@ -2829,6 +2835,8 @@ async function createServer() {
         creator.cacheKeyPart,
         sparksBrainCtx.profileId,
         sparksBrainCtx.dna.viralPatternMode,
+        sparksUiLang,
+        sparksBrainCtx.dna.contentOutputLanguage || '',
         safeNiche,
         styleDNA?.name || 'default',
         targetSec,
@@ -2859,7 +2867,9 @@ async function createServer() {
 3. High-contrast visual comparison (mistake vs. fixed approach) native to ${safeNiche}
 4. Practical high-save framework or real-world story hook for ${safeNiche}`;
 
-      const prompt = `${sparksBrainBlock}
+      const prompt = `${sparksLangDirective}
+
+${sparksBrainBlock}
 
 Brainstorm 4 fresh, scroll-stopping Instagram Reel starter sparks for ${creator.summary} (~${targetSec}s).
 Niche / Industries: ${safeNiche}
@@ -2877,6 +2887,7 @@ Each spark: 1 crisp sentence (10-20 words), concrete details native to ${safeNic
           creatorKey: creator.cacheKeyPart,
           profileId: sparksBrainCtx.profileId,
           viralPatternMode: sparksBrainCtx.dna.viralPatternMode,
+          uiLanguage: sparksUiLang,
           outputLanguage: sparksBrainCtx.dna.contentOutputLanguage,
           niche: safeNiche,
           styleName: styleDNA?.name || 'default',
@@ -2986,8 +2997,16 @@ Each spark: 1 crisp sentence (10-20 words), concrete details native to ${safeNic
         goalHint: rawThought.trim().slice(0, 120),
         ...(questionsTaxonomy ? { taxonomySelection: questionsTaxonomy } : {}),
       });
+      const questionsUiLang = getRequestUiLanguage(req);
+      const questionsLangDirective = buildAiLanguageDirective({
+        uiLanguage: questionsUiLang,
+        contentLanguage: questionsBrainCtx.dna.contentOutputLanguage,
+        scope: 'chat_and_coaching',
+      });
       const questionsBrainBlock = compileBrainPromptBlock(questionsBrainCtx);
-      const prompt = `${questionsBrainBlock}
+      const prompt = `${questionsLangDirective}
+
+${questionsBrainBlock}
 
 You are a sharp short-form content director and script strategist helping ${creator.summary} turn a raw thought into an original, non-generic ~${targetSec}-second Reel in their signature style.
 
@@ -3021,6 +3040,8 @@ ${buildFactualPreservationPromptRules(rawThought)}`;
             creator.cacheKeyPart,
             questionsBrainCtx.profileId,
             questionsBrainCtx.dna.viralPatternMode,
+            questionsUiLang,
+            questionsBrainCtx.dna.contentOutputLanguage || '',
             rawThought,
             effectiveNiche,
             styleDNA?.name,
@@ -3488,7 +3509,15 @@ ${storyRules}`;
         styleDNA?.voiceTone ||
         creator.voiceSummary;
 
-      const prompt = `${brainstormBrainBlock}
+      const ideasUiLang = getRequestUiLanguage(req);
+      const ideasLangDirective = buildAiLanguageDirective({
+        uiLanguage: ideasUiLang,
+        contentLanguage: brainstormBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
+      const prompt = `${ideasLangDirective}
+
+${brainstormBrainBlock}
 
 You are a creative director transforming ${creator.summary}'s raw thought and personal interview answers into 3 ORIGINAL, sharply differentiated short-form video pitches modeled on their Production Blueprint style.
 
@@ -3516,6 +3545,8 @@ ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
         creator.cacheKeyPart,
         brainstormBrainCtx.profileId,
         brainstormBrainCtx.dna.viralPatternMode,
+        ideasUiLang,
+        brainstormBrainCtx.dna.contentOutputLanguage || '',
         rawThought,
         effectiveNiche,
         styleDNA?.id || styleDNA?.name || 'default',
@@ -3648,6 +3679,18 @@ ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
             }).data
           : data;
 
+      const toolkitUiLang = getRequestUiLanguage(req);
+      const toolkitScriptLangDirective = buildAiLanguageDirective({
+        uiLanguage: toolkitUiLang,
+        contentLanguage: toolkitBrainCtx?.dna.contentOutputLanguage || null,
+        scope: 'script_and_content',
+      });
+      const toolkitCoachingLangDirective = buildAiLanguageDirective({
+        uiLanguage: toolkitUiLang,
+        contentLanguage: toolkitBrainCtx?.dna.contentOutputLanguage || null,
+        scope: 'chat_and_coaching',
+      });
+
       if (mode === 'banger-remix') {
         const script = payload?.script;
         if (!script?.title) {
@@ -3659,7 +3702,9 @@ ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
               .map((b: { section?: string; spokenScript?: string }) => `${b.section}: ${b.spokenScript || ''}`)
               .join(' | ')
           : '';
-        const prompt = `You are a viral short-form content strategist for ${creator.summary} (${voiceTone}).
+        const prompt = `${toolkitScriptLangDirective}
+
+You are a viral short-form content strategist for ${creator.summary} (${voiceTone}).
 Take this PROVEN BANGER script and spin it into exactly 3 distinct follow-up angles:
 1. angleType="part-2" ("Part 2 Follow-Up", ~40s): natural sequel raising stakes or revealing the next step.
 2. angleType="contrarian" ("Contrarian Opposite Take", ~38s): flips the original thesis to show when breaking the rule works better.
@@ -3739,7 +3784,9 @@ Return concise, shoot-ready, non-generic angles.`;
           )
           .join('\n');
 
-        const prompt = `You are a candid self-documentary director crafting viral Instagram Reels in the "Building Out Loud" / Active Distraction style for ${creator.summary} (${voiceTone}).
+        const prompt = `${toolkitScriptLangDirective}
+
+You are a candid self-documentary director crafting viral Instagram Reels in the "Building Out Loud" / Active Distraction style for ${creator.summary} (${voiceTone}).
 CRITICAL: NEVER mention any gym chain name or logo (e.g. Basic-Fit, McFIT). Refer only to real architectural room features.
 
 DOCUMENTARY STRATEGY RULES (MUST OBEY EVERY DETAIL):
@@ -3882,7 +3929,9 @@ For each pair provide:
               )
               .join('\n')
           : '';
-        const prompt = `You are a brutally honest short-form retention doctor for ${creator.summary} (${voiceTone}).
+        const prompt = `${toolkitCoachingLangDirective}
+
+You are a brutally honest short-form retention doctor for ${creator.summary} (${voiceTone}).
 Diagnose why this script underperformed (or risks dropping retention) and pitch 3 dramatically stronger re-angles so the core idea isn't wasted.
 
 SCRIPT TO RESCUE:
@@ -3965,7 +4014,9 @@ Return:
           .join('\n');
 
         const activeCreator = getActiveCreatorLabel();
-        const prompt = `You are a showrunner for ${activeCreator.summary} (${voiceTone}).
+        const prompt = `${toolkitScriptLangDirective}
+
+You are a showrunner for ${activeCreator.summary} (${voiceTone}).
 Cluster these rough voice rants, swipe-file drops, and raw notes into 1 to 3 cohesive 3-PART MINI-SERIES with planned Day 1 -> Day 2 -> Day 3 escalation.
 
 RAW VOICE RANT / SWIPE-FILE DROP:
@@ -4116,7 +4167,15 @@ For each clustered mini-series, output exactly 3 episodes (dayIndex 1, 2, 3) wit
             ? `Generate 1 cohesive, native Instagram Story sequence with EXACTLY ${storyConfig.frameCount} sequential frames`
             : `Generate 3 distinct, native Instagram Story sequences (each with EXACTLY ${storyConfig.frameCount} sequential frames)`;
 
-        const storyPrompt = `${storyBrainPromptBlock}
+        const storyLangDirective = buildAiLanguageDirective({
+          uiLanguage: toolkitUiLang,
+          contentLanguage: storyBrainContext.dna.contentOutputLanguage,
+          scope: 'script_and_content',
+        });
+
+        const storyPrompt = `${storyLangDirective}
+
+${storyBrainPromptBlock}
 
 You are an Instagram Story Studio director for ${creator.summary}.
 ${sequenceRuleText} based on the topic, filters, and source context below.
@@ -4259,7 +4318,9 @@ Return JSON with \`sequences\` containing ${requestedSequenceCount === 1 ? '1 se
         : '';
 
       const activeCreator = getActiveCreatorLabel();
-      const prompt = `You are an elite short-form hook writer for ${activeCreator.summary} (${voiceTone}).
+      const prompt = `${toolkitScriptLangDirective}
+
+You are an elite short-form hook writer for ${activeCreator.summary} (${voiceTone}).
 Write 5 sharply competing 0–4 second opening hooks (<= 14 spoken words each!) for this video idea, covering ALL 5 archetypes exactly once:
 1. archetypeId="curiosity-gap" ("Curiosity Gap")
 2. archetypeId="bold-callout" ("Bold Callout")
@@ -4285,6 +4346,7 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
           creatorKey: activeCreator.cacheKeyPart,
           profileId: toolkitBrainCtx?.profileId || 'default',
           viralPatternMode: toolkitBrainCtx?.dna.viralPatternMode || 'respect_and_debate',
+          uiLanguage: toolkitUiLang,
           outputLanguage: toolkitBrainCtx?.dna.contentOutputLanguage || 'English',
           topic: topic.slice(0, 400),
           winnersSummary,
@@ -4464,9 +4526,16 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
         }
       });
 
+      const regenUiLang = getRequestUiLanguage(req);
+      const regenLangDirective = buildAiLanguageDirective({
+        uiLanguage: regenUiLang,
+        contentLanguage: storyBrainContext.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const activeVoiceDna = getRequestVoiceDna();
       const creator = getActiveCreatorLabel();
       const regenPrompt = `${storyBrainPromptBlock}
+${regenLangDirective}
 
 You are an Instagram Story Studio director for ${creator.summary}.
 Regenerate ONLY Frame ${frameIndex + 1} of ${existingFrames.length} while keeping tight narrative continuity with the surrounding frames.
@@ -7379,6 +7448,8 @@ Extract:
   // 6b. AI Director Pro Tool 1: Live Frame & Lighting Doctor (Multimodal Image Critique)
   app.post('/api/director/frame-doctor', async (req, res) => {
     try {
+      const frameDoctorUiLang = getRequestUiLanguage(req);
+      const frameDoctorLangDirective = buildAiLanguageDirective({ uiLanguage: frameDoctorUiLang, scope: 'chat_and_coaching' });
       const { imageBase64, mimeType, shotGoal, gearNote, ecoMode, reasoningLevel } = req.body ?? {};
       if (!imageBase64 || typeof imageBase64 !== 'string' || imageBase64.trim().length < 40) {
         return res.status(400).json({ error: 'Upload or snap a test frame photo first so the Director can inspect it.' });
@@ -7400,7 +7471,8 @@ Extract:
       });
 
       const activeCreator = getActiveCreatorLabel();
-      const prompt = compactPromptWhitespace(`You are an elite Visual Director inspecting a live test frame for ${activeCreator.summary} (clean skin tones, intentional contrast, uncluttered backgrounds, mobile-safe framing).
+      const prompt = compactPromptWhitespace(`${frameDoctorLangDirective}
+You are an elite Visual Director inspecting a live test frame for ${activeCreator.summary} (clean skin tones, intentional contrast, uncluttered backgrounds, mobile-safe framing).
 
 SHOT GOAL: ${typeof shotGoal === 'string' && shotGoal.trim() ? shotGoal.trim().slice(0, 400) : 'Clean vertical short-form Reel talking head or demonstration shot'}
 CAMERA / GEAR: ${typeof gearNote === 'string' && gearNote.trim() ? gearNote.trim().slice(0, 200) : 'Phone or mirrorless camera solo setup'}
@@ -7472,13 +7544,16 @@ Inspect the actual image closely:
   // 6c. AI Director Pro Tool 2: Exact Gear & Camera Recipe Generator
   app.post('/api/director/camera-recipe', async (req, res) => {
     try {
+      const camRecipeUiLang = getRequestUiLanguage(req);
+      const camRecipeLangDirective = buildAiLanguageDirective({ uiLanguage: camRecipeUiLang, scope: 'chat_and_coaching' });
       const { location, mood, gear, lightingCondition, ecoMode } = req.body ?? {};
       if (!location || typeof location !== 'string' || !location.trim()) {
         return res.status(400).json({ error: 'Describe your shoot location first so we can dial in exact camera settings.' });
       }
 
       const activeCreator = getActiveCreatorLabel();
-      const prompt = `You are a practical Visual Production Coach building an instant, zero-overthinking shoot card for ${activeCreator.summary}.
+      const prompt = `${camRecipeLangDirective}
+You are a practical Visual Production Coach building an instant, zero-overthinking shoot card for ${activeCreator.summary}.
 
 LOCATION: ${location.trim().slice(0, 400)}
 MOOD / LOOK: ${typeof mood === 'string' && mood.trim() ? mood.trim().slice(0, 200) : 'Clean, high-contrast studio look with natural motion and crisp subject focus'}
@@ -7736,13 +7811,20 @@ Perform a surgical retention autopsy:
   // 6f. AI Director Pro Tool 5: Pre-Post Packaging & Algorithm Co-Pilot
   app.post('/api/director/packaging', async (req, res) => {
     try {
+      const packagingUiLang = getRequestUiLanguage(req);
+      const packagingLangDirective = buildAiLanguageDirective({
+        uiLanguage: packagingUiLang,
+        contentLanguage: typeof req.body?.contentLanguage === 'string' ? req.body.contentLanguage : undefined,
+        scope: 'script_and_content',
+      });
       const { scriptOrTopic, niche, ecoMode } = req.body ?? {};
       if (!scriptOrTopic || typeof scriptOrTopic !== 'string' || !scriptOrTopic.trim()) {
         return res.status(400).json({ error: 'Select a script or enter your Reel topic to build a pre-post packaging kit.' });
       }
 
       const activeCreator = getActiveCreatorLabel();
-      const prompt = `You are a Social Media Packaging & Algorithm Expert preparing a finished Reel for maximum CTR, saves, comments, and shares on Instagram Reels for ${activeCreator.summary}.
+      const prompt = `${packagingLangDirective}
+You are a Social Media Packaging & Algorithm Expert preparing a finished Reel for maximum CTR, saves, comments, and shares on Instagram Reels for ${activeCreator.summary}.
 
 REEL SCRIPT / TOPIC:
 ${scriptOrTopic.trim().slice(0, 3500)}
@@ -7804,13 +7886,16 @@ Deliver a ready-to-paste pre-publish kit:
   // 6g. AI Director Pro Tool 6: "Stuck on Set" 30-Second Rescue Mode (ADHD Anti-Freeze)
   app.post('/api/director/set-rescue', async (req, res) => {
     try {
+      const setRescueUiLang = getRequestUiLanguage(req);
+      const setRescueLangDirective = buildAiLanguageDirective({ uiLanguage: setRescueUiLang, scope: 'chat_and_coaching' });
       const { blocker, timeLeft, gearAndLocation, activeScriptTitle, ecoMode } = req.body ?? {};
       if (!blocker || typeof blocker !== 'string' || !blocker.trim()) {
         return res.status(400).json({ error: 'Pick or type what is blocking your shoot right now.' });
       }
 
       const activeCreator = getActiveCreatorLabel();
-      const prompt = `You are a calm, decisive Production Coach rescuing a solo creator (${activeCreator.summary}) who just froze or hit a snag mid-shoot.
+      const prompt = `${setRescueLangDirective}
+You are a calm, decisive Production Coach rescuing a solo creator (${activeCreator.summary}) who just froze or hit a snag mid-shoot.
 DO NOT give a long list of options or overwhelm them. Give ONE single concrete physical action they can execute in the next 30 seconds to restart momentum.
 
 WHAT WENT WRONG: ${blocker.trim().slice(0, 600)}
@@ -7861,13 +7946,16 @@ Return:
   // 6h. AI Director Pro Tool 7: Visual Match-Cut & Transition Planner
   app.post('/api/director/transitions', async (req, res) => {
     try {
+      const transitionsUiLang = getRequestUiLanguage(req);
+      const transitionsLangDirective = buildAiLanguageDirective({ uiLanguage: transitionsUiLang, scope: 'chat_and_coaching' });
       const { scriptDigest, transitionStyle, ecoMode } = req.body ?? {};
       if (!scriptDigest || typeof scriptDigest !== 'string' || !scriptDigest.trim()) {
         return res.status(400).json({ error: 'Select a script or describe your beats to plan visual transitions.' });
       }
 
       const activeCreator = getActiveCreatorLabel();
-      const prompt = `You are a creative Short-Form Video Editor designing practical visual match-cuts, pattern interrupts, and transitions for ${activeCreator.summary}.
+      const prompt = `${transitionsLangDirective}
+You are a creative Short-Form Video Editor designing practical visual match-cuts, pattern interrupts, and transitions for ${activeCreator.summary}.
 
 SCRIPT / BEATS:
 ${scriptDigest.trim().slice(0, 3500)}
@@ -8133,6 +8221,7 @@ Return crisp JSON with:
     creatorKeyPart?: string;
     voiceDnaVersion?: string;
     brainContext?: CreatorBrainContext;
+    uiLanguage?: ReturnType<typeof getRequestUiLanguage>;
     byokApiKey?: string;
     deepReasoning?: boolean;
     tempPath: string;
@@ -8361,16 +8450,20 @@ Return crisp JSON with:
         ? buildAiCacheHash({
             taskType: 'video-analyze',
             routingProfile: activeRoutingProfile,
-            normalizedInput: buildVisualBlueprintCacheKeyInput({
-              videoHash: resolvedVideoHash,
-              fileSizeBytes: job.originalFileSize || job.fileSize,
-              actualDurationSec: job.videoDurationSec || 0,
-              routingProfile: activeRoutingProfile,
-              highDetail: Boolean(job.highDetail),
-              targetSeconds: job.targetSeconds,
-              brandNotes: job.brandNotes,
-              creatorKey: job.creatorKeyPart || 'creator',
-            }),
+            normalizedInput: {
+              ...buildVisualBlueprintCacheKeyInput({
+                videoHash: resolvedVideoHash,
+                fileSizeBytes: job.originalFileSize || job.fileSize,
+                actualDurationSec: job.videoDurationSec || 0,
+                routingProfile: activeRoutingProfile,
+                highDetail: Boolean(job.highDetail),
+                targetSeconds: job.targetSeconds,
+                brandNotes: job.brandNotes,
+                creatorKey: job.creatorKeyPart || 'creator',
+              }),
+              uiLanguage: job.uiLanguage || 'en',
+              outputLanguage: job.brainContext?.dna?.contentOutputLanguage || '',
+            },
             promptVersion: VISUAL_BLUEPRINT_PROMPT_VERSION,
             voiceDnaVersion: job.voiceDnaVersion || 'vdna:off',
           })
@@ -8534,8 +8627,13 @@ Return crisp JSON with:
           : `CUT PRECISION:
 - Watch closely for fast cuts (even 0.4s–1.2s) and angle/lighting switches; NEVER merge distinct shots together.`;
 
+      const jobLangDirective = buildAiLanguageDirective({
+        uiLanguage: job.uiLanguage || 'en',
+        contentLanguage: job.brainContext?.dna?.contentOutputLanguage || null,
+        scope: 'chat_and_coaching',
+      });
       const brainBlock = job.brainContext ? `${compileBrainPromptBlock(job.brainContext)}\n\n` : '';
-      const analysisPrompt = `${brainBlock}You are a master cinematographer and commercial editor reverse-engineering a reference video into a crisp, zero-fluff Visual Blueprint for ${activeCreator.summary}.
+      const analysisPrompt = `${jobLangDirective}\n\n${brainBlock}You are a master cinematographer and commercial editor reverse-engineering a reference video into a crisp, zero-fluff Visual Blueprint for ${activeCreator.summary}.
 
 CREATOR CONTEXT:
 - Uploaded File: ${job.fileName}
@@ -8853,20 +8951,25 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
         ? `vdna:on:${voiceDna.version || 1}:${voiceDna.measuredWpm || 132}`
         : 'vdna:off';
 
+      const jobInitUiLang = getRequestUiLanguage(req);
       if (cleanVideoHash && !isForceRefresh) {
         const preUploadCacheKey = buildAiCacheHash({
           taskType: 'video-analyze',
           routingProfile: activeRoutingProfile,
-          normalizedInput: buildVisualBlueprintCacheKeyInput({
-            videoHash: cleanVideoHash,
-            fileSizeBytes: safeOriginalFileSize,
-            actualDurationSec: safeVideoDurationSec || 0,
-            routingProfile: activeRoutingProfile,
-            highDetail: isHighDetail,
-            targetSeconds: targetSec,
-            brandNotes: safeNotes,
-            creatorKey: creatorKeyWithProfile,
-          }),
+          normalizedInput: {
+            ...buildVisualBlueprintCacheKeyInput({
+              videoHash: cleanVideoHash,
+              fileSizeBytes: safeOriginalFileSize,
+              actualDurationSec: safeVideoDurationSec || 0,
+              routingProfile: activeRoutingProfile,
+              highDetail: isHighDetail,
+              targetSeconds: targetSec,
+              brandNotes: safeNotes,
+              creatorKey: creatorKeyWithProfile,
+            }),
+            uiLanguage: jobInitUiLang,
+            outputLanguage: initBrainContext.dna.contentOutputLanguage || 'en',
+          },
           promptVersion: VISUAL_BLUEPRINT_PROMPT_VERSION,
           voiceDnaVersion,
         });
@@ -8960,6 +9063,7 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
         videoHash: cleanVideoHash || undefined,
         creatorKeyPart: creatorKeyWithProfile,
         voiceDnaVersion,
+        uiLanguage: jobInitUiLang,
         brainContext: initBrainContext,
         byokApiKey: routerCtx.byokApiKey,
         deepReasoning: routerCtx.deepReasoning,
@@ -9458,6 +9562,7 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
                 reasoningLevel: getRequestReasoningLevel(),
                 creatorKeyPart: `${urlJobCreator.cacheKeyPart}:${urlJobIdentity.profileId}`,
                 brainContext: urlJobBrainContext,
+                uiLanguage: getRequestUiLanguage(req),
                 tempPath,
                 status: 'uploading_to_ai',
                 stageLabel: 'Downloaded Reel directly — starting Gemini multimodal video breakdown...',
@@ -9552,8 +9657,16 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
       });
       const compiledUrlBrain = compileBrainPromptBlock(urlBrainContext);
 
+      const urlAnalyzeUiLang = getRequestUiLanguage(req);
+      const urlAnalyzeLangDirective = buildAiLanguageDirective({
+        uiLanguage: urlAnalyzeUiLang,
+        contentLanguage: urlBrainContext.dna.contentOutputLanguage,
+        scope: 'chat_and_coaching',
+      });
       const transcriptBlock = extractedTranscript || caption;
-      const metaPrompt = `${compiledUrlBrain}
+      const metaPrompt = `${urlAnalyzeLangDirective}
+
+${compiledUrlBrain}
 
 You are a master short-form editor producing a PARTIAL / TRANSCRIPT-ONLY breakdown (visual_blueprint_v2) for ${activeCreator.summary}.
 CRITICAL INTEGRITY CONSTRAINT: Zero video frames were extracted from the source video stream (only the spoken transcript/caption and cover thumbnail are available).
@@ -9598,6 +9711,7 @@ STRICT ANTI-FLUFF SCHEMA RULES:
           canonicalUrl: shortcode || canonicalUrl,
           creatorKey: activeCreator.cacheKeyPart,
           profileId: urlBrainIdentity.profileId,
+          uiLanguage: urlAnalyzeUiLang,
           language: urlBrainContext.dna.contentOutputLanguage,
           tabooWords: urlBrainContext.dna.tabooWords,
           targetSeconds: targetSec,
@@ -9829,9 +9943,17 @@ STRICT ANTI-FLUFF SCHEMA RULES:
         ),
         goalHint: cleanConcept,
       });
+      const remixUiLang = getRequestUiLanguage(req);
+      const remixLangDirective = buildAiLanguageDirective({
+        uiLanguage: remixUiLang,
+        contentLanguage: remixBrainCtx.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const compiledRemixBrain = compileBrainPromptBlock(remixBrainCtx);
 
-      const remixPrompt = `${compiledRemixBrain}
+      const remixPrompt = `${remixLangDirective}
+
+${compiledRemixBrain}
 
 You are a cinematographer and Voice-DNA scriptwriter remixing an exact Scene-by-Scene Visual Blueprint to a brand-new subject for ${activeCreator.summary}.
 
@@ -9980,7 +10102,14 @@ ${JSON.stringify(strippedBlueprint)}`;
       const carouselBrainBlock = compileBrainPromptBlock(carouselBrainContext);
 
       const activeCreator = getActiveCreatorLabel();
+      const carouselIdeasUiLang = getRequestUiLanguage(req);
+      const carouselIdeasLangDirective = buildAiLanguageDirective({
+        uiLanguage: carouselIdeasUiLang,
+        contentLanguage: carouselBrainContext.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const prompt = `${carouselBrainBlock}
+${carouselIdeasLangDirective}
 
 You are a sharp Instagram Carousel Strategist for ${activeCreator.summary}.${pillarBlock}
 
@@ -10000,6 +10129,7 @@ ${buildFactualPreservationPromptRules(cleanTopic)}`;
       const carouselCacheKey = buildCompactCacheKey([
         carouselUserId || 'anon',
         carouselProfileId,
+        carouselIdeasUiLang,
         carouselBrainContext.dna.handle || 'no-handle',
         carouselBrainContext.dna.contentOutputLanguage,
         carouselBrainContext.dna.tabooWords.join(','),
@@ -10142,7 +10272,14 @@ ${buildFactualPreservationPromptRules(cleanTopic)}`;
       const deckBrainBlock = compileBrainPromptBlock(deckBrainContext);
 
       const activeCreator = getActiveCreatorLabel();
+      const deckGenUiLang = getRequestUiLanguage(req);
+      const deckGenLangDirective = buildAiLanguageDirective({
+        uiLanguage: deckGenUiLang,
+        contentLanguage: deckBrainContext.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const prompt = `${deckBrainBlock}
+${deckGenLangDirective}
 
 Build a complete, ready-to-post ${slidesTarget}-slide Instagram Carousel production deck for ${activeCreator.summary}.
 
@@ -10618,7 +10755,10 @@ ${JSON.stringify(timelineInput, null, 2)}`;
           : '@imvonta_';
 
       const activeCreator = getActiveCreatorLabel();
-      const promptText = `Analyze these Instagram carousel slides/notes from creator ${handleLabel} and reverse-engineer their exact Carousel Blueprint so ${activeCreator.summary} can create original, niche-native carousels using the same winning mechanics.
+      const analyzeRefUiLang = getRequestUiLanguage(req);
+      const analyzeRefLangDirective = buildAiLanguageDirective({ uiLanguage: analyzeRefUiLang, scope: 'chat_and_coaching' });
+      const promptText = `${analyzeRefLangDirective}
+Analyze these Instagram carousel slides/notes from creator ${handleLabel} and reverse-engineer their exact Carousel Blueprint so ${activeCreator.summary} can create original, niche-native carousels using the same winning mechanics.
 
 ${cleanNotes ? `CREATOR NOTES / PASTED SLIDE TEXT:\n${cleanNotes}\n` : ''}
 Extract:
@@ -10790,7 +10930,14 @@ Extract:
         : '';
 
       const activeCreator = getActiveCreatorLabel();
-      const promptText = `You are an elite Instagram Art Director and Typography Designer for ${activeCreator.summary} (${styleDNA?.name || 'Creator Brand'}).
+      const designPhotosUiLang = getRequestUiLanguage(req);
+      const designPhotosLangDirective = buildAiLanguageDirective({
+        uiLanguage: designPhotosUiLang,
+        contentLanguage: typeof req.body?.contentLanguage === 'string' ? req.body.contentLanguage : undefined,
+        scope: 'script_and_content',
+      });
+      const promptText = `${designPhotosLangDirective}
+You are an elite Instagram Art Director and Typography Designer for ${activeCreator.summary} (${styleDNA?.name || 'Creator Brand'}).
 
 You are given ${validImages.length} uploaded photos in EXACT SLIDE ORDER:
 - Image 1 = Slide 1 (Cover Hook)
@@ -10960,6 +11107,8 @@ CRITICAL VISUAL & LEGIBILITY RULES FOR EVERY SINGLE PHOTO:
   // 10d-2. AI Carousel Layout, Overlap & Orientation Auditor (Gemini 4 Hydrogen — 100% Free Tier)
   app.post('/api/carousels/audit-layout', async (req, res) => {
     try {
+      const auditLayoutUiLang = getRequestUiLanguage(req);
+      const auditLayoutLangDirective = buildAiLanguageDirective({ uiLanguage: auditLayoutUiLang, scope: 'chat_and_coaching' });
       const { slides, aspectRatio, ecoMode } = req.body ?? {};
       const validSlides = Array.isArray(slides) ? slides.slice(0, 15) : [];
 
@@ -11028,7 +11177,8 @@ RULES FOR OUTPUT:
 - Whenever a slide HAS any visual element overlap / visual-element safe-margin encroachment, 6% frame safe-margin breach, text overlap, or awkward orientation:
   - Set status="issues" (or "warning" for minor polish).
   - Include every offending layer's exact \`id\` in \`flaggedLayerIds\`.
-  - List concise, concrete plain-English issues (1 line each, explicitly calling out which visual element or safe-margin edge is affected).
+  - List concise, concrete issues in the creator's UI language (1 line each, explicitly calling out which visual element or safe-margin edge is affected).
+${auditLayoutLangDirective}
   - Provide exact non-overlapping, safe-margin-compliant (\`x\` [10..90], \`y\` [10..90], \`maxWidth\` [35..82], \`fontSize\` [20..120], \`align\` ['left'|'center'|'right'], \`rotation\` [-4..4]) \`layerFixes\` referencing the exact layer \`id\` that move text cleanly outside every visual element's 3% safe margin.`;
 
       const parts: Array<Record<string, unknown>> = [{ text: promptText }];
@@ -11235,7 +11385,10 @@ RULES FOR OUTPUT:
       const allowedFontsList =
         'Oswald, Anton, Barlow Condensed, Montserrat, Syne, Bricolage Grotesque, Plus Jakarta Sans, DM Sans, Playfair Display, Cormorant Garamond, Caveat, Dancing Script, JetBrains Mono';
 
-      const promptText = `Analyze these creator carousel screenshots and/or style notes to extract a reusable Carousel Typography & Visual Style Reference tagged as role="${validRole}".
+      const styleRefUiLang = getRequestUiLanguage(req);
+      const styleRefLangDirective = buildAiLanguageDirective({ uiLanguage: styleRefUiLang, scope: 'chat_and_coaching' });
+      const promptText = `${styleRefLangDirective}
+Analyze these creator carousel screenshots and/or style notes to extract a reusable Carousel Typography & Visual Style Reference tagged as role="${validRole}".
 
 ${customName ? `User preferred name: "${String(customName).trim().slice(0, 120)}"` : ''}
 ${creatorHandle ? `Creator handle: "${String(creatorHandle).trim().slice(0, 60)}"` : ''}
@@ -11378,7 +11531,14 @@ Return structured JSON with:
       const variantBrainBlock = compileBrainPromptBlock(variantBrainContext);
 
       const activeCreator = getActiveCreatorLabel();
+      const hookVarUiLang = getRequestUiLanguage(req);
+      const hookVarLangDirective = buildAiLanguageDirective({
+        uiLanguage: hookVarUiLang,
+        contentLanguage: variantBrainContext.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const prompt = `${variantBrainBlock}
+${hookVarLangDirective}
 
 You are a viral Instagram Carousel copy strategist for ${activeCreator.summary}.
 
@@ -11501,7 +11661,14 @@ RULES FOR EACH VARIANT:
       const compiledSbPlanBrain = compileBrainPromptBlock(sbPlanBrainCtx);
 
       const activeCreator = getActiveCreatorLabel();
+      const sbPlanUiLang = getRequestUiLanguage(req);
+      const sbPlanLangDirective = buildAiLanguageDirective({
+        uiLanguage: sbPlanUiLang,
+        contentLanguage: sbPlanBrainCtx.dna.contentOutputLanguage,
+        scope: 'chat_and_coaching',
+      });
       const prompt = `${compiledSbPlanBrain}
+${sbPlanLangDirective}
 
 You are a master Visual Storyboard & Framing Director for ${activeCreator.summary}.
 Upgrade this 9:16 short-form video into a crisp visual storyboard and practical studio/lighting setup tailored to their niche.
@@ -11678,8 +11845,10 @@ RULES:
       });
       const compiledSbArtBrain = compileBrainPromptBlock(sbArtBrainCtx);
 
+      const sbArtUiLang = getRequestUiLanguage(req);
+      const sbArtLangDirective = buildAiLanguageDirective({ uiLanguage: sbArtUiLang, scope: 'chat_and_coaching' });
       const parsed = await generateStructuredJson({
-        prompt: `${compiledSbArtBrain}\n\nReturn concise 9:16 storyboard blocking & lighting coordinates for a creator pre-vis card.
+        prompt: `${compiledSbArtBrain}\n${sbArtLangDirective}\n\nReturn concise 9:16 storyboard blocking & lighting coordinates for a creator pre-vis card.
 Project: ${String(projectTitle || 'Instagram Reel').slice(0, 100)}
 Section: ${String(section || 'Hook')} · Shot: ${String(shotType || 'MCU')} (${String(cameraMove || 'Static')})
 Visual cue: ${visualDesc}
@@ -11775,7 +11944,10 @@ Return valid 6-digit hex colors (#RRGGBB), compositionType (one of: wide, close-
       });
       const compiledSbOrgBrain = compileBrainPromptBlock(sbOrgBrainCtx);
 
+      const sbOrgUiLang = getRequestUiLanguage(req);
+      const sbOrgLangDirective = buildAiLanguageDirective({ uiLanguage: sbOrgUiLang, scope: 'chat_and_coaching' });
       const prompt = `${compiledSbOrgBrain}
+${sbOrgLangDirective}
 
 You are a calm, ultra-structured film director helping a solo creator organize messy storyboard cards into clear narrative beat lanes.
 PROJECT: ${String(title || 'Untitled Storyboard').slice(0, 140)} — ${String(subtitle || '').slice(0, 140)}
@@ -11912,7 +12084,10 @@ RULES:
         )
         .join('\n');
 
-      const prompt = compactPromptWhitespace(`You are an elite Commercial Director of Photography & Solo Cinematographer designing an extraordinary, A-to-Z 9:16 vertical cinematic shoot plan inside a mapped real-world location.
+      const sceneGenUiLang = getRequestUiLanguage(req);
+      const sceneGenLangDirective = buildAiLanguageDirective({ uiLanguage: sceneGenUiLang, scope: 'chat_and_coaching' });
+      const prompt = compactPromptWhitespace(`${sceneGenLangDirective}
+You are an elite Commercial Director of Photography & Solo Cinematographer designing an extraordinary, A-to-Z 9:16 vertical cinematic shoot plan inside a mapped real-world location.
 
 CRITICAL BRAND-FREE RULE: NEVER mention any commercial gym chain name or logo (no "Basic-Fit", "McFIT", "Planet Fitness", or any brand logo). Refer only to clean architecture, steel, glass, light, and equipment.
 
@@ -11942,6 +12117,7 @@ DESIGN REQUIREMENTS:
       const cachedScene = await runWithPersistentAiCache({
         taskType: 'scene-plan',
         normalizedInput: {
+          uiLanguage: sceneGenUiLang,
           locationName: activeLocation.name,
           zoneIds: activeLocation.zones.map((z) => z.id),
           workoutPreset: safePreset,
@@ -12101,7 +12277,10 @@ DESIGN REQUIREMENTS:
         ecoMode: Boolean(ecoMode),
       });
 
-      const prompt = compactPromptWhitespace(`You are an Architectural Location Scout & Cinematographer mapping a filming space from walkthrough frames into an interactive 3D floorplan.
+      const scanLocUiLang = getRequestUiLanguage(req);
+      const scanLocLangDirective = buildAiLanguageDirective({ uiLanguage: scanLocUiLang, scope: 'chat_and_coaching' });
+      const prompt = compactPromptWhitespace(`${scanLocLangDirective}
+You are an Architectural Location Scout & Cinematographer mapping a filming space from walkthrough frames into an interactive 3D floorplan.
 
 CRITICAL BRAND-FREE RULE: NEVER output any commercial gym chain name or brand logo (no "Basic-Fit", "McFIT", etc.). Give the space a clean neutral architectural title.
 ${safeRequestedName ? `REQUESTED LOCATION NAME: ${safeRequestedName}` : ''}
@@ -12227,9 +12406,12 @@ Inspect every image carefully and map 4 to 8 distinct architectural filming zone
         ],
       };
 
+      const conceptStillUiLang = getRequestUiLanguage(req);
+      const conceptStillLangDirective = buildAiLanguageDirective({ uiLanguage: conceptStillUiLang, scope: 'chat_and_coaching' });
       const cachedStill = await runWithPersistentAiCache({
         taskType: 'scene-concept-still',
         normalizedInput: {
+          uiLanguage: conceptStillUiLang,
           cleanTitle,
           exerciseOrBeat: sanitizeBrandFreeText(exerciseOrBeat, 100),
           zoneName: sanitizeBrandFreeText(zoneName, 100),
@@ -12245,7 +12427,8 @@ Inspect every image carefully and map 4 to 8 distinct architectural filming zone
         modelUsedHint: TIER_2_CREATIVE_MODEL,
         execute: async () => {
           const parsed = await generateStructuredJson({
-            prompt: `Return concise 9:16 cinema blocking & lighting art direction for a brand-free scene pre-vis plate.
+            prompt: `${conceptStillLangDirective}
+Return concise 9:16 cinema blocking & lighting art direction for a brand-free scene pre-vis plate.
 Scene: ${cleanTitle} (${sanitizeBrandFreeText(exerciseOrBeat, 100)})
 Zone: ${sanitizeBrandFreeText(zoneName, 100) || 'Clean studio environment'}
 Camera placement: ${cleanPlacement}
@@ -12556,7 +12739,18 @@ Return JSON with:
         : '';
 
       const activeCreator = getActiveCreatorLabel();
-      const prompt = `Turn this single Instagram Reel script for ${activeCreator.summary} into a complete cohesive multi-format Instagram campaign bundle.
+      const multiplyUiLang = getRequestUiLanguage(req);
+      const multiplyLangDirective = buildAiLanguageDirective({
+        uiLanguage: multiplyUiLang,
+        contentLanguage:
+          typeof (req.body as Record<string, unknown> | undefined)?.contentOutputLanguage === 'string'
+            ? String((req.body as Record<string, unknown>).contentOutputLanguage)
+            : null,
+        scope: 'script_and_content',
+      });
+      const prompt = `${multiplyLangDirective}
+
+Turn this single Instagram Reel script for ${activeCreator.summary} into a complete cohesive multi-format Instagram campaign bundle.
 Script Title: ${script.title}
 Category: ${script.category || activeCreator.niche}
 Goal: ${script.goal || ''}
@@ -12834,10 +13028,33 @@ Return strictly valid JSON with:
         history: Array.isArray(history) ? history : [],
       }).totalEstimatedTokens;
 
+      const boardEarlyUiLang = getRequestUiLanguage(req);
+      const boardEarlyPersonalization =
+        req.body?.activePersonalization && typeof req.body.activePersonalization === 'object'
+          ? (req.body.activePersonalization as Record<string, any>)
+          : null;
+      const boardEarlyContentLang =
+        typeof boardEarlyPersonalization?.identityVoice?.contentOutputLanguage === 'string' &&
+        boardEarlyPersonalization.identityVoice.contentOutputLanguage.trim()
+          ? boardEarlyPersonalization.identityVoice.contentOutputLanguage.trim()
+          : null;
+      const boardToolCoachingLangDirective = buildAiLanguageDirective({
+        uiLanguage: boardEarlyUiLang,
+        contentLanguage: boardEarlyContentLang,
+        scope: 'chat_and_coaching',
+      });
+      const boardToolCreativeLangDirective = buildAiLanguageDirective({
+        uiLanguage: boardEarlyUiLang,
+        contentLanguage: boardEarlyContentLang,
+        scope: 'script_and_content',
+      });
+
       // Branch: Deep Research (live Google Search grounded synthesis)
       if (safeTool === 'deep-research') {
         const ai = getGenAIClient();
-        const researchPrompt = `You are the Deep Research Strategist inside ${safeBrandName}'s Strategy Board.
+        const researchPrompt = `${boardToolCoachingLangDirective}
+
+You are the Deep Research Strategist inside ${safeBrandName}'s Strategy Board.
 Synthesize authoritative, real-world research from live web signals + the wired board context.
 
 ${safeBrandBlock}
@@ -12884,7 +13101,9 @@ Deliver a structured Deep Research brief with:
 
       // Branch: Interactive Landing Page Builder (copy + clean static sandboxed HTML preview)
       if (safeTool === 'landing-page') {
-        const lpPrompt = `You are a Direct-Response Landing Page Architect for ${safeBrandName}.
+        const lpPrompt = `${boardToolCreativeLangDirective}
+
+You are a Direct-Response Landing Page Architect for ${safeBrandName}.
 ${safeBrandBlock}
 
 WIRED BOARD SOURCES:
@@ -13009,7 +13228,9 @@ Return JSON with:
 
       // Branch: Presentation / Pitch Deck Slides
       if (safeTool === 'presentation') {
-        const presPrompt = `You are a Pitch & Presentation Strategist for ${safeBrandName}.
+        const presPrompt = `${boardToolCreativeLangDirective}
+
+You are a Pitch & Presentation Strategist for ${safeBrandName}.
 ${safeBrandBlock}
 
 WIRED BOARD SOURCES:
@@ -13069,7 +13290,9 @@ Return JSON with:
 
       // Special structured branch: Mindmap tool generates structured branching nodes for the canvas
       if (safeTool === 'mindmap') {
-        const mindmapPrompt = `You are the Visual Content Strategist inside ${safeBrandName}'s MR Agent Board.
+        const mindmapPrompt = `${boardToolCoachingLangDirective}
+
+You are the Visual Content Strategist inside ${safeBrandName}'s MR Agent Board.
 Build a crisp, high-signal visual mindmap from the creator's prompt and wired board context.
 
 ${safeBrandBlock}
@@ -13147,7 +13370,9 @@ Return JSON with:
             ? Math.max(1, Math.min(4, Math.round(batchCount)))
             : 1;
 
-        const conceptPrompt = `You are a Creative Director designing ${requestedCount} scroll-stopping cover frame / thumbnail / visual concept variant(s) for ${safeBrandName} (Aspect ratio: ${safeRatio}).
+        const conceptPrompt = `${boardToolCreativeLangDirective}
+
+You are a Creative Director designing ${requestedCount} scroll-stopping cover frame / thumbnail / visual concept variant(s) for ${safeBrandName} (Aspect ratio: ${safeRatio}).
 
 ${safeBrandBlock}
 
@@ -13241,7 +13466,9 @@ Return JSON with:
 
       // Special structured branch: Static Ad Creative Generator
       if (safeTool === 'static-ad') {
-        const adPrompt = `You are a Direct-Response Creative Director building a scroll-stopping Static Ad for ${safeBrandName}.
+        const adPrompt = `${boardToolCreativeLangDirective}
+
+You are a Direct-Response Creative Director building a scroll-stopping Static Ad for ${safeBrandName}.
 
 ${safeBrandBlock}
 
@@ -13935,7 +14162,18 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         .map((m, idx) => `[Turn ${idx + 1} · ${m.role.toUpperCase()}]:\n${m.content.slice(0, 3200)}`)
         .join('\n\n');
 
-      const extractPrompt = `You are YouTuMax's Deliverable Extractor for "/done" Ready Post export.
+      const extractUiLang = getRequestUiLanguage(req);
+      const extractLangDirective = buildAiLanguageDirective({
+        uiLanguage: extractUiLang,
+        contentLanguage:
+          typeof (req.body as Record<string, unknown> | undefined)?.contentOutputLanguage === 'string'
+            ? String((req.body as Record<string, unknown>).contentOutputLanguage)
+            : null,
+        scope: 'script_and_content',
+      });
+      const extractPrompt = `${extractLangDirective}
+
+You are YouTuMax's Deliverable Extractor for "/done" Ready Post export.
 Inspect the FULL chat thread below (from Turn 1 to latest turn) and synthesize ONLY the final approved creative deliverable into clean structured JSON.
 
 CRITICAL NO-JUNK GUARD:
@@ -16379,7 +16617,14 @@ MANDATORY RESPONSE RULES:
       }
 
       const ai = getGenAIClient();
-      const prompt = `Analyze this URL for ${typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : 'YouTuMax'}'s Visual AI Board:
+      const ingestUrlUiLang = getRequestUiLanguage(req);
+      const ingestUrlLangDirective = buildAiLanguageDirective({
+        uiLanguage: ingestUrlUiLang,
+        scope: 'chat_and_coaching',
+      });
+      const prompt = `${ingestUrlLangDirective}
+
+Analyze this URL for ${typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : 'YouTuMax'}'s Visual AI Board:
 URL: ${extractedCanonicalUrl}
 PLATFORM: ${inferredPlatform}
 ANALYSIS LENS: ${modeHint}
@@ -16454,7 +16699,14 @@ Respond ONLY with a valid JSON object inside a \`\`\`json code fence using this 
         return res.status(400).json({ error: 'Provide source text, summary, or transcript to generate a mindmap.' });
       }
 
-      const prompt = `Break down this creator source into a clean, high-retention visual mindmap for ${typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : 'YouTuMax'}.
+      const mindmapUiLang = getRequestUiLanguage(req);
+      const mindmapLangDirective = buildAiLanguageDirective({
+        uiLanguage: mindmapUiLang,
+        scope: 'chat_and_coaching',
+      });
+      const prompt = `${mindmapLangDirective}
+
+Break down this creator source into a clean, high-retention visual mindmap for ${typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : 'YouTuMax'}.
 
 SOURCE TITLE: ${typeof title === 'string' ? title.slice(0, 140) : 'Creator Reference'}
 SOURCE CONTENT:
@@ -16526,7 +16778,14 @@ Return JSON with:
             : 'YouTuMax';
 
       const ai = getGenAIClient();
-      const prompt =
+      const outliersUiLang = getRequestUiLanguage(req);
+      const outliersLangDirective = buildAiLanguageDirective({
+        uiLanguage: outliersUiLang,
+        scope: 'chat_and_coaching',
+      });
+      const prompt = `${outliersLangDirective}
+
+${
         safeMode === 'meta-ads'
           ? `Use Google Search to research 5 high-converting Meta Ad Library / Instagram & Facebook ad creative formats and direct-response angles performing right now in the "${safeNiche}" market for ${safeBrand}.
 ${typeof brandVoiceSummary === 'string' && brandVoiceSummary.trim() ? `Brand Voice context: ${brandVoiceSummary.trim().slice(0, 350)}` : ''}
@@ -16585,7 +16844,7 @@ Respond ONLY with a JSON object inside a \`\`\`json code fence:
       "sourceUrl": "Real URL from search results if available, or empty string"
     }
   ]
-}`;
+}`}`;
 
       const response = await ai.models.generateContent({
         model: TIER_2_CREATIVE_MODEL,
@@ -16824,9 +17083,17 @@ Return structured JSON with:
             },
         goalHint: targetList,
       });
+      const repurposeUiLang = getRequestUiLanguage(req);
+      const repurposeLangDirective = buildAiLanguageDirective({
+        uiLanguage: repurposeUiLang,
+        contentLanguage: repurposeBrainContext.dna.contentOutputLanguage,
+        scope: 'script_and_content',
+      });
       const repurposeBrainBlock = compileBrainPromptBlock(repurposeBrainContext);
 
-      const prompt = `${repurposeBrainBlock}
+      const prompt = `${repurposeLangDirective}
+
+${repurposeBrainBlock}
 
 Multiply this single creator idea/script into a cohesive multi-platform content pack.
 PRIORITY OUTPUT TARGETS: ${targetList}
@@ -17182,10 +17449,17 @@ Search Google for: ${naturalSearchQuery}
               : `Find up to 5 real creators or notable posts on ${allowedPlatformList} matching "${q}".
 Search Google for: ${siteQuery}`;
 
+            const discoverUiLang = getRequestUiLanguage(req);
+            const discoverLangDirective = buildAiLanguageDirective({
+              uiLanguage: discoverUiLang,
+              scope: 'chat_and_coaching',
+            });
             const gResp = await ai.models.generateContent({
               model: TIER_2_CREATIVE_MODEL,
               __aiTask: 'director-tool',
-              contents: `${searchInstruction}
+              contents: `${discoverLangDirective}
+
+${searchInstruction}
 Rules:
 - Every sourceUrl MUST be a direct URL on youtube.com, youtu.be, instagram.com, tiktok.com, or linkedin.com matching the platform field (${plat !== 'all' ? `platform MUST be "${plat}"` : 'platform must match the URL domain'}).
 - Never include blogs, news sites, Facebook, Reddit, Pinterest, or X/Twitter.
@@ -19965,7 +20239,16 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
           ? `\nTOP VS. UNDERPERFORMING DEDUPLICATED REELS:\n${[...topHighlightLines, ...bottomHighlightLines].join('\n')}\n`
           : '';
 
-      const prompt = `You are the Daily Instagram Growth Strategist & Creative Director for ${
+      const pulseUiLang = getRequestUiLanguage(req);
+      const pulseContentLang = cleanDnaStr(dnaObj?.contentOutputLanguage, 40) || null;
+      const pulseLangDirective = buildAiLanguageDirective({
+        uiLanguage: pulseUiLang,
+        contentLanguage: pulseContentLang,
+        scope: 'chat_and_coaching',
+      });
+      const prompt = `${pulseLangDirective}
+
+You are the Daily Instagram Growth Strategist & Creative Director for ${
         typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : profile.fullName || `@${profile.username}`
       } (@${profile.username}, ${profile.fullName}).
 TODAY: ${dateBase} (Tomorrow: ${addDays(dateBase, 1)}, +2d: ${addDays(dateBase, 2)}, +3d: ${addDays(dateBase, 3)}, +5d: ${addDays(dateBase, 5)}).
@@ -20078,6 +20361,8 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
           normalizedInput: {
             username: profile.username,
             timelineWindow: activeTimelineWindow,
+            uiLanguage: pulseUiLang,
+            contentLanguage: pulseContentLang || '',
             followersCount: profile.followersCount,
             totalViews,
             totalLikes,
@@ -20291,7 +20576,10 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
         )
         .join('\n');
 
-      const promptText = `Extract exact Instagram Reel view/play counts from the user's screenshot or pasted text.
+      const viewsScanUiLang = getRequestUiLanguage(req);
+      const viewsScanLangDirective = buildAiLanguageDirective({ uiLanguage: viewsScanUiLang, scope: 'chat_and_coaching' });
+      const promptText = `${viewsScanLangDirective}
+Extract exact Instagram Reel view/play counts from the user's screenshot or pasted text.
 Supported screens:
 A) An Instagram profile Reels tab (e.g. instagram.com/{username}/reels/) showing a grid of Reel thumbnails with a play icon + exact view count in the bottom-left corner of each tile (e.g. "372", "519", "1,431", "2,185", "58.2K") and often thumbnail title text overlaid on the video cover (e.g. "Unlock all your S-Log3 dynamic range").
    - Read tiles strictly left-to-right, top-to-bottom (row 1 left = gridIndex 0, row 1 next = 1, ..., row 2 left = etc.).
@@ -20422,7 +20710,14 @@ Never invent numbers that do not appear in the screenshot or text.`;
       const origMb = ((Number(originalBytes) || 0) / (1024 * 1024)).toFixed(2);
       const compMb = ((Number(compressedBytes) || 0) / (1024 * 1024)).toFixed(2);
 
-      const prompt = `You are a cinematic video analyst and creative director for ${
+      const uploadedVidUiLang = getRequestUiLanguage(req);
+      const uploadedVidLangDirective = buildAiLanguageDirective({
+        uiLanguage: uploadedVidUiLang,
+        scope: 'chat_and_coaching',
+      });
+      const prompt = `${uploadedVidLangDirective}
+
+You are a cinematic video analyst and creative director for ${
         typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : 'YouTuMax'
       }.
 I uploaded a video ("${safeName}", duration ${durLabel}, ${width || '?'}x${height || '?'}, compressed ${origMb}MB -> ${compMb}MB via ${
@@ -20828,13 +21123,20 @@ Return STRICT JSON ONLY:
           ? brandVoiceSummary.trim().slice(0, 400)
           : 'engaging, clear, visual storytelling';
 
-      const cacheKey = buildCompactCacheKey([safeQuery.toLowerCase(), safeBrand.toLowerCase()]);
+      const searchSugUiLang = getRequestUiLanguage(req);
+      const searchSugLangDirective = buildAiLanguageDirective({
+        uiLanguage: searchSugUiLang,
+        scope: 'chat_and_coaching',
+      });
+      const cacheKey = buildCompactCacheKey([searchSugUiLang, safeQuery.toLowerCase(), safeBrand.toLowerCase()]);
       const cached = searchSuggestionsCache.get(cacheKey);
       if (cached) {
         return res.json({ ...cached.value, cached: true });
       }
 
-      const prompt = `A creator for "${safeBrand}" (voice: ${safeVoice}) is typing this live video search query:
+      const prompt = `${searchSugLangDirective}
+
+A creator for "${safeBrand}" (voice: ${safeVoice}) is typing this live video search query:
 "${safeQuery}"
 
 Analyze what they are looking for on ANY topic (products like perfumes, lifestyle, tutorials, commercials, vlogs, etc.) and immediately return:
@@ -21161,7 +21463,14 @@ Analyze what they are looking for on ANY topic (products like perfumes, lifestyl
           )
           .join('\n');
 
-        const analysisPrompt = `You are an Autonomous Viral Video Strategist for ${safeBrand}.
+        const scoutUiLang = getRequestUiLanguage(req);
+        const scoutLangDirective = buildAiLanguageDirective({
+          uiLanguage: scoutUiLang,
+          scope: 'chat_and_coaching',
+        });
+        const analysisPrompt = `${scoutLangDirective}
+
+You are an Autonomous Viral Video Strategist for ${safeBrand}.
 Below are ${liveVerifiedVideos.length} REAL, LIVE trending reference videos discovered right now for the topic "${safeNiche}" (platform focus: ${safePlatform}, format: ${safeFormat}):
 
 ${videoListDigest}
@@ -21368,7 +21677,14 @@ For EACH of the ${liveVerifiedVideos.length} videos above (keep exact order and 
 
       // Fallback path if live YouTube search returned 0 candidates: Google Search grounded Gemini scout
       const ai = getGenAIClient();
-      const prompt = `You are an Autonomous Viral Video Scout for ${safeBrand}.
+      const scoutFallbackUiLang = getRequestUiLanguage(req);
+      const scoutFallbackLangDirective = buildAiLanguageDirective({
+        uiLanguage: scoutFallbackUiLang,
+        scope: 'chat_and_coaching',
+      });
+      const prompt = `${scoutFallbackLangDirective}
+
+You are an Autonomous Viral Video Scout for ${safeBrand}.
 Use Google Search to actively discover 6 trending, real reference videos right now on YouTube Shorts / ${safePlatform} in the "${safeNiche}" niche (format focus: ${safeFormat}) that specifically match ${safeBrand}'s Brand Voice DNA below.
 
 ACTIVE BRAND VOICE DNA:
@@ -21601,6 +21917,11 @@ Respond ONLY with a valid JSON object inside a \`\`\`json code fence:
       const safeFileName = typeof fileName === 'string' && fileName.trim() ? fileName.trim().slice(0, 140) : 'Uploaded Media';
       const rawMime = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : '';
       const safeBrand = typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : 'YouTuMax';
+      const ingestMediaUiLang = getRequestUiLanguage(req);
+      const ingestMediaLangDirective = buildAiLanguageDirective({
+        uiLanguage: ingestMediaUiLang,
+        scope: 'chat_and_coaching',
+      });
       const ai = getGenAIClient();
 
       // Audio transcription branch (MP3 / M4A / WAV / WEBM)
@@ -21610,7 +21931,9 @@ Respond ONLY with a valid JSON object inside a \`\`\`json code fence:
           parts: [
             { inlineData: { mimeType: safeAudioMime, data: resolvedBase64 } },
             {
-              text: `Analyze this audio or music track ("${safeFileName}") as creative inspiration for ${safeBrand}'s Strategy Board.
+              text: `${ingestMediaLangDirective}
+
+Analyze this audio or music track ("${safeFileName}") as creative inspiration for ${safeBrand}'s Strategy Board.
 1. If it contains speech/vocals/lyrics, transcribe them cleanly.
 2. Describe the sonic mood, estimated tempo/BPM feel, instrumentation, emotional arc, and where cut hits/transitions happen so the creator can pair it with visuals.
 3. End with 3 crisp short-form video hook/pacing takeaways.`,
@@ -21643,7 +21966,10 @@ Respond ONLY with a valid JSON object inside a \`\`\`json code fence:
         return res.status(400).json({ error: 'Unsupported media type. Upload PDF, PNG/JPG/WebP image, or MP3/M4A/WAV audio.' });
       }
 
-      const analysisPrompt = isPdf
+      const analysisPrompt = `${ingestMediaLangDirective}
+
+${
+        isPdf
         ? `Read this PDF document ("${safeFileName}") for ${safeBrand}'s Visual AI Board.
 Extract the core thesis, frameworks, memorable quotes, and actionable content angles so the creator can wire this PDF into AI Chat.
 
@@ -21657,7 +21983,8 @@ Deconstruct its visual hook, typography hierarchy, lighting/composition, psychol
 Return structured JSON with:
 - title: Crisp visual reference card title (max 80 chars)
 - summary: Concrete teardown of visual composition, copy hook, layout structure, and why it stops the scroll (max 1400 chars)
-- highlights: 3 to 5 concrete visual/copy techniques to reuse`;
+- highlights: 3 to 5 concrete visual/copy techniques to reuse`
+      }`;
 
       const resp = await ai.models.generateContent({
         model: TIER_1_HEAVY_MODEL,
@@ -21714,8 +22041,15 @@ Return structured JSON with:
       }
       const safeBrand = typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : 'YouTuMax';
 
+      const remixPromptUiLang = getRequestUiLanguage(req);
+      const remixPromptLangDirective = buildAiLanguageDirective({
+        uiLanguage: remixPromptUiLang,
+        scope: 'script_and_content',
+      });
       const remixed = await generateStructuredJson({
-        prompt: `Upgrade this rough creator prompt into a sharp, reusable Poppy-style slash prompt for ${safeBrand}'s Prompt Library.
+        prompt: `${remixPromptLangDirective}
+
+Upgrade this rough creator prompt into a sharp, reusable Poppy-style slash prompt for ${safeBrand}'s Prompt Library.
 
 ROUGH INPUT:
 ${clean.slice(0, 1200)}

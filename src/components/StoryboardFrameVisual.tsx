@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LightingFixtureNode, StoryboardFrame } from '../types/script';
 import { kelvinToColorHex } from '../utils/storyboardUtils';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface StoryboardFrameVisualProps {
   frame: StoryboardFrame;
@@ -19,6 +20,8 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
   thumbnail = false,
   className = '',
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const keyLight = lightingNodes.find((n) => n.kind === 'key' && n.enabled !== false);
   const practicalLight = lightingNodes.find((n) => n.kind === 'practical' && n.enabled !== false);
   const rimLight = lightingNodes.find((n) => n.kind === 'rim' && n.enabled !== false);
@@ -238,9 +241,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
           </div>
           {/* Bottom caption danger zone */}
           <div className="absolute inset-x-1 bottom-1 h-11 border border-dashed border-[#2BB3C0]/35 rounded-xs bg-[#070B0E]/25 flex items-end px-1.5 pb-1">
-            <span className="text-[8px] font-mono uppercase tracking-wider text-[#2BB3C0]/65">
-              Reels Caption Safe Zone
-            </span>
+            <span className="text-[8px] font-mono uppercase tracking-wider text-[#2BB3C0]/65">{t('visual:storyboardVisual.reelsCaptionSafeZone')}</span>
           </div>
         </div>
       )}

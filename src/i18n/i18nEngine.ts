@@ -9,7 +9,9 @@ export type I18nNamespace =
   | 'common'
   | 'workspace'
   | 'explore'
+  | 'board'
   | 'studio'
+  | 'visual'
   | 'settings';
 
 export type TranslationDict = Record<string, unknown>;
@@ -47,7 +49,9 @@ const KNOWN_NAMESPACES = new Set<I18nNamespace>([
   'common',
   'workspace',
   'explore',
+  'board',
   'studio',
+  'visual',
   'settings',
 ]);
 

@@ -79,6 +79,8 @@ import {
   computeStoryboardReadiness,
   type StoryboardTemplateId,
 } from '../utils/visualPrepTemplates';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { sanitizeDownloadFilename } from '../utils/visualI18nUtils.ts';
 
 interface StoryboardStudioViewProps {
   boards: ProductionBoard[];
@@ -121,6 +123,8 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   imageNotesRefreshKey = 0,
   onOpenImageNoteForStoryboard,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const activeBoard = useMemo(
     () => boards.find((b) => b.id === activeBoardId) ?? boards[0] ?? null,
     [boards, activeBoardId]
@@ -481,10 +485,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   const handleExportNle = (format: 'fcpxml' | 'edl' | 'srt') => {
     if (!activeBoard) return;
     const project = buildNleProjectFromStoryboard(activeBoard, 24);
-    const slug = (activeBoard.title || 'storyboard')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
+    const slug = sanitizeDownloadFilename(activeBoard.title, 'storyboard', 48);
     if (format === 'fcpxml') {
       triggerTextFileDownload(`${slug || 'storyboard'}.fcpxml`, generateFcpxml(project), 'application/xml');
     } else if (format === 'edl') {
@@ -651,14 +652,12 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           className="shrink-0 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 px-3 sm:px-4 py-2 bg-[#111215] border-b border-white/[0.09]"
         >
           <div className="flex flex-wrap md:flex-nowrap items-center gap-2 min-w-0 flex-1">
-            <span className="hidden lg:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#8a8f98] whitespace-nowrap shrink-0">
-              Storyboard
-            </span>
+            <span className="hidden lg:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#8a8f98] whitespace-nowrap shrink-0">{tVis('visual:storyboardStudio.storyboard')}</span>
             {activeBoard ? (
               <>
                 <input
                   type="text"
-                  aria-label="Production board title"
+                  aria-label={tVis('visual:storyboardStudio.productionBoardTitle')}
                   title={activeBoard.title}
                   value={activeBoard.title}
                   onChange={(e) => commitBoardUpdate({ title: e.target.value })}
@@ -686,7 +685,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 <div
                   className="inline-flex items-center bg-[#08090a] border border-white/[0.09] rounded-lg p-0.5 shrink-0"
                   role="tablist"
-                  aria-label="Storyboard workspace view"
+                  aria-label={tVis('visual:storyboardStudio.storyboardWorkspaceView')}
                 >
                   <button
                     type="button"
@@ -701,7 +700,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     }`}
                   >
                     <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Canvas</span>
+                    <span>{tVis('visual:storyboardStudio.canvas')}</span>
                   </button>
                   <button
                     type="button"
@@ -716,7 +715,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     }`}
                   >
                     <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="tabular-nums">Shots ({activeBoard.frames.length})</span>
+                    <span className="tabular-nums">{tVis('visual:storyboardStudio.shots')}{activeBoard.frames.length})</span>
                   </button>
                 </div>
                 {boardReadiness && (
@@ -735,24 +734,21 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   </span>
                 )}
                 <span className="hidden 2xl:inline font-mono text-[11px] text-[#7D939E] tabular-nums whitespace-nowrap shrink-0">
-                  {activeBoard.canvasItems.length} cards · {magneticLinksCount} links
-                </span>
+                  {activeBoard.canvasItems.length}{' '}{tVis('visual:storyboardStudio.cards')}{' '}{magneticLinksCount}{tVis('visual:storyboardStudio.links')}</span>
                 {activeBoard.linkedScriptId && onOpenLinkedScript && (
                   <button
                     type="button"
                     onClick={() => onOpenLinkedScript(activeBoard.linkedScriptId!)}
-                    title="Open linked script in Script Studio"
+                    title={tVis('visual:storyboardStudio.openLinkedScriptInScript')}
                     className="hidden md:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-[#2BB3C0] bg-[#0D161C] border border-[#2BB3C0]/35 hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <FileText className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>Linked Script</span>
+                    <span>{tVis('visual:storyboardStudio.linkedScript')}</span>
                   </button>
                 )}
               </>
             ) : (
-              <h1 className="font-display text-lg font-bold text-[#F1F5F6] truncate">
-                Storyboard Studio
-              </h1>
+              <h1 className="font-display text-lg font-bold text-[#F1F5F6] truncate">{tVis('visual:storyboardStudio.storyboardStudio')}</h1>
             )}
           </div>
 
@@ -764,7 +760,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   data-testid="desktop-inspector-toggle-btn"
                   aria-pressed={desktopInspectorOpen}
                   onClick={() => setDesktopInspectorOpen((prev) => !prev)}
-                  title="Toggle Card Specs & ShotDeck Refs inspector"
+                  title={tVis('visual:storyboardStudio.toggleCardSpecsShotdeckRefs')}
                   className={`hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
                     desktopInspectorOpen
                       ? 'bg-[#10242A] text-[#2BB3C0] border-[#2BB3C0]/60'
@@ -772,7 +768,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                  <span>Inspector</span>
+                  <span>{tVis('visual:storyboardStudio.inspector')}</span>
                 </button>
               )}
 
@@ -800,11 +796,11 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 type="button"
                 data-testid="calm-focus-toggle-btn"
                 onClick={enterFocusMode}
-                title="Enter Fullscreen Focus Mode (F)"
+                title={tVis('visual:storyboardStudio.enterFullscreenFocusModeF')}
                 className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#38bdf8]/60 rounded cursor-pointer whitespace-nowrap"
               >
                 <Focus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                <span className="hidden sm:inline">Focus</span>
+                <span className="hidden sm:inline">{tVis('visual:storyboardStudio.focus')}</span>
               </button>
 
               {supportsFcpxmlExport(editingSoftware) && (
@@ -815,9 +811,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   title={`Export timeline markers & title cuts (.fcpxml) for ${editingSoftware}`}
                   className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono text-[#7DE3ED] bg-[#0D161C] hover:bg-[#13222B] border border-[#2BB3C0]/45 rounded cursor-pointer whitespace-nowrap"
                 >
-                  <Film className="w-3 h-3" aria-hidden="true" />
-                  .fcpxml
-                </button>
+                  <Film className="w-3 h-3" aria-hidden="true" />{tVis('visual:storyboardStudio.fcpxml')}</button>
               )}
 
               <button
@@ -902,9 +896,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           }`}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <span className="hidden lg:inline [@media(max-height:500px)]:hidden text-xs font-mono text-[#38bdf8] whitespace-nowrap">
-              Fullscreen Focus Mode
-            </span>
+            <span className="hidden lg:inline [@media(max-height:500px)]:hidden text-xs font-mono text-[#38bdf8] whitespace-nowrap">{tVis('visual:storyboardStudio.fullscreenFocusMode')}</span>
             <span
               aria-hidden="true"
               className={`hidden lg:inline [@media(max-height:500px)]:hidden ${isWhite ? 'text-[#CBD5E1]' : 'text-[#2A3B45]'}`}
@@ -924,8 +916,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   className={`hidden sm:inline [@media(max-height:500px)]:hidden text-xs truncate ${
                     isWhite ? 'text-[#0E7490]' : 'text-[#2BB3C0]'
                   }`}
-                >
-                  Active: {selectedCanvasCard.title}
+                >{tVis('visual:storyboardStudio.active')}{selectedCanvasCard.title}
                 </span>
               </>
             )}
@@ -961,7 +952,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               type="button"
               data-testid="focus-native-fullscreen-btn"
               onClick={handleToggleNativeFullscreen}
-              title="Toggle browser window fullscreen"
+              title={tVis('visual:storyboardStudio.toggleBrowserWindowFullscreen')}
               className={`hidden lg:inline-flex [@media(max-height:500px)]:hidden items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
                 isWhite
                   ? 'bg-[#F8FAFC] text-[#0F172A] border-[#CBD5E1] hover:bg-[#E2E8F0]'
@@ -995,10 +986,8 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               }`}
             >
               <Film className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
-                ShotDeck Refs
-              </span>
-              <span className="sm:hidden [@media(max-height:500px)]:inline">Refs</span>
+              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">{tVis('visual:storyboardStudio.shotdeckRefs')}</span>
+              <span className="sm:hidden [@media(max-height:500px)]:inline">{tVis('visual:storyboardStudio.refs')}</span>
             </button>
 
             <button
@@ -1008,10 +997,8 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer whitespace-nowrap"
             >
               <Focus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
-                Exit Focus (F)
-              </span>
-              <span className="sm:hidden [@media(max-height:500px)]:inline">Exit</span>
+              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">{tVis('visual:storyboardStudio.exitFocusF')}</span>
+              <span className="sm:hidden [@media(max-height:500px)]:inline">{tVis('visual:storyboardStudio.exit')}</span>
             </button>
           </div>
         </div>
@@ -1032,12 +1019,8 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           <div className="flex-1 flex items-center justify-center p-6">
             <div className="max-w-lg w-full bg-[#0D1418] border border-[#1C2A32] rounded-lg p-8 text-center space-y-4">
               <Clapperboard className="w-10 h-10 text-[#38bdf8] mx-auto" aria-hidden="true" />
-              <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
-                Plan Your Visual Storyboard on One Clean Board
-              </h2>
-              <p className="text-sm text-[#8CA0AB]">
-                Start a blank zoomable canvas or generate cards directly from a script, link memos magnetically, and arrange everything neatly from the bottom dock.
-              </p>
+              <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">{tVis('visual:storyboardStudio.planYourVisualStoryboardOn')}</h2>
+              <p className="text-sm text-[#8CA0AB]">{tVis('visual:storyboardStudio.startABlankZoomableCanvas')}</p>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 {scripts[0] ? (
                   <button
@@ -1045,9 +1028,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     onClick={() => onGenerateBoardFromScript(scripts[0])}
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                   >
-                    <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
-                    Generate from &ldquo;{scripts[0].title.slice(0, 32)}&rdquo;
-                  </button>
+                    <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />{tVis('visual:storyboardStudio.generateFromLdquo')}{scripts[0].title.slice(0, 32)}{tVis('visual:storyboardStudio.rdquo')}</button>
                 ) : (
                   onCreateScriptInStudio && (
                     <button
@@ -1057,7 +1038,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                       className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400 rounded-md cursor-pointer transition-colors"
                     >
                       <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Create Script in Studio &rarr;</span>
+                      <span>{tVis('visual:storyboardStudio.createScriptInStudioRarr')}</span>
                     </button>
                   )
                 )}
@@ -1067,9 +1048,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   onClick={onCreateBlankBoard}
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  Start Blank Project
-                </button>
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />{tVis('visual:storyboardStudio.startBlankProject')}</button>
               </div>
             </div>
           </div>
@@ -1264,7 +1243,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
 
       <ConfirmDialog
         open={pendingDeleteBoard !== null}
-        title="Delete Production Board?"
+        title={tVis('visual:storyboardStudio.deleteProductionBoard')}
         description={
           pendingDeleteBoard
             ? `Permanently delete "${pendingDeleteBoard.title}" including its cards, drawings, and pinned reference images?`
@@ -1283,7 +1262,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
 
       <ConfirmDialog
         open={pendingTemplateId !== null}
-        title="Replace Existing Beat Sequence?"
+        title={tVis('visual:storyboardStudio.replaceExistingBeatSequence')}
         description={(() => {
           const tpl = STORYBOARD_QUICK_TEMPLATES.find((t) => t.id === pendingTemplateId);
           return tpl

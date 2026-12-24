@@ -14,8 +14,10 @@ import {
   normalizeCalendarCategory,
   parseLocalDateKey,
   toLocalDateKey,
-} from './plannerUtils';
-import { getNotePriority, sanitizeNoteHashtags } from './notesUtils';
+} from './plannerUtils.ts';
+import { getNotePriority, sanitizeNoteHashtags } from './notesUtils.ts';
+import { getIntlLocale } from '../i18n/formatters.ts';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
 
 export interface QuickNoteTemplate {
   id: string;
@@ -579,7 +581,14 @@ export interface CalendarCadenceInsights {
   unscheduledReadyScripts: ScriptBlueprint[];
 }
 
-const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+function formatLocalizedWeekdayShort(jsWeekday: number, uiLanguage: UiLanguage | string = 'en'): string {
+  // 2024-01-07 was a Sunday (jsWeekday 0)
+  const d = new Date(Date.UTC(2024, 0, 7 + (((jsWeekday % 7) + 7) % 7)));
+  return new Intl.DateTimeFormat(getIntlLocale(uiLanguage), {
+    weekday: 'short',
+    timeZone: 'UTC',
+  }).format(d);
+}
 
 /**
  * Computes real, non-fabricated cadence insights from the user's actual calendar tasks,
@@ -592,6 +601,7 @@ export function computeCalendarCadenceInsights(params: {
   viewYear: number;
   viewMonth: number;
   todayKey: string;
+  uiLanguage?: UiLanguage | string;
 }): CalendarCadenceInsights {
   const prefix = `${params.viewYear}-${String(params.viewMonth + 1).padStart(2, '0')}-`;
   const monthCategoryCounts: Record<CalendarPlanCategory, number> = {
@@ -632,7 +642,7 @@ export function computeCalendarCadenceInsights(params: {
   for (const [dayIdx, count] of weekdayDone.entries()) {
     if (count > bestCompletionCount) {
       bestCompletionCount = count;
-      bestCompletionWeekday = WEEKDAY_NAMES[dayIdx] || null;
+      bestCompletionWeekday = formatLocalizedWeekdayShort(dayIdx, params.uiLanguage);
     }
   }
 

@@ -35,6 +35,7 @@ import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
 import type { LibrarySubTab } from '../utils/mobileNavUtils';
 import type { VaultHookCategory } from '../data/vaultHookBank';
 import { filterScriptsByCategoryTag } from '../utils/vaultSubnavFilterUtils';
+import { useRequireNamespace } from '../i18n/LanguageContext';
 
 export type VaultTabId = 'reels' | 'hooks' | 'blueprints' | 'dm-inbox' | 'pipeline' | 'docs';
 
@@ -216,6 +217,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   categoryFilter = 'All',
   onCategoryFilterChange,
 }) => {
+  useRequireNamespace('explore');
   const [internalTab, setInternalTab] = useState<VaultTabId>(() => mapInitialTab(initialTab));
   const activeTab = controlledTab ?? internalTab;
   const filteredDocsSavedScripts = filterScriptsByCategoryTag(savedScripts, categoryFilter);

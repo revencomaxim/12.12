@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { registerLegacyTranslations, useLanguage } from './i18n/LanguageContext';
+import { registerLegacyTranslations, useLanguage, useRequireNamespace, translateFromActiveLanguage } from './i18n/LanguageContext';
 import { TRANSLATIONS } from './i18n/translations';
 import { normalizeUiLanguage, type UiLanguage } from './i18n/supportedLanguages';
 import type { AuthUser as User } from './types/auth';
@@ -778,7 +778,7 @@ const LazyViewFallback = () => (
   <div className="min-h-[40vh] w-full flex items-center justify-center bg-[#0B0E11] text-[#8D99A6]">
     <div className="inline-flex items-center gap-2 text-xs font-mono">
       <Loader2 className="w-4 h-4 text-[#38bdf8] animate-spin" />
-      <span>Loading view...</span>
+      <span>{translateFromActiveLanguage('workspace:appShell.loadingView')}</span>
     </div>
   </div>
 );
@@ -790,7 +790,7 @@ const LazyBootFallback = () => (
     </div>
     <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
       <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
-      <span>Loading YouTuMax...</span>
+      <span>{translateFromActiveLanguage('workspace:appShell.loadingYoutumax')}</span>
     </div>
   </div>
 );
@@ -1247,6 +1247,7 @@ Save this checklist for your next script and follow for more repeatable growth s
 }
 
 export default function App() {
+  useRequireNamespace('workspace');
   const { language: activeUiLanguage, setLanguage: setAppUiLanguage, t: appT } = useLanguage();
   const uiLanguageRef = useRef<UiLanguage>(activeUiLanguage);
   const uiLanguageInitialMountRef = useRef(true);
@@ -14864,9 +14865,7 @@ export default function App() {
           YouTu<span className="text-[#38bdf8]">Max</span>
         </div>
         <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
-          <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
-          Loading your studio account...
-        </div>
+          <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />{appT('workspace:appShell.loadingYourStudioAccount')}</div>
       </div>
     );
   }
@@ -14924,9 +14923,7 @@ export default function App() {
             YouTu<span className="text-[#38bdf8]">Max</span>
           </div>
           <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
-            <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
-            Completing Google sign-in…
-          </div>
+            <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />{appT('workspace:appShell.completingGoogleSignIn')}</div>
         </div>
       );
     }
@@ -14987,9 +14984,7 @@ export default function App() {
           YouTu<span className="text-[#38bdf8]">Max</span>
         </div>
         <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
-          <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
-          Syncing your calibrated creator profile...
-        </div>
+          <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />{appT('workspace:appShell.syncingYourCalibratedCreatorProfile')}</div>
       </div>
     );
   }
@@ -15215,8 +15210,7 @@ export default function App() {
           <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <Clock className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-              <span className="font-mono text-[#38bdf8] tabular-nums shrink-0">
-                COOLDOWN {rateLimitCountdownSec}s
+              <span className="font-mono text-[#38bdf8] tabular-nums shrink-0">{appT('workspace:appShell.cooldown')}{rateLimitCountdownSec}s
               </span>
               <span className="truncate">{rateLimitNotice.message}</span>
             </div>
@@ -15225,9 +15219,7 @@ export default function App() {
                 type="button"
                 onClick={() => clearRateLimitNotice()}
                 className="px-2 py-1 text-[11px] font-medium text-[#7dd3fc] hover:text-[#F1F5F6] border border-[#38bdf8]/40 rounded cursor-pointer"
-              >
-                Dismiss
-              </button>
+              >{appT('workspace:appShell.dismiss')}</button>
             </div>
           </div>
         </div>
@@ -15239,14 +15231,12 @@ export default function App() {
           className="bg-[#EF4444]/10 border-b border-[#EF4444]/30 px-4 py-2.5 text-xs text-[#FCA5A5]"
         >
           <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
-            <span>Repurpose error: {repurposeError}</span>
+            <span>{appT('workspace:appShell.repurposeError')}{' '}{repurposeError}</span>
             <button
               type="button"
               onClick={() => setRepurposeError(null)}
               className="px-2 py-1 text-[11px] font-medium text-[#FCA5A5] hover:text-[#F1F5F6] border border-[#EF4444]/35 rounded cursor-pointer shrink-0"
-            >
-              Dismiss
-            </button>
+            >{appT('workspace:appShell.dismiss')}</button>
           </div>
         </div>
       )}
@@ -15289,7 +15279,7 @@ export default function App() {
                   className={`w-3.5 h-3.5 ${isRefreshingVerification ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                <span>Refresh</span>
+                <span>{appT('workspace:appShell.refresh')}</span>
               </button>
             </div>
           </div>
@@ -15313,9 +15303,7 @@ export default function App() {
               className="bg-[#EF4444]/10 border-b border-[#EF4444]/30 px-4 py-2.5 text-xs text-[#FCA5A5]"
             >
               <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
-                <span className="leading-snug">
-                  Cloud sync notice: {readable} Your edits remain saved locally
-                  {pendingCloudSyncCount > 0 ? ` (${pendingCloudSyncCount} queued)` : ''}.
+                <span className="leading-snug">{appT('workspace:appShell.cloudSyncNotice')}{readable}{appT('workspace:appShell.yourEditsRemainSavedLocally')}{pendingCloudSyncCount > 0 ? ` (${pendingCloudSyncCount} queued)` : ''}.
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -15323,23 +15311,17 @@ export default function App() {
                     data-testid="banner-download-backup-btn"
                     onClick={() => handleDownloadWorkspaceBackup()}
                     className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#4AD1DF] rounded cursor-pointer"
-                  >
-                    Backup (.json)
-                  </button>
+                  >{appT('workspace:appShell.backupJson')}</button>
                   <button
                     type="button"
                     onClick={handleRetryCloudSync}
                     className="px-2.5 py-1 text-[11px] font-medium text-[#FCA5A5] hover:text-[#F1F5F6] border border-[#EF4444]/35 rounded cursor-pointer"
-                  >
-                    Retry Sync
-                  </button>
+                  >{appT('workspace:appShell.retrySync')}</button>
                   <button
                     type="button"
                     onClick={() => setCloudError(null)}
                     className="px-2 py-1 text-[11px] font-medium text-[#FCA5A5] hover:text-[#F1F5F6] border border-[#EF4444]/35 rounded cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
+                  >{appT('workspace:appShell.dismiss')}</button>
                 </div>
               </div>
             </div>
@@ -16459,7 +16441,7 @@ export default function App() {
             >
               <div
                 role="tablist"
-                aria-label="Sounds tools"
+                aria-label={appT('workspace:appShell.soundsTools')}
                 className="inline-flex items-center p-1 rounded-xl bg-[#111419] border border-white/[0.08] gap-1 max-w-full overflow-x-auto scrollbar-none"
               >
                 {(
@@ -16544,9 +16526,7 @@ export default function App() {
                     ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-[#38bdf8] font-semibold'
                     : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
-              >
-                Tracked Channels
-              </button>
+              >{appT('workspace:appShell.trackedChannels')}</button>
               <button
                 type="button"
                 onClick={() => setDiscoverTrackedMode('my-channel')}
@@ -16555,9 +16535,7 @@ export default function App() {
                     ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-[#38bdf8] font-semibold'
                     : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
-              >
-                My Channel Pulse
-              </button>
+              >{appT('workspace:appShell.myChannelPulse')}</button>
             </div>
 
             {discoverTrackedMode === 'creators' ? (
@@ -16761,7 +16739,7 @@ export default function App() {
         {activeSection === 'dm-inbox' && (
           <main
             key="standalone-dm-inbox"
-            aria-label="Instagram DM Inbox"
+            aria-label={appT('workspace:appShell.instagramDmInbox')}
             className="animate-view-enter"
           >
             {renderSavedVaultView('dm-inbox')}
@@ -17159,12 +17137,12 @@ export default function App() {
                           className="min-h-[44px] px-3 rounded-xl bg-[#111419] border border-white/[0.1] hover:border-[#38bdf8]/45 text-xs font-semibold text-[#F8FAFC] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
                         >
                           <ArrowLeft className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
-                          <span>Back to Script</span>
+                          <span>{appT('workspace:appShell.backToScript')}</span>
                         </button>
                         <button
                           type="button"
                           data-testid="mobile-storyboard-script-picker-btn"
-                          aria-label="Choose Storyboard Script Source"
+                          aria-label={appT('workspace:appShell.chooseStoryboardScriptSource')}
                           aria-expanded={mobileStoryboardPickerOpen}
                           aria-haspopup="dialog"
                           onClick={() => setMobileStoryboardPickerOpen(true)}
@@ -17172,8 +17150,7 @@ export default function App() {
                         >
                           <span className="inline-flex items-center gap-2 min-w-0">
                             <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" />
-                            <span className="text-xs font-medium text-[#F8FAFC] truncate">
-                              Storyboard · {pickedScript?.title || 'Select Script'}
+                            <span className="text-xs font-medium text-[#F8FAFC] truncate">{appT('workspace:appShell.storyboard')}{pickedScript?.title || 'Select Script'}
                             </span>
                           </span>
                           <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
@@ -17184,7 +17161,7 @@ export default function App() {
                         open={mobileStoryboardPickerOpen}
                         onClose={() => setMobileStoryboardPickerOpen(false)}
                         overlayId="mobile-storyboard-script-sheet"
-                        title="Storyboard Script Source"
+                        title={appT('workspace:appShell.storyboardScriptSource')}
                         subtitle="Pick a script to generate or open its 6-frame shot board"
                         testId="mobile-storyboard-script-sheet"
                       >
@@ -17219,9 +17196,7 @@ export default function App() {
                                         </span>
                                       </span>
                                       {isSelected && (
-                                        <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#38bdf8]/20 text-[#7dd3fc] shrink-0">
-                                          Active
-                                        </span>
+                                        <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#38bdf8]/20 text-[#7dd3fc] shrink-0">{appT('workspace:appShell.active')}</span>
                                       )}
                                     </button>
                                   );
@@ -17240,7 +17215,7 @@ export default function App() {
                                     className="w-full min-h-[48px] px-4 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                                   >
                                     <Clapperboard className="w-4 h-4" />
-                                    <span>Open Script Board</span>
+                                    <span>{appT('workspace:appShell.openScriptBoard')}</span>
                                   </button>
                                 )}
                                 <button
@@ -17254,15 +17229,13 @@ export default function App() {
                                   className="w-full min-h-[48px] px-4 rounded-xl bg-[#13181E] border border-white/[0.12] text-[#F3F5F7] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                                 >
                                   <Plus className="w-4 h-4 text-[#38bdf8]" />
-                                  <span>Create Script in Studio</span>
+                                  <span>{appT('workspace:appShell.createScriptInStudio')}</span>
                                 </button>
                               </div>
                             </>
                           ) : (
                             <div className="space-y-3 text-center py-4">
-                              <p className="text-xs text-[#A1A1AA]">
-                                No scripts drafted yet — create one in Script Studio or build a blank storyboard.
-                              </p>
+                              <p className="text-xs text-[#A1A1AA]">{appT('workspace:appShell.noScriptsDraftedYetCreate')}</p>
                               <button
                                 type="button"
                                 data-testid="mobile-storyboard-create-script-btn"
@@ -17274,7 +17247,7 @@ export default function App() {
                                 className="w-full min-h-[48px] px-4 rounded-xl bg-[#38bdf8] text-[#0B0E11] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                               >
                                 <Plus className="w-4 h-4" />
-                                <span>Create Script in Studio</span>
+                                <span>{appT('workspace:appShell.createScriptInStudio')}</span>
                               </button>
                             </div>
                           )}
@@ -17289,7 +17262,7 @@ export default function App() {
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.1em] text-sky-400 whitespace-nowrap shrink-0">
                             <Clapperboard className="w-3.5 h-3.5 shrink-0" />
-                            <span>Script Source</span>
+                            <span>{appT('workspace:appShell.scriptSource')}</span>
                           </span>
                           {nonArchivedScripts.length > 0 ? (
                             <>
@@ -17323,14 +17296,12 @@ export default function App() {
                                   onClick={() => handleOpenStoryboardForScript(pickedScript)}
                                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                                 >
-                                  <span>Open Script Board</span>
+                                  <span>{appT('workspace:appShell.openScriptBoard')}</span>
                                 </button>
                               )}
                             </>
                           ) : (
-                            <span className="text-xs text-[#A1A1AA]">
-                              No scripts drafted yet — start one in Studio or build a blank board below.
-                            </span>
+                            <span className="text-xs text-[#A1A1AA]">{appT('workspace:appShell.noScriptsDraftedYetStart')}</span>
                           )}
                         </div>
 
@@ -17344,7 +17315,7 @@ export default function App() {
                             }}
                             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors shrink-0"
                           >
-                            <span>Create Script in Studio &rarr;</span>
+                            <span>{appT('workspace:appShell.createScriptInStudioRarr')}</span>
                           </button>
                         )}
                       </div>
@@ -17544,7 +17515,7 @@ export default function App() {
               fallback={
                 <div className="min-h-[320px] flex items-center justify-center gap-2.5 text-xs font-mono text-[#94A3B8]">
                   <Loader2 className="w-4 h-4 animate-spin text-[#38bdf8]" />
-                  <span>Loading Video Editor Studio...</span>
+                  <span>{appT('workspace:appShell.loadingVideoEditorStudio')}</span>
                 </div>
               }
             >
@@ -17757,8 +17728,8 @@ export default function App() {
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                <span className="sm:hidden">Weekly</span>
-                <span className="hidden sm:inline">Weekly Schedule</span>
+                <span className="sm:hidden">{appT('workspace:appShell.weekly')}</span>
+                <span className="hidden sm:inline">{appT('workspace:appShell.weeklySchedule')}</span>
               </button>
               <button
                 type="button"
@@ -17773,8 +17744,8 @@ export default function App() {
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                <span className="sm:hidden">Board</span>
-                <span className="hidden sm:inline">Production Board</span>
+                <span className="sm:hidden">{appT('workspace:appShell.board')}</span>
+                <span className="hidden sm:inline">{appT('workspace:appShell.productionBoard')}</span>
               </button>
               <button
                 type="button"
@@ -17789,8 +17760,8 @@ export default function App() {
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                <span className="sm:hidden">Results</span>
-                <span className="hidden sm:inline">Results &amp; Hooks</span>
+                <span className="sm:hidden">{appT('workspace:appShell.results')}</span>
+                <span className="hidden sm:inline">{appT('workspace:appShell.resultsAmpHooks')}</span>
               </button>
               <button
                 type="button"
@@ -17805,8 +17776,8 @@ export default function App() {
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                <span className="sm:hidden">Month</span>
-                <span className="hidden sm:inline">Month &amp; Pulse</span>
+                <span className="sm:hidden">{appT('workspace:appShell.month')}</span>
+                <span className="hidden sm:inline">{appT('workspace:appShell.monthAmpPulse')}</span>
               </button>
             </div>
 
@@ -18644,20 +18615,18 @@ export default function App() {
           >
             <div
               role="dialog"
-              aria-label="Keyboard Shortcuts"
+              aria-label={appT('workspace:appShell.keyboardShortcuts')}
               data-testid="keyboard-shortcuts-modal"
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md bg-[#13181E] border border-[#222B35] rounded-[12px] overflow-hidden shadow-2xl"
             >
               <div className="px-4 py-3 border-b border-[#222B35] flex items-center justify-between">
                 <span className="inline-flex items-center gap-2 font-label text-[12px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
-                  <Keyboard className="w-4 h-4 text-[#38bdf8]" />
-                  KEYBOARD SHORTCUTS
-                </span>
+                  <Keyboard className="w-4 h-4 text-[#38bdf8]" />{appT('workspace:appShell.keyboardShortcuts2')}</span>
                 <button
                   type="button"
                   onClick={() => setShortcutsModalOpen(false)}
-                  aria-label="Close Keyboard Shortcuts"
+                  aria-label={appT('workspace:appShell.closeKeyboardShortcuts')}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-[#8D99A6] hover:text-[#F3F5F7] rounded cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -18773,9 +18742,7 @@ export default function App() {
               <p className="text-xs font-semibold text-[#F8FAFC] truncate">
                 {pipelineToast.title}
               </p>
-              <p className="text-[11px] text-[#A1A1AA] truncate">
-                Added to Pipeline · Ready to Film
-              </p>
+              <p className="text-[11px] text-[#A1A1AA] truncate">{appT('workspace:appShell.addedToPipelineReadyTo')}</p>
             </div>
           </div>
 
@@ -18790,13 +18757,13 @@ export default function App() {
               }}
               className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[11px] font-semibold text-[#0B0D10] whitespace-nowrap cursor-pointer transition-colors"
             >
-              <span>View in Pipeline</span>
+              <span>{appT('workspace:appShell.viewInPipeline')}</span>
               <ArrowRight className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={() => setPipelineToast(null)}
-              aria-label="Dismiss notification"
+              aria-label={appT('workspace:appShell.dismissNotification')}
               className="flex items-center justify-center w-7 h-7 rounded-md text-[#71717A] hover:text-[#F8FAFC] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />

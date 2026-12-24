@@ -97,15 +97,18 @@ export function buildAgentMigrationFlagKey(
   return `migrated_v1:${normalizeAgentUserId(userId)}:${normalizeAgentProfileId(profileId)}`;
 }
 
-export function buildFallbackThreadTitle(firstUserPrompt: string): string {
+export function buildFallbackThreadTitle(
+  firstUserPrompt: string,
+  fallbackTitle: string = 'New Chat'
+): string {
   const cleaned = (firstUserPrompt || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/@\[([^\]]+)\]/g, '$1')
-    .replace(/[^a-zA-Z0-9\s'-]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!cleaned) return 'New Chat';
+  if (!cleaned) return fallbackTitle;
   const words = cleaned.split(' ').filter(Boolean);
   const short = words.slice(0, 5).join(' ');
   return short.length > 48 ? `${short.slice(0, 45).trimEnd()}…` : short;

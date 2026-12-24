@@ -4,6 +4,8 @@ import {
   executeRoutedGenerateContent,
   inspectAiProviderReadiness,
 } from '../src/services/aiRouter.ts';
+import { buildAiLanguageDirective } from './requestLanguage.ts';
+import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 import { buildBrainContext, type CreatorBrainContext as BrainContext } from './creatorBrain.ts';
 import {
   ensureReelTranscript,
@@ -75,6 +77,7 @@ export interface VaultAutoAnalysisDeps {
     deepAnalysis: ReelDeepAnalysisJson;
     brainCtx: BrainContext;
     signal: AbortSignal;
+    uiLanguage?: UiLanguage;
   }) => Promise<Record<string, unknown> | null>;
   maxConcurrentJobs?: number;
   maxHourlyJobsPerUser?: number;
@@ -90,6 +93,7 @@ export interface EnqueueVaultAnalysisParams {
   forceLayer1?: boolean;
   forceLayer2?: boolean;
   skipBurstCheck?: boolean;
+  uiLanguage?: UiLanguage;
 }
 
 interface QueuedVaultJob {
@@ -101,6 +105,7 @@ interface QueuedVaultJob {
   creatorDna?: Record<string, unknown> | null;
   forceLayer1: boolean;
   forceLayer2: boolean;
+  uiLanguage?: UiLanguage;
   deps?: VaultAutoAnalysisDeps;
   resolve: (value: VaultDnaAdaptPrepJson | null) => void;
 }
@@ -868,17 +873,26 @@ async function defaultRunLayer2Ai(params: {
   deepAnalysis: ReelDeepAnalysisJson;
   brainCtx: BrainContext;
   signal: AbortSignal;
+  uiLanguage?: UiLanguage;
 }): Promise<Record<string, unknown> | null> {
   const readiness = inspectAiProviderReadiness(process.env as Record<string, string | undefined>);
   if (!readiness.vertexAi.ready && !readiness.aiStudio.ready) {
     return null;
   }
 
-  const { reel, deepAnalysis, brainCtx, signal } = params;
+  const { reel, deepAnalysis, brainCtx, signal, uiLanguage } = params;
   const dna = brainCtx.dna;
   const categoriesList = VAULT_CANONICAL_CATEGORIES.join(', ');
+  const langDirective = buildAiLanguageDirective({
+    uiLanguage: uiLanguage ?? 'en',
+    contentLanguage: dna.contentOutputLanguage || undefined,
+    scope: 'chat_and_coaching',
+  });
 
   const promptText = `You are YouTuMax's Creative Director. Pre-compute an instant, Creator-DNA-tailored Script Brief adaptation for a Reel saved to the user's Vault.
+
+LANGUAGE RULE:
+${langDirective}
 
 ACTIVE CREATOR DNA:
 - Output Language: ${dna.contentOutputLanguage || 'English'}
@@ -898,7 +912,7 @@ SAVED REEL UNIVERSAL DISSECTION (STRUCTURE ONLY — NEVER COPY REFERENCE @HANDLE
 - Viral Formula: ${deepAnalysis.viralFormula}
 - Beats: ${deepAnalysis.beats.map((b) => `[${b.index}] ${b.label}: ${b.summary}`).join(' | ')}
 
-Return ONLY valid JSON (no markdown fences) strictly in "${dna.contentOutputLanguage || 'English'}":
+Return ONLY valid JSON (no markdown fences) following the LANGUAGE RULE above:
 {
   "whyItFitsYourDna": "1 crisp sentence explaining why this Reel's structure fits this creator's DNA & audience",
   "vaultCategory": "Single best category from: ${categoriesList}",
@@ -1346,6 +1360,7 @@ async function runVaultAnalysisJob(job: QueuedVaultJob): Promise<VaultDnaAdaptPr
           deepAnalysis,
           brainCtx,
           signal: layer2Ctrl.signal,
+          uiLanguage: job.uiLanguage,
         });
         if (rawLayer2) {
           finalPrep = normalizeLayer2Prep(rawLayer2, fallbackPrep);
@@ -1529,6 +1544,7 @@ export function enqueueVaultAutoAnalysis(
     creatorDna: params.creatorDna,
     forceLayer1: Boolean(params.forceLayer1),
     forceLayer2: Boolean(params.forceLayer2),
+    uiLanguage: params.uiLanguage,
     deps,
     resolve: resolveOuter,
   });
@@ -1702,6 +1718,7 @@ export async function reanalyzeVaultReel(
     isGuest?: boolean;
     creatorDna?: Record<string, unknown> | null;
     forceLayer1?: boolean;
+    uiLanguage?: UiLanguage;
   },
   deps?: VaultAutoAnalysisDeps
 ): Promise<{
@@ -1713,7 +1730,6 @@ export async function reanalyzeVaultReel(
   const userId = cleanStr(params.userId, 128);
   const profileId = cleanStr(params.profileId || 'default', 120) || 'default';
   const shortcode = cleanStr(params.shortcode, 64);
-
   if (!userId || !shortcode) {
     return {
       ok: false,
@@ -1771,6 +1787,7 @@ export async function reanalyzeVaultReel(
       creatorDna: params.creatorDna,
       forceLayer1: Boolean(params.forceLayer1),
       forceLayer2: true,
+      uiLanguage: params.uiLanguage,
     },
     deps
   );

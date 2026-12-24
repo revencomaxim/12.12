@@ -103,6 +103,7 @@ import {
 } from '../utils/deviceUtils';
 import { DictationStatus, mergeTranscriptText } from '../utils/dictationUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 function DeviceIcon({ device, className = 'w-3 h-3' }: { device?: NoteCaptureDevice; className?: string }) {
   if (device === 'iphone' || device === 'phone') {
@@ -209,6 +210,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   focusedNoteId = null,
   onConsumeFocusedNoteId,
 }) => {
+  useRequireNamespace('explore');
+  const { t, language } = useLanguage();
   const todayKey = useMemo(() => toLocalDateKey(nowMs), [nowMs]);
 
   // Reusable Quick Note templates (built-in + custom saved in localStorage)
@@ -749,14 +752,12 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
       <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div className="space-y-1.5 max-w-2xl min-w-0">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-[#38bdf8] tabular-nums">
-            <span className="whitespace-nowrap">Quick Notes &amp; Reusable Patterns</span>
-            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.active} active</span>
-            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.due} due now</span>
-            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.implemented} built</span>
+            <span className="whitespace-nowrap">{t('explore:ideaNotes.quickNotesReusablePatterns')}</span>
+            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.active}{' '}{t('explore:ideaNotes.active')}</span>
+            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.due}{' '}{t('explore:ideaNotes.dueNow')}</span>
+            <span className="whitespace-nowrap text-[#8a8f98]">· {counts.implemented}{' '}{t('explore:ideaNotes.built')}</span>
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl xl:text-5xl font-bold text-[#F8FAFC] leading-[1.06] [text-wrap:balance]">
-            Capture sparks &amp; reuse winning patterns
-          </h1>
+          <h1 className="font-display text-3xl sm:text-4xl xl:text-5xl font-bold text-[#F8FAFC] leading-[1.06] [text-wrap:balance]">{t('explore:ideaNotes.captureSparksReuseWinningPatterns')}{' '}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -794,7 +795,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400 rounded-md transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Quick Note</span>
+              <span>{t('explore:ideaNotes.quickNote')}</span>
             </button>
           )}
 
@@ -803,22 +804,22 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               <button
                 type="button"
                 data-testid="vault-take-photo-btn"
-                title="Take Photo Note"
+                title={t('explore:ideaNotes.takePhotoNote')}
                 onClick={() => vaultCameraInputRef.current?.click()}
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#F1F5F6] bg-[#111419] border border-white/[0.12] hover:border-[#38bdf8]/60 rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Camera className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                <span>Photo</span>
+                <span>{t('explore:ideaNotes.photo')}</span>
               </button>
               <button
                 type="button"
                 data-testid="vault-pick-library-btn"
-                title="Add Screenshot or Photo from Library"
+                title={t('explore:ideaNotes.addScreenshotOrPhotoFromLibrary')}
                 onClick={() => vaultLibraryInputRef.current?.click()}
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#D7E2E7] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0] hover:text-[#F1F5F6] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ImageIcon className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                <span>Library</span>
+                <span>{t('explore:ideaNotes.library')}</span>
               </button>
             </>
           )}
@@ -836,7 +837,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-              <span>Notes Settings</span>
+              <span>{t('explore:ideaNotes.notesSettings')}</span>
               <span aria-hidden="true" className="font-mono text-[11px] text-[#8CA0AB]">·</span>
               <span className="font-mono text-[11px] text-[#8CA0AB]">
                 {autoTagEnabled ? 'Auto-Tag On' : 'Auto-Tag Off'}
@@ -856,7 +857,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               {browserAlertsEnabled && notificationPermission === 'granted' ? (
                 <>
                   <BellRing className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                  <span>Browser Alerts: On</span>
+                  <span>{t('explore:ideaNotes.browserAlertsOn')}</span>
                 </>
               ) : (
                 <>
@@ -876,18 +877,18 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
       {/* Collapsible Idea Notes Settings Panel */}
       {settingsOpen && onToggleAutoTag && (
         <section
-          aria-label="Idea Notes settings"
+          aria-label={t('explore:ideaNotes.ideaNotesSettings')}
           data-testid="notes-settings-panel"
           className="bg-[#0D1418] border border-[#24353F] rounded-xl p-4 sm:p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-3 border-b border-[#1A2830] pb-3">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[#F1F5F6]">Idea Notes Settings</h2>
+              <h2 className="text-sm font-semibold text-[#F1F5F6]">{t('explore:ideaNotes.ideaNotesSettings2')}</h2>
             </div>
             <button
               type="button"
-              aria-label="Close Idea Notes settings"
+              aria-label={t('explore:ideaNotes.closeIdeaNotesSettings')}
               onClick={() => setSettingsOpen(false)}
               className="p-1 text-[#8CA0AB] hover:text-[#F1F5F6] rounded cursor-pointer"
             >
@@ -899,9 +900,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Hash className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                <span className="text-sm font-medium text-[#F1F5F6]">
-                  Auto-Tagging (#Hashtags)
-                </span>
+                <span className="text-sm font-medium text-[#F1F5F6]">{t('explore:ideaNotes.autoTaggingHashtags')}{' '}</span>
               </div>
               <p className="text-xs text-[#8CA0AB] leading-relaxed">
                 {autoTagEnabled
@@ -922,7 +921,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   : 'bg-[#111B21] border-[#2C404C]'
               }`}
             >
-              <span className="sr-only">Toggle Auto-Tagging</span>
+              <span className="sr-only">{t('explore:ideaNotes.toggleAutoTagging')}</span>
               <span
                 className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
                   autoTagEnabled ? 'translate-x-5.5 bg-[#070B0E]' : 'translate-x-1 bg-[#8CA0AB]'
@@ -935,8 +934,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             <div className="space-y-0.5">
               <p className="text-xs text-[#A2B3BC]">
                 {untaggedNotesCount > 0
-                  ? `${untaggedNotesCount} active note${untaggedNotesCount === 1 ? '' : 's'} currently have no #hashtags.`
-                  : 'Every active note already has #hashtags assigned.'}
+                  ? t('explore:ideaNotes.untaggedNotesCount', { count: untaggedNotesCount })
+                  : t('explore:ideaNotes.allNotesTagged')}
               </p>
               {batchTagFeedback && (
                 <p data-testid="notes-autotag-feedback" className="text-xs text-[#6EE7B7]">
@@ -956,8 +955,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                     );
                     setBatchTagFeedback(
                       updated > 0
-                        ? `Added #hashtags to ${updated} note${updated === 1 ? '' : 's'}.`
-                        : 'All active notes are already tagged.'
+                        ? t('explore:ideaNotes.addedHashtagsCount', { count: updated })
+                        : t('explore:ideaNotes.allActiveNotesTagged')
                     );
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer whitespace-nowrap"
@@ -965,8 +964,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
                     {untaggedNotesCount > 0
-                      ? `Auto-tag ${untaggedNotesCount} untagged`
-                      : 'Refresh all active tags'}
+                      ? t('explore:ideaNotes.autoTagCount', { count: untaggedNotesCount })
+                      : t('explore:ideaNotes.refreshAllActiveTags')}
                   </span>
                 </button>
               )}
@@ -976,9 +975,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   type="button"
                   onClick={onOpenStudioSettings}
                   className="px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#090F13] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Open Studio Settings
-                </button>
+                >{t('explore:ideaNotes.openStudioSettings')}{' '}</button>
               )}
             </div>
           </div>
@@ -987,7 +984,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
 
       {/* Zero-Friction Inline Quick-Dump Composer + Reusable Templates */}
       <section
-        aria-label="Capture a new idea note"
+        aria-label={t('explore:ideaNotes.captureANewIdeaNote')}
         className="bg-[#111419] border border-white/[0.08] rounded-2xl p-4 sm:p-6 space-y-4"
       >
         <QuickNoteTemplatesBar
@@ -1003,9 +1000,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             <label
               htmlFor="notes-inline-input"
               className="text-sm font-semibold text-[#F8FAFC]"
-            >
-              Drop an idea right now
-            </label>
+            >{t('explore:ideaNotes.dropAnIdeaRightNow')}{' '}</label>
             <div className="flex items-center gap-2">
               <input
                 ref={inlinePhotoInputRef}
@@ -1026,7 +1021,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#F1F5F6] bg-[#111419] border border-white/[0.12] hover:border-[#38bdf8]/60 rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Camera className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                <span>Add Photo</span>
+                <span>{t('explore:ideaNotes.addPhoto')}</span>
               </button>
               <VoiceDictationButton
                 label="Dictate Idea"
@@ -1054,7 +1049,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               className="flex items-center gap-2 px-3 py-2 text-xs text-[#FCA5A5] bg-[#EF4444]/10 border border-[#EF4444]/35 rounded-md"
             >
               <Mic className="w-3.5 h-3.5 shrink-0 text-[#F87171]" />
-              <span>Listening... speak naturally, then click the red button to transcribe.</span>
+              <span>{t('explore:ideaNotes.listeningSpeakNaturallyThenClickThe')}</span>
             </div>
           )}
 
@@ -1064,7 +1059,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               className="flex items-center gap-2 px-3 py-2 text-xs text-[#7DE3ED] bg-[#2BB3C0]/10 border border-[#2BB3C0]/35 rounded-md"
             >
               <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[#2BB3C0]" />
-              <span>Transcribing your voice note...</span>
+              <span>{t('explore:ideaNotes.transcribingYourVoiceNote')}</span>
             </div>
           )}
 
@@ -1077,7 +1072,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               <span className="flex-1">{dictationError}</span>
               <button
                 type="button"
-                aria-label="Dismiss microphone error"
+                aria-label={t('explore:ideaNotes.dismissMicrophoneError')}
                 onClick={() => setDictationError(null)}
                 className="text-[#FCA5A5] hover:text-white cursor-pointer"
               >
@@ -1091,7 +1086,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               id="notes-inline-title-input"
               type="text"
               data-testid="idea-note-title-input"
-              aria-label="Note title (optional)"
+              aria-label={t('explore:ideaNotes.noteTitleOptional')}
               value={draftTitle}
               onChange={(e) => {
                 setDraftTitle(e.target.value);
@@ -1103,7 +1098,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   handleQuickSave();
                 }
               }}
-              placeholder="Title (optional — e.g., Spring Bouquet Care Hook)"
+              placeholder={t('explore:ideaNotes.titleOptionalEGSpringBouquet')}
               className="w-full px-3.5 py-2.5 text-base sm:text-sm font-semibold text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md focus:outline-none transition-colors"
             />
             <AutoResizeTextarea
@@ -1123,7 +1118,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   handleQuickSave();
                 }
               }}
-              placeholder="Write a raw hook, content angle, process note, or random thought—no formatting needed..."
+              placeholder={t('explore:ideaNotes.writeARawHookContentAngle')}
               className={`w-full px-3.5 py-3 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border rounded-md leading-relaxed focus:outline-none transition-colors ${
                 dictationStatus === 'listening'
                   ? 'border-[#EF4444]/60'
@@ -1153,7 +1148,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   {item.status === 'uploading' && (
                     <div className="absolute inset-0 bg-black/65 flex flex-col items-center justify-center gap-1 text-[10px] font-mono text-[#7DE3ED]">
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Uploading</span>
+                      <span>{t('explore:ideaNotes.uploading')}</span>
                     </div>
                   )}
                   {item.status === 'error' && (
@@ -1165,14 +1160,12 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         type="button"
                         onClick={() => void uploadSingleInlineImage(item.id, item.file)}
                         className="px-2 py-0.5 text-[10px] font-semibold bg-[#38bdf8] text-[#070B0E] rounded cursor-pointer"
-                      >
-                        Retry
-                      </button>
+                      >{t('explore:ideaNotes.retry')}{' '}</button>
                     </div>
                   )}
                   <button
                     type="button"
-                    aria-label="Remove attached photo"
+                    aria-label={t('explore:ideaNotes.removeAttachedPhoto')}
                     onClick={() => removeInlineDraftImage(item.id)}
                     className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 hover:bg-black text-white inline-flex items-center justify-center border border-white/20 cursor-pointer"
                   >
@@ -1185,7 +1178,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
             <div className="lg:col-span-4 space-y-1.5">
-              <span className="block text-xs text-[#8CA0AB]">Category</span>
+              <span className="block text-xs text-[#8CA0AB]">{t('explore:ideaNotes.category')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {CATEGORIES.map((cat) => (
                   <button
@@ -1205,8 +1198,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             </div>
 
             <div className="lg:col-span-3 space-y-1.5">
-              <span className="block text-xs text-[#8CA0AB]">Importance</span>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Note importance">
+              <span className="block text-xs text-[#8CA0AB]">{t('explore:ideaNotes.importance')}</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('explore:ideaNotes.noteImportance')}>
                 {PRIORITIES.map((prio) => (
                   <button
                     key={prio}
@@ -1229,7 +1222,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             </div>
 
             <div className="lg:col-span-3 space-y-1.5">
-              <span className="block text-xs text-[#8CA0AB]">Automatic Reminder</span>
+              <span className="block text-xs text-[#8CA0AB]">{t('explore:ideaNotes.automaticReminder')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_REMINDERS.map((opt) => (
                   <button
@@ -1252,7 +1245,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               {draftReminder === 'custom' && (
                 <input
                   type="datetime-local"
-                  aria-label="Custom reminder date and time"
+                  aria-label={t('explore:ideaNotes.customReminderDateAndTime')}
                   value={draftCustomTime}
                   onChange={(e) => setDraftCustomTime(e.target.value)}
                   className="mt-2 w-full min-h-[40px] px-3 py-1.5 text-xs font-mono text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
@@ -1276,12 +1269,12 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 {isInlineUploading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Uploading…</span>
+                    <span>{t('explore:ideaNotes.uploading2')}</span>
                   </>
                 ) : (
                   <>
                     <Check className="w-4 h-4" />
-                    <span>Save Idea</span>
+                    <span>{t('explore:ideaNotes.saveIdea')}</span>
                   </>
                 )}
               </button>
@@ -1308,7 +1301,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                     onClick={() =>
                       setDraftCustomTags((prev) => prev.filter((item) => item !== tag))
                     }
-                    title="Remove custom tag"
+                    title={t('explore:ideaNotes.removeCustomTag')}
                     className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono text-[#F1F5F6] bg-[#172832] border border-[#2BB3C0]/60 rounded-md cursor-pointer"
                   >
                     <span>{tag}</span>
@@ -1327,7 +1320,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               <div className="inline-flex items-center gap-1 ml-auto">
                 <input
                   type="text"
-                  aria-label="Add custom hashtag before saving"
+                  aria-label={t('explore:ideaNotes.addCustomHashtagBeforeSaving')}
                   value={draftTagInput}
                   onChange={(e) => setDraftTagInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -1336,7 +1329,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       addDraftCustomTag();
                     }
                   }}
-                  placeholder="+ #tag"
+                  placeholder={t('explore:ideaNotes.tag')}
                   className="w-24 px-2 py-1 text-[11px] font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                 />
                 {draftTagInput.trim() && (
@@ -1344,9 +1337,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                     type="button"
                     onClick={addDraftCustomTag}
                     className="px-2 py-1 text-[11px] font-medium text-[#070B0E] bg-[#2BB3C0] rounded cursor-pointer"
-                  >
-                    Add
-                  </button>
+                  >{t('explore:ideaNotes.add')}{' '}</button>
                 )}
               </div>
             </div>
@@ -1356,7 +1347,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center gap-2 text-xs text-[#8CA0AB]">
                 <DeviceIcon device={activeCaptureDevice} className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                <span>Tagging new notes as:</span>
+                <span>{t('explore:ideaNotes.taggingNewNotesAs')}</span>
                 <div className="w-40 min-w-0">
                   <ObsidianSelect
                     size="sm"
@@ -1396,9 +1387,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 </button>
               )}
             </div>
-            <span className="text-[11px] font-mono text-[#6D828D]">
-              Saved automatically on every note
-            </span>
+            <span className="text-[11px] font-mono text-[#6D828D]">{t('explore:ideaNotes.savedAutomaticallyOnEveryNote')}{' '}</span>
           </div>
 
           {draftError && (
@@ -1412,16 +1401,14 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
       {/* Automatic Forgotten-Spark Resurfacer (for stale active notes >48h without a scheduled reminder) */}
       {resurfacedNote && (
         <section
-          aria-label="Resurfaced forgotten idea"
+          aria-label={t('explore:ideaNotes.resurfacedForgottenIdea')}
           className="bg-[#0F1A20] border border-[#2BB3C0]/40 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#2BB3C0]">
-              <span className="font-semibold">Resurfaced Idea</span>
+              <span className="font-semibold">{t('explore:ideaNotes.resurfacedIdea')}</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#A2B3BC] font-mono tabular-nums">
-                Saved {formatRelativeAge(resurfacedNote.createdAt, nowMs)} without a reminder
-              </span>
+              <span className="text-[#A2B3BC] font-mono tabular-nums">{t('explore:ideaNotes.saved')}{' '}{formatRelativeAge(resurfacedNote.createdAt, nowMs, { uiLanguage: language, t })}{' '}{t('explore:ideaNotes.withoutAReminder')}{' '}</span>
               {formatCaptureDeviceLabel(resurfacedNote.createdDevice) && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -1449,7 +1436,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               onClick={() => onSendToBrainstorm(resurfacedNote)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>Build in Brainstorm</span>
+              <span>{t('explore:ideaNotes.buildInBrainstorm')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
@@ -1459,15 +1446,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
             >
               <Layers className="w-3.5 h-3.5 text-[#2BB3C0]" />
-              <span>Send to Carousel Ideas</span>
+              <span>{t('explore:ideaNotes.sendToCarouselIdeas')}</span>
             </button>
             <button
               type="button"
               onClick={() => onSnoozeNote(resurfacedNote.id, 'tomorrow_9am')}
               className="px-3 py-2 text-xs font-medium text-[#D7E2E7] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer whitespace-nowrap"
-            >
-              Remind Tomorrow
-            </button>
+            >{t('explore:ideaNotes.remindTomorrow')}{' '}</button>
           </div>
         </section>
       )}
@@ -1476,7 +1461,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div
           role="tablist"
-          aria-label="Filter idea notes"
+          aria-label={t('explore:ideaNotes.filterIdeaNotes')}
           className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#0D1418] border border-[#1E2E37] rounded-lg"
         >
           {(
@@ -1515,10 +1500,10 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             />
             <input
               type="search"
-              aria-label="Search idea notes"
+              aria-label={t('explore:ideaNotes.searchIdeaNotes')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search notes..."
+              placeholder={t('explore:ideaNotes.searchNotes')}
               className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-3 py-1.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#1E2E37] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </div>
@@ -1564,7 +1549,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
         >
           <span className="inline-flex items-center gap-1 text-xs font-medium text-[#8CA0AB] mr-1">
             <Hash className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            <span>Tags:</span>
+            <span>{t('explore:ideaNotes.tags')}</span>
           </span>
           <button
             type="button"
@@ -1575,9 +1560,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 ? 'bg-[#172832] border-[#2BB3C0] text-[#F1F5F6]'
                 : 'bg-[#0D1418] border-[#1E2E37] text-[#8CA0AB] hover:text-[#F1F5F6]'
             }`}
-          >
-            All tags
-          </button>
+          >{t('explore:ideaNotes.allTags')}{' '}</button>
           {hashtagCounts.slice(0, 14).map(({ tag, count }) => {
             const active = activeTagFilter === tag;
             return (
@@ -1623,7 +1606,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             const isEditing = editingNoteId === note.id;
             const reminderOpen = reminderMenuNoteId === note.id;
             const calendarOpen = calendarMenuNoteId === note.id;
-            const reminderLabel = formatReminderStatus(note, nowMs);
+            const reminderLabel = formatReminderStatus(note, nowMs, { uiLanguage: language, t });
             const scheduledDates = getScheduledDatesForNote(calendarTasks, note.id);
             const tomorrowKey = addDaysToDateKey(todayKey, 1);
             const in3DaysKey = addDaysToDateKey(todayKey, 3);
@@ -1647,8 +1630,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       minHeight={38}
                       maxHeight={140}
                       data-testid="idea-note-edit-title-input"
-                      aria-label="Edit note title"
-                      placeholder="Note title..."
+                      aria-label={t('explore:ideaNotes.editNoteTitle')}
+                      placeholder={t('explore:ideaNotes.noteTitle')}
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       className="w-full px-3 py-2 text-sm font-semibold text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
@@ -1658,7 +1641,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       rows={4}
                       minHeight={108}
                       maxHeight={480}
-                      aria-label="Edit note details"
+                      aria-label={t('explore:ideaNotes.editNoteDetails')}
                       value={editContent}
                       onChange={(e) => setEditContent(e.target.value)}
                       className="w-full px-3 py-2 text-sm text-[#E2EBEE] bg-[#090F13] border border-[#24353F] rounded-md leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
@@ -1671,7 +1654,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-[#8CA0AB]">
                           <Hash className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                          <span>Hashtags</span>
+                          <span>{t('explore:ideaNotes.hashtags')}</span>
                         </span>
                         <button
                           type="button"
@@ -1688,7 +1671,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
                         >
                           <Sparkles className="w-3 h-3" aria-hidden="true" />
-                          <span>Auto-generate #tags</span>
+                          <span>{t('explore:ideaNotes.autoGenerateTags')}</span>
                         </button>
                       </div>
 
@@ -1711,7 +1694,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         <div className="inline-flex items-center gap-1">
                           <input
                             type="text"
-                            aria-label="Add hashtag to note"
+                            aria-label={t('explore:ideaNotes.addHashtagToNote')}
                             value={editTagInput}
                             onChange={(e) => setEditTagInput(e.target.value)}
                             onKeyDown={(e) => {
@@ -1720,16 +1703,14 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                 addEditTag();
                               }
                             }}
-                            placeholder="Add #tag..."
+                            placeholder={t('explore:ideaNotes.addTag')}
                             className="w-28 px-2 py-1 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                           />
                           <button
                             type="button"
                             onClick={addEditTag}
                             className="px-2 py-1 text-xs font-medium text-[#D7E2E7] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
-                          >
-                            Add
-                          </button>
+                          >{t('explore:ideaNotes.add')}{' '}</button>
                         </div>
                       </div>
                     </div>
@@ -1738,14 +1719,12 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                     <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-xs text-[#A2B3BC]">
                         <Bell className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                        <span className="font-mono text-[11px] uppercase tracking-wider text-[#6D828D]">
-                          Reminder
-                        </span>
+                        <span className="font-mono text-[11px] uppercase tracking-wider text-[#6D828D]">{t('explore:ideaNotes.reminder')}{' '}</span>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <input
                           type="datetime-local"
-                          aria-label="Edit note reminder time"
+                          aria-label={t('explore:ideaNotes.editNoteReminderTime')}
                           data-testid={`note-edit-reminder-${note.id}`}
                           value={editCustomReminderInput}
                           onChange={(e) => {
@@ -1770,9 +1749,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               setEditCustomReminderInput('');
                             }}
                             className="px-2 py-1 text-[11px] text-[#8CA0AB] hover:text-[#FCA5A5] bg-[#0D1418] border border-[#24353F] rounded cursor-pointer"
-                          >
-                            Clear
-                          </button>
+                          >{t('explore:ideaNotes.clear')}{' '}</button>
                         )}
                       </div>
                     </div>
@@ -1821,17 +1798,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           type="button"
                           onClick={() => setEditingNoteId(null)}
                           className="px-3 py-1.5 text-xs text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                        >{t('explore:ideaNotes.cancel')}{' '}</button>
                         <button
                           type="button"
                           onClick={() => commitEdit(note.id)}
                           className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                         >
-                          <Check className="w-3.5 h-3.5" />
-                          Save Changes
-                        </button>
+                          <Check className="w-3.5 h-3.5" />{t('explore:ideaNotes.saveChanges')}{' '}</button>
                       </div>
                     </div>
                   </div>
@@ -1859,7 +1832,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
-                            {formatRelativeAge(note.createdAt, nowMs)}
+                            {formatRelativeAge(note.createdAt, nowMs, { uiLanguage: language, t })}
                           </span>
                           {formatCaptureDeviceLabel(note.createdDevice) && (
                             <>
@@ -1893,7 +1866,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           {note.pinned && !isDone && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-[#2BB3C0] font-medium">Pinned</span>
+                              <span className="text-[#2BB3C0] font-medium">{t('explore:ideaNotes.pinned')}</span>
                             </>
                           )}
                           {scheduledDates.length > 0 && (
@@ -1906,8 +1879,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                 className="inline-flex items-center gap-1 font-mono text-[#34D399] hover:text-[#6EE7B7] cursor-pointer"
                               >
                                 <CalendarDays className="w-3 h-3" aria-hidden="true" />
-                                <span>
-                                  On Calendar: {formatRelativeDayBadge(scheduledDates[0], todayKey)}
+                                <span>{t('explore:ideaNotes.onCalendar')}{' '}{formatRelativeDayBadge(scheduledDates[0], todayKey)}
                                   {scheduledDates.length > 1
                                     ? ` (+${scheduledDates.length - 1})`
                                     : ''}
@@ -2015,7 +1987,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         <button
                           type="button"
                           aria-label={`Edit '${stripMarkdownPlainText(note.title) || 'note'}'`}
-                          title="Edit note"
+                          title={t('explore:ideaNotes.editNote')}
                           onClick={() => startEditing(note)}
                           className="p-2 text-[#6D828D] hover:text-[#F1F5F6] hover:bg-[#111B21] rounded-md transition-colors cursor-pointer"
                         >
@@ -2024,7 +1996,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         <button
                           type="button"
                           aria-label={`Delete '${stripMarkdownPlainText(note.title) || 'note'}'`}
-                          title="Delete note"
+                          title={t('explore:ideaNotes.deleteNote')}
                           onClick={() => onDeleteNote(note.id)}
                           className="p-2 text-[#6D828D] hover:text-[#FCA5A5] hover:bg-[#EF4444]/10 rounded-md transition-colors cursor-pointer"
                         >
@@ -2044,7 +2016,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                            <span>Build in Studio</span>
+                            <span>{t('explore:ideaNotes.buildInStudio')}</span>
                           </button>
                         )}
                         {!isDone && (
@@ -2053,7 +2025,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             onClick={() => onSendToBrainstorm(note)}
                             className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-[#F8FAFC] bg-[#111419] border border-white/[0.12] hover:border-sky-500/50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                           >
-                            <span>Send to Brainstorm</span>
+                            <span>{t('explore:ideaNotes.sendToBrainstorm')}</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </button>
                         )}
@@ -2065,7 +2037,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <Layers className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                          <span>Send to Carousel Ideas</span>
+                          <span>{t('explore:ideaNotes.sendToCarouselIdeas')}</span>
                         </button>
 
                         {!isDone && onAttachNoteToCalendar && (
@@ -2092,7 +2064,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             }`}
                           >
                             <CalendarPlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                            <span>Add to Calendar</span>
+                            <span>{t('explore:ideaNotes.addToCalendar')}</span>
                           </button>
                         )}
 
@@ -2110,12 +2082,12 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             {savedTemplateFeedbackNoteId === note.id ? (
                               <>
                                 <Check className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                                <span>Saved as Template</span>
+                                <span>{t('explore:ideaNotes.savedAsTemplate')}</span>
                               </>
                             ) : (
                               <>
                                 <BookmarkPlus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                                <span>Save as Template</span>
+                                <span>{t('explore:ideaNotes.saveAsTemplate')}</span>
                               </>
                             )}
                           </button>
@@ -2187,12 +2159,12 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         {isDone ? (
                           <>
                             <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Reopen Idea</span>
+                            <span>{t('explore:ideaNotes.reopenIdea')}</span>
                           </>
                         ) : (
                           <>
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Mark Implemented</span>
+                            <span>{t('explore:ideaNotes.markImplemented')}</span>
                           </>
                         )}
                       </button>
@@ -2204,7 +2176,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         data-testid={`note-calendar-picker-${note.id}`}
                         className="pt-3 border-t border-[#1A2830] flex flex-wrap items-center gap-2"
                       >
-                        <span className="text-xs text-[#8CA0AB]">Attach to day:</span>
+                        <span className="text-xs text-[#8CA0AB]">{t('explore:ideaNotes.attachToDay')}</span>
                         <button
                           type="button"
                           onClick={() => setCalendarPickDate(todayKey)}
@@ -2213,9 +2185,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               ? 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
                               : 'bg-[#090F13] border-[#24353F] text-[#D7E2E7] hover:border-[#2BB3C0]'
                           }`}
-                        >
-                          Today
-                        </button>
+                        >{t('explore:ideaNotes.today')}{' '}</button>
                         <button
                           type="button"
                           onClick={() => setCalendarPickDate(tomorrowKey)}
@@ -2224,9 +2194,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               ? 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
                               : 'bg-[#090F13] border-[#24353F] text-[#D7E2E7] hover:border-[#2BB3C0]'
                           }`}
-                        >
-                          Tomorrow
-                        </button>
+                        >{t('explore:ideaNotes.tomorrow')}{' '}</button>
                         <button
                           type="button"
                           onClick={() => setCalendarPickDate(in3DaysKey)}
@@ -2235,14 +2203,12 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               ? 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
                               : 'bg-[#090F13] border-[#24353F] text-[#D7E2E7] hover:border-[#2BB3C0]'
                           }`}
-                        >
-                          +3 days
-                        </button>
+                        >{t('explore:ideaNotes.n3Days')}{' '}</button>
 
                         <div className="flex flex-wrap items-center gap-1.5 ml-auto">
                           <input
                             type="date"
-                            aria-label="Pick calendar date to attach this note"
+                            aria-label={t('explore:ideaNotes.pickCalendarDateToAttachThis')}
                             data-testid={`note-calendar-date-${note.id}`}
                             value={calendarPickDate}
                             onChange={(e) => setCalendarPickDate(e.target.value)}
@@ -2277,9 +2243,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               setCalendarMenuNoteId(null);
                             }}
                             className="min-h-[36px] md:min-h-0 px-3 py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
-                          >
-                            Attach to Day
-                          </button>
+                          >{t('explore:ideaNotes.attachToDay2')}{' '}</button>
                           {onScheduleNoteSprint && (
                             <button
                               type="button"
@@ -2300,9 +2264,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                 setCalendarMenuNoteId(null);
                               }}
                               className="min-h-[36px] md:min-h-0 px-3 py-1.5 text-xs font-semibold text-[#7dd3fc] bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 border border-[#38bdf8]/45 rounded-md cursor-pointer disabled:opacity-40 whitespace-nowrap"
-                            >
-                              3-Day Sprint (Script → Film → Post)
-                            </button>
+                            >{t('explore:ideaNotes.n3DaySprintScriptFilmPost')}{' '}</button>
                           )}
                         </div>
                       </div>
@@ -2326,7 +2288,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             onClick={() => onOpenCalendarDate(lastAttachedFeedback.dateKey)}
                             className="inline-flex items-center gap-1 font-semibold text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer"
                           >
-                            <span>View on Calendar</span>
+                            <span>{t('explore:ideaNotes.viewOnCalendar')}</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </button>
                         )}
@@ -2336,7 +2298,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                     {/* Inline Snooze / Reminder Picker */}
                     {reminderOpen && !isDone && (
                       <div className="pt-2 border-t border-[#1A2830] flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs text-[#8CA0AB] mr-1">Remind:</span>
+                        <span className="text-xs text-[#8CA0AB] mr-1">{t('explore:ideaNotes.remind')}</span>
                         {(
                           [
                             { id: '1h', label: '+1 hour' },
@@ -2361,7 +2323,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         <div className="flex items-center gap-1.5 ml-auto">
                           <input
                             type="datetime-local"
-                            aria-label="Pick custom reminder time"
+                            aria-label={t('explore:ideaNotes.pickCustomReminderTime')}
                             value={customEditReminder}
                             onChange={(e) => setCustomEditReminder(e.target.value)}
                             className="px-2 py-1 text-xs font-mono text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md"
@@ -2378,9 +2340,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               }
                             }}
                             className="px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#4AD1DF] rounded-md cursor-pointer disabled:opacity-40"
-                          >
-                            Set
-                          </button>
+                          >{t('explore:ideaNotes.set')}{' '}</button>
                         </div>
                       </div>
                     )}
@@ -2416,8 +2376,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   {lightboxState.note.title || 'Photo Note'}
                 </p>
                 {lightboxImages.length > 1 && (
-                  <p className="text-[11px] font-mono text-[#8CA0AB]">
-                    Image {lightboxState.index + 1} of {lightboxImages.length}
+                  <p className="text-[11px] font-mono text-[#8CA0AB]">{t('explore:ideaNotes.image')}{' '}{lightboxState.index + 1}{' '}{t('explore:ideaNotes.of')}{' '}{lightboxImages.length}
                   </p>
                 )}
               </div>
@@ -2435,13 +2394,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                     className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    <span>Send to AI Agent</span>
+                    <span>{t('explore:ideaNotes.sendToAiAgent')}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   data-testid="lightbox-close-btn"
-                  aria-label="Close fullscreen image preview"
+                  aria-label={t('explore:ideaNotes.closeFullscreenImagePreview')}
                   onClick={() => setLightboxState(null)}
                   className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[#F1F5F6] border border-white/[0.12] transition-colors cursor-pointer"
                 >
@@ -2463,7 +2422,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 <>
                   <button
                     type="button"
-                    aria-label="Previous image"
+                    aria-label={t('explore:ideaNotes.previousImage')}
                     onClick={(e) => {
                       e.stopPropagation();
                       setLightboxState((curr) =>
@@ -2481,7 +2440,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    aria-label="Next image"
+                    aria-label={t('explore:ideaNotes.nextImage')}
                     onClick={(e) => {
                       e.stopPropagation();
                       setLightboxState((curr) =>

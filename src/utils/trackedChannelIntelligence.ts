@@ -6,8 +6,31 @@
  */
 
 import { formatVideoFormatBadgeLabel } from './videoRadarFormats.ts';
+import type { TranslationParams } from '../i18n/i18nEngine.ts';
+import type { UiLanguage } from '../i18n/supportedLanguages.ts';
 
 export { formatVideoFormatBadgeLabel };
+
+export interface TrackedIntelligenceI18nOpts {
+  uiLanguage?: UiLanguage | string;
+  t?: (key: string, params?: TranslationParams, fallback?: string) => string;
+}
+
+function trIntel(
+  opts: TrackedIntelligenceI18nOpts | undefined,
+  key: string,
+  fallback: string,
+  params?: TranslationParams
+): string {
+  if (opts?.t) {
+    const out = opts.t(key, params, fallback);
+    if (out && out !== key) return out;
+  }
+  if (!params) return fallback;
+  return fallback.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (m, k: string) =>
+    Object.prototype.hasOwnProperty.call(params, k) ? String(params[k]) : m
+  );
+}
 
 export interface TrackedIntelligenceReel {
   shortcode: string;
@@ -185,17 +208,18 @@ function resolveReelDurationSec(reel: TrackedIntelligenceReel): number {
   return getSafeNumber(reel.duration_seconds ?? reel.video_duration);
 }
 
-function formatDurationBucket(durationSec: number): string {
+function formatDurationBucket(durationSec: number, opts?: TrackedIntelligenceI18nOpts): string {
   if (durationSec <= 0) return '';
-  if (durationSec < 15) return 'Under 15s';
-  if (durationSec < 25) return '15–25s';
-  if (durationSec < 40) return '25–40s';
-  if (durationSec < 60) return '40–60s';
-  return '60s+';
+  if (durationSec < 15) return trIntel(opts, 'explore:trackedIntel.durationUnder15', 'Under 15s');
+  if (durationSec < 25) return trIntel(opts, 'explore:trackedIntel.duration15To25', '15–25s');
+  if (durationSec < 40) return trIntel(opts, 'explore:trackedIntel.duration25To40', '25–40s');
+  if (durationSec < 60) return trIntel(opts, 'explore:trackedIntel.duration40To60', '40–60s');
+  return trIntel(opts, 'explore:trackedIntel.duration60Plus', '60s+');
 }
 
 interface HookPatternRule {
   id: string;
+  labelKey: string;
   label: string;
   regex: RegExp;
 }
@@ -203,43 +227,58 @@ interface HookPatternRule {
 const HOOK_PATTERN_RULES: HookPatternRule[] = [
   {
     id: 'myth_buster',
+    labelKey: 'explore:trackedIntel.hookPatterns.mythBuster',
     label: 'Contrarian / Myth-Buster',
-    regex: /\b(stop|don'?t|never|wrong|mistake|truth|nobody tells|myth|lie|quit|unpopular)\b/i,
+    regex:
+      /(?:^|[^\p{L}\p{N}])(stop|don'?t|never|wrong|mistake|truth|nobody tells|myth|lie|quit|unpopular|ошибка|миф|перестань|хватит|неправильно|правда|fehler|hör auf|greșeală|nu mai|mit)(?=$|[^\p{L}\p{N}])/iu,
   },
   {
     id: 'before_after',
+    labelKey: 'explore:trackedIntel.hookPatterns.beforeAfter',
     label: 'Before vs After Proof',
-    regex: /\b(before|after|day\s*1|day\s*\d+|transform|vs\.?|versus|from\s+\$?\d+\s+to)\b/i,
+    regex:
+      /(?:^|[^\p{L}\p{N}])(before|after|day\s*1|day\s*\d+|transform|vs\.?|versus|from\s+\$?\d+\s+to|до\s+и\s+после|день\s*\d+|vorher|nachher|înainte|după)(?=$|[^\p{L}\p{N}])/iu,
   },
   {
     id: 'numbered_framework',
+    labelKey: 'explore:trackedIntel.hookPatterns.numberedFramework',
     label: 'Numbered Framework',
-    regex: /\b(\d+\s+(ways|rules|steps|tips|mistakes|secrets|habits|tools|lessons|things)|top\s+\d+|3\s+things)\b/i,
+    regex:
+      /(?:^|[^\p{L}\p{N}])(\d+\s+(ways|rules|steps|tips|mistakes|secrets|habits|tools|lessons|things|ошибок|шагов|правил|советов|способов|tipps|regeln|schritte|pași|greșeli)|top\s+\d+|топ\s*\d+|3\s+things)(?=$|[^\p{L}\p{N}])/iu,
   },
   {
     id: 'direct_question',
+    labelKey: 'explore:trackedIntel.hookPatterns.directQuestion',
     label: 'Curiosity Question',
-    regex: /(\?|^(why|how|what if|ever wondered|did you know)\b)/i,
+    regex:
+      /(\?|^(why|how|what if|ever wondered|did you know|почему|как|что если|знали ли|warum|wie|de ce|cum)(?=$|[^\p{L}\p{N}]))/iu,
   },
   {
     id: 'story_pov',
+    labelKey: 'explore:trackedIntel.hookPatterns.storyPov',
     label: 'POV / Personal Story',
-    regex: /\b(pov:|i tried|i spent|i tested|i quit|my\s+\d+|here'?s how i|storytime)\b/i,
+    regex:
+      /(?:^|[^\p{L}\p{N}])(pov:|i tried|i spent|i tested|i quit|my\s+\d+|here'?s how i|storytime|я\s+попробовал|я\s+проверил|моя\s+история|ich habe getestet|am testat)(?=$|[^\p{L}\p{N}])/iu,
   },
   {
     id: 'tactical_tutorial',
+    labelKey: 'explore:trackedIntel.hookPatterns.tacticalTutorial',
     label: 'Tactical Breakdown',
-    regex: /\b(how to|step[- ]by[- ]step|tutorial|blueprint|workflow|setup|pipeline|exact)\b/i,
+    regex:
+      /(?:^|[^\p{L}\p{N}])(how to|step[- ]by[- ]step|tutorial|blueprint|workflow|setup|pipeline|exact|разбор|пошагов|туториал|схема|anleitung|ghid|pas cu pas)(?=$|[^\p{L}\p{N}])/iu,
   },
 ];
 
-export function detectHookPatternsFromText(text: string): string[] {
+export function detectHookPatternsFromText(
+  text: string,
+  opts?: TrackedIntelligenceI18nOpts
+): string[] {
   const sample = String(text || '').trim().slice(0, 320);
   if (!sample) return [];
   const matched: string[] = [];
   for (const rule of HOOK_PATTERN_RULES) {
     if (rule.regex.test(sample)) {
-      matched.push(rule.label);
+      matched.push(trIntel(opts, rule.labelKey, rule.label));
     }
   }
   return matched;
@@ -276,7 +315,8 @@ export function computeReelBreakoutMultiplier(
  */
 export function computeTrackedChannelAudit<T extends TrackedIntelligenceReel>(
   channelHandle: string,
-  reels: ReadonlyArray<T>
+  reels: ReadonlyArray<T>,
+  opts?: TrackedIntelligenceI18nOpts
 ): TrackedChannelAudit<T> {
   const handle = normalizeInstagramHandle(channelHandle);
   const channelReels = handle
@@ -350,7 +390,7 @@ export function computeTrackedChannelAudit<T extends TrackedIntelligenceReel>(
   const bucketCounts = new Map<string, { count: number; sumMult: number }>();
   for (const item of durationPool) {
     const sec = resolveReelDurationSec(item.reel);
-    const bucket = formatDurationBucket(sec);
+    const bucket = formatDurationBucket(sec, opts);
     if (!bucket) continue;
     const prev = bucketCounts.get(bucket) || { count: 0, sumMult: 0 };
     prev.count += 1;
@@ -370,7 +410,7 @@ export function computeTrackedChannelAudit<T extends TrackedIntelligenceReel>(
   // Recurring hook patterns across channel reels (outliers weighted 2x)
   const hookCounts = new Map<string, number>();
   for (const item of scored) {
-    const patterns = detectHookPatternsFromText(getReelHookText(item.reel));
+    const patterns = detectHookPatternsFromText(getReelHookText(item.reel), opts);
     const weight = item.multiplier >= 2 ? 2 : 1;
     for (const p of patterns) {
       hookCounts.set(p, (hookCounts.get(p) || 0) + weight);
@@ -404,7 +444,8 @@ export function computeTrackedChannelAudit<T extends TrackedIntelligenceReel>(
 export function computeCrossChannelSuggestions<T extends TrackedIntelligenceReel>(
   trackedHandles: ReadonlyArray<string>,
   allReels: ReadonlyArray<T>,
-  userPulseReels?: ReadonlyArray<UserPulseReelLike> | null
+  userPulseReels?: ReadonlyArray<UserPulseReelLike> | null,
+  opts?: TrackedIntelligenceI18nOpts
 ): CrossChannelSuggestion<T>[] {
   const trackedSet = buildTrackedHandleSet(trackedHandles);
   if (trackedSet.size === 0 || allReels.length === 0) return [];
@@ -435,7 +476,7 @@ export function computeCrossChannelSuggestions<T extends TrackedIntelligenceReel
   if (hasUserPulse) {
     for (const pr of userPulseReels) {
       const txt = [pr.hook, pr.title, pr.caption, pr.format].filter(Boolean).join(' ');
-      for (const p of detectHookPatternsFromText(txt)) {
+      for (const p of detectHookPatternsFromText(txt, opts)) {
         userPulsePatterns.add(p);
       }
     }
@@ -455,7 +496,7 @@ export function computeCrossChannelSuggestions<T extends TrackedIntelligenceReel
     const median = medianByCreator.get(handle) || 0;
     const multiplier = computeReelBreakoutMultiplier(reel, median);
     const views = getSafeNumber(reel.views);
-    const patterns = detectHookPatternsFromText(getReelHookText(reel));
+    const patterns = detectHookPatternsFromText(getReelHookText(reel), opts);
     const fallbackFormat = resolveReelFormatLabel(reel);
     const tags = patterns.length > 0 ? [patterns[0]] : fallbackFormat ? [fallbackFormat] : [];
 
@@ -508,20 +549,62 @@ export function computeCrossChannelSuggestions<T extends TrackedIntelligenceReel
     const creatorHandles = [...cluster.handles].slice(0, 3);
     const creatorCount = cluster.handles.size;
     const formatLabel = resolveReelFormatLabel(bestItem.reel);
-    const durationBucket = formatDurationBucket(resolveReelDurationSec(bestItem.reel));
+    const durationBucket = formatDurationBucket(resolveReelDurationSec(bestItem.reel), opts);
 
     const creatorPhrase =
       creatorCount > 1
-        ? `${creatorCount} tracked creators (@${creatorHandles.slice(0, 2).join(', @')})`
+        ? trIntel(
+            opts,
+            'explore:trackedIntel.creatorPhraseMulti',
+            '{{count}} tracked creators ({{handles}})',
+            {
+              count: creatorCount,
+              handles: `@${creatorHandles.slice(0, 2).join(', @')}`,
+            }
+          )
         : `@${bestItem.handle}`;
 
+    const formatWithDuration = durationBucket
+      ? `${formatLabel} · ${durationBucket}`
+      : formatLabel || '';
+
     const reason = isPulseGap
-      ? `${creatorPhrase} spiked ${avgMultiplier.toFixed(1)}x avg with ${cluster.patternTag} (${formatLabel}${durationBucket ? ` · ${durationBucket}` : ''}) — you haven't tested this angle in your recent Pulse.`
-      : `${creatorPhrase} hit ${avgMultiplier.toFixed(1)}x avg using ${cluster.patternTag} in ${formatLabel}${durationBucket ? ` (${durationBucket})` : ''}.`;
+      ? trIntel(
+          opts,
+          'explore:trackedIntel.reasonPulseGap',
+          "{{creators}} spiked {{multiplier}}x avg with {{pattern}} ({{format}}) — you haven't tested this angle in your recent Pulse.",
+          {
+            creators: creatorPhrase,
+            multiplier: avgMultiplier.toFixed(1),
+            pattern: cluster.patternTag,
+            format: formatWithDuration,
+          }
+        )
+      : trIntel(
+          opts,
+          'explore:trackedIntel.reasonHitAvg',
+          '{{creators}} hit {{multiplier}}x avg using {{pattern}} in {{format}}{{duration}}.',
+          {
+            creators: creatorPhrase,
+            multiplier: avgMultiplier.toFixed(1),
+            pattern: cluster.patternTag,
+            format: formatLabel || '',
+            duration: durationBucket ? ` (${durationBucket})` : '',
+          }
+        );
+
+    const safePatternSlug =
+      cluster.patternTag
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, '-')
+        .replace(/^-+|-+$/g, '') || 'pattern';
 
     suggestions.push({
-      id: `suggest-${cluster.patternTag.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${bestItem.reel.shortcode}`,
-      title: `Remix ${cluster.patternTag} (${formatLabel})`,
+      id: `suggest-${safePatternSlug}-${bestItem.reel.shortcode}`,
+      title: trIntel(opts, 'explore:trackedIntel.suggestionTitle', 'Remix {{pattern}} ({{format}})', {
+        pattern: cluster.patternTag,
+        format: formatLabel || '',
+      }),
       reason,
       patternTag: cluster.patternTag,
       avgMultiplier,

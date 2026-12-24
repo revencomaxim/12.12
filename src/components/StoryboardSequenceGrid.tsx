@@ -32,6 +32,7 @@ import {
 } from '../utils/visualPrepTemplates';
 import { StoryboardFrameVisual } from './StoryboardFrameVisual';
 import { ObsidianSelect } from './ObsidianSelect';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface StoryboardSequenceGridProps {
   frames: StoryboardFrame[];
@@ -74,6 +75,8 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
   onCopyShotList,
   onOpenSceneDirector,
 }) => {
+  useRequireNamespace('visual');
+  const { t } = useLanguage();
   const [showSafeZones, setShowSafeZones] = useState(true);
   const [showTemplateBar, setShowTemplateBar] = useState(false);
   const [copiedList, setCopiedList] = useState(false);
@@ -180,9 +183,9 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <div className="inline-flex items-center gap-1.5 text-xs font-mono text-[#2BB3C0] whitespace-nowrap">
               <Film className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="tabular-nums">{frames.length} beats</span>
+              <span className="tabular-nums">{frames.length}{' '}{t('visual:storyboardGrid.beats')}</span>
               <span className="text-[#2D404B]">·</span>
-              <span className="tabular-nums text-[#8CA0AB]">{computedTotalDuration}s total</span>
+              <span className="tabular-nums text-[#8CA0AB]">{computedTotalDuration}{t('visual:storyboardGrid.sTotal')}</span>
             </div>
 
             {readiness && (
@@ -217,9 +220,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                   : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#E2EBEE]'
               }`}
             >
-              <Eye className="w-3 h-3" aria-hidden="true" />
-              9:16 Safe Zones
-            </button>
+              <Eye className="w-3 h-3" aria-hidden="true" />{t('visual:storyboardGrid.k916SafeZones')}</button>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
@@ -234,9 +235,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                     : 'text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border-[#24353F] hover:border-[#38bdf8]/60'
                 }`}
               >
-                <LayoutTemplate className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                Templates
-              </button>
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />{t('visual:storyboardGrid.templates')}</button>
             )}
 
             {frames.length > 1 && (
@@ -244,11 +243,11 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                 type="button"
                 data-testid="shots-reflow-timings-btn"
                 onClick={handleReflowTimings}
-                title="Snap all beat timings sequentially with zero gaps"
+                title={t('visual:storyboardGrid.snapAllBeatTimingsSequentially')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
               >
                 <ListChecks className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                <span className="hidden sm:inline">Auto-Time</span>
+                <span className="hidden sm:inline">{t('visual:storyboardGrid.autoTime')}</span>
               </button>
             )}
 
@@ -274,9 +273,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                 onClick={onOpenSceneDirector}
                 className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
               >
-                <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                3D Map
-              </button>
+                <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />{t('visual:storyboardGrid.k3dMap')}</button>
             )}
 
             <button
@@ -285,9 +282,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
               onClick={handleAddBeat}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-              Add Beat
-            </button>
+              <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />{t('visual:storyboardGrid.addBeat')}</button>
 
             <button
               type="button"
@@ -296,9 +291,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
               onClick={onLoadAllBeatsToCanvas}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
-              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-              Sync Canvas
-            </button>
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardGrid.syncCanvas')}</button>
           </div>
         </div>
 
@@ -343,12 +336,8 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
           <div className="max-w-2xl mx-auto my-6 sm:my-10 p-5 sm:p-6 bg-[#0B1217] border border-[#1E2E37] rounded-xl space-y-4">
             <div className="text-center space-y-1.5">
               <Clapperboard className="w-8 h-8 text-[#38bdf8] mx-auto" aria-hidden="true" />
-              <p className="text-base font-semibold text-[#F1F5F6]">
-                Start from a battle-tested beat blueprint
-              </p>
-              <p className="text-xs text-[#8CA0AB]">
-                Populate 9:16 framing, camera moves, on-screen hooks, and synced timeline cues in one tap.
-              </p>
+              <p className="text-base font-semibold text-[#F1F5F6]">{t('visual:storyboardGrid.startFromABattleTested')}</p>
+              <p className="text-xs text-[#8CA0AB]">{t('visual:storyboardGrid.populate916FramingCamera')}</p>
             </div>
             {onApplyTemplate && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -376,9 +365,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                 onClick={handleAddBeat}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#E2EBEE] bg-[#0D1418] hover:bg-[#142029] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                Add Blank Beat Instead
-              </button>
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardGrid.addBlankBeatInstead')}</button>
             </div>
           </div>
         ) : (
@@ -402,9 +389,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                     onClick={() => onPinFrameToCanvas(frame)}
                     className="w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium text-[#2BB3C0] bg-[#0D1920] hover:bg-[#13242E] border border-[#2BB3C0]/40 rounded cursor-pointer whitespace-nowrap"
                   >
-                    <Plus className="w-3 h-3" aria-hidden="true" />
-                    Pin to Canvas
-                  </button>
+                    <Plus className="w-3 h-3" aria-hidden="true" />{t('visual:storyboardGrid.pinToCanvas')}</button>
                 </div>
 
                 {/* Editable Beat Direction & Framing Controls */}
@@ -446,7 +431,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         type="button"
                         data-testid={`shot-duplicate-btn-${idx}`}
                         aria-label={`Duplicate beat ${idx + 1}`}
-                        title="Duplicate beat & auto-reflow timing"
+                        title={t('visual:storyboardGrid.duplicateBeatAutoReflowTiming')}
                         onClick={() => handleDuplicateBeat(frame.id)}
                         className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#2BB3C0] hover:bg-[#132028] cursor-pointer"
                       >
@@ -466,9 +451,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                   {/* Timing + Shot Size + Camera Move (clean 2x2 on mobile/tablet/1440px desktop; 4-col on 2xl+) */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 2xl:grid-cols-4 gap-2">
                     <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
-                        Start (s)
-                      </label>
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">{t('visual:storyboardGrid.startS')}</label>
                       <input
                         type="number"
                         min={0}
@@ -482,9 +465,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
-                        End (s)
-                      </label>
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">{t('visual:storyboardGrid.endS')}</label>
                       <input
                         type="number"
                         min={0.5}
@@ -498,9 +479,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
-                        Shot
-                      </label>
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">{t('visual:storyboardGrid.shot')}</label>
                       <ObsidianSelect
                         ariaLabel={`Beat ${idx + 1} shot size`}
                         size="sm"
@@ -513,9 +492,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
-                        Move
-                      </label>
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">{t('visual:storyboardGrid.move')}</label>
                       <ObsidianSelect
                         ariaLabel={`Beat ${idx + 1} camera move`}
                         size="sm"
@@ -533,9 +510,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                   {/* Split Screen & Full-Width On-Screen Hook */}
                   <div className="space-y-1.5">
                     <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
-                        Frame Layout
-                      </label>
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">{t('visual:storyboardGrid.frameLayout')}</label>
                       <ObsidianSelect
                         ariaLabel={`Beat ${idx + 1} split layout`}
                         size="sm"
@@ -552,23 +527,19 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
-                        On-Screen Title
-                      </label>
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">{t('visual:storyboardGrid.onScreenTitle')}</label>
                       <input
                         type="text"
                         value={frame.onScreenText}
                         onChange={(e) => updateFrame(frame.id, { onScreenText: e.target.value })}
-                        placeholder="Hook caption overlay..."
+                        placeholder={t('visual:storyboardGrid.hookCaptionOverlay')}
                         className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#F1F5F6] placeholder:text-[#4F636E] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
-                      Visual Cue &amp; Action
-                    </label>
+                    <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">{t('visual:storyboardGrid.visualCueAmpAction')}</label>
                     <textarea
                       rows={2}
                       value={frame.visualCue}
@@ -578,14 +549,12 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
-                      Spoken Line
-                    </label>
+                    <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">{t('visual:storyboardGrid.spokenLine')}</label>
                     <textarea
                       rows={2}
                       value={frame.spokenScript}
                       onChange={(e) => updateFrame(frame.id, { spokenScript: e.target.value })}
-                      placeholder="Spoken beat dialogue..."
+                      placeholder={t('visual:storyboardGrid.spokenBeatDialogue')}
                       className="w-full px-2 py-1.5 text-base sm:text-xs leading-relaxed text-[#A2B3BC] placeholder:text-[#4F636E] bg-[#070B0E] border border-[#24353F] rounded resize-none focus:outline-none focus:border-[#2BB3C0]"
                     />
                   </div>

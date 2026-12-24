@@ -96,6 +96,7 @@ import {
   StoryboardDrawDockPanel,
   StoryboardLayoutDockPanel,
 } from './StoryboardDockPanels';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type StoryboardBoardTheme = 'dark' | 'white';
 
@@ -173,6 +174,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
   timelineDockPanel,
   viewDockPanel,
 }) => {
+  useRequireNamespace('visual');
+  const { t: tVis } = useLanguage();
   const boardRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingUploadWorldSpotRef = useRef<CanvasPoint | null>(null);
@@ -1742,8 +1745,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
 
           <button
             type="button"
-            title="Add Director Memo"
-            aria-label="Add director memo"
+            title={tVis('visual:freeformCanvas.addDirectorMemo')}
+            aria-label={tVis('visual:freeformCanvas.addDirectorMemo2')}
             onClick={() => handleAddCard('memo')}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
               isWhite ? 'text-[#38bdf8] hover:bg-[#FFF7ED]' : 'text-[#38bdf8] hover:bg-[#1A150E]'
@@ -1753,8 +1756,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           </button>
           <button
             type="button"
-            title="Add Shot Cue Card"
-            aria-label="Add shot cue card"
+            title={tVis('visual:freeformCanvas.addShotCueCard')}
+            aria-label={tVis('visual:freeformCanvas.addShotCueCard2')}
             onClick={() => handleAddCard('cue-card')}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
               isWhite ? 'text-[#0E7490] hover:bg-[#E0F2FE]' : 'text-[#2BB3C0] hover:bg-[#0D1E24]'
@@ -1764,8 +1767,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           </button>
           <button
             type="button"
-            title="Add Shoot Prep Checklist"
-            aria-label="Add shoot prep checklist"
+            title={tVis('visual:freeformCanvas.addShootPrepChecklist')}
+            aria-label={tVis('visual:freeformCanvas.addShootPrepChecklist2')}
             onClick={() => handleAddCard('checklist')}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
               isWhite ? 'text-[#059669] hover:bg-[#ECFDF5]' : 'text-[#34D399] hover:bg-[#0E1F18]'
@@ -1775,8 +1778,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           </button>
           <button
             type="button"
-            title="Upload Reference Image"
-            aria-label="Upload reference image"
+            title={tVis('visual:freeformCanvas.uploadReferenceImage')}
+            aria-label={tVis('visual:freeformCanvas.uploadReferenceImage2')}
             onClick={() => {
               pendingUploadWorldSpotRef.current = null;
               fileInputRef.current?.click();
@@ -1789,8 +1792,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           </button>
           <button
             type="button"
-            title="Pin Text Callout"
-            aria-label="Pin text callout"
+            title={tVis('visual:freeformCanvas.pinTextCallout')}
+            aria-label={tVis('visual:freeformCanvas.pinTextCallout2')}
             aria-pressed={mode === 'text'}
             onClick={() => setMode('text')}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
@@ -1837,8 +1840,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
 
           <button
             type="button"
-            title="Tidy Grid"
-            aria-label="Tidy grid layout"
+            title={tVis('visual:freeformCanvas.tidyGrid')}
+            aria-label={tVis('visual:freeformCanvas.tidyGridLayout')}
             onClick={handleTidyGrid}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
               isWhite ? 'text-[#0E7490] hover:bg-[#F1F5F9]' : 'text-[#2BB3C0] hover:bg-[#132028]'
@@ -1848,8 +1851,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           </button>
           <button
             type="button"
-            title="AI Auto-Organize"
-            aria-label="AI Auto-Organize"
+            title={tVis('visual:freeformCanvas.aiAutoOrganize')}
+            aria-label={tVis('visual:freeformCanvas.aiAutoOrganize')}
             disabled={isOrganizingAi || items.length === 0}
             onClick={onAiAutoOrganize}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer disabled:opacity-40 shrink-0 ${
@@ -1874,8 +1877,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           )}
           <button
             type="button"
-            title="Fit All Cards (0)"
-            aria-label="Fit all cards"
+            title={tVis('visual:freeformCanvas.fitAllCards0')}
+            aria-label={tVis('visual:freeformCanvas.fitAllCards')}
             onClick={handleFitView}
             className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
               isWhite ? 'text-[#334155] hover:bg-[#F1F5F9]' : 'text-[#A2B3BC] hover:text-[#F1F5F6] hover:bg-[#132028]'
@@ -1901,7 +1904,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                     : 'bg-[#0B1217]/95 text-[#2BB3C0] border-[#2BB3C0]/55'
                 }`}
               >
-                <span>Beat: {beatFilter} ({visibleBeatMatchCount})</span>
+                <span>{tVis('visual:freeformCanvas.beat')}{' '}{beatFilter} ({visibleBeatMatchCount})</span>
                 <span className="opacity-70">×</span>
               </button>
             )}
@@ -1940,7 +1943,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             <button
               type="button"
               onClick={() => setMode('select')}
-              title="Return to Select mode"
+              title={tVis('visual:freeformCanvas.returnToSelectMode')}
               className="px-2 py-0.5 text-[11px] font-mono font-semibold text-[#070B0E] bg-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
             >
               {mode.toUpperCase()} ×
@@ -1948,7 +1951,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           )}
           <button
             type="button"
-            aria-label="Quick undo"
+            aria-label={tVis('visual:freeformCanvas.quickUndo')}
             disabled={undoStack.length === 0}
             onClick={handleUndo}
             className="p-1 rounded hover:bg-[#16232B]/50 disabled:opacity-35 cursor-pointer"
@@ -1957,7 +1960,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           </button>
           <button
             type="button"
-            aria-label="Quick redo"
+            aria-label={tVis('visual:freeformCanvas.quickRedo')}
             disabled={redoStack.length === 0}
             onClick={handleRedo}
             className="p-1 rounded hover:bg-[#16232B]/50 disabled:opacity-35 cursor-pointer"
@@ -1968,7 +1971,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           <button
             type="button"
             onClick={() => handleZoomStep(1)}
-            title="Reset zoom to 100%"
+            title={tVis('visual:freeformCanvas.resetZoomTo100')}
             className="px-1.5 py-0.5 text-[11px] font-mono tabular-nums cursor-pointer hover:text-[#2BB3C0]"
           >
             {Math.round(zoom * 100)}%
@@ -1976,11 +1979,9 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           <button
             type="button"
             onClick={handleFitView}
-            title="Fit all cards"
+            title={tVis('visual:freeformCanvas.fitAllCards')}
             className="px-1.5 py-0.5 text-[11px] font-mono text-[#2BB3C0] hover:underline cursor-pointer"
-          >
-            Fit
-          </button>
+          >{tVis('visual:freeformCanvas.fit')}</button>
         </div>
         {/* Edge-to-Edge Adaptive Infinite SVG Grid */}
         {(() => {
@@ -2053,8 +2054,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 isWhite ? 'text-[#0E7490] border-[#CBD5E1]' : 'text-[#2BB3C0] border-[#1E2E37]'
               }`}
             >
-              {effectiveSelectedIds.length} selected
-            </span>
+              {effectiveSelectedIds.length}{tVis('visual:freeformCanvas.selected')}</span>
             {(
               [
                 { id: 'left', label: 'Align left edges', icon: AlignStartVertical },
@@ -2085,8 +2085,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 <span className={`w-px h-4 mx-0.5 ${isWhite ? 'bg-[#CBD5E1]' : 'bg-[#1E2E37]'}`} aria-hidden="true" />
                 <button
                   type="button"
-                  aria-label="Distribute horizontally"
-                  title="Distribute horizontally"
+                  aria-label={tVis('visual:freeformCanvas.distributeHorizontally')}
+                  title={tVis('visual:freeformCanvas.distributeHorizontally')}
                   onClick={() => handleDistribute('horizontal')}
                   className={`p-1.5 rounded cursor-pointer ${
                     isWhite
@@ -2098,8 +2098,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 </button>
                 <button
                   type="button"
-                  aria-label="Distribute vertically"
-                  title="Distribute vertically"
+                  aria-label={tVis('visual:freeformCanvas.distributeVertically')}
+                  title={tVis('visual:freeformCanvas.distributeVertically')}
                   onClick={() => handleDistribute('vertical')}
                   className={`p-1.5 rounded cursor-pointer ${
                     isWhite
@@ -2119,9 +2119,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   ? 'text-[#334155] hover:text-[#0E7490] hover:bg-[#F1F5F9]'
                   : 'text-[#D7E2E7] hover:text-[#2BB3C0] hover:bg-[#13222B]'
               }`}
-            >
-              Match Width
-            </button>
+            >{tVis('visual:freeformCanvas.matchWidth')}</button>
           </div>
         )}
 
@@ -2414,7 +2412,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                     {typeof item.linkedSecond === 'number' && (
                       <button
                         type="button"
-                        title="Jump timeline playhead to this second"
+                        title={tVis('visual:freeformCanvas.jumpTimelinePlayheadToThis')}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => onJumpToSecond(item.linkedSecond ?? 0)}
                         className={`text-[11px] font-mono tabular-nums hover:underline cursor-pointer shrink-0 ${
@@ -2450,7 +2448,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 <div className="px-2.5 pt-2">
                   <input
                     type="text"
-                    aria-label="Board card title"
+                    aria-label={tVis('visual:freeformCanvas.boardCardTitle')}
                     value={item.title}
                     onPointerDown={(e) => {
                       if (e.pointerType === 'touch') {
@@ -2565,7 +2563,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   <div className={item.imageDataUrl ? 'px-3 py-2 shrink-0' : 'px-3 pt-1.5 pb-2.5 flex-1 min-h-0 flex flex-col'}>
                     <textarea
                       rows={item.imageDataUrl ? 2 : 5}
-                      aria-label="Board card notes"
+                      aria-label={tVis('visual:freeformCanvas.boardCardNotes')}
                       value={item.body}
                       onPointerDown={(e) => {
                         if (e.pointerType === 'touch') {
@@ -2664,7 +2662,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
               >
                 <button
                   type="button"
-                  title="Draw magnetic arrow from this card"
+                  title={tVis('visual:freeformCanvas.drawMagneticArrowFromThis')}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     const startPt = getCardPortPosition(selCard, 'right');
@@ -2684,16 +2682,16 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 </button>
                 <button
                   type="button"
-                  title="Duplicate Card (Cmd/Ctrl+D)"
+                  title={tVis('visual:freeformCanvas.duplicateCardCmdCtrlD')}
                   onClick={() => handleDuplicateCard(selCard)}
                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded hover:bg-[#13222B] hover:text-[#38bdf8] cursor-pointer whitespace-nowrap"
                 >
                   <Copy className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                  <span>Copy</span>
+                  <span>{tVis('visual:freeformCanvas.copy')}</span>
                 </button>
                 <button
                   type="button"
-                  title="Edit Card Specs in Inspector"
+                  title={tVis('visual:freeformCanvas.editCardSpecsInInspector')}
                   onClick={() => {
                     onSelectCard(selCard.id);
                     if (onOpenInspectorWithTab) {
@@ -2705,23 +2703,23 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded hover:bg-[#13222B] hover:text-[#2BB3C0] cursor-pointer whitespace-nowrap"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                  <span>Specs</span>
+                  <span>{tVis('visual:freeformCanvas.specs')}</span>
                 </button>
                 {onPromoteCardToTimelineCue && (
                   <button
                     type="button"
-                    title="Pin to Shoot Timeline"
+                    title={tVis('visual:freeformCanvas.pinToShootTimeline')}
                     onClick={() => onPromoteCardToTimelineCue(selCard)}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded hover:bg-[#13222B] hover:text-[#34D399] cursor-pointer whitespace-nowrap"
                   >
                     <Pin className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                    <span>Cue</span>
+                    <span>{tVis('visual:freeformCanvas.cue')}</span>
                   </button>
                 )}
                 <button
                   type="button"
-                  aria-label="Delete selected card"
-                  title="Delete Card (Del)"
+                  aria-label={tVis('visual:freeformCanvas.deleteSelectedCard')}
+                  title={tVis('visual:freeformCanvas.deleteCardDel')}
                   onClick={() => {
                     const nextItems = items.filter((it) => it.id !== selCard.id);
                     const nextDrawings = drawings.filter(
@@ -2756,12 +2754,12 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           >
             <input
               type="text"
-              aria-label="Connector transition label"
+              aria-label={tVis('visual:freeformCanvas.connectorTransitionLabel')}
               value={selectedConnector.arrowLabel || ''}
               onChange={(e) =>
                 updateConnector(selectedConnector.id, { arrowLabel: e.target.value })
               }
-              placeholder="Transition label (e.g. Match Cut)"
+              placeholder={tVis('visual:freeformCanvas.transitionLabelEGMatch')}
               className={`w-40 px-2 py-1 text-xs border rounded focus:outline-none focus:border-[#2BB3C0] ${
                 isWhite
                   ? 'text-[#0F172A] bg-[#F8FAFC] border-[#CBD5E1]'
@@ -2788,8 +2786,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             {selectedConnector.fromItemId && selectedConnector.toItemId && (
               <button
                 type="button"
-                aria-label="Swap connector direction"
-                title="Swap connector direction"
+                aria-label={tVis('visual:freeformCanvas.swapConnectorDirection')}
+                title={tVis('visual:freeformCanvas.swapConnectorDirection')}
                 onClick={() =>
                   updateConnector(selectedConnector.id, {
                     fromItemId: selectedConnector.toItemId,
@@ -2809,7 +2807,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             )}
             <button
               type="button"
-              aria-label="Delete selected connector"
+              aria-label={tVis('visual:freeformCanvas.deleteSelectedConnector')}
               onClick={() => {
                 commitChange(
                   items,
@@ -2844,10 +2842,10 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             <input
               type="text"
               autoFocus
-              aria-label="Canvas callout label"
+              aria-label={tVis('visual:freeformCanvas.canvasCalloutLabel')}
               value={calloutDraftText}
               onChange={(e) => setCalloutDraftText(e.target.value)}
-              placeholder="e.g., Whip-pan right ->"
+              placeholder={tVis('visual:freeformCanvas.eGWhipPanRight')}
               className={`px-2 py-1 text-xs border rounded focus:outline-none focus:border-[#2BB3C0] ${
                 isWhite
                   ? 'text-[#0F172A] bg-[#F8FAFC] border-[#CBD5E1]'
@@ -2857,9 +2855,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             <button
               type="submit"
               className="px-2 py-1 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
-            >
-              Pin
-            </button>
+            >{tVis('visual:freeformCanvas.pin')}</button>
           </form>
         )}
 
@@ -2903,7 +2899,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
               {targetCard ? (
                 <>
                   <div className="flex items-center justify-between gap-2 px-1 pb-1">
-                    <span className={menuSubLabelClass}>Card Options</span>
+                    <span className={menuSubLabelClass}>{tVis('visual:freeformCanvas.cardOptions')}</span>
                     <span className="text-[11px] font-semibold truncate max-w-[140px]">
                       {targetCard.title}
                     </span>
@@ -2922,7 +2918,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                     className={`w-full ${menuBtnClass}`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                    <span>Edit Specs in Inspector</span>
+                    <span>{tVis('visual:freeformCanvas.editSpecsInInspector')}</span>
                   </button>
 
                   <button
@@ -2935,16 +2931,15 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                     className={`w-full ${menuBtnClass}`}
                   >
                     <Copy className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                    <span>Duplicate Card</span>
+                    <span>{tVis('visual:freeformCanvas.duplicateCard')}</span>
                   </button>
 
                   <div className={dividerClass} />
                   <div className="px-1 space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className={menuSubLabelClass}>Card Size</span>
+                      <span className={menuSubLabelClass}>{tVis('visual:freeformCanvas.cardSize')}</span>
                       <span className="text-[10px] font-mono tabular-nums opacity-75">
-                        {targetCard.width}×{getCardVisualHeight(targetCard)}px
-                      </span>
+                        {targetCard.width}×{getCardVisualHeight(targetCard)}{tVis('visual:freeformCanvas.px')}</span>
                     </div>
                     <div className="grid grid-cols-4 gap-1">
                       {(
@@ -2995,9 +2990,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                           setContextMenu(null);
                         }}
                         className={chipBtnClass}
-                      >
-                        +24px Larger
-                      </button>
+                      >{tVis('visual:freeformCanvas.k24pxLarger')}</button>
                       <button
                         type="button"
                         onClick={() => {
@@ -3016,15 +3009,13 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                           setContextMenu(null);
                         }}
                         className={chipBtnClass}
-                      >
-                        -24px Smaller
-                      </button>
+                      >{tVis('visual:freeformCanvas.k24pxSmaller')}</button>
                     </div>
                   </div>
 
                   <div className={dividerClass} />
                   <div className="px-1 space-y-1">
-                    <span className={menuSubLabelClass}>Assign Beat Tag</span>
+                    <span className={menuSubLabelClass}>{tVis('visual:freeformCanvas.assignBeatTag')}</span>
                     <div className="flex flex-wrap gap-1">
                       {STORYBOARD_LANES.map((lane) => (
                         <button
@@ -3069,7 +3060,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       className={menuBtnClass}
                     >
                       <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Front</span>
+                      <span>{tVis('visual:freeformCanvas.front')}</span>
                     </button>
                     <button
                       type="button"
@@ -3088,7 +3079,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       className={menuBtnClass}
                     >
                       <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Back</span>
+                      <span>{tVis('visual:freeformCanvas.back')}</span>
                     </button>
                   </div>
 
@@ -3112,13 +3103,13 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                     }`}
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Delete Card</span>
+                    <span>{tVis('visual:freeformCanvas.deleteCard')}</span>
                   </button>
                 </>
               ) : (
                 <>
                   <div className="px-1">
-                    <span className={menuSubLabelClass}>Create at Cursor</span>
+                    <span className={menuSubLabelClass}>{tVis('visual:freeformCanvas.createAtCursor')}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-1">
                     <button
@@ -3131,7 +3122,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       className={menuBtnClass}
                     >
                       <StickyNote className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                      <span>+ Memo</span>
+                      <span>{tVis('visual:freeformCanvas.memo')}</span>
                     </button>
                     <button
                       type="button"
@@ -3143,7 +3134,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       className={menuBtnClass}
                     >
                       <Clock className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                      <span>+ Shot Cue</span>
+                      <span>{tVis('visual:freeformCanvas.shotCue')}</span>
                     </button>
                     <button
                       type="button"
@@ -3154,7 +3145,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       className={menuBtnClass}
                     >
                       <CheckSquare className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                      <span>+ Checklist</span>
+                      <span>{tVis('visual:freeformCanvas.checklist')}</span>
                     </button>
                     <button
                       type="button"
@@ -3166,7 +3157,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       className={menuBtnClass}
                     >
                       <TypeIcon className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
-                      <span>+ Callout</span>
+                      <span>{tVis('visual:freeformCanvas.callout')}</span>
                     </button>
                     <button
                       type="button"
@@ -3178,13 +3169,13 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       className={`col-span-2 ${menuBtnClass}`}
                     >
                       <ImagePlus className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
-                      <span>+ Upload Image Here</span>
+                      <span>{tVis('visual:freeformCanvas.uploadImageHere')}</span>
                     </button>
                   </div>
 
                   <div className={dividerClass} />
                   <div className="px-1 space-y-1">
-                    <span className={menuSubLabelClass}>Tools</span>
+                    <span className={menuSubLabelClass}>{tVis('visual:freeformCanvas.tools')}</span>
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
@@ -3215,7 +3206,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
 
                   <div className={dividerClass} />
                   <div className="px-1 space-y-1">
-                    <span className={menuSubLabelClass}>Board &amp; View</span>
+                    <span className={menuSubLabelClass}>{tVis('visual:freeformCanvas.boardAmpView')}</span>
                     <div className="grid grid-cols-2 gap-1">
                       <button
                         type="button"
@@ -3226,7 +3217,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                         className={menuBtnClass}
                       >
                         <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                        <span>Fit All</span>
+                        <span>{tVis('visual:freeformCanvas.fitAll')}</span>
                       </button>
                       <button
                         type="button"
@@ -3237,7 +3228,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                         className={menuBtnClass}
                       >
                         <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Zoom 100%</span>
+                        <span>{tVis('visual:freeformCanvas.zoom100')}</span>
                       </button>
                       <button
                         type="button"
@@ -3248,7 +3239,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                         className={menuBtnClass}
                       >
                         <LayoutGrid className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                        <span>Tidy Grid</span>
+                        <span>{tVis('visual:freeformCanvas.tidyGrid')}</span>
                       </button>
                       <button
                         type="button"
@@ -3260,7 +3251,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                         className={`${menuBtnClass} disabled:opacity-45`}
                       >
                         <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-                        <span>AI Organize</span>
+                        <span>{tVis('visual:freeformCanvas.aiOrganize')}</span>
                       </button>
                       {onToggleBoardTheme && (
                         <button
@@ -3379,9 +3370,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   ? 'bg-white/92 border-[#CBD5E1] text-[#475569]'
                   : 'bg-[#090F13]/90 border-[#1E2E37] text-[#8CA0AB]'
               }`}
-            >
-              Swipe to pan · Hold 1s to select/drag · Hold 3s for tools
-            </div>
+            >{tVis('visual:freeformCanvas.swipeToPanHold1s')}</div>
             <div
               data-testid="canvas-grid-telemetry"
               className={`px-2.5 py-1 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-0.5 [@media(max-height:500px)]:text-[10px] border rounded text-[11px] font-mono tabular-nums whitespace-nowrap ${
@@ -3390,9 +3379,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   : 'bg-[#090F13]/90 border-[#1E2E37] text-[#7D939E]'
               }`}
             >
-              {items.length} cards · {magneticConnectorCount} links ·{' '}
-              {Math.round(viewportSize.width / zoom)}×{Math.round(viewportSize.height / zoom)}px
-            </div>
+              {items.length}{' '}{tVis('visual:freeformCanvas.cards')}{' '}{magneticConnectorCount}{' '}{tVis('visual:freeformCanvas.links')}{' '}
+              {Math.round(viewportSize.width / zoom)}×{Math.round(viewportSize.height / zoom)}{tVis('visual:freeformCanvas.px')}</div>
           </div>
           <div
             className={`px-2.5 py-1 border rounded text-[11px] font-mono hidden lg:block [@media(max-height:500px)]:hidden min-w-0 truncate ${
@@ -3400,9 +3388,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 ? 'bg-white/92 border-[#CBD5E1] text-[#475569]'
                 : 'bg-[#090F13]/90 border-[#1E2E37] text-[#7D939E]'
             }`}
-          >
-            Double-click to add memo · Drag card · V Select · H Pan · A Arrow · 0 Fit · F Focus
-          </div>
+          >{tVis('visual:freeformCanvas.doubleClickToAddMemo')}</div>
         </div>
       </div>
 

@@ -30,6 +30,7 @@ import {
 } from '../utils/sfxTimelineUtils';
 import { AdminSfxImporterModal } from './AdminSfxImporterModal';
 import { subscribeEcosystemEvent, updateLiveWorkspaceState } from '../utils/ecosystemBus';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface SfxVaultViewProps {
   onBackToSoundsLibrary?: () => void;
@@ -65,6 +66,8 @@ function describeMediaError(audio: HTMLAudioElement | null, fallback = 'Audio st
 }
 
 export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrary }) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [items, setItems] = useState<SfxLibraryRow[]>([]);
   const [totalActive, setTotalActive] = useState(0);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
@@ -763,19 +766,16 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
               className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-[#38bdf8]/40 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Sounds Library</span>
+              <span>{t('explore:sfxVault.soundsLibrary')}</span>
             </button>
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <h1 className="text-lg font-semibold text-[#F8FAFC] tracking-tight">SFX Vault</h1>
+              <h1 className="text-lg font-semibold text-[#F8FAFC] tracking-tight">{t('explore:sfxVault.sfxVault')}</h1>
               <span className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-[#94A3B8]">
-                {totalActive} sounds
-              </span>
+                {totalActive}{' '}{t('explore:sfxVault.sounds')}{' '}</span>
             </div>
-            <p className="text-xs text-[#94A3B8]">
-              Royalty-free CC0 &amp; original editor sound effects hosted on global Cloudflare R2 edge storage
-            </p>
+            <p className="text-xs text-[#94A3B8]">{t('explore:sfxVault.royaltyFreeCc0OriginalEditorSound')}{' '}</p>
           </div>
         </div>
 
@@ -787,7 +787,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-[#38bdf8]/40 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] cursor-pointer transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>{t('explore:sfxVault.refresh')}</span>
           </button>
 
           {/* Desktop Admin-Only Pack Importer Button */}
@@ -798,7 +798,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
               className="hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
             >
               <Package className="w-3.5 h-3.5" />
-              <span>Fill Vault / Import Packs</span>
+              <span>{t('explore:sfxVault.fillVaultImportPacks')}</span>
             </button>
           )}
         </div>
@@ -809,12 +809,8 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
         <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/35 flex flex-wrap items-start gap-3">
           <AlertTriangle className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-xs font-semibold text-sky-200">
-              SFX Vault auto-fill paused — storage environment configuration is incomplete
-            </p>
-            <p className="text-xs text-[#CBD5E1]">
-              Configure the following environment variable{missingConfigKeys.length === 1 ? '' : 's'} on the server to enable automatic R2 audio syncing:
-            </p>
+            <p className="text-xs font-semibold text-sky-200">{t('explore:sfxVault.sfxVaultAutoFillPausedStorage')}{' '}</p>
+            <p className="text-xs text-[#CBD5E1]">{t('explore:sfxVault.configureTheFollowingEnvironmentVariable')}{missingConfigKeys.length === 1 ? '' : 's'}{' '}{t('explore:sfxVault.onTheServerToEnableAutomatic')}{' '}</p>
             {missingConfigKeys.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 {missingConfigKeys.map((keyName) => (
@@ -886,12 +882,12 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 </span>
               </div>
               <div className="flex items-center gap-2.5 text-[11px] font-mono text-[#94A3B8] shrink-0">
-                <span className="text-emerald-400">{uploadedCount} uploaded</span>
+                <span className="text-emerald-400">{uploadedCount}{' '}{t('explore:sfxVault.uploaded')}</span>
                 {skippedCount > 0 && (
-                  <span className="text-sky-300">{skippedCount} skipped</span>
+                  <span className="text-sky-300">{skippedCount}{' '}{t('explore:sfxVault.skipped')}</span>
                 )}
                 {failedCount > 0 && (
-                  <span className="text-rose-400 font-semibold">{failedCount} failed</span>
+                  <span className="text-rose-400 font-semibold">{failedCount}{' '}{t('explore:sfxVault.failed')}</span>
                 )}
                 <button
                   type="button"
@@ -899,7 +895,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-[#38bdf8]/15 border border-white/[0.08] hover:border-[#38bdf8]/40 text-[11px] font-sans font-medium text-[#E2E8F0] hover:text-[#38bdf8] cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3 h-3" />
-                  <span>View Details</span>
+                  <span>{t('explore:sfxVault.viewDetails')}</span>
                 </button>
                 {isFailed && (
                   <button
@@ -909,7 +905,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[11px] font-sans font-semibold text-[#0B0D10] cursor-pointer transition-colors"
                   >
                     <RefreshCw className={`w-3 h-3 ${retryingBootstrap ? 'animate-spin' : ''}`} />
-                    <span>Retry Failed Packs</span>
+                    <span>{t('explore:sfxVault.retryFailedPacks')}</span>
                   </button>
                 )}
               </div>
@@ -947,7 +943,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search whoosh, impact, click, shutter, riser..."
+            placeholder={t('explore:sfxVault.searchWhooshImpactClickShutterRiser')}
             className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#111419]/90 border border-white/[0.08] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-[#F8FAFC] placeholder:text-[#64748B]"
           />
         </div>
@@ -961,8 +957,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 ? 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#38bdf8]'
                 : 'bg-[#111419]/80 border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC]'
             }`}
-          >
-            All ({totalActive})
+          >{t('explore:sfxVault.all')}{totalActive})
           </button>
           {SFX_CATEGORIES.map((cat) => {
             const count = categoryCounts[cat.id] || 0;
@@ -996,19 +991,15 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
       {loading && items.length === 0 ? (
         <div className="py-20 flex items-center justify-center gap-2.5 text-sm text-[#94A3B8]">
           <Loader2 className="w-5 h-5 animate-spin text-[#38bdf8]" />
-          <span>Loading SFX Vault...</span>
+          <span>{t('explore:sfxVault.loadingSfxVault')}</span>
         </div>
       ) : items.length === 0 ? (
         <div className="py-16 px-6 rounded-2xl bg-[#111419]/80 border border-white/[0.08] text-center space-y-3">
           {isAdmin && bootstrapStatus?.active ? (
             <>
               <Loader2 className="w-9 h-9 text-[#38bdf8] animate-spin mx-auto" />
-              <h3 className="text-sm font-semibold text-[#F8FAFC]">
-                Populating your SFX Vault right now...
-              </h3>
-              <p className="text-xs text-[#94A3B8] max-w-md mx-auto">
-                The 24 Starter Sounds and verified CC0 packs are uploading to edge storage in the background. New sounds will stream into this grid automatically within seconds.
-              </p>
+              <h3 className="text-sm font-semibold text-[#F8FAFC]">{t('explore:sfxVault.populatingYourSfxVaultRightNow')}{' '}</h3>
+              <p className="text-xs text-[#94A3B8] max-w-md mx-auto">{t('explore:sfxVault.the24StarterSoundsAndVerified')}{' '}</p>
             </>
           ) : (
             <>
@@ -1030,7 +1021,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                   className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-sky-400 text-[#0B0D10] text-xs font-semibold cursor-pointer"
                 >
                   <Package className="w-3.5 h-3.5" />
-                  <span>Fill Vault / Import Packs</span>
+                  <span>{t('explore:sfxVault.fillVaultImportPacks')}</span>
                 </button>
               )}
             </>
@@ -1184,14 +1175,14 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-[#38bdf8]/15 border border-white/[0.08] hover:border-[#38bdf8]/40 text-[11px] font-medium text-[#E2E8F0] hover:text-[#38bdf8] cursor-pointer transition-colors"
                     >
                       <Download className="w-3 h-3" />
-                      <span>Download</span>
+                      <span>{t('explore:sfxVault.download')}</span>
                     </button>
                     {isAdmin && (
                       <button
                         type="button"
                         disabled={deletingId === item.id}
                         onClick={() => void handleDeleteAdminItem(item.id)}
-                        title="Remove from SFX Vault"
+                        title={t('explore:sfxVault.removeFromSfxVault')}
                         aria-label={`Remove ${item.title}`}
                         className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-rose-500/15 border border-white/[0.08] hover:border-rose-500/40 text-[#94A3B8] hover:text-rose-300 cursor-pointer transition-colors"
                       >

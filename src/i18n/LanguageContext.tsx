@@ -259,4 +259,31 @@ export function useRequireNamespace(ns: I18nNamespace): void {
   }, [loadNamespace, ns]);
 }
 
+/**
+ * Non-hook translator for class components (e.g. ErrorBoundary) and module-level helpers
+ * that cannot call `useLanguage()` directly.
+ */
+export function translateFromActiveLanguage(
+  key: string,
+  params?: TranslationParams,
+  fallback?: string
+): string {
+  const lang = getActiveUiLanguage();
+  const parsed = parseNamespacedKey(key);
+  if (parsed.ns) {
+    const active = getCachedLocaleNamespace(lang, parsed.ns);
+    const fb = lang !== 'en' ? getCachedLocaleNamespace('en', parsed.ns) : undefined;
+    const direct = tFromDict(lang, active, parsed.key, params, fb);
+    if (direct !== parsed.key) return direct;
+  }
+  const commonActive = getCachedLocaleNamespace(lang, 'common');
+  const commonFb = lang !== 'en' ? getCachedLocaleNamespace('en', 'common') : undefined;
+  const fromCommon = tFromDict(lang, commonActive, parsed.key, params, commonFb);
+  if (fromCommon !== parsed.key) return fromCommon;
+  if (typeof fallback === 'string') {
+    return params ? tFromDict(lang, { __fb: fallback }, '__fb', params) : fallback;
+  }
+  return key;
+}
+
 export { normalizeUiLanguage };
