@@ -666,7 +666,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 {boards.length > 1 && (
                   <div className="hidden xl:block w-[164px] shrink-0">
                     <ObsidianSelect
-                      ariaLabel="Switch production board"
+                      ariaLabel={tVis('visual:ariaLabels.switchProductionBoard')}
                       data-testid="header-board-switcher"
                       size="sm"
                       value={activeBoard.id}
@@ -721,7 +721,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 {boardReadiness && (
                   <span
                     data-testid="header-readiness-badge"
-                    title={`Storyboard readiness: ${boardReadiness.statusLabel}`}
+                    title={tVis('visual:auto.storyboardReadiness', { v1: boardReadiness.statusLabel })}
                     className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded font-mono text-[10px] tabular-nums whitespace-nowrap shrink-0 border ${
                       boardReadiness.score >= 85
                         ? 'text-[#34D399] border-[#34D399]/35 bg-[#0D1F1A]'
@@ -777,7 +777,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 data-testid="storyboard-theme-toggle-btn"
                 aria-pressed={isWhite}
                 onClick={handleToggleBoardTheme}
-                title={isWhite ? 'Switch to Dark Board' : 'Switch to White Board'}
+                title={isWhite ? tVis('visual:auto.switchToDarkBoard') : tVis('visual:auto.switchToWhiteBoard')}
                 className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
                   isWhite
                     ? 'bg-white text-[#0F172A] border-[#CBD5E1] hover:bg-[#F1F5F9]'
@@ -789,7 +789,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 ) : (
                   <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
                 )}
-                <span className="hidden md:inline">{isWhite ? 'Dark' : 'White'}</span>
+                <span className="hidden md:inline">{isWhite ? tVis('visual:auto.dark') : tVis('visual:auto.white')}</span>
               </button>
 
               <button
@@ -808,7 +808,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   type="button"
                   data-testid="storyboard-export-fcpxml-btn"
                   onClick={() => handleExportNle('fcpxml')}
-                  title={`Export timeline markers & title cuts (.fcpxml) for ${editingSoftware}`}
+                  title={tVis('visual:auto.exportTimelineMarkersTitleCuts', { v1: editingSoftware ?? '' })}
                   className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono text-[#7DE3ED] bg-[#0D161C] hover:bg-[#13222B] border border-[#2BB3C0]/45 rounded cursor-pointer whitespace-nowrap"
                 >
                   <Film className="w-3 h-3" aria-hidden="true" />{tVis('visual:storyboardStudio.fcpxml')}</button>
@@ -828,7 +828,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 ) : (
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span>{exportSuccess ? 'Saved' : 'Export PNG'}</span>
+                <span>{exportSuccess ? tVis('visual:auto.saved') : tVis('visual:storyStudio.exportPng')}</span>
               </button>
             </div>
           )}
@@ -927,7 +927,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               type="button"
               data-testid="focus-theme-toggle-btn"
               aria-pressed={isWhite}
-              aria-label={`Switch storyboard to ${isWhite ? 'Black' : 'White'} mode`}
+              aria-label={tVis('visual:auto.switchStoryboardToMode', { v1: isWhite ? 'Black' : 'White' })}
               onClick={handleToggleBoardTheme}
               className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
                 isWhite
@@ -941,10 +941,10 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
               )}
               <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
-                {isWhite ? 'Black Board' : 'White Board'}
+                {isWhite ? tVis('visual:auto.blackBoard') : tVis('visual:auto.whiteBoard')}
               </span>
               <span className="sm:hidden [@media(max-height:500px)]:inline">
-                {isWhite ? 'Black' : 'White'}
+                {isWhite ? tVis('visual:auto.black') : tVis('visual:auto.white')}
               </span>
             </button>
 
@@ -964,7 +964,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               ) : (
                 <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
               )}
-              <span>{isNativeFullscreen ? 'Windowed' : 'Browser Fullscreen'}</span>
+              <span>{isNativeFullscreen ? tVis('visual:auto.windowed') : tVis('visual:auto.browserFullscreen')}</span>
             </button>
 
             <button
@@ -1246,7 +1246,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
         title={tVis('visual:storyboardStudio.deleteProductionBoard')}
         description={
           pendingDeleteBoard
-            ? `Permanently delete "${pendingDeleteBoard.title}" including its cards, drawings, and pinned reference images?`
+            ? tVis('visual:auto.permanentlyDeleteIncludingItsCards', { v1: pendingDeleteBoard.title })
             : ''
         }
         confirmLabel="Delete Board"

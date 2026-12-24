@@ -541,7 +541,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               </button>
             ) : (
               <span className="text-[11px] font-mono text-[#71717A] whitespace-nowrap">
-                {card.kind === 'script' ? 'Reel' : 'Carousel'}
+                {card.kind === 'script' ? t('explore:auto.reel') : t('explore:pipelineBoard.carousel')}
               </span>
             )}
 
@@ -550,7 +550,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               <button
                 type="button"
                 data-no-drag="true"
-                aria-label={`Move ${card.title} to another stage`}
+                aria-label={t('explore:auto.moveToAnotherStage', { v1: card.title })}
                 aria-expanded={isMoveMenuOpen}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -614,7 +614,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   showToast: true,
                 });
               }}
-              aria-label={`Advance ${card.title} to ${nextCardStage}`}
+              aria-label={t('explore:auto.advanceTo', { v1: card.title, v2: nextCardStage })}
               className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[28px] px-3 md:px-2 py-1 text-xs md:text-[11px] font-medium text-[#f7f8f8] bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.10] hover:border-white/[0.22] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>{getStageMeta(nextCardStage).shortLabel}</span>
@@ -634,8 +634,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
               <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#8b5cf6]" aria-hidden="true" />
               <span>
                 {card.script.performanceLog && card.script.performanceLog.outcome !== 'untested'
-                  ? 'Update Results'
-                  : 'Log 10s Results'}
+                  ? t('explore:auto.updateResults')
+                  : t('explore:pipelineBoard.log10sResults')}
               </span>
             </button>
           ) : (
@@ -857,7 +857,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                     </div>
                   </div>
                   <div className="pointer-events-none text-[11px] text-[#71717A] pt-3">
-                    {draggedItem ? 'Drop here to move' : 'Click to view'}
+                    {draggedItem ? t('explore:auto.dropHereToMove') : t('explore:auto.clickToView')}
                   </div>
                 </button>
               ) : (
@@ -909,15 +909,15 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 >
                   <div className="text-sm font-semibold text-[#E4E4E7]">
                     {scripts.length + carouselDecks.length === 0
-                      ? 'Your production board is empty'
-                      : `No items in ${activeStageMeta.label}`}
+                      ? t('explore:auto.yourProductionBoardIsEmpty')
+                      : t('explore:auto.noItemsIn', { v1: activeStageMeta.label })}
                   </div>
                   <p className="text-xs text-[#8D99A6] max-w-sm">
                     {draggedItem
-                      ? `Drop here to move into ${activeStageMeta.label}.`
+                      ? t('explore:auto.dropHereToMoveInto', { v1: activeStageMeta.label })
                       : scripts.length + carouselDecks.length === 0
-                        ? 'Create a script in Create or a carousel post—every draft appears here automatically so you can track filming and posting.'
-                        : `Drag a card from another stage or switch stages to move items into ${activeStageMeta.label}.`}
+                        ? t('explore:auto.createAScriptInCreate')
+                        : t('explore:auto.dragACardFromAnother', { v1: activeStageMeta.label })}
                   </p>
                   {scripts.length + carouselDecks.length > 0 && (
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -998,7 +998,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                     </div>
                   </div>
                   <div className="pointer-events-none text-[11px] text-[#71717A] pt-3">
-                    {draggedItem ? 'Drop here to move' : 'Click to view'}
+                    {draggedItem ? t('explore:auto.dropHereToMove') : t('explore:auto.clickToView')}
                   </div>
                 </button>
               ) : (
@@ -1097,7 +1097,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
 
                 {cards.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center py-8 text-[11px] text-[#71717A] text-center">
-                    {isHovered ? `Drop into ${stageMeta.shortLabel}` : `No items in ${stageMeta.label}`}
+                    {isHovered ? t('explore:auto.dropInto', { v1: stageMeta.shortLabel }) : t('explore:auto.noItemsIn', { v1: stageMeta.label })}
                   </div>
                 ) : (
                   <div className="space-y-2.5">{cards.map((card) => renderCard(card))}</div>

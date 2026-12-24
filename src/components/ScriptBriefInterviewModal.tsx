@@ -3358,14 +3358,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     value={pt}
                     onKeyDown={preventEnterSubmit}
                     onChange={(e) => handleUpdateKeyPoint(idx, e.target.value)}
-                    aria-label={`Key point ${idx + 1}`}
+                    aria-label={t('studio:auto.keyPoint', { v1: idx + 1 })}
                     className="flex-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#191a1f] border border-white/[0.09] focus:border-[#8b5cf6] focus:outline-none text-base md:text-xs text-[#f7f8f8] leading-snug disabled:opacity-60"
                   />
                   <button
                     type="button"
                     data-testid={`brief-key-point-remove-${idx}`}
                     disabled={isGenerating}
-                    aria-label={`Remove key point ${idx + 1}`}
+                    aria-label={t('studio:auto.removeKeyPoint', { v1: idx + 1 })}
                     onClick={() => handleRemoveKeyPoint(idx)}
                     className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-[34px] rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-[#f43f5e]/40 hover:text-[#fb7185] text-[#8a8f98] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                   >
@@ -3578,7 +3578,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 return (
                   <img
                     src={activeRefThumb}
-                    alt={referenceReel?.title || 'Reference video'}
+                    alt={referenceReel?.title || t('studio:auto.referenceVideo')}
                     referrerPolicy="no-referrer"
                     onError={() => {
                       if (!expressThumbUsedProxy && proxyThumbUrl && proxyThumbUrl !== activeRefThumb) {
@@ -3628,7 +3628,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 onClick={() => setExpressShowFormatPicker((prev) => !prev)}
                 className="inline-flex items-center justify-center min-h-[34px] md:min-h-[26px] px-2.5 rounded-md border border-white/[0.12] bg-[#08090a] hover:border-white/[0.24] text-[11px] font-semibold text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
               >
-                {expressShowFormatPicker ? 'Close' : 'Change'}
+                {expressShowFormatPicker ? t('studio:briefInterview.close') : t('studio:auto.change')}
               </button>
             </div>
 
@@ -3794,13 +3794,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             className="text-sm font-semibold text-[#F1F5F6]"
           >
             {isExpressTalkingHead
-              ? 'What is your video about?'
+              ? t('studio:auto.whatIsYourVideoAbout')
               : expressAdaptProfile.primaryField.label}
           </label>
           <VoiceDictationButton
             compact
             subtle
-            label="Dictate"
+            label={t('studio:dictation.defaultLabel')}
             disabled={isGenerating}
             className="[&>button]:min-h-[44px] [&>button]:min-w-[44px] md:[&>button]:min-h-0 md:[&>button]:min-w-0"
             onTranscript={(spoken) => {
@@ -3826,7 +3826,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           }}
           placeholder={
             isExpressTalkingHead
-              ? 'e.g. Why most creators lose viewers in the first 3 seconds (and the 1 fix I use)'
+              ? t('studio:auto.eGWhyMostCreators')
               : expressAdaptProfile.primaryField.placeholder
           }
           className={`w-full px-3.5 py-2.5 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98]/70 bg-[#191a1f] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#7c3aed] disabled:opacity-60 resize-none leading-snug ${getCopilotFieldHighlightClass('expressTopic')}`}
@@ -3902,9 +3902,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           }}
           placeholder={
             copilotProofHint
-              ? `Idea cue: ${copilotProofHint}`
+              ? t('studio:auto.ideaCue', { v1: copilotProofHint })
               : isExpressTalkingHead
-                ? 'e.g. Added 25 lb in 8 weeks'
+                ? t('studio:auto.eGAdded25Lb')
                 : expressAdaptProfile.secondaryField.placeholder
           }
           className={`w-full min-h-[46px] md:min-h-[40px] px-3.5 py-2.5 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98]/70 bg-[#191a1f] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#7c3aed] disabled:opacity-60 ${getCopilotFieldHighlightClass('expressProof')}`}
@@ -3976,7 +3976,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             <span>{expressDurationDisplay}</span>
             <span className="mx-1.5 text-[#8a8f98]">·</span>
             <span>
-              {isExpressShotList ? 'Cinematic Shot List' : expressDeliveryFormat}
+              {isExpressShotList ? t('studio:auto.cinematicShotList') : expressDeliveryFormat}
             </span>
             <span className="mx-1.5 text-[#8a8f98]">·</span>
             <span>
@@ -3996,7 +3996,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             onClick={() => setExpressShowSettings((prev) => !prev)}
             className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-0 px-2.5 rounded-lg border border-white/[0.1] bg-[#08090a] hover:border-white/[0.22] text-[11.5px] font-semibold text-[#f7f8f8] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
           >
-            {expressShowSettings ? 'Done' : 'Change'}
+            {expressShowSettings ? t('studio:filmingMode.done') : t('studio:auto.change')}
           </button>
         </div>
 
@@ -4020,8 +4020,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   }`}
                 >
                   {expressRefSummary.durationSource === 'default'
-                    ? 'Match Reel (Auto)'
-                    : `Match Reel (~${expressRefSummary.inheritedDurationSec}s)`}
+                    ? t('studio:auto.matchReelAuto')
+                    : t('studio:auto.matchReelS', { v1: expressRefSummary.inheritedDurationSec })}
                 </button>
                 {BRIEF_DURATION_OPTIONS.map((sec) => (
                   <button
@@ -4044,7 +4044,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
             <div className="space-y-1.5">
               <span className="block text-[11px] font-semibold text-[#9EB1BC]">
-                {isExpressDeepVisual ? 'Camera & Shoot Style' : 'Delivery Format'}
+                {isExpressDeepVisual ? t('studio:auto.cameraShootStyle') : t('studio:briefInterview.deliveryFormat')}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {(isExpressTalkingHead
@@ -4645,7 +4645,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             aria-hidden="true"
                           />
                           <span>
-                            {isRefreshingVaultDna ? 'Refreshing...' : 'Refresh for updated DNA'}
+                            {isRefreshingVaultDna ? 'Refreshing...' : t('studio:auto.refreshForUpdatedDna')}
                           </span>
                         </button>
                       )}
@@ -4944,10 +4944,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           >
                             <span>
                               {showCustomStructureCompiler
-                                ? 'Hide'
+                                ? t('studio:desktopCanvas.hide')
                                 : structureContract?.sourceType === 'custom_reference'
-                                  ? 'Edit Structure'
-                                  : 'Use Custom Script / Reference'}
+                                  ? t('studio:auto.editStructure')
+                                  : t('studio:auto.useCustomScriptReference')}
                             </span>
                           </button>
                         </div>
@@ -5071,7 +5071,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               aria-hidden="true"
                             />
                             <span>
-                              {isRefreshingQuestions ? 'Refreshing...' : 'Refresh Sparks'}
+                              {isRefreshingQuestions ? 'Refreshing...' : t('studio:auto.refreshSparks')}
                             </span>
                           </button>
                         </div>
@@ -5082,7 +5082,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         >
                           {structureContract?.premisePromptQuestion ||
                             subjectQuestion?.prompt ||
-                            'What core topic, story, or experiment do you want to film?'}
+                            t('studio:auto.whatCoreTopicStoryOr')}
                         </p>
 
                         {isLoadingQuestions ? (
@@ -5147,7 +5147,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                   className="text-[11px] font-medium text-[#7DE3ED] hover:text-[#B5F3FA] pt-0.5 cursor-pointer"
                                 >
                                   {progressive.isExpanded
-                                    ? 'Show fewer ideas'
+                                    ? t('studio:auto.showFewerIdeas')
                                     : t('studio:plurals.showMoreIdeas', { count: progressive.hiddenCount })}
                                 </button>
                               )}
@@ -5169,7 +5169,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             <VoiceDictationButton
                               compact
                               subtle
-                              label="Dictate"
+                              label={t('studio:dictation.defaultLabel')}
                               disabled={isGenerating}
                               onTranscript={(spoken) =>
                                 handleTextAnswerChange(
@@ -5188,7 +5188,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             onChange={(e) => handleTextAnswerChange('subject', e.target.value)}
                             placeholder={
                               structureContract?.premisePlaceholder ||
-                              'Describe the specific moment, realization, or mistake...'
+                              t('studio:auto.describeTheSpecificMomentRealization')
                             }
                             className={`w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60 resize-none leading-snug ${getCopilotFieldHighlightClass('subject')}`}
                           />
@@ -5263,7 +5263,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           onClick={() => setShowCustomShootInput((prev) => !prev)}
                           className="text-[11px] font-medium text-[#7DE3ED] hover:text-[#B5F3FA] cursor-pointer"
                         >
-                          {isCustomShootVisible ? 'Hide custom' : '+ Custom'}
+                          {isCustomShootVisible ? t('studio:auto.hideCustom') : t('studio:auto.custom2')}
                         </button>
                       </div>
 
@@ -5337,7 +5337,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                           onClick={() => setShowCustomGoalInput((prev) => !prev)}
                           className="text-[11px] font-medium text-[#7DE3ED] hover:text-[#B5F3FA] cursor-pointer"
                         >
-                          {isCustomGoalVisible ? 'Hide custom' : '+ Custom'}
+                          {isCustomGoalVisible ? t('studio:auto.hideCustom') : t('studio:auto.custom2')}
                         </button>
                       </div>
 
@@ -5618,7 +5618,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                   <VoiceDictationButton
                                     compact
                                     subtle
-                                    label="Dictate"
+                                    label={t('studio:dictation.defaultLabel')}
                                     disabled={isGenerating}
                                     onTranscript={(spoken) =>
                                       handleSlotAnswerChange(
@@ -5862,7 +5862,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 <VoiceDictationButton
                                   compact
                                   subtle
-                                  label="Dictate"
+                                  label={t('studio:dictation.defaultLabel')}
                                   disabled={isGenerating}
                                   onTranscript={(spoken) =>
                                     handleTextAnswerChange(
@@ -6056,7 +6056,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 <VoiceDictationButton
                                   compact
                                   subtle
-                                  label="Dictate"
+                                  label={t('studio:dictation.defaultLabel')}
                                   disabled={isGenerating}
                                   onTranscript={(spoken) =>
                                     handleAngleAnswerChange(
@@ -6290,7 +6290,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               value={currentValue}
                               onKeyDown={preventEnterSubmit}
                               onChange={(e) => handleTextAnswerChange(question.id, e.target.value)}
-                              placeholder={question.placeholder || 'Type your own answer...'}
+                              placeholder={question.placeholder || t('studio:auto.typeYourOwnAnswer')}
                               className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60"
                             />
                           </section>
@@ -6495,7 +6495,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                       className="text-[11px] font-medium text-[#7DE3ED] hover:text-[#B5F3FA] pt-0.5 cursor-pointer"
                                     >
                                       {progressive.isExpanded
-                                        ? 'Show fewer ideas'
+                                        ? t('studio:auto.showFewerIdeas')
                                         : t('studio:plurals.showMoreIdeas', { count: progressive.hiddenCount })}
                                     </button>
                                   )}
@@ -6512,7 +6512,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                   handleDynamicAnswerChange(dq.id, e.target.value)
                                 }
                                 placeholder={
-                                  dq.placeholder || 'Optional — type your own detail...'
+                                  dq.placeholder || t('studio:auto.optionalTypeYourOwnDetail')
                                 }
                                 className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#38bdf8] disabled:opacity-60"
                               />
@@ -6693,7 +6693,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         <VoiceDictationButton
                           compact
                           subtle
-                          label="Dictate"
+                          label={t('studio:dictation.defaultLabel')}
                           disabled={isGenerating}
                           onTranscript={(spoken) =>
                             setMustIncludeLine((prev) => appendDictatedTranscript(prev, spoken))
@@ -6793,26 +6793,26 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
                 <span>
                   {expressAdaptFormatId === 'cinematic_broll'
-                    ? 'Building Shot List...'
+                    ? t('studio:auto.buildingShotList')
                     : expressAdaptFormatId === 'voiceover_broll'
-                      ? 'Building Storyboard...'
+                      ? t('studio:auto.buildingStoryboard')
                       : expressAdaptFormatId === 'before_after'
-                        ? 'Building Transformation...'
+                        ? t('studio:auto.buildingTransformation')
                         : expressAdaptFormatId === 'pov_day_in_life'
-                          ? 'Building POV Plan...'
+                          ? t('studio:auto.buildingPovPlan')
                           : expressAdaptFormatId === 'storytelling_minidoc'
-                            ? 'Building Storyboard...'
+                            ? t('studio:auto.buildingStoryboard')
                             : expressAdaptFormatId === 'tutorial_breakdown'
-                              ? 'Building Tutorial...'
+                              ? t('studio:auto.buildingTutorial')
                               : expressAdaptFormatId === 'listicle_tips'
-                                ? 'Building Listicle...'
+                                ? t('studio:auto.buildingListicle')
                                 : expressAdaptFormatId === 'split_screen_comparison'
-                                  ? 'Building Comparison...'
+                                  ? t('studio:auto.buildingComparison')
                                   : expressAdaptFormatId === 'street_interview'
-                                    ? 'Building Interview Guide...'
+                                    ? t('studio:auto.buildingInterviewGuide')
                                     : expressAdaptFormatId === 'skit_character'
-                                      ? 'Building Skit Script...'
-                                      : 'Adapting Script...'}
+                                      ? t('studio:auto.buildingSkitScript')
+                                      : t('studio:auto.adaptingScript')}
                 </span>
               </>
             ) : (

@@ -187,8 +187,8 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
             <h1 className="font-title text-[22px] font-semibold text-[#F3F5F7]">{t('explore:channelPerformance.myChannelPerformance')}{' '}</h1>
             <p className="text-[13px] text-[#8D99A6]">
               {cleanHandle
-                ? `Live Instagram Pulse & personal outlier detection scoped strictly to @${cleanHandle}.`
-                : 'Connect your Instagram handle to monitor personal Reel views, engagement, and outliers.'}
+                ? t('explore:auto.liveInstagramPulsePersonalOutlier', { v1: cleanHandle })
+                : t('explore:auto.connectYourInstagramHandleTo')}
             </p>
           </div>
 
@@ -199,7 +199,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
               className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] hover:border-[#38bdf8] text-[12px] font-medium text-[#D6DEE6] cursor-pointer"
             >
               <Instagram className="w-3.5 h-3.5 text-[#38bdf8]" />
-              <span>{cleanHandle ? `@${cleanHandle}` : 'Configure IG Handle'}</span>
+              <span>{cleanHandle ? `@${cleanHandle}` : t('explore:auto.configureIgHandle')}</span>
             </button>
             <button
               type="button"
@@ -265,8 +265,8 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
               {isSyncingIgPulse
                 ? 'Syncing...'
                 : cleanHandle
-                  ? 'Sync My Channel'
-                  : 'Enter @handle'}
+                  ? t('explore:auto.syncMyChannel')
+                  : t('explore:auto.enterHandle')}
             </button>
           </div>
         )}

@@ -111,7 +111,7 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       overlayId="mobile-quick-create-sheet"
       testId="mobile-quick-create-sheet"
       title={t('workspace:mobileQuickCreate.quickCreate')}
-      subtitle="Start capturing or building in one tap"
+      subtitle={t('workspace:auto.startCapturingOrBuildingIn')}
       heightMode="auto"
     >
       <div className="space-y-2">

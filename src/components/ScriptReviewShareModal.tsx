@@ -127,7 +127,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                 <span>{t('studio:reviewShare.shareableClientReviewMode')}</span>
               </div>
               <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC] truncate">
-                {script.title || 'Untitled Script'}
+                {script.title || t('studio:common.untitledScript')}
               </h2>
               <p className="text-xs text-[#94A3B8]">
                 {t('studio:reviewShare.sendACleanLoginFreeReview')}
@@ -156,10 +156,10 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                 )}
                 <span className="font-semibold text-[#F8FAFC]">
                   {mergedState.status === 'approved'
-                    ? 'Approved for Filming'
+                    ? t('studio:auto.approvedForFilming')
                     : mergedState.status === 'changes_requested'
-                      ? 'Changes Requested'
-                      : 'Pending Client Review'}
+                      ? t('studio:auto.changesRequested')
+                      : t('studio:auto.pendingClientReview')}
                 </span>
                 {mergedState.reviewerName && (
                   <span className="text-[#94A3B8]">{t('studio:reviewShare.by')}{' '}{mergedState.reviewerName}</span>
@@ -182,7 +182,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                 ) : (
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span>{copiedLink ? 'Client Review Link Copied!' : 'Copy Shareable Client Link'}</span>
+                <span>{copiedLink ? t('studio:auto.clientReviewLinkCopied') : t('studio:auto.copyShareableClientLink')}</span>
               </button>
 
               <button
@@ -275,7 +275,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                           {comment.authorName}
                         </span>
                         <span className="text-[10px] font-mono text-[#38bdf8]">
-                          {comment.beatLabel || 'Overall Script'}
+                          {comment.beatLabel || t('studio:clientReview.overallScript')}
                         </span>
                       </div>
                       <button
@@ -283,7 +283,7 @@ export const ScriptReviewShareModal: React.FC<ScriptReviewShareModalProps> = ({
                         onClick={() => handleToggleResolve(comment.id, Boolean(comment.resolved))}
                         className="text-[11px] font-medium text-[#94A3B8] hover:text-emerald-300 cursor-pointer"
                       >
-                        {comment.resolved ? 'Reopen' : 'Mark Resolved'}
+                        {comment.resolved ? t('studio:auto.reopen') : t('studio:auto.markResolved')}
                       </button>
                     </div>
                     <p className="text-xs text-[#CBD5E1] leading-relaxed">{comment.body}</p>

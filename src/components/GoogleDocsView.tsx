@@ -279,7 +279,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 <div>
                   <div className="text-xs font-medium text-[#34D399]">{t('workspace:googleDocs.connectedToGoogleDocs')}</div>
                   <div className="mt-1 text-sm font-semibold text-[#F1F5F6]">
-                    {user?.displayName || 'Google Account'}
+                    {user?.displayName || t('workspace:auto.googleAccount')}
                   </div>
                   <div className="text-xs text-[#7D939E]">{user?.email}</div>
                 </div>
@@ -321,7 +321,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 <div>
                   <div className="text-xs font-medium text-[#2BB3C0]">{t('workspace:googleDocs.signedInWithGoogle')}</div>
                   <div className="mt-1 text-sm font-semibold text-[#F1F5F6]">
-                    {user.displayName || 'Google Account'}
+                    {user.displayName || t('workspace:auto.googleAccount')}
                   </div>
                   <div className="text-xs text-[#7D939E]">{user.email}</div>
                 </div>
@@ -340,7 +340,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} />
-                {isSigningIn ? 'Authorizing Docs...' : 'Authorize Google Docs Export'}
+                {isSigningIn ? t('workspace:auto.authorizingDocs') : t('workspace:auto.authorizeGoogleDocsExport')}
               </button>
               {authError && (
                 <div role="alert" className="text-xs text-[#FCA5A5] space-y-1.5">
@@ -363,7 +363,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
               <GoogleSignInButton
                 onClick={onSignIn}
                 disabled={isSigningIn}
-                label={isSigningIn ? 'Connecting...' : 'Sign in with Google'}
+                label={isSigningIn ? 'Connecting...' : t('workspace:auto.signInWithGoogle')}
               />
               {authError && (
                 <div role="alert" className="text-xs text-[#FCA5A5] space-y-1.5">
@@ -396,7 +396,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
             <label htmlFor="docs-script-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:googleDocs.selectScriptBlueprint')}</label>
             <ObsidianSelect
               id="docs-script-select"
-              ariaLabel="Select Script Blueprint"
+              ariaLabel={t('workspace:ariaLabels.selectScriptBlueprint')}
               value={selectedScript?.id || ''}
               onChange={onSelectScriptId}
               options={[
@@ -425,8 +425,8 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 onChange={(e) => setCustomDocTitle(e.target.value)}
                 placeholder={
                   selectedScript
-                    ? `Day ${selectedScript.dayNumber}: ${selectedScript.title}`
-                    : 'Document title'
+                    ? t('workspace:auto.day', { v1: selectedScript.dayNumber, v2: selectedScript.title })
+                    : t('workspace:auto.documentTitle')
                 }
                 className="flex-1 px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
               />
@@ -436,7 +436,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
               >
                 {isCreatingDoc && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isCreatingDoc ? 'Formatting Doc...' : 'Create Google Doc'}
+                {isCreatingDoc ? t('workspace:auto.formattingDoc') : t('workspace:auto.createGoogleDoc')}
               </button>
             </div>
           </form>
@@ -459,7 +459,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
               >
                 {isInspectingAppendTarget && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isInspectingAppendTarget ? 'Checking Doc...' : 'Review & Append'}
+                {isInspectingAppendTarget ? t('workspace:auto.checkingDoc') : t('workspace:auto.reviewAppend')}
               </button>
             </div>
           </form>
@@ -480,7 +480,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isSigningIn ? 'animate-spin' : ''}`} />
-                    {isSigningIn ? 'Reconnecting...' : 'Reconnect & Grant Google Docs Permission'}
+                    {isSigningIn ? 'Reconnecting...' : t('workspace:googleDocs.reconnectGrantGoogleDocsPermission')}
                   </button>
                 </div>
               )}
@@ -493,10 +493,10 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 <CheckCircle2 className="w-4 h-4 text-[#34D399] mt-0.5 shrink-0" />
                 <span>
                   {exportStatus.mode === 'created'
-                    ? `Created formatted Google Doc "${exportStatus.title}".`
+                    ? t('workspace:auto.createdFormattedGoogleDoc', { v1: exportStatus.title })
                     : exportStatus.mode === 'updated'
-                      ? `Updated formatted Google Doc "${exportStatus.title}".`
-                      : `Appended formatted script to "${exportStatus.title}".`}
+                      ? t('workspace:auto.updatedFormattedGoogleDoc', { v1: exportStatus.title })
+                      : t('workspace:auto.appendedFormattedScriptTo', { v1: exportStatus.title })}
                 </span>
               </div>
               <a
@@ -526,9 +526,9 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                 <p className="text-xs text-[#8CA0AB] leading-relaxed">
                   {autoDocSyncEnabled
                     ? isConnected
-                      ? 'Automatically keeps dedicated Google Docs created from your scripts in sync as you edit. Appended series docs stay manual.'
-                      : 'Auto-sync is enabled. Authorize Google Docs above for this session to push pending edits.'
-                    : 'Paused by default. Enable to keep dedicated single-script Docs updated automatically after confirmation.'}
+                      ? t('workspace:auto.automaticallyKeepsDedicatedGoogleDocs')
+                      : t('workspace:auto.autoSyncIsEnabledAuthorize')
+                    : t('workspace:auto.pausedByDefaultEnableTo')}
                 </p>
               </div>
               {onRequestToggleAutoDocSync && (
@@ -595,8 +595,8 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isAutoSyncingDocs ? 'animate-spin' : ''}`} />
                 {isAutoSyncingDocs
-                  ? 'Syncing Pending Docs...'
-                  : `Sync ${pendingAutoSyncCount} Pending Linked Doc${pendingAutoSyncCount === 1 ? '' : 's'}`}
+                  ? t('workspace:auto.syncingPendingDocs')
+                  : t('workspace:auto.syncPendingLinkedDoc', { v1: pendingAutoSyncCount, v2: pendingAutoSyncCount === 1 ? '' : 's' })}
               </button>
             )}
           </div>
@@ -626,7 +626,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                   className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                 >
                   {isFetchingImport && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {isFetchingImport ? 'Reading...' : 'Load Doc'}
+                  {isFetchingImport ? 'Reading...' : t('workspace:auto.loadDoc')}
                 </button>
               </div>
             </form>
@@ -651,7 +651,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isAnalyzingDoc && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {isAnalyzingDoc ? 'Analyzing Style DNA...' : 'Extract & Activate Style DNA'}
+                  {isAnalyzingDoc ? t('workspace:auto.analyzingStyleDna') : t('workspace:auto.extractActivateStyleDna')}
                 </button>
               </div>
             )}
@@ -692,10 +692,10 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
                       <div className="font-medium text-[#F1F5F6] truncate">{item.title}</div>
                       <div className="text-xs text-[#7D939E]">
                         {item.mode === 'created'
-                          ? 'Created new document'
+                          ? t('workspace:auto.createdNewDocument')
                           : item.mode === 'updated'
-                            ? 'Auto-synced document updates'
-                            : 'Appended episode'}
+                            ? t('workspace:auto.autoSyncedDocumentUpdates')
+                            : t('workspace:auto.appendedEpisode')}
                       </div>
                     </div>
                     <a
@@ -717,7 +717,7 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
       <ConfirmDialog
         open={pendingAppendDoc !== null}
         title={t('workspace:googleDocs.appendScriptToExistingGoogle')}
-        description="This action will modify an existing document in your Google Docs account by inserting a new page and appending the selected production script tables to the end of the file."
+        description={t('workspace:auto.thisActionWillModifyAn')}
         details={
           pendingAppendDoc && selectedScript
             ? [

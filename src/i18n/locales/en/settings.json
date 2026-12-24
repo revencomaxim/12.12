@@ -347,7 +347,8 @@
       "addBtn": "Add",
       "emptyState": "No taboo words added yet — add clichés below or type your own.",
       "removeAria": "Remove {{word}}",
-      "quickBansLabel": "Quick cliché bans"
+      "quickBansLabel": "Quick cliché bans",
+      "quickBansList": "game-changer|unlock|crush it|secret hack|delve|mind-blowing|skyrocket"
     },
     "savedCtas": {
       "title": "Saved CTAs Library",
@@ -801,5 +802,56 @@
       "vertexNote": "[NOTE] {{warning}} Using credentials.project_id instead.",
       "vertexLocationOk": "[OK] GOOGLE_CLOUD_LOCATION={{location}}"
     }
+  },
+  "legacySettings": {
+    "settingsTitle": "Studio Settings",
+    "settingsProfileTourTitle": "Creator AI Profile & Interactive Preview",
+    "settingsRecalibrateBtn": "Recalibrate AI Profile",
+    "settingsReplayTourBtn": "Launch 3-Min Interactive Preview",
+    "settingsVideoGoalTitle": "Video Goal Tracker",
+    "settingsVideoGoalDesc": "Track how many videos you've completed and your total goal manually—no forced daily countdown.",
+    "settingsVideosDone": "Videos Done"
+  },
+  "auto": {
+    "vertexAi": "Vertex AI ({{v1}})",
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[MISSING] GOOGLE_CLOUD_PROJECT (lowercase Project ID, or project_id inside GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "okAuth": "[OK] Auth ({{v1}})",
+    "missingGoogleVertexCredentialsJson": "[MISSING] GOOGLE_VERTEX_CREDENTIALS_JSON or Cloud Run ADC"
+  },
+  "dnaChecks": {
+    "brandNiche": {
+      "label": "Niche & Positioning",
+      "hint": "Set your Primary Niche and 1-sentence Positioning so hooks stay sharp."
+    },
+    "audienceOffer": {
+      "label": "Audience & Offer",
+      "hint": "Define who watches and what offer/lead magnet Reels point toward."
+    },
+    "voiceTone": {
+      "label": "Voice & Tone",
+      "hint": "Describe your speaking tone or calibrate Voice DNA from past scripts."
+    },
+    "ctaGuardrails": {
+      "label": "CTAs & Taboo Words",
+      "hint": "Add at least one Saved CTA and words to ban from generated scripts."
+    },
+    "igHandle": {
+      "label": "Instagram Handle",
+      "hint": "Link your @handle so Channel Pulse and outlier tracking stay scoped to you."
+    },
+    "gearFormat": {
+      "label": "Gear & Lighting",
+      "hint": "Pick your lighting style or camera kit for realistic Scene Director cues."
+    },
+    "visualKit": {
+      "label": "Visual Vibe & Kit",
+      "hint": "Set Visual Vibe or watermark handle for consistent carousels and frames."
+    },
+    "channelsRhythm": {
+      "label": "Cadence & Filming Days",
+      "hint": "Choose your weekly posting goal and preferred filming days."
+    },
+    "studioReadyHint": "Creator DNA is studio-ready — every script, storyboard, and Pulse brief will match your voice."
   }
 }

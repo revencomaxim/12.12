@@ -1,4 +1,55 @@
 {
+  "auto": {
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[FALTA] GOOGLE_CLOUD_PROJECT (ID de proyecto en minúsculas, o project_id dentro de GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "missingGoogleVertexCredentialsJson": "[FALTA] GOOGLE_VERTEX_CREDENTIALS_JSON o Cloud Run ADC",
+    "okAuth": "[OK] Autenticación ({{v1}})",
+    "vertexAi": "Vertex AI ({{v1}})"
+  },
+  "dnaChecks": {
+    "audienceOffer": {
+      "hint": "Define quién te ve y a qué oferta o lead magnet dirigen tus Reels.",
+      "label": "Audiencia y Oferta"
+    },
+    "brandNiche": {
+      "hint": "Establece tu nicho principal y una frase de posicionamiento para que tus ganchos sean efectivos.",
+      "label": "Nicho y Posicionamiento"
+    },
+    "channelsRhythm": {
+      "hint": "Elige tu objetivo de publicación semanal y tus días de grabación preferidos.",
+      "label": "Cadencia y Grabación"
+    },
+    "ctaGuardrails": {
+      "hint": "Añade al menos un CTA guardado y palabras a evitar en los guiones generados.",
+      "label": "CTAs y Palabras Prohibidas"
+    },
+    "gearFormat": {
+      "hint": "Elige tu estilo de iluminación o equipo de cámara para obtener indicaciones realistas del Director de Escena.",
+      "label": "Equipo e Iluminación"
+    },
+    "igHandle": {
+      "hint": "Vincula tu @handle para que Channel Pulse y el seguimiento de resultados se centren en ti.",
+      "label": "Usuario de Instagram"
+    },
+    "studioReadyHint": "Tu DNA de creador está listo: cada guion, storyboard y resumen de Pulse coincidirá con tu voz.",
+    "visualKit": {
+      "hint": "Define tu estilo visual o marca de agua para mantener la coherencia en carousels y marcos.",
+      "label": "Estilo Visual y Kit"
+    },
+    "voiceTone": {
+      "hint": "Describe tu tono al hablar o calibra tu DNA de voz a partir de guiones anteriores.",
+      "label": "Voz y Tono"
+    }
+  },
+  "legacySettings": {
+    "settingsProfileTourTitle": "Perfil de IA del creador y vista previa interactiva",
+    "settingsRecalibrateBtn": "Recalibrar perfil de IA",
+    "settingsReplayTourBtn": "Iniciar vista previa interactiva de 3 min",
+    "settingsTitle": "Configuración de estudio",
+    "settingsVideoGoalDesc": "Haz un seguimiento manual de cuántos videos has completado y tu objetivo total; sin cuentas regresivas diarias forzadas.",
+    "settingsVideoGoalTitle": "Rastreador de objetivos de video",
+    "settingsVideosDone": "Videos completados"
+  },
   "mastery": {
     "archetypes": {
       "complete_beginner": {
@@ -80,14 +131,14 @@
       "advancedStudiosOffDesc": "Core Loop activo: la navegación y el agente de IA se mantienen enfocados en Descubrir, Bóveda, Estudio de guiones, Grabación y Pipeline. Puedes activarlo en cualquier momento sin perder datos.",
       "advancedStudiosOnDesc": "Los 21 estudios son visibles en la navegación y herramientas de IA (Tablero de estrategia, Carruseles, Estudio visual, Storyboard, Reutilización, Bandeja de entrada DM, Canales rastreados).",
       "advancedStudiosTitle": "Estudios avanzados",
-      "autoReferencePulseBtn": "Auto-referenciar ganadores de My Channel Pulse en briefs y borradores de IA",
+      "autoReferencePulseBtn": "Referenciar automáticamente los ganadores de Channel Pulse en briefs y borradores de IA",
       "coachingStyleLabel": "Estilo de coaching de IA",
       "coachingStyles": {
         "calm_strategist": "Estratega calmado",
         "direct_director": "Director directo",
         "fast_executor": "Ejecutor rápido"
       },
-      "coreLoop": "Core Loop",
+      "coreLoop": "Ciclo principal",
       "defaultStartPageAria": "Página de inicio predeterminada en escritorio",
       "defaultStartPageLabel": "Página de inicio predeterminada (al abrir la app)",
       "dmAutopilotLabel": "Salida predeterminada de auto-piloto DM (cuando envían un Reel)",
@@ -139,7 +190,7 @@
         "discover": "01 Descubrir · VideoRadar",
         "pipeline": "04 Pipeline",
         "pulse": "Pulso de mi canal",
-        "script-studio": "03 Studio · Script Studio",
+        "script-studio": "03 Estudio · Proyectos",
         "studio": "03 Studio · Agente IA"
       },
       "subtitle": "Alterna entre el flujo principal de Descubrir-a-Grabar y todos los Studios avanzados, y ajusta los valores predeterminados de coaching de IA.",
@@ -298,7 +349,7 @@
         },
         "vo_broll": {
           "hint": "Clips narrados y secuencias de acción",
-          "label": "Voiceover + B-Roll"
+          "label": "VO + B-Roll"
         }
       },
       "lightingPresets": {
@@ -324,7 +375,7 @@
       "subtitle": "Potencia las indicaciones de toma, el ritmo WPM, las plantillas NLE y las preferencias de sonido.",
       "title": "Equipo, ritmo y formatos predeterminados"
     },
-    "headerSubtitle": "Cada bloque aquí adapta Script Studio, Hook Bank, Carousels, Sounds, Repurpose, tu IA personal e Instagram DM Auto-Pilot.",
+    "headerSubtitle": "Cada bloque guardado aquí adapta Script Studio, Hook Bank, Carousels, sonidos, Repurpose, asistente personal de IA y el piloto automático de DM de Instagram.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# no me gusta} other {# no me gusta}} · {{taboo}} tabú",
       "dislikedArchetypesTitle": "Arquetipos rechazados",
@@ -407,6 +458,7 @@
       "emptyState": "Aún no hay palabras prohibidas. Añade clichés abajo o escribe los tuyos.",
       "inputPlaceholder": "Añade palabra o frase a evitar...",
       "quickBansLabel": "Clichés prohibidos",
+      "quickBansList": "game-changer|desbloquear|romperla|truco secreto|profundizar|alucinante|disparar",
       "removeAria": "Eliminar {{word}}",
       "subtitle": "Filtrado en guiones IA, banco de hooks, repurposing y piloto automático de DM.",
       "title": "Palabras prohibidas / Lista negra"
@@ -740,7 +792,7 @@
         "flop_feedback": "Rescate de flops",
         "settings": "Sincronización de espacio de trabajo"
       },
-      "title": "Creator Memory",
+      "title": "Memoria del creador",
       "unpinRuleTooltip": "Desfijar regla",
       "wordsCap": "{{count}} / {{max}} palabras"
     },

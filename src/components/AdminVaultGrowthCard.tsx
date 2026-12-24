@@ -117,7 +117,7 @@ export const AdminVaultGrowthCard: React.FC = () => {
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#f7f8f8] cursor-pointer disabled:opacity-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#d0d6e0] ${loading ? 'animate-spin' : ''}`} />
-            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{loading ? 'Refreshing...' : t('workspace:adminAiLab.refresh')}</span>
           </button>
         </div>
       </div>
@@ -171,8 +171,8 @@ export const AdminVaultGrowthCard: React.FC = () => {
           </div>
           <div className="text-[11px] text-[#8a8f98] truncate">
             {stats
-              ? `${formatVaultGrowthStatCount(stats.thumbCachedReels)} thumbs · MP4 on-demand`
-              : 'Permanent R2 posters · MP4 on-demand'}
+              ? t('workspace:auto.thumbsMp4OnDemand', { v1: formatVaultGrowthStatCount(stats.thumbCachedReels) })
+              : t('workspace:auto.permanentR2PostersMp4On')}
           </div>
         </div>
 
@@ -190,7 +190,7 @@ export const AdminVaultGrowthCard: React.FC = () => {
           <div className="text-[11px] text-[#8a8f98] truncate">
             {stats?.checkedAt
               ? t('workspace:adminVaultGrowth.updatedAtTime', { time: new Date(stats.checkedAt).toLocaleTimeString(getIntlLocale(language)) })
-              : 'Head-only exact count'}
+              : t('workspace:auto.headOnlyExactCount')}
           </div>
         </div>
       </div>

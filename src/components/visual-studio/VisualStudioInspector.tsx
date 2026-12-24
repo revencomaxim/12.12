@@ -212,8 +212,8 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           : 'bg-[#0C1016] border-white/[0.07] text-[#9BAAB8] hover:border-white/[0.16]'
                       }`}
                     >
-                      <div className="text-xs font-semibold leading-tight">{opt.label}</div>
-                      <div className="text-[10px] text-[#7D8E9E] mt-0.5">{opt.desc}</div>
+                      <div className="text-xs font-semibold leading-tight">{tVis(`visual:layouts.${opt.id}.label`)}</div>
+                      <div className="text-[10px] text-[#7D8E9E] mt-0.5">{tVis(`visual:layouts.${opt.id}.desc`)}</div>
                     </button>
                   );
                 })}
@@ -235,7 +235,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         <div className="flex items-center gap-1.5 shrink-0">
                           <label className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md bg-[#18212C] hover:bg-[#222F3E] border border-white/[0.10] text-xs md:text-[11px] font-medium text-[#E6EDF3] cursor-pointer">
                             <Upload className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#38bdf8]" />
-                            <span>{hasPhoto ? 'Replace' : 'Upload'}</span>
+                            <span>{hasPhoto ? tVis('visual:videoAnalyzer.replace') : tVis('visual:photoCarousel.upload')}</span>
                             <input
                               type="file"
                               accept="image/*"
@@ -261,7 +261,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           {hasPhoto && (
                             <button
                               type="button"
-                              aria-label={`Remove frame ${idx + 1} photo`}
+                              aria-label={tVis('visual:auto.removeFramePhoto', { v1: idx + 1 })}
                               onClick={() => onClearPhotoSlot(idx)}
                               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1 rounded-md text-[#8A99A8] hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
                             >
@@ -351,9 +351,9 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 <div className="min-w-0">
                   <div className="text-xs font-semibold flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" />
-                    <span>{brandPack.name}</span>
+                    <span>{tVis('visual:tastePacks.brand-kit.name')}</span>
                   </div>
-                  <p className="text-[11px] text-[#8A9AA8] truncate mt-0.5">{brandPack.tagline}</p>
+                  <p className="text-[11px] text-[#8A9AA8] truncate mt-0.5">{tVis('visual:tastePacks.brand-kit.tagline')}</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   {brandPack.swatchHex.map((hex, i) => (
@@ -386,9 +386,9 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold">{pack.name}</div>
+                        <div className="text-xs font-semibold">{tVis(`visual:tastePacks.${pack.id}.name`)}</div>
                         <p className="text-[11px] text-[#8394A4] leading-snug mt-0.5">
-                          {pack.tagline}
+                          {tVis(`visual:tastePacks.${pack.id}.tagline`)}
                         </p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -578,7 +578,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       <button
                         key={hex}
                         type="button"
-                        aria-label={`Color ${hex}`}
+                        aria-label={tVis('visual:auto.color', { v1: hex })}
                         onClick={() => onUpdateGraphic(selectedGraphic.id, { color: hex })}
                         className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 cursor-pointer"
                       >
@@ -850,7 +850,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     <button
                       key={align}
                       type="button"
-                      aria-label={`Align ${align}`}
+                      aria-label={tVis('visual:auto.align', { v1: align })}
                       onClick={() => onUpdateText(selectedText.id, { align })}
                       className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 rounded-md border cursor-pointer ${
                         selectedText.align === align
@@ -924,7 +924,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       <button
                         key={hex}
                         type="button"
-                        aria-label={`Text color ${hex}`}
+                        aria-label={tVis('visual:auto.textColor', { v1: hex })}
                         onClick={() => onUpdateText(selectedText.id, { color: hex })}
                         className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 cursor-pointer"
                       >
@@ -949,7 +949,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         <button
                           key={hex}
                           type="button"
-                          aria-label={`Pill background color ${hex}`}
+                          aria-label={tVis('visual:auto.pillBackgroundColor', { v1: hex })}
                           onClick={() => onUpdateText(selectedText.id, { pillColor: hex })}
                           className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 cursor-pointer"
                         >

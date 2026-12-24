@@ -139,8 +139,8 @@ export function StudioBottomDock<TId extends string>({
                   type="button"
                   data-testid={`${testIdPrefix}-tall-toggle-btn`}
                   onClick={onToggleTallTray}
-                  title={isTallTray ? 'Compact compartment height' : 'Expand compartment height'}
-                  aria-label={isTallTray ? 'Compact compartment height' : 'Expand compartment height'}
+                  title={isTallTray ? t('workspace:auto.compactCompartmentHeight') : t('workspace:auto.expandCompartmentHeight')}
+                  aria-label={isTallTray ? t('workspace:auto.compactCompartmentHeight') : t('workspace:auto.expandCompartmentHeight')}
                   aria-pressed={isTallTray}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-7 sm:h-7 rounded-lg text-[#8CA0AC] hover:text-[#F1F5F6] hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >

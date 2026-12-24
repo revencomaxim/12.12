@@ -604,7 +604,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         <div className="px-5 py-4 border-b border-[#1A2830] flex items-center justify-between gap-3 bg-[#090F13]">
           <div className="flex items-center gap-2">
             <Settings className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
-            <h2 className="font-display text-xl font-bold text-[#F1F5F6]">{t('settingsTitle')}</h2>
+            <h2 className="font-display text-xl font-bold text-[#F1F5F6]">{t('settings:legacySettings.settingsTitle')}</h2>
           </div>
           <button
             type="button"
@@ -1234,8 +1234,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                 className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold border bg-[#10242D] border-[#2BB3C0]/40 text-[#7DE3ED] shrink-0"
                               >
                                 {activeServerProvider === 'vertex_ai'
-                                  ? `Vertex AI (${providerLocation})`
-                                  : 'AI Studio'}
+                                  ? t('settings:auto.vertexAi', { v1: providerLocation })
+                                  : t('settings:auto.aiStudio')}
                               </span>
                             </div>
 
@@ -1339,7 +1339,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                         })`
                                       : providerReadiness.vertexAi.projectWarning
                                         ? `[INVALID] ${providerReadiness.vertexAi.projectWarning}`
-                                        : '[MISSING] GOOGLE_CLOUD_PROJECT (lowercase Project ID, or project_id inside GOOGLE_VERTEX_CREDENTIALS_JSON)'}
+                                        : t('settings:auto.missingGoogleCloudProjectLowercase')}
                                   </li>
                                   {providerReadiness.vertexAi.projectConfigured &&
                                     providerReadiness.vertexAi.projectWarning && (
@@ -1356,8 +1356,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                                   </li>
                                   <li>
                                     {providerReadiness.vertexAi.authSource !== 'missing'
-                                      ? `[OK] Auth (${providerReadiness.vertexAi.authSource})`
-                                      : '[MISSING] GOOGLE_VERTEX_CREDENTIALS_JSON or Cloud Run ADC'}
+                                      ? t('settings:auto.okAuth', { v1: providerReadiness.vertexAi.authSource })
+                                      : t('settings:auto.missingGoogleVertexCredentialsJson')}
                                   </li>
                                 </ul>
                               </div>
@@ -1557,7 +1557,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                    {t('settingsProfileTourTitle')}
+                    {t('settings:legacySettings.settingsProfileTourTitle')}
                   </h3>
                 </div>
                 <span
@@ -1632,7 +1632,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     {calibrationSummary.status === 'skipped'
                       ? t('settings:studioSettings.calibration.completeCalibrationBtn')
-                      : t('settingsRecalibrateBtn')}
+                      : t('settings:legacySettings.settingsRecalibrateBtn')}
                   </button>
                 )}
                 {onReanalyzeRadarProfile && (
@@ -1696,7 +1696,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer"
                   >
                     <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                    {t('settingsReplayTourBtn')}
+                    {t('settings:legacySettings.settingsReplayTourBtn')}
                   </button>
                 )}
               </div>
@@ -1738,7 +1738,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-[#F1F5F6]">{t('settingsVideoGoalTitle')}</h3>
+                <h3 className="text-sm font-semibold text-[#F1F5F6]">{t('settings:legacySettings.settingsVideoGoalTitle')}</h3>
               </div>
               {postedScriptsCount > 0 && settings.videosDone !== postedScriptsCount && (
                 <button
@@ -1752,13 +1752,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
               )}
             </div>
             <p className="text-xs text-[#8CA0AB] leading-relaxed">
-              {t('settingsVideoGoalDesc')}
+              {t('settings:legacySettings.settingsVideoGoalDesc')}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div className="space-y-1.5">
                 <label htmlFor="settings-videos-done" className="block text-xs font-medium text-[#A2B3BC]">
-                  {t('settingsVideosDone')}
+                  {t('settings:legacySettings.settingsVideosDone')}
                 </label>
                 <div className="flex items-center gap-1.5">
                   <button

@@ -50,7 +50,7 @@ export const GenerationStepProgress: React.FC<GenerationStepProgressProps> = ({
     return () => window.clearInterval(intervalId);
   }, [active, flow]);
 
-  const config = getGenerationFlowConfig(flow);
+  const config = getGenerationFlowConfig(flow, t);
   const effectiveLongWaitThresholdMs =
     config.longWaitThresholdMs ?? GENERATION_LONG_WAIT_THRESHOLD_MS;
   const progressPct = computeGenerationProgressPct(elapsedMs, config.estimatedTotalMs);

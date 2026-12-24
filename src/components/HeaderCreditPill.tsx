@@ -50,8 +50,8 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
   const isLow = !isOwner && !isZero && wallet.totalCredits <= 15;
   const showTrialOrFreePill = !isOwner && wallet.planTier === 'free';
   const trialPillLabel = wallet.isReverseTrial
-    ? `Pro Preview · ${Math.max(1, wallet.trialDaysRemaining)}d left`
-    : 'Free Preview · Upgrade';
+    ? t('workspace:auto.proPreviewDaysLeft', { v1: Math.max(1, wallet.trialDaysRemaining) })
+    : t('workspace:auto.freePreviewUpgrade');
 
   const toneClasses = isOwner
     ? 'bg-[#111215]/90 border-[#22c55e]/40 text-[#f7f8f8] hover:border-[#22c55e]/70'
@@ -92,8 +92,8 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
         onClick={handleClick}
         aria-label={
           isOwner
-            ? 'Unlimited Owner credits — open Plan and Usage'
-            : `${wallet.totalCredits} credits remaining — open credit balance`
+            ? t('workspace:auto.unlimitedOwnerCreditsOpenPlan')
+            : t('workspace:auto.creditsRemainingOpenCreditBalance', { v1: wallet.totalCredits })
         }
         aria-expanded={!compact ? popoverOpen : undefined}
         aria-haspopup={!compact ? 'dialog' : undefined}
@@ -134,9 +134,9 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#8a8f98]">
               {isOwner
-                ? 'Unlimited Owner'
+                ? t('workspace:auto.unlimitedOwner')
                 : wallet.isReverseTrial
-                  ? `Pro Preview · ${Math.max(1, wallet.trialDaysRemaining)}d left`
+                  ? t('workspace:auto.proPreviewDLeft', { v1: Math.max(1, wallet.trialDaysRemaining) })
                   : `YouTuMax ${wallet.planTier}`}
             </span>
             <span className="font-mono text-xs font-semibold tabular-nums text-[#f7f8f8]">

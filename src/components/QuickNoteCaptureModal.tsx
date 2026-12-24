@@ -691,7 +691,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                     {img.status === 'error' && (
                       <div className="p-2.5 bg-[#1C1113] border-t border-red-500/35 flex items-center justify-between gap-2">
                         <span className="text-[11px] text-[#FCA5A5] leading-snug line-clamp-2">
-                          {img.error || 'Upload failed.'}
+                          {img.error || tUi('explore:auto.uploadFailed2')}
                         </span>
                         <button
                           type="button"
@@ -727,8 +727,8 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               }}
               placeholder={
                 hasAnyImages
-                  ? `Leave blank for "${fallbackPhotoLabel}"`
-                  : 'Optional short headline...'
+                  ? tUi('explore:auto.leaveBlankFor', { v1: fallbackPhotoLabel })
+                  : tUi('explore:auto.optionalShortHeadline')
               }
               className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0B0D10] border border-white/[0.1] focus:border-[#38bdf8]/70 rounded-lg focus:outline-none transition-colors"
             />
@@ -738,10 +738,10 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="quick-note-textarea" className="text-xs font-medium text-[#A2B3BC]">
-                {hasAnyImages ? 'Caption or Note (optional)' : "What's the idea?"}
+                {hasAnyImages ? tUi('explore:auto.captionOrNoteOptional') : tUi('explore:auto.whatSTheIdea')}
               </label>
               <VoiceDictationButton
-                label="Dictate"
+                label={tUi('explore:auto.dictate')}
                 compact
                 hideInlineError
                 onStatusChange={(nextStatus, detail) => {
@@ -808,8 +808,8 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
               }}
               placeholder={
                 hasAnyImages
-                  ? 'Add context, lighting notes, or hook ideas for this image (optional)...'
-                  : 'Example: Film a 30s contrarian breakdown showing the #1 mistake beginners make...'
+                  ? tUi('explore:auto.addContextLightingNotesOr')
+                  : tUi('explore:auto.exampleFilmA30sContrarian')
               }
               className={`w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0B0D10] border rounded-lg leading-relaxed focus:outline-none transition-colors ${
                 dictationStatus === 'listening'
@@ -868,7 +868,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                   <div className="space-y-1">
                     <span className="block text-[11px] text-[#8CA0AB]">{tUi('explore:quickNoteCapture.board')}</span>
                     <ObsidianSelect
-                      ariaLabel="Target AI Agent Board"
+                      ariaLabel={tUi('explore:ariaLabels.targetAiAgentBoard')}
                       data-testid="quick-note-board-select"
                       value={resolvedBoard.id}
                       onChange={setSelectedBoardId}
@@ -882,7 +882,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                   <div className="space-y-1">
                     <span className="block text-[11px] text-[#8CA0AB]">{tUi('explore:quickNoteCapture.group')}</span>
                     <ObsidianSelect
-                      ariaLabel="Target board group"
+                      ariaLabel={tUi('explore:ariaLabels.targetBoardGroup')}
                       data-testid="quick-note-group-select"
                       value={selectedGroupId}
                       onChange={setSelectedGroupId}
@@ -910,7 +910,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                   }`}
                 >
                   <Link2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>{wireToAgent ? 'Wired to AI Agent' : 'Not wired to AI Agent'}</span>
+                  <span>{wireToAgent ? tUi('explore:auto.wiredToAiAgent') : tUi('explore:auto.notWiredToAiAgent')}</span>
                 </button>
               </div>
             )}
@@ -933,7 +933,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                   }`}
                 >
                   <Hash className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                  <span>{autoTagEnabled ? 'Auto-Tag: On' : 'Auto-Tag: Off'}</span>
+                  <span>{autoTagEnabled ? tUi('explore:auto.autoTagOn2') : tUi('explore:auto.autoTagOff2')}</span>
                 </button>
               )}
             </div>

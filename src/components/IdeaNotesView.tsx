@@ -840,7 +840,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               <span>{t('explore:ideaNotes.notesSettings')}</span>
               <span aria-hidden="true" className="font-mono text-[11px] text-[#8CA0AB]">·</span>
               <span className="font-mono text-[11px] text-[#8CA0AB]">
-                {autoTagEnabled ? 'Auto-Tag On' : 'Auto-Tag Off'}
+                {autoTagEnabled ? t('explore:auto.autoTagOn') : t('explore:auto.autoTagOff')}
               </span>
             </button>
           )}
@@ -864,8 +864,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   <BellOff className="w-3.5 h-3.5 text-[#7D939E]" />
                   <span>
                     {notificationPermission === 'denied'
-                      ? 'Browser Alerts Off'
-                      : 'Enable Browser Alerts'}
+                      ? t('explore:auto.browserAlertsOff')
+                      : t('explore:auto.enableBrowserAlerts')}
                   </span>
                 </>
               )}
@@ -904,8 +904,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               </div>
               <p className="text-xs text-[#8CA0AB] leading-relaxed">
                 {autoTagEnabled
-                  ? 'ON: Automatically adds relevant #hashtags to new notes based on category, content keywords, and your creator niche.'
-                  : 'OFF: New notes save cleanly without automatic #hashtags unless you type or add tags manually.'}
+                  ? t('explore:auto.onAutomaticallyAddsRelevantHashtags')
+                  : t('explore:auto.offNewNotesSaveCleanly')}
               </p>
             </div>
 
@@ -1024,7 +1024,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 <span>{t('explore:ideaNotes.addPhoto')}</span>
               </button>
               <VoiceDictationButton
-                label="Dictate Idea"
+                label={t('explore:auto.dictateIdea')}
                 compact
                 hideInlineError
                 onStatusChange={(nextStatus, detail) => {
@@ -1142,7 +1142,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 >
                   <img
                     src={item.uploaded?.url || item.previewUrl}
-                    alt={item.file.name || 'Attached photo'}
+                    alt={item.file.name || t('explore:auto.attachedPhoto')}
                     className="w-full h-full object-cover"
                   />
                   {item.status === 'uploading' && (
@@ -1154,7 +1154,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   {item.status === 'error' && (
                     <div className="absolute inset-0 bg-black/80 p-1.5 flex flex-col items-center justify-center gap-1 text-center">
                       <span className="text-[10px] text-[#FCA5A5] leading-tight line-clamp-2">
-                        {item.error || 'Upload failed'}
+                        {item.error || t('explore:auto.uploadFailed')}
                       </span>
                       <button
                         type="button"
@@ -1191,7 +1191,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         : 'bg-[#090F13] border-[#1E2E37] text-[#8CA0AB] hover:text-[#F1F5F6]'
                     }`}
                   >
-                    {IDEA_NOTE_CATEGORY_LABELS[cat]}
+                    {t(`explore:noteCategories.${cat}`)}
                   </button>
                 ))}
               </div>
@@ -1215,7 +1215,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         : 'bg-[#090F13] border-[#1E2E37] text-[#8CA0AB] hover:text-[#F1F5F6]'
                     }`}
                   >
-                    {IDEA_NOTE_PRIORITY_LABELS[prio]}
+                    {t(`explore:notePriorities.${prio}`)}
                   </button>
                 ))}
               </div>
@@ -1238,7 +1238,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         : 'bg-[#090F13] border-[#1E2E37] text-[#A2B3BC] hover:border-[#2BB3C0] hover:text-[#F1F5F6]'
                     }`}
                   >
-                    {opt.label}
+                    {t(`explore:noteReminders.${opt.id}`)}
                   </button>
                 ))}
               </div>
@@ -1289,7 +1289,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             >
               <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2BB3C0]">
                 <Hash className="w-3 h-3" aria-hidden="true" />
-                <span>{autoTagEnabled ? 'Auto #tags:' : 'Manual #tags:'}</span>
+                <span>{autoTagEnabled ? t('explore:auto.autoTags') : t('explore:auto.manualTags')}</span>
               </span>
 
               {previewAutoTags.map((tag) => {
@@ -1351,20 +1351,22 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 <div className="w-40 min-w-0">
                   <ObsidianSelect
                     size="sm"
-                    ariaLabel="This device label"
+                    ariaLabel={t('explore:ideaNotes.thisDeviceLabel')}
                     data-testid="note-device-selector"
                     value={deviceOverride}
                     onChange={(val) => onChangeDeviceOverride(val as DeviceOverrideOption)}
                     options={[
                       {
                         value: 'auto',
-                        label: `Auto (${NOTE_CAPTURE_DEVICE_LABELS[activeCaptureDevice]})`,
+                        label: t('explore:noteDevices.auto', {
+                          device: t(`explore:noteDevices.${activeCaptureDevice}`),
+                        }),
                       },
                       { value: 'iphone', label: 'iPhone' },
-                      { value: 'phone', label: 'Phone' },
+                      { value: 'phone', label: t('explore:noteDevices.phone') },
                       { value: 'ipad', label: 'iPad' },
-                      { value: 'laptop', label: 'Laptop' },
-                      { value: 'desktop', label: 'Desktop' },
+                      { value: 'laptop', label: t('explore:noteDevices.laptop') },
+                      { value: 'desktop', label: t('explore:noteDevices.desktop') },
                     ]}
                   />
                 </div>
@@ -1383,7 +1385,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                   }`}
                 >
                   <Hash className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                  <span>{autoTagEnabled ? 'Auto-Tag: On' : 'Auto-Tag: Off'}</span>
+                  <span>{autoTagEnabled ? t('explore:auto.autoTagOn2') : t('explore:auto.autoTagOff2')}</span>
                 </button>
               )}
             </div>
@@ -1466,13 +1468,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
         >
           {(
             [
-              { id: 'active', label: `Active (${counts.active})` },
-              { id: 'important', label: `Important (${counts.important})` },
-              { id: 'low', label: `Less Important (${counts.low})` },
-              { id: 'due', label: `Due Now (${counts.due})` },
-              { id: 'pinned', label: `Pinned (${counts.pinned})` },
-              { id: 'implemented', label: `Built (${counts.implemented})` },
-              { id: 'all', label: `All (${counts.all})` },
+              { id: 'active', label: t('explore:auto.statusActiveCount', { v1: counts.active }) },
+              { id: 'important', label: t('explore:auto.statusImportantCount', { v1: counts.important }) },
+              { id: 'low', label: t('explore:auto.statusLowCount', { v1: counts.low }) },
+              { id: 'due', label: t('explore:auto.statusDueCount', { v1: counts.due }) },
+              { id: 'pinned', label: t('explore:auto.statusPinnedCount', { v1: counts.pinned }) },
+              { id: 'implemented', label: t('explore:auto.statusBuiltCount', { v1: counts.implemented }) },
+              { id: 'all', label: t('explore:auto.allCount', { v1: counts.all }) },
             ] as Array<{ id: StatusFilter; label: string }>
           ).map((tab) => (
             <button
@@ -1510,14 +1512,14 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
 
           <div className="w-full sm:w-40 shrink-0">
             <ObsidianSelect
-              ariaLabel="Filter by category"
+              ariaLabel={t('explore:auto.filterByCategory')}
               value={categoryFilter}
               onChange={(val) => setCategoryFilter(val as IdeaNoteCategory | 'all')}
               options={[
-                { value: 'all', label: 'All Categories' },
+                { value: 'all', label: t('explore:auto.allCategoriesPlain') },
                 ...CATEGORIES.map((cat) => ({
                   value: cat,
-                  label: IDEA_NOTE_CATEGORY_LABELS[cat],
+                  label: t(`explore:noteCategories.${cat}`),
                 })),
               ]}
             />
@@ -1525,16 +1527,16 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
 
           <div className="w-full sm:w-36 shrink-0">
             <ObsidianSelect
-              ariaLabel="Filter by device"
+              ariaLabel={t('explore:noteDevices.filterByDevice')}
               value={deviceFilter}
               onChange={(val) => setDeviceFilter(val as NoteCaptureDevice | 'all')}
               options={[
-                { value: 'all', label: 'All Devices' },
+                { value: 'all', label: t('explore:noteDevices.all') },
                 { value: 'iphone', label: 'iPhone' },
-                { value: 'phone', label: 'Phone' },
+                { value: 'phone', label: t('explore:noteDevices.phone') },
                 { value: 'ipad', label: 'iPad' },
-                { value: 'laptop', label: 'Laptop' },
-                { value: 'desktop', label: 'Desktop' },
+                { value: 'laptop', label: t('explore:noteDevices.laptop') },
+                { value: 'desktop', label: t('explore:noteDevices.desktop') },
               ]}
             />
           </div>
@@ -1589,13 +1591,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
         <div className="bg-[#0D1418] border border-[#1E2E37] rounded-xl p-8 sm:p-12 text-center space-y-2">
           <p className="text-base font-semibold text-[#F1F5F6]">
             {notes.length === 0
-              ? 'Your idea vault is ready for your next spark'
-              : 'No notes match this filter'}
+              ? t('explore:auto.yourIdeaVaultIsReady')
+              : t('explore:auto.noNotesMatchThisFilter')}
           </p>
           <p className="text-sm text-[#8CA0AB] max-w-md mx-auto">
             {notes.length === 0
-              ? 'Type or dictate a thought above—or tap + New from anywhere in the studio. We will remind you automatically.'
-              : 'Try switching back to Active or All notes, or clear your search query.'}
+              ? t('explore:auto.typeOrDictateAThought')
+              : t('explore:auto.trySwitchingBackToActive')}
           </p>
         </div>
       ) : (
@@ -1683,7 +1685,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             onClick={() =>
                               setEditHashtags((prev) => prev.filter((item) => item !== tag))
                             }
-                            title={`Remove ${tag}`}
+                            title={t('explore:auto.remove', { v1: tag })}
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono text-[#7DE3ED] bg-[#12242B] border border-[#24353F] hover:border-[#38bdf8] rounded-md cursor-pointer"
                           >
                             <span>{tag}</span>
@@ -1768,7 +1770,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                   : 'bg-[#090F13] border-[#1E2E37] text-[#8CA0AB]'
                               }`}
                             >
-                              {IDEA_NOTE_CATEGORY_LABELS[cat]}
+                              {t(`explore:noteCategories.${cat}`)}
                             </button>
                           ))}
                         </div>
@@ -1788,7 +1790,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                   : 'bg-[#090F13] border-[#1E2E37] text-[#8CA0AB]'
                               }`}
                             >
-                              {IDEA_NOTE_PRIORITY_LABELS[prio]}
+                              {t(`explore:notePriorities.${prio}`)}
                             </button>
                           ))}
                         </div>
@@ -1824,11 +1826,11 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             }`}
                           >
                             <Flag className="w-3 h-3" aria-hidden="true" />
-                            <span>{IDEA_NOTE_PRIORITY_LABELS[getNotePriority(note)]}</span>
+                            <span>{t(`explore:notePriorities.${getNotePriority(note)}`)}</span>
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="font-medium text-[#A2B3BC]">
-                            {IDEA_NOTE_CATEGORY_LABELS[note.category]}
+                            {t(`explore:noteCategories.${note.category}`)}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
@@ -1898,19 +1900,19 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               <button
                                 type="button"
                                 data-testid={`vault-note-image-thumb-${note.id}`}
-                                aria-label={`Inspect photo for ${stripMarkdownPlainText(note.title) || 'note'}`}
+                                aria-label={t('explore:auto.inspectPhotoFor', { v1: stripMarkdownPlainText(note.title) || 'note' })}
                                 onClick={() => setLightboxState({ note, index: 0 })}
                                 className="group relative block w-full max-w-md overflow-hidden rounded-lg bg-[#07090C] border border-white/[0.08] hover:border-[#38bdf8]/60 transition-colors cursor-pointer text-left"
                               >
                                 <img
                                   src={primary.url}
-                                  alt={stripMarkdownPlainText(note.title) || 'Quick Note photo'}
+                                  alt={stripMarkdownPlainText(note.title) || t('explore:auto.quickNotePhoto')}
                                   loading="lazy"
                                   className="w-full aspect-[4/3] max-h-56 object-cover bg-[#07090C]"
                                 />
                                 <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-black/75 border border-white/15 text-[11px] font-medium text-[#F1F5F6] opacity-90 group-hover:opacity-100">
                                   <Maximize2 className="w-3 h-3" aria-hidden="true" />
-                                  <span>{noteImages.length > 1 ? `${noteImages.length} photos` : 'Expand'}</span>
+                                  <span>{noteImages.length > 1 ? `${noteImages.length} photos` : t('explore:auto.expand')}</span>
                                 </span>
                               </button>
                             </div>
@@ -1951,7 +1953,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                   onClick={() =>
                                     setActiveTagFilter((curr) => (curr === tag ? 'all' : tag))
                                   }
-                                  title={`Filter notes by ${tag}`}
+                                  title={t('explore:auto.filterNotesBy', { v1: tag })}
                                   className={`px-2.5 py-0.5 text-xs font-mono rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
                                     selected
                                       ? 'bg-[#12242B] border-[#2BB3C0] text-[#7DE3ED]'
@@ -1971,10 +1973,10 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           type="button"
                           aria-label={
                             note.pinned
-                              ? `Unpin '${stripMarkdownPlainText(note.title) || 'note'}'`
-                              : `Pin '${stripMarkdownPlainText(note.title) || 'note'}'`
+                              ? t('explore:auto.unpin', { v1: stripMarkdownPlainText(note.title) || 'note' })
+                              : t('explore:auto.pin', { v1: stripMarkdownPlainText(note.title) || 'note' })
                           }
-                          title={note.pinned ? 'Unpin idea' : 'Pin idea'}
+                          title={note.pinned ? t('explore:auto.unpinIdea') : t('explore:auto.pinIdea')}
                           onClick={() => onUpdateNote(note.id, { pinned: !note.pinned })}
                           className={`p-2 rounded-md transition-colors cursor-pointer ${
                             note.pinned
@@ -1986,7 +1988,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          aria-label={`Edit '${stripMarkdownPlainText(note.title) || 'note'}'`}
+                          aria-label={t('explore:auto.edit', { v1: stripMarkdownPlainText(note.title) || 'note' })}
                           title={t('explore:ideaNotes.editNote')}
                           onClick={() => startEditing(note)}
                           className="p-2 text-[#6D828D] hover:text-[#F1F5F6] hover:bg-[#111B21] rounded-md transition-colors cursor-pointer"
@@ -1995,7 +1997,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          aria-label={`Delete '${stripMarkdownPlainText(note.title) || 'note'}'`}
+                          aria-label={t('explore:auto.delete', { v1: stripMarkdownPlainText(note.title) || 'note' })}
                           title={t('explore:ideaNotes.deleteNote')}
                           onClick={() => onDeleteNote(note.id)}
                           className="p-2 text-[#6D828D] hover:text-[#FCA5A5] hover:bg-[#EF4444]/10 rounded-md transition-colors cursor-pointer"
@@ -2110,7 +2112,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#090F13] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Clock className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                            <span>{isDue ? 'Snooze Reminder' : 'Set Reminder'}</span>
+                            <span>{isDue ? t('explore:auto.snoozeReminder') : t('explore:auto.setReminder')}</span>
                           </button>
                         )}
 
@@ -2118,7 +2120,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           <div
                             className="inline-flex items-center gap-1"
                             role="group"
-                            aria-label={`Set importance for ${stripMarkdownPlainText(note.title) || 'note'}`}
+                            aria-label={t('explore:auto.setImportanceFor', { v1: stripMarkdownPlainText(note.title) || 'note' })}
                           >
                             {PRIORITIES.map((prio) => (
                               <button
@@ -2135,7 +2137,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                     : 'bg-[#090F13] border-[#1E2E37] text-[#6D828D] hover:text-[#E2EBEE]'
                                 }`}
                               >
-                                {prio === 'low' ? 'Less' : IDEA_NOTE_PRIORITY_LABELS[prio]}
+                                {prio === 'low' ? t('explore:auto.less') : t(`explore:notePriorities.${prio}`)}
                               </button>
                             ))}
                           </div>
@@ -2217,7 +2219,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           <div className="w-32 shrink-0">
                             <ObsidianSelect
                               size="sm"
-                              ariaLabel="Calendar category"
+                              ariaLabel={t('explore:ariaLabels.calendarCategory')}
                               value={calendarPickCategory}
                               onChange={(val) =>
                                 setCalendarPickCategory(val as CalendarPlanCategory)
@@ -2277,8 +2279,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       >
                         <span>
                           {lastAttachedFeedback.isSprint
-                            ? 'Scheduled 3-Day Sprint starting '
-                            : 'Attached to calendar on '}
+                            ? t('explore:auto.scheduled3DaySprintStarting')
+                            : t('explore:auto.attachedToCalendarOn')}
                           <strong className="font-mono">{lastAttachedFeedback.dateKey}</strong>.
                         </span>
                         {onOpenCalendarDate && (
@@ -2317,7 +2319,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             }}
                             className="px-2.5 py-1 text-xs font-medium text-[#D7E2E7] bg-[#090F13] border border-[#24353F] hover:border-[#38bdf8] hover:text-[#38bdf8] rounded-md cursor-pointer whitespace-nowrap"
                           >
-                            {opt.label}
+                            {t(`explore:noteSnooze.${opt.id}`)}
                           </button>
                         ))}
                         <div className="flex items-center gap-1.5 ml-auto">
@@ -2362,7 +2364,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             data-testid="vault-note-image-lightbox"
             role="dialog"
             aria-modal="true"
-            aria-label={lightboxState.note.title || 'Quick Note Photo Preview'}
+            aria-label={lightboxState.note.title || t('explore:auto.quickNotePhotoPreview')}
             className="fixed inset-0 z-50 flex flex-col bg-[#07090C]/95 backdrop-blur-md"
             onClick={() => setLightboxState(null)}
           >
@@ -2373,7 +2375,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             >
               <div className="min-w-0 flex-1">
                 <p className="text-sm sm:text-base font-semibold text-[#F1F5F6] truncate">
-                  {lightboxState.note.title || 'Photo Note'}
+                  {lightboxState.note.title || t('explore:auto.photoNote')}
                 </p>
                 {lightboxImages.length > 1 && (
                   <p className="text-[11px] font-mono text-[#8CA0AB]">{t('explore:ideaNotes.image')}{' '}{lightboxState.index + 1}{' '}{t('explore:ideaNotes.of')}{' '}{lightboxImages.length}
@@ -2413,7 +2415,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             <div className="relative flex-1 min-h-0 flex items-center justify-center p-4 sm:p-8">
               <img
                 src={lightboxImages[Math.min(lightboxState.index, lightboxImages.length - 1)].url}
-                alt={lightboxState.note.title || 'Quick Note photo'}
+                alt={lightboxState.note.title || t('explore:auto.quickNotePhoto')}
                 className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               />
@@ -2499,7 +2501,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       >
                         <img
                           src={img.url}
-                          alt={`Thumbnail ${idx + 1}`}
+                          alt={t('explore:auto.thumbnail', { v1: idx + 1 })}
                           className="w-full h-full object-cover"
                         />
                       </button>

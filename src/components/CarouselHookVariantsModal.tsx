@@ -118,7 +118,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  {variants.length > 0 ? 'Regenerate 3 Variants' : 'Generate 3 Hook Variants'}
+                  {variants.length > 0 ? t('visual:auto.regenerate3Variants') : t('visual:auto.generate3HookVariants')}
                 </>
               )}
             </button>
@@ -143,7 +143,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
           {variants.length === 0 && !isLoading && (
             <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 text-center space-y-3">
               <Wand2 className="w-7 h-7 text-[#2BB3C0] mx-auto" />
-              <div className="text-sm font-semibold text-[#F1F5F6]">{t('visual:carouselHookVariants.test3ScrollStoppingAngles')}{deck.title || 'This Carousel'}{t('visual:carouselHookVariants.rdquo')}</div>
+              <div className="text-sm font-semibold text-[#F1F5F6]">{t('visual:carouselHookVariants.test3ScrollStoppingAngles')}{deck.title || t('visual:auto.thisCarousel')}{t('visual:carouselHookVariants.rdquo')}</div>
               <p className="text-xs text-[#8CA0AB] max-w-md mx-auto leading-relaxed">{t('visual:carouselHookVariants.aiReadsYourDeckApos')}</p>
               <button
                 type="button"

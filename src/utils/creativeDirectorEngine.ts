@@ -1,3 +1,4 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 import type {
   CalendarPlanCategory,
   CalendarPlanItem,
@@ -328,13 +329,25 @@ export function diagnoseCreatorSoul(params: {
 
   if (activeScripts.length === 0) {
     bottleneck = 'no_scripts';
-    bottleneckHeadline = 'Zero scripted videos in your pipeline yet';
+    bottleneckHeadline = translateFromActiveLanguage(
+      'workspace:directorEngine.zeroScriptsHeadline',
+      undefined,
+      'Zero scripted videos in your pipeline yet'
+    );
     bottleneckDetail =
       activeNotes.length > 0
-        ? `You have ${activeNotes.length} captured ${
-            activeNotes.length === 1 ? 'idea' : 'ideas'
-          }. Turn one into a full Script + 3-day Film/Edit/Post pack in one click below.`
-        : 'Launch your first Production Pack below to generate a 4-beat script and schedule Film, Edit, and Post automatically.';
+        ? translateFromActiveLanguage(
+            'workspace:directorEngine.zeroScriptsFromNotes',
+            { count: activeNotes.length },
+            `You have ${activeNotes.length} captured ${
+              activeNotes.length === 1 ? 'idea' : 'ideas'
+            }. Turn one into a full Script + 3-day Film/Edit/Post pack in one click below.`
+          )
+        : translateFromActiveLanguage(
+            'workspace:directorEngine.zeroScriptsEmpty',
+            undefined,
+            'Launch your first Production Pack below to generate a 4-beat script and schedule Film, Edit, and Post automatically.'
+          );
   } else if (unloggedPosted.length > 0) {
     bottleneck = 'unlogged_results';
     bottleneckHeadline = `${unloggedPosted.length} posted ${
@@ -473,13 +486,33 @@ export function diagnoseCreatorSoul(params: {
       id: 'move-launch-fresh-pack',
       kind: 'launch_production_pack',
       title: cleanNiche
-        ? `Launch a new ${cleanNiche} Production Pack`
-        : 'Launch a fresh 4-beat Production Pack',
+        ? translateFromActiveLanguage(
+            'workspace:directorEngine.launchNichePackTitle',
+            { niche: cleanNiche },
+            `Launch a new ${cleanNiche} Production Pack`
+          )
+        : translateFromActiveLanguage(
+            'workspace:directorEngine.launchFreshPackTitle',
+            undefined,
+            'Launch a fresh 4-beat Production Pack'
+          ),
       whyItMatters:
         briefing?.topWinningRule
-          ? `Pre-applies your active pattern ("${briefing.topWinningRule.slice(0, 68)}") to script + 3-day schedule.`
-          : 'Creates a complete 4-beat retention script and schedules Film, Edit, and Post in one click.',
-      actionLabel: 'Focus Launcher',
+          ? translateFromActiveLanguage(
+              'workspace:directorEngine.launchPackRuleWhy',
+              { rule: briefing.topWinningRule.slice(0, 68) },
+              `Pre-applies your active pattern ("${briefing.topWinningRule.slice(0, 68)}") to script + 3-day schedule.`
+            )
+          : translateFromActiveLanguage(
+              'workspace:directorEngine.launchPackDefaultWhy',
+              undefined,
+              'Creates a complete 4-beat retention script and schedules Film, Edit, and Post in one click.'
+            ),
+      actionLabel: translateFromActiveLanguage(
+        'workspace:directorEngine.focusLauncher',
+        undefined,
+        'Focus Launcher'
+      ),
       estimatedMinutes: 2,
       completed: false,
       suggestedFormat: recommendedContrastFormat,
@@ -493,12 +526,28 @@ export function diagnoseCreatorSoul(params: {
     pushMove({
       id: 'move-schedule-week-fallback',
       kind: 'auto_schedule_week',
-      title: `Lock your ${target}/week Film & Post rhythm`,
+      title: translateFromActiveLanguage(
+        'workspace:directorEngine.lockWeeklyRhythmTitle',
+        { target },
+        `Lock your ${target}/week Film & Post rhythm`
+      ),
       whyItMatters:
         scheduledPostsThisWeek >= target
-          ? `Your week already has ${scheduledPostsThisWeek} post slots locked — keep every block moving to Done.`
-          : `You have ${scheduledPostsThisWeek}/${target} post slots booked this week. Auto-fill open days in one click.`,
-      actionLabel: 'Schedule Week',
+          ? translateFromActiveLanguage(
+              'workspace:directorEngine.weekLockedWhy',
+              { count: scheduledPostsThisWeek },
+              `Your week already has ${scheduledPostsThisWeek} post slots locked — keep every block moving to Done.`
+            )
+          : translateFromActiveLanguage(
+              'workspace:directorEngine.weekOpenSlotsWhy',
+              { scheduled: scheduledPostsThisWeek, target },
+              `You have ${scheduledPostsThisWeek}/${target} post slots booked this week. Auto-fill open days in one click.`
+            ),
+      actionLabel: translateFromActiveLanguage(
+        'workspace:directorEngine.scheduleWeek',
+        undefined,
+        'Schedule Week'
+      ),
       estimatedMinutes: 1,
       completed: scheduledPostsThisWeek >= target,
     });
@@ -508,14 +557,30 @@ export function diagnoseCreatorSoul(params: {
     pushMove({
       id: 'move-review-heart-loop',
       kind: 'log_results',
-      title: 'Review Results & Active Patterns',
+      title: translateFromActiveLanguage(
+        'workspace:directorEngine.reviewResultsTitle',
+        undefined,
+        'Review Results & Active Patterns'
+      ),
       whyItMatters:
         briefing && briefing.activeRulesCount > 0
-          ? `${briefing.activeRulesCount} learned ${
-              briefing.activeRulesCount === 1 ? 'pattern is' : 'patterns are'
-            } active — log new posts to sharpen them further.`
-          : 'Log your next posted Reel in Results & Hooks to start building Winning Patterns and Top Examples.',
-      actionLabel: 'Open Results',
+          ? translateFromActiveLanguage(
+              'workspace:directorEngine.activePatternsWhy',
+              { count: briefing.activeRulesCount },
+              `${briefing.activeRulesCount} learned ${
+                briefing.activeRulesCount === 1 ? 'pattern is' : 'patterns are'
+              } active — log new posts to sharpen them further.`
+            )
+          : translateFromActiveLanguage(
+              'workspace:directorEngine.logNextReelWhy',
+              undefined,
+              'Log your next posted Reel in Results & Hooks to start building Winning Patterns and Top Examples.'
+            ),
+      actionLabel: translateFromActiveLanguage(
+        'workspace:directorEngine.openResults',
+        undefined,
+        'Open Results'
+      ),
       estimatedMinutes: 2,
       completed: false,
     });

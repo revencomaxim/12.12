@@ -249,13 +249,13 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
           <Sparkles className="w-6 h-6 text-[#8b5cf6] mx-auto" aria-hidden="true" />
           <h3 className="text-sm sm:text-base font-semibold text-zinc-100">
             {query || sourceFilter !== 'all'
-              ? 'No saved hooks match that filter'
-              : 'Your reusable hook vault is ready'}
+              ? t('workspace:auto.noSavedHooksMatchThat')
+              : t('workspace:auto.yourReusableHookVaultIs')}
           </h3>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
             {query || sourceFilter !== 'all'
-              ? 'Clear your search or switch back to All Hooks to browse every saved opener.'
-              : 'Save any hook right here, bookmark patterns from DM Reels, or log a Breakout result in Plan → Results to reuse winning lines in 1 tap.'}
+              ? t('workspace:auto.clearYourSearchOrSwitch')
+              : t('workspace:auto.saveAnyHookRightHere')}
           </p>
           {(query || sourceFilter !== 'all') ? (
             <button
@@ -317,7 +317,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onTogglePin(item.id)}
-                      aria-label={isPinned ? 'Unpin hook' : 'Pin hook'}
+                      aria-label={isPinned ? t('workspace:auto.unpinHook') : t('workspace:auto.pinHook')}
                       data-testid={`dm-hook-pin-${item.id}`}
                       className={`inline-flex items-center justify-center min-h-[32px] min-w-[32px] rounded-lg border transition-colors cursor-pointer shrink-0 ${
                         isPinned

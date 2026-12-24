@@ -141,6 +141,7 @@ import { StructuredAiMessage } from './StructuredAiMessage';
 import {
   ActiveProjectCopilotContext,
   COPILOT_QUICK_MODES,
+  getLocalizedCopilotQuickModes,
   CopilotQuickModeId,
   getCopilotQuickMode,
 } from '../utils/todayHqUtils';
@@ -2601,8 +2602,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   const memoryRuleCount = countCreatorMemoryRules(creatorMemory);
   const activeFocusLabel =
     FOCUS_OPTIONS.find((opt) => opt.id === focusPreset)?.label || 'Agent Balanced';
+  const localizedQuickModes = useMemo(() => getLocalizedCopilotQuickModes(tUi), [tUi]);
   const activeQuickModeMeta =
-    quickMode !== 'general' ? COPILOT_QUICK_MODES.find((m) => m.id === quickMode) || null : null;
+    quickMode !== 'general' ? localizedQuickModes.find((m) => m.id === quickMode) || null : null;
   const hasSettingsCustomization =
     Boolean(activeSkill) || focusPreset !== 'poppy-balanced' || memoryRuleCount > 0;
   const selectedContextIsAlreadyLinked = Boolean(
@@ -2628,14 +2630,14 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     return [
       {
         id: 'hook-rewrite' as CopilotQuickModeId,
-        label: 'Hook Rewrite',
+        label: tUi('workspace:copilotStarter.hookRewrite'),
         prompt: pinnedHeadline
           ? `Rewrite 3 high-retention opening hooks (0–3s) adapted from ${targetRef} in my creator voice.`
           : `Give me 3 scroll-stopping opening hooks (0–3s) for my niche that avoid generic cliches.`,
       },
       {
         id: 'director-audit' as CopilotQuickModeId,
-        label: 'Director Audit',
+        label: tUi('workspace:copilotStarter.directorAudit'),
         prompt: pinnedHeadline
           ? `Run a beat-by-beat Director Audit on ${targetRef} — what keeps retention high and what should I adapt?`
           : activeProjectContext?.hasPopulatedScript
@@ -2644,20 +2646,20 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       },
       {
         id: 'recording-recipe' as CopilotQuickModeId,
-        label: 'Recording Recipe',
+        label: tUi('workspace:copilotStarter.recordingRecipe'),
         prompt: pinnedHeadline
           ? `Create a practical Recording Recipe (framing, lighting, pacing, and delivery cues) to shoot my adaptation of ${targetRef}.`
           : `Give me a fast, repeatable Recording Recipe (camera framing, pacing, and audio cues) for my next reel.`,
       },
       {
         id: 'strategy' as CopilotQuickModeId,
-        label: 'Strategy',
+        label: tUi('workspace:copilotStarter.strategy'),
         prompt: pinnedHeadline
           ? `Turn ${targetRef} into 3 high-conviction content angles tailored to my brand voice and audience.`
           : `Propose 3 high-conviction short-form content angles tailored to my creator DNA for this week.`,
       },
     ];
-  }, [pinnedHeadline, activeProjectContext?.hasPopulatedScript]);
+  }, [pinnedHeadline, activeProjectContext?.hasPopulatedScript, tUi]);
 
   const effectiveSlashTab: 'actions' | 'ideas' | 'prompts' = isSlashTyping
     ? 'prompts'
@@ -2702,7 +2704,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             </div>
             <div className="text-[11px] text-[#8a8f98] truncate">
               {isDiscoveryScopeActive
-                ? 'Discovery · Unbiased Research'
+                ? tUi('board:auto.discoveryUnbiasedResearch')
                 : [
                     creatorProfile?.aiContext?.nicheLabel ||
                       creatorProfile?.brandIdentity?.brandName ||
@@ -2827,7 +2829,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   <label className="block text-[10.5px] font-mono uppercase tracking-wider text-zinc-400">{tUi('board:copilotDrawer.brandPersona')}{' '}</label>
                   <ObsidianSelect
                     size="sm"
-                    ariaLabel="Agent Brand"
+                    ariaLabel={tUi('board:ariaLabels.agentBrand')}
                     value={activeBrand?.id || ''}
                     onChange={onSelectBrand}
                     options={brands.map((b) => ({
@@ -2842,7 +2844,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 <label className="block text-[10.5px] font-mono uppercase tracking-wider text-zinc-400">{tUi('board:copilotDrawer.focusSpecialistSkill')}{' '}</label>
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Agent Focus Mode"
+                  ariaLabel={tUi('board:ariaLabels.agentFocusMode')}
                   value={activeSkillId ? `skill:${activeSkillId}` : focusPreset}
                   onChange={(val) => {
                     if (val === '__add_skill__') {
@@ -2925,7 +2927,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       <span>{tUi('board:copilotDrawer.skillsTrainer')}</span>
                     </span>
                     <span className="text-[10.5px] font-mono text-zinc-400">
-                      {customSkills.length > 0 ? `${customSkills.length} saved` : '+ Research'}
+                      {customSkills.length > 0 ? `${customSkills.length} saved` : tUi('board:auto.research')}
                     </span>
                   </button>
                 )}
@@ -3121,7 +3123,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 <div className="flex items-center gap-1 shrink-0">
                                   <button
                                     type="button"
-                                    aria-label={`Rename ${t.title}`}
+                                    aria-label={tUi('board:auto.rename', { v1: t.title })}
                                     onClick={() => {
                                       setRenamingThreadId(t.id);
                                       setRenameDraft(t.title);
@@ -3132,7 +3134,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    aria-label={`Delete ${t.title}`}
+                                    aria-label={tUi('board:auto.delete', { v1: t.title })}
                                     onClick={() => {
                                       if (t.cloudThreadId || isUuidLike(t.id)) {
                                         void aiFetch(
@@ -3199,7 +3201,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   <div className="w-40 shrink-0">
                     <ObsidianSelect
                       size="sm"
-                      ariaLabel="Memory rule group"
+                      ariaLabel={tUi('board:ariaLabels.memoryRuleGroup')}
                       value={newMemoryGroup}
                       onChange={(val) => setNewMemoryGroup(val as AgentMemoryUiGroup)}
                       options={AGENT_MEMORY_GROUP_META.map((g) => ({
@@ -3333,8 +3335,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                       <div className="flex items-center gap-1 shrink-0">
                                         <button
                                           type="button"
-                                          title={rule.pinned ? 'Unpin rule' : 'Pin rule'}
-                                          aria-label={rule.pinned ? 'Unpin memory rule' : 'Pin memory rule'}
+                                          title={rule.pinned ? tUi('board:auto.unpinRule') : tUi('board:auto.pinRule')}
+                                          aria-label={rule.pinned ? tUi('board:auto.unpinMemoryRule') : tUi('board:auto.pinMemoryRule')}
                                           onClick={() =>
                                             updateRules((r) =>
                                               r.id === rule.id
@@ -3467,7 +3469,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               }}
                               className="px-2 py-1 rounded border border-white/[0.10] bg-[#0B0C0E] hover:border-red-500/40 text-[10px] text-zinc-400 hover:text-red-300 cursor-pointer shrink-0 disabled:opacity-40"
                             >
-                              {dismissingMemoryId === mem.id ? '…' : 'Forget'}
+                              {dismissingMemoryId === mem.id ? '…' : tUi('board:auto.forget')}
                             </button>
                           </div>
                         ))}
@@ -3852,10 +3854,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               <Undo2 className="w-2.5 h-2.5" />
                               <span>
                                 {msg.undone
-                                  ? 'Undone'
+                                  ? tUi('board:copilotDrawer.undone')
                                   : undoingMsgId === msg.id
                                     ? 'Undoing...'
-                                    : msg.undoLabel || 'Undo'}
+                                    : msg.undoLabel || tUi('board:canvas.undo')}
                               </span>
                             </button>
                           )}
@@ -3955,8 +3957,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               {resolution ? (
                                 <div className="text-[11px] font-mono text-zinc-300">
                                   {resolution === 'confirmed'
-                                    ? 'Confirmed & executed'
-                                    : 'Cancelled — nothing modified'}
+                                    ? tUi('board:auto.confirmedExecuted')
+                                    : tUi('board:auto.cancelledNothingModified')}
                                 </div>
                               ) : (
                                 <div className="flex items-center gap-2">
@@ -4158,7 +4160,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8b5cf6] truncate">
                               <Layers className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate">
-                                {msg.isStreaming ? 'Production Chain Running' : 'Production Chain'}
+                                {msg.isStreaming ? tUi('board:auto.productionChainRunning') : tUi('board:auto.productionChain')}
                               </span>
                             </span>
                             <span className="font-mono text-[10px] tabular-nums text-[#8D99A6] shrink-0">
@@ -4241,8 +4243,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             <div className="pt-1.5 border-t border-[#222B35]/70 flex items-center justify-between gap-2 min-w-0">
                               <span className="text-[10.5px] text-zinc-400 truncate">
                                 {msg.undone
-                                  ? 'Entire chain reverted'
-                                  : `Reversible chain (${msg.undoActionCount || msg.chainSteps.length} changes)`}
+                                  ? tUi('board:auto.entireChainReverted')
+                                  : tUi('board:auto.reversibleChainChanges', { v1: msg.undoActionCount || msg.chainSteps.length })}
                               </span>
                               <button
                                 type="button"
@@ -4260,10 +4262,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 <Undo2 className="w-3.5 h-3.5" />
                                 <span>
                                   {msg.undone
-                                    ? 'Chain Undone'
+                                    ? tUi('board:auto.chainUndone')
                                     : serverUndoingBatchId === msg.undoBatchId
-                                      ? 'Undoing Chain…'
-                                      : 'Undo Entire Chain'}
+                                      ? tUi('board:auto.undoingChain')
+                                      : tUi('board:auto.undoEntireChain')}
                                 </span>
                               </button>
                             </div>
@@ -4559,7 +4561,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               : 'border-white/[0.08] bg-[#121417] text-zinc-400 hover:text-zinc-100 hover:border-white/[0.16]'
                           }`}
                         >
-                          {savedVaultIds[msg.id] ? 'Saved to Vault' : 'Save to Vault'}
+                          {savedVaultIds[msg.id] ? tUi('board:auto.savedToVault') : tUi('board:chatNode.saveToVault')}
                         </button>
                       )}
                       {onDropReplyToBoard && (
@@ -4629,7 +4631,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               }
                               className="px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#121417] text-zinc-400 hover:text-zinc-100 hover:border-white/[0.16] text-[10.5px] font-medium cursor-pointer transition-colors"
                             >
-                              {isMeta ? 'Re-Send to Script' : 'Export to Script Studio'}
+                              {isMeta ? tUi('board:auto.reSendToScript') : tUi('board:copilotDrawer.exportToScriptStudio')}
                             </button>
                           );
                         })()}
@@ -4792,7 +4794,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     role="group"
                     aria-label={tUi('board:copilotDrawer.aiAgentQuickModes')}
                   >
-                    {COPILOT_QUICK_MODES.map((m) => {
+                    {localizedQuickModes.map((m) => {
                       const isActive = quickMode === m.id;
                       return (
                         <button
@@ -5017,7 +5019,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           {p.isCustom && onDeleteCustomPrompt && (
                             <button
                               type="button"
-                              aria-label={`Delete custom prompt ${p.command}`}
+                              aria-label={tUi('board:auto.deleteCustomPrompt', { v1: p.command })}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onDeleteCustomPrompt(p.id);
@@ -5078,7 +5080,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
               }}
               className="w-full min-h-[38px] px-3 py-2 rounded-lg border border-[#8b5cf6]/35 bg-[#123138]/60 hover:bg-[#123138] text-xs font-medium text-[#F3F5F7] flex items-center justify-between gap-2 cursor-pointer transition-colors"
             >
-              <span>@ Tag Workspace Asset (Reels, Scripts, Notes, Hooks)</span>
+              <span>{tUi('board:auto.tagWorkspaceAssetReelsScripts')}</span>
               <span className="font-mono text-[10px] text-[#8b5cf6]">@</span>
             </button>
 
@@ -5239,8 +5241,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-white/[0.12] bg-[#13181E] text-[10.5px] font-mono text-zinc-200 hover:border-[#8b5cf6]/50 shrink-0 cursor-pointer"
                   >
                     {effectiveBoardScope === 'selected'
-                      ? `Board · ${selectedBoardCards.length}`
-                      : `Entire Board (${allBoardCards.length})`}
+                      ? tUi('board:auto.board', { v1: selectedBoardCards.length })
+                      : tUi('board:auto.entireBoard', { v1: allBoardCards.length })}
                   </button>
                 )}
 
@@ -5261,7 +5263,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     {activeQuickModeMeta.shortLabel}
                     <button
                       type="button"
-                      aria-label={`Clear ${activeQuickModeMeta.shortLabel} mode`}
+                      aria-label={tUi('board:auto.clearMode', { v1: activeQuickModeMeta.shortLabel })}
                       onClick={() => {
                         setQuickMode('general');
                         setFocusPreset('poppy-balanced');
@@ -5369,8 +5371,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             }}
             placeholder={
               isListeningVoice
-                ? 'Listening... speak your command...'
-                : 'Ask AI Agent… (/ for prompts, @ for context)'
+                ? tUi('board:auto.listeningSpeakYourCommand')
+                : tUi('board:auto.askAiAgentForPrompts')
             }
             className="w-full bg-transparent text-base sm:text-sm leading-relaxed resize-none whitespace-pre-wrap break-words overflow-x-hidden focus:outline-none min-w-0 max-h-[220px] text-[#F3F5F7] placeholder:text-[#6D7A88]"
           />
@@ -5433,8 +5435,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 data-testid="mr-copilot-voice-btn"
                 title={
                   isListeningVoice
-                    ? 'Listening... Tap to stop dictation'
-                    : 'Voice dictation'
+                    ? tUi('board:auto.listeningTapToStopDictation')
+                    : tUi('board:copilotDrawer.voiceDictation')
                 }
                 aria-label={tUi('board:copilotDrawer.voiceDictation')}
                 onClick={handleToggleVoiceCommand}

@@ -2792,7 +2792,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               </label>
               <ObsidianSelect
                 id={`quick-length-${inMobileSheet ? 'm' : 'd'}`}
-                ariaLabel="Target Length"
+                ariaLabel={t('studio:ariaLabels.targetLength')}
                 size="sm"
                 value={String(quickTargetSeconds)}
                 onChange={(nextVal) => setQuickTargetSeconds(Number(nextVal) || 40)}
@@ -2811,7 +2811,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               </label>
               <ObsidianSelect
                 id={`quick-style-${inMobileSheet ? 'm' : 'd'}`}
-                ariaLabel="Script Style"
+                ariaLabel={t('studio:ariaLabels.scriptStyle')}
                 data-testid={inMobileSheet ? 'quick-gen-style-select-mobile' : 'quick-gen-style-select'}
                 size="sm"
                 value={quickStyleId}
@@ -2837,7 +2837,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             {isGeneratingQuick && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>{isGeneratingQuick ? 'Generating...' : 'Generate Script'}</span>
+            <span>{isGeneratingQuick ? 'Generating...' : t('studio:auto.generateScript')}</span>
             {!isGeneratingQuick && (
               <span className="ml-0.5 rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/80 tabular-nums">
                 5 cr
@@ -2915,10 +2915,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             onChange={(e) => setLibrarySearch(e.target.value)}
             placeholder={
               libraryView === 'archive'
-                ? 'Search archived scripts...'
+                ? t('studio:auto.searchArchivedScripts')
                 : libraryView === 'favorites'
-                  ? 'Search favorite scripts...'
-                  : 'Search active scripts...'
+                  ? t('studio:auto.searchFavoriteScripts')
+                  : t('studio:auto.searchActiveScripts')
             }
             className="w-full pl-8 pr-2.5 py-1.5 min-h-[44px] md:min-h-0 text-base md:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] bg-[#191a1f] border border-white/[0.12] rounded-lg focus:outline-none focus:border-[#7c3aed]"
           />
@@ -2969,17 +2969,17 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <p className="py-6 text-xs text-[#7D939E] text-center">
             {libraryView === 'archive'
               ? archivedScripts.length === 0
-                ? 'Your Archive Library is empty. Archive used or saved-for-later scripts without deleting them.'
-                : 'No archived scripts match this filter.'
+                ? t('studio:auto.yourArchiveLibraryIsEmpty')
+                : t('studio:auto.noArchivedScriptsMatchThis')
               : libraryView === 'favorites'
                 ? favoriteScripts.length === 0
-                  ? 'No favorite scripts yet. Tap the star icon on any script you love to pin it here.'
-                  : 'No favorite scripts match this filter.'
+                  ? t('studio:auto.noFavoriteScriptsYetTap')
+                  : t('studio:auto.noFavoriteScriptsMatchThis')
                 : activeScripts.length === 0
                   ? archivedScripts.length === 0
-                    ? 'No scripts yet — create your first script or adapt one from VideoRadar.'
-                    : 'All scripts are archived! Create a new draft above or restore one from Archive.'
-                  : `No active scripts match "${librarySearch || getStageMeta(stageFilter as ProductionStage).label}".`}
+                    ? t('studio:auto.noScriptsYetCreateYour')
+                    : t('studio:auto.allScriptsAreArchivedCreate')
+                  : t('studio:auto.noActiveScriptsMatch', { v1: librarySearch || getStageMeta(stageFilter as ProductionStage).label })}
           </p>
         ) : (
           filteredScripts.map((item) => {
@@ -3014,11 +3014,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         type="button"
                         data-testid={`script-favorite-btn-${item.id}`}
                         aria-pressed={favorited}
-                        title={favorited ? 'Remove from Favorites' : 'Add to Favorites'}
+                        title={favorited ? t('studio:auto.removeFromFavorites') : t('studio:auto.addToFavorites')}
                         aria-label={
                           favorited
-                            ? `Remove ${item.title} from favorites`
-                            : `Favorite script ${item.title}`
+                            ? t('studio:auto.removeFromFavorites2', { v1: item.title })
+                            : t('studio:auto.favoriteScript', { v1: item.title })
                         }
                         onClick={() => handleFavoriteAction(item, !favorited)}
                         className={`inline-flex items-center justify-center min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1 rounded-md transition-colors cursor-pointer ${
@@ -3035,11 +3035,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     )}
                     <button
                       type="button"
-                      title={archived ? 'Restore script to Active' : 'Move script to Archive Library'}
+                      title={archived ? t('studio:auto.restoreScriptToActive') : t('studio:auto.moveScriptToArchiveLibrary')}
                       aria-label={
                         archived
-                          ? `Restore script ${item.title} to active`
-                          : `Archive script ${item.title}`
+                          ? t('studio:auto.restoreScriptToActive2', { v1: item.title })
+                          : t('studio:auto.archiveScript', { v1: item.title })
                       }
                       onClick={() => handleArchiveAction(item, !archived)}
                       className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1 text-[#6D828D] hover:text-[#2BB3C0] rounded-md transition-colors cursor-pointer"
@@ -3052,7 +3052,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      aria-label={`Delete script ${item.title}`}
+                      aria-label={t('studio:auto.deleteScript', { v1: item.title })}
                       onClick={() => setPendingDeleteScript(item)}
                       className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1 text-[#6D828D] hover:text-[#F87171] rounded-md transition-colors cursor-pointer"
                     >
@@ -3075,7 +3075,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       isSelected ? 'font-semibold text-[#F1F5F6]' : 'font-medium text-[#CBD5E1]'
                     }`}
                   >
-                    {item.title || `Untitled ${shelfCfg.singular}`}
+                    {item.title || t('studio:auto.untitled', { v1: shelfCfg.singular })}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[10.5px] tabular-nums text-[#8CA0AB]">
                     <span className="text-[#9EB1BC]">{stageLabel}</span>
@@ -3303,7 +3303,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-[#F1F5F6]">
-              {isActiveScriptGolden ? 'Pinned as Golden Example' : 'Pin as Golden Example'}
+              {isActiveScriptGolden ? t('studio:auto.pinnedAsGoldenExample') : t('studio:auto.pinAsGoldenExample')}
             </div>
             <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.teachAiToMatchThisScript')}</div>
           </div>
@@ -3325,7 +3325,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#F1F5F6]">
-                {isPolishingScript ? 'Polishing Script...' : 'Director Polish'}
+                {isPolishingScript ? t('studio:auto.polishingScript') : t('studio:auto.directorPolish')}
               </span>
               <span className="font-mono text-[10px] text-[#7D939E] tabular-nums shrink-0">
                 1 cr
@@ -3349,7 +3349,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#F1F5F6]">
-                {isRunningRhythmPass ? 'Adding Rhythm...' : 'Add Rhythm & Liveness'}
+                {isRunningRhythmPass ? t('studio:auto.addingRhythm') : t('studio:auto.addRhythmLiveness')}
               </span>
               <span className="font-mono text-[10px] text-[#7D939E] tabular-nums shrink-0">
                 1 cr
@@ -3408,7 +3408,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <Columns3 className="w-4 h-4 text-[#7DE3ED] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <div className="text-xs font-semibold text-[#F1F5F6]">
-                {isRepurposingToCarousel ? 'Building Carousel...' : 'Turn Into Carousel'}
+                {isRepurposingToCarousel ? t('studio:auto.buildingCarousel') : t('studio:auto.turnIntoCarousel')}
               </div>
               <div className="text-[11px] text-[#7D939E]">
                 {t('studio:scriptStudio.open')}{' '}{defaultCarouselSlideCount}{t('studio:scriptStudio.slideDeckInCarousels')}
@@ -3448,7 +3448,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <div className="text-xs font-semibold text-[#F1F5F6]">
-              {isMultiplyingCampaign ? 'Multiplying...' : 'Multiply Campaign'}
+              {isMultiplyingCampaign ? 'Multiplying...' : t('studio:auto.multiplyCampaign')}
             </div>
             <div className="text-[11px] text-[#7D939E]">{t('studio:scriptStudio.trialHooksCarouselStoryPack')}</div>
           </div>
@@ -3532,7 +3532,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className={itemCls}
           >
             <PanelRight className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-            <span>{isInspectorOpen ? 'Hide Inspector' : 'Show Inspector / Settings'}</span>
+            <span>{isInspectorOpen ? t('studio:auto.hideInspector') : t('studio:auto.showInspectorSettings')}</span>
           </button>
         )}
 
@@ -3589,8 +3589,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
             <span>
               {isInPipeline
-                ? `In Pipeline · ${getStageMeta(stageNow).shortLabel}`
-                : 'Add to Pipeline'}
+                ? t('studio:auto.inPipeline', { v1: getStageMeta(stageNow).shortLabel })
+                : t('studio:auto.addToPipeline')}
             </span>
           </button>
         )}
@@ -3606,7 +3606,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={itemCls}
         >
           <Clock className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-          <span>{showRehearsal ? 'Hide Read-Through Timer' : 'Read-Through Timer'}</span>
+          <span>{showRehearsal ? t('studio:auto.hideReadThroughTimer') : t('studio:auto.readThroughTimer')}</span>
         </button>
 
         <button
@@ -3623,7 +3623,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           ) : (
             <Maximize2 className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
           )}
-          <span>{isEditorFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}</span>
+          <span>{isEditorFullscreen ? t('studio:scriptStudio.exitFullscreen') : t('studio:auto.fullscreenMode')}</span>
         </button>
 
         <div className="my-1.5 border-t border-white/[0.08]" />
@@ -3641,7 +3641,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={itemCls}
         >
           <Copy className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-          <span>{copiedMarkdown ? 'Copied Markdown' : 'Copy Markdown'}</span>
+          <span>{copiedMarkdown ? t('studio:auto.copiedMarkdown') : t('studio:auto.copyMarkdown')}</span>
         </button>
 
         <div className="grid grid-cols-5 gap-1 px-1 pb-1">
@@ -3734,7 +3734,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         >
           <ExternalLink className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
           <span>
-            {activeScript.googleDocId ? 'Manage Google Doc Link' : 'Google Doc Sync / Link'}
+            {activeScript.googleDocId ? t('studio:auto.manageGoogleDocLink') : t('studio:auto.googleDocSyncLink')}
           </span>
         </button>
 
@@ -3793,7 +3793,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }`}
             aria-hidden="true"
           />
-          <span>{isFavorited ? 'Remove Favorite' : 'Favorite Script'}</span>
+          <span>{isFavorited ? t('studio:auto.removeFavorite') : t('studio:auto.favoriteScript2')}</span>
         </button>
 
         <button
@@ -3810,7 +3810,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           ) : (
             <Archive className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
           )}
-          <span>{isArchived ? 'Restore from Archive' : 'Archive Script'}</span>
+          <span>{isArchived ? t('studio:auto.restoreFromArchive') : t('studio:auto.archiveScript2')}</span>
         </button>
 
         <button
@@ -3958,7 +3958,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           {activeShelfFilter !== 'all' && getShelfFormats(activeShelfFilter).length > 1 && (
             <div
               role="group"
-              aria-label={`Filter ${getStudioShelfConfig(activeShelfFilter).label} by format`}
+              aria-label={t('studio:auto.filterByFormat', { v1: getStudioShelfConfig(activeShelfFilter).label })}
               data-testid="studio-shelf-format-filter-bar"
               className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"
             >
@@ -4124,7 +4124,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <PanelLeft className="w-4 h-4 text-[#8a8f98] shrink-0" aria-hidden="true" />
                   <span className="truncate">
-                    {activeScript?.title?.trim() || 'Select Project'}
+                    {activeScript?.title?.trim() || t('studio:auto.selectProject')}
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8a8f98] shrink-0">
@@ -4165,7 +4165,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   {t('studio:scriptStudio.focusScript')}
                 </span>
                 <span className="text-xs sm:text-sm font-semibold text-[#f7f8f8] truncate">
-                  {activeScript.title || 'Untitled Script'}
+                  {activeScript.title || t('studio:common.untitledScript')}
                 </span>
                 <span className="hidden sm:inline font-mono text-[11px] text-[#8a8f98] tabular-nums shrink-0">
                   · {wordCount}{' '}{t('studio:scriptStudio.words')}{estSeconds}s
@@ -4462,8 +4462,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             data-testid="script-quality-audit-badge"
                             title={
                               activeScript.qualityAudit.revised
-                                ? `Critic Gate auto-revised script (${activeScript.qualityAudit.initialScore ?? activeScript.qualityAudit.finalScore} → ${activeScript.qualityAudit.finalScore}/100)`
-                                : `Critic Gate score: ${activeScript.qualityAudit.finalScore}/100`
+                                ? t('studio:auto.criticGateAutoRevisedScript', { v1: activeScript.qualityAudit.initialScore ?? activeScript.qualityAudit.finalScore, v2: activeScript.qualityAudit.finalScore })
+                                : t('studio:auto.criticGateScore100', { v1: activeScript.qualityAudit.finalScore })
                             }
                             className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded border border-[#34D399]/35 bg-[#0C1F19] text-[#6EE7B7] whitespace-nowrap"
                           >
@@ -4577,8 +4577,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       <Link2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                       <span className="inline">
                         {activeScript.reviewFeedback?.status === 'approved'
-                          ? 'Approved'
-                          : 'Review'}
+                          ? t('studio:auto.approved')
+                          : t('studio:auto.review')}
                       </span>
                       {(() => {
                         const openNotes = (activeScript.reviewFeedback?.comments || []).filter(
@@ -4620,7 +4620,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           <Download className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
                         )}
                         <span className="inline">
-                          {exportFeedback || 'Export'}
+                          {exportFeedback || t('studio:auto.export')}
                         </span>
                       </button>
 
@@ -4735,7 +4735,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                   ) : (
                                     <Copy className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
                                   )}
-                                  <span>{copiedMarkdown ? 'Copied!' : 'Markdown'}</span>
+                                  <span>{copiedMarkdown ? t('studio:auto.copied') : t('studio:scriptStudio.markdown')}</span>
                                 </button>
                                 <button
                                   type="button"
@@ -4749,7 +4749,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                   ) : (
                                     <FileText className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
                                   )}
-                                  <span>{copiedPlainText ? 'Copied!' : 'Plain Text'}</span>
+                                  <span>{copiedPlainText ? t('studio:auto.copied') : t('studio:scriptStudio.plainText')}</span>
                                 </button>
                               </div>
                             </div>
@@ -4804,8 +4804,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                 <ExternalLink className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                                 <span>
                                   {activeScript.googleDocId
-                                    ? 'Manage Google Doc Link'
-                                    : 'Export to Google Docs'}
+                                    ? t('studio:auto.manageGoogleDocLink')
+                                    : t('studio:auto.exportToGoogleDocs')}
                                 </span>
                               </button>
                             </div>
@@ -4907,8 +4907,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 >
                   <span>
                     {archiveNotice.archived
-                      ? `Moved "${archiveNotice.title}" to your Archive Library.`
-                      : `Restored "${archiveNotice.title}" to Active Scripts.`}
+                      ? t('studio:auto.movedToYourArchiveLibrary', { v1: archiveNotice.title })
+                      : t('studio:auto.restoredToActiveScripts', { v1: archiveNotice.title })}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
@@ -5176,7 +5176,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       ) : (
                         <RefreshCw className="w-3.5 h-3.5" />
                       )}
-                      <span>{isRevisingScript ? 'Redoing...' : 'Redo This Script'}</span>
+                      <span>{isRevisingScript ? 'Redoing...' : t('studio:auto.redoThisScript')}</span>
                     </button>
                     <button
                       type="button"
@@ -5521,7 +5521,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         open={mobileLibrarySheetOpen}
         onClose={() => setMobileLibrarySheetOpen(false)}
         title={t('studio:scriptStudio.scriptLibrary')}
-        subtitle={`${activeScripts.length} active · ${archivedScripts.length} archived`}
+        subtitle={t('studio:auto.activeArchived', { v1: activeScripts.length, v2: archivedScripts.length })}
         overlayId="mobile-script-library-sheet"
         testId="mobile-script-library-sheet"
         heightMode="tall"
@@ -5534,7 +5534,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         open={mobileInspectorSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileInspectorSheetOpen(false)}
         title={t('studio:scriptStudio.scriptInspector')}
-        subtitle={activeScript?.title || 'Brief, Shoot, Caption, Edit & Results'}
+        subtitle={activeScript?.title || t('studio:auto.briefShootCaptionEditResults')}
         overlayId="mobile-script-inspector-sheet"
         testId="mobile-script-inspector-sheet"
         heightMode="tall"
@@ -5658,7 +5658,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   {t('studio:scriptStudio.oneShootCampaignMultiplier')}
                 </span>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-[#F1F5F6]">
-                  {activeScript?.title || 'Reel Campaign'}
+                  {activeScript?.title || t('studio:auto.reelCampaign')}
                 </h2>
               </div>
               <button
@@ -5878,14 +5878,17 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         title={t('studio:scriptStudio.deleteScriptDraft')}
         description={
           pendingDeleteScript
-            ? `Are you sure you want to permanently remove "${
-                seriesModeEnabled
-                  ? `Day ${pendingDeleteScript.dayNumber}: ${pendingDeleteScript.title}`
-                  : pendingDeleteScript.title
-              }" from your local library?`
+            ? t('studio:auto.confirmRemoveLocalScript', {
+                v1: seriesModeEnabled
+                  ? t('studio:auto.dayNumberTitle', {
+                      v1: pendingDeleteScript.dayNumber ?? 1,
+                      v2: pendingDeleteScript.title,
+                    })
+                  : pendingDeleteScript.title,
+              })
             : ''
         }
-        confirmLabel="Delete Script"
+        confirmLabel={t('studio:auto.deleteScript')}
         destructive
         onCancel={() => setPendingDeleteScript(null)}
         onConfirm={() => {
@@ -5916,7 +5919,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         open={mobileAiSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileAiSheetOpen(false)}
         title={t('studio:scriptStudio.aiStudioTools')}
-        subtitle={activeScript?.title || 'Brief, Blueprints, Playbook & Polish'}
+        subtitle={activeScript?.title || t('studio:auto.briefBlueprintsPlaybookPolish')}
         overlayId="mobile-ai-actions-sheet"
         testId="mobile-ai-actions-sheet"
         heightMode="tall"
@@ -5929,7 +5932,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         open={mobileExportSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileExportSheetOpen(false)}
         title={t('studio:scriptStudio.exportScript')}
-        subtitle={activeScript?.title || 'Markdown, Plain Text, PDF, Word & JSON'}
+        subtitle={activeScript?.title || t('studio:auto.markdownPlainTextPdfWord')}
         overlayId="mobile-export-script-sheet"
         testId="mobile-export-sheet"
         heightMode="tall"
@@ -6041,7 +6044,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               >
                 <ExternalLink className="w-4 h-4" aria-hidden="true" />
                 <span>
-                  {activeScript.googleDocId ? 'Manage Google Doc Link' : 'Export to Google Docs'}
+                  {activeScript.googleDocId ? t('studio:auto.manageGoogleDocLink') : t('studio:auto.exportToGoogleDocs')}
                 </span>
               </button>
             </div>
@@ -6054,7 +6057,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         open={mobileMoreSheetOpen && Boolean(activeScript)}
         onClose={() => setMobileMoreSheetOpen(false)}
         title={t('studio:scriptStudio.moreActions2')}
-        subtitle={activeScript?.title || 'Video Editor, Storyboard, Inspector & Export'}
+        subtitle={activeScript?.title || t('studio:auto.videoEditorStoryboardInspectorExport')}
         overlayId="mobile-more-actions-sheet"
         testId="mobile-more-actions-sheet"
         heightMode="tall"
@@ -6153,7 +6156,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
               <div className="flex items-center gap-3 p-3 rounded-xl bg-[#090F13] border border-white/[0.08]">
                 <VoiceDictationButton
-                  label="Speak idea"
+                  label={t('studio:auto.speakIdea')}
                   onTranscript={(text) => {
                     setVoiceBrainstormError(null);
                     setVoiceBrainstormText((prev) =>
@@ -6204,7 +6207,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   ) : (
                     <Sparkles className="w-4 h-4" aria-hidden="true" />
                   )}
-                  <span>{isGeneratingQuick ? 'Drafting Script...' : 'Generate Script Draft'}</span>
+                  <span>{isGeneratingQuick ? t('studio:auto.draftingScript') : t('studio:auto.generateScriptDraft')}</span>
                   {!isGeneratingQuick && (
                     <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
                       5 cr

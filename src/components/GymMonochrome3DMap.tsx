@@ -1986,8 +1986,8 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                           aria-pressed={shot.filmed}
                           aria-label={
                             shot.filmed
-                              ? `Unmark shot ${shot.shotCode} filmed`
-                              : `Mark shot ${shot.shotCode} filmed`
+                              ? tVis('visual:auto.unmarkShotFilmed', { v1: shot.shotCode })
+                              : tVis('visual:auto.markShotFilmed', { v1: shot.shotCode })
                           }
                           className={`mt-0.5 w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                             shot.filmed
@@ -2021,7 +2021,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                           </div>
                           <p className="text-[11px] text-zinc-400 mt-0.5">
                             {shot.exerciseOrBeat}
-                            {shot.isImpossibleAngle ? ' · Impossible Angle' : ''}
+                            {shot.isImpossibleAngle ? tVis('visual:auto.impossibleAngle') : ''}
                           </p>
                           <p className="text-[11px] text-zinc-200 mt-1.5 leading-snug">
                             {shot.cameraPlacement}
@@ -2212,7 +2212,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
             viewBox={viewBox}
             className="w-full h-full"
             role="img"
-            aria-label={`${location.name} ${floorHeading} architectural floorplan`}
+            aria-label={tVis('visual:auto.architecturalFloorplan', { v1: location.name, v2: floorHeading })}
           >
             <defs>
               <pattern id={patternId} width="2" height="2" patternUnits="userSpaceOnUse">
@@ -2432,7 +2432,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                 <span className="sm:hidden font-mono text-zinc-400 ml-1.5">({shots.length})</span>
               </p>
               <p className="hidden sm:block text-[10px] text-zinc-400">
-                {show2D ? '2D Blueprint' : '3D Space View'}{' '}{tVis('visual:gymMap3d.clickAnyRoomOrPin')}{shots.length})
+                {show2D ? tVis('visual:gymMap3d.k2dBlueprint') : tVis('visual:auto.k3dSpaceView')}{' '}{tVis('visual:gymMap3d.clickAnyRoomOrPin')}{shots.length})
               </p>
             </div>
           </div>
@@ -2626,7 +2626,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                       <div className="w-20 shrink-0">
                         <ObsidianSelect
                           size="sm"
-                          ariaLabel="Viewfinder aspect ratio"
+                          ariaLabel={tVis('visual:ariaLabels.viewfinderAspectRatio')}
                           value={vfAspect}
                           onChange={(val) => setVfAspect(val as '9:16' | '16:9' | '2.39:1')}
                           options={[
@@ -2681,7 +2681,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                         }`}
                       >
                         {isPlayingAnimatic ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                        <span>{isPlayingAnimatic ? 'Stop Animatic' : 'Animatic'}</span>
+                        <span>{isPlayingAnimatic ? tVis('visual:auto.stopAnimatic') : tVis('visual:auto.animatic')}</span>
                       </button>
                     )}
 
@@ -2703,7 +2703,7 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
             </>
           ) : (
             <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
-              {show2D ? '2D Monochrome Blueprint' : '3D Space Map · Drag to Orbit · Click Any Zone'}
+              {show2D ? tVis('visual:auto.k2dMonochromeBlueprint') : tVis('visual:auto.k3dSpaceMapDragTo')}
             </span>
           )}
 

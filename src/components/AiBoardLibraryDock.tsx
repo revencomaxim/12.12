@@ -375,7 +375,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
         <div
           data-testid={`aiboard-library-popover-${openTab}`}
           role="dialog"
-          aria-label={`Board Library — ${openTab}`}
+          aria-label={tUi('board:auto.boardLibrary', { v1: openTab })}
           onWheel={(e) => e.stopPropagation()}
           className={`${
             embeddedInBottomBar ? 'absolute bottom-[calc(100%+12px)] right-0 z-40' : 'mb-3'
@@ -394,12 +394,12 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
               {openTab === 'templates' && <LayoutTemplate className="w-4 h-4 text-[#38bdf8] shrink-0" />}
               <h3 className="text-[13px] font-semibold tracking-tight capitalize truncate">
                 {openTab === 'boards'
-                  ? 'Boards'
+                  ? tUi('board:workspace.boards')
                   : openTab === 'prompts'
-                    ? 'Prompts'
+                    ? tUi('board:sidebar.prompts')
                     : openTab === 'vault'
-                      ? 'Vault & References'
-                      : 'Templates'}
+                      ? tUi('board:auto.vaultReferences')
+                      : tUi('board:sidebar.templates')}
               </h3>
             </div>
 
@@ -587,7 +587,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                 {board.folderId && (
                                   <span className="inline-flex items-center gap-0.5 truncate">
                                     <Folder className="w-2.5 h-2.5 shrink-0" />
-                                    {folders.find((f) => f.id === board.folderId)?.name || 'Folder'}
+                                    {folders.find((f) => f.id === board.folderId)?.name || tUi('board:libraryDock.folder')}
                                   </span>
                                 )}
                               </div>
@@ -630,7 +630,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    title={isPinned ? 'Unpin board' : 'Pin board'}
+                                    title={isPinned ? tUi('board:auto.unpinBoard') : tUi('board:auto.pinBoard')}
                                     onClick={() => onTogglePinBoard(board)}
                                     className={`w-6 h-6 rounded-lg inline-flex items-center justify-center cursor-pointer ${
                                       isPinned
@@ -642,7 +642,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    title={board.archived ? 'Unarchive board' : 'Archive board'}
+                                    title={board.archived ? tUi('board:auto.unarchiveBoard') : tUi('board:workspace.archiveBoard')}
                                     onClick={() => onToggleArchiveBoard(board)}
                                     className="w-6 h-6 rounded-lg inline-flex items-center justify-center opacity-65 hover:opacity-100 hover:bg-white/[0.08] cursor-pointer"
                                   >

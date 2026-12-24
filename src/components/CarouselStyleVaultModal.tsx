@@ -307,7 +307,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                           : 'text-[#7D939E] hover:text-[#D7E2E7]'
                       }`}
                     >
-                      {f === 'all' ? 'All' : ROLE_LABELS[f]}
+                      {f === 'all' ? t('visual:carouselTypography.all') : ROLE_LABELS[f]}
                     </button>
                   ))}
                 </div>
@@ -342,7 +342,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                         <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8CA0AB] mb-2.5">
                           <span>
                             {ROLE_LABELS[ref.role]}
-                            {ref.creatorHandle ? ` · ${ref.creatorHandle}` : ref.isBuiltIn ? ' · Curated Reference' : ' · Saved'}
+                            {ref.creatorHandle ? ` · ${ref.creatorHandle}` : ref.isBuiltIn ? t('visual:auto.curatedReference') : t('visual:auto.saved2')}
                           </span>
                           <div className="flex items-center gap-1.5">
                             {[ref.primaryColor, ref.accentColor, ref.secondaryColor].map((hex, i) => (
@@ -413,7 +413,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                           {!ref.isBuiltIn && (
                             <button
                               type="button"
-                              aria-label={`Delete reference ${ref.name}`}
+                              aria-label={t('visual:auto.deleteReference', { v1: ref.name })}
                               onClick={() => onDeleteStyleReference(ref.id)}
                               className="p-1.5 text-[#7D939E] hover:text-[#F87171] cursor-pointer"
                             >
@@ -595,7 +595,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                         <img src={img.previewUrl} alt={img.name} className="w-full h-full object-cover" />
                         <button
                           type="button"
-                          aria-label={`Remove screenshot ${img.name}`}
+                          aria-label={t('visual:auto.removeScreenshot', { v1: img.name })}
                           onClick={() => setScreenshots((prev) => prev.filter((x) => x.id !== img.id))}
                           className="absolute top-0.5 right-0.5 p-0.5 bg-black/75 text-white rounded cursor-pointer"
                         >
@@ -637,7 +637,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  {isAnalyzing ? 'Analyzing Reference...' : 'Analyze & Save to Style Vault'}
+                  {isAnalyzing ? t('visual:auto.analyzingReference') : t('visual:auto.analyzeSaveToStyleVault')}
                 </button>
                 <button
                   type="button"

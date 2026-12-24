@@ -742,8 +742,8 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                       <XCircle className="w-3.5 h-3.5" />{t('workspace:adminSfxImporter.failed')}</span>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">{t('workspace:adminSfxImporter.bucketBridge')}{connTestResult.r2.bucketConfigured ? 'OK' : 'Missing'}{' '}{t('workspace:adminSfxImporter.publicUrl')}{' '}
-                  {connTestResult.r2.publicUrlConfigured ? 'OK' : 'Missing'}
+                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">{t('workspace:adminSfxImporter.bucketBridge')}{connTestResult.r2.bucketConfigured ? 'OK' : t('workspace:auto.missing')}{' '}{t('workspace:adminSfxImporter.publicUrl')}{' '}
+                  {connTestResult.r2.publicUrlConfigured ? 'OK' : t('workspace:auto.missing')}
                 </p>
                 {connTestResult.r2.error && (
                   <p className="mt-1.5 text-[11px] font-mono text-rose-300 break-words">
@@ -772,7 +772,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                       <XCircle className="w-3.5 h-3.5" />{t('workspace:adminSfxImporter.failed')}</span>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">{t('workspace:adminSfxImporter.table')}{connTestResult.supabase.tableExists ? 'Verified' : 'Missing'}{' '}{t('workspace:adminSfxImporter.activeRows')}{' '}
+                <p className="mt-1 text-[11px] text-[#94A3B8] font-mono">{t('workspace:adminSfxImporter.table')}{connTestResult.supabase.tableExists ? t('workspace:auto.verified') : t('workspace:auto.missing')}{' '}{t('workspace:adminSfxImporter.activeRows')}{' '}
                   {connTestResult.supabase.rowCount}
                 </p>
                 {connTestResult.supabase.error && (
@@ -851,7 +851,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                             {sample.channels ? ` · ${sample.channels === 1 ? 'Mono' : `${sample.channels}ch`}` : ''}
                             {sample.durationMs !== null ? ` · ${(sample.durationMs / 1000).toFixed(2)}s` : ''}
                             {sample.peakAmplitude !== null
-                              ? ` · Peak ${Math.round(sample.peakAmplitude * 100)}%`
+                              ? t('workspace:auto.peak', { v1: Math.round(sample.peakAmplitude * 100) })
                               : ''}
                             {` · ${(sample.bytesInR2 / 1024).toFixed(1)} KB`}
                           </p>
@@ -907,7 +907,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                 )}
                 <span className="text-xs font-semibold text-[#F8FAFC] truncate">
                   {trackedJob.batch
-                    ? `Pack ${trackedJob.batch.currentPackIndex} of ${trackedJob.batch.totalPacks} · ${trackedJob.batch.currentPackLabel}`
+                    ? t('workspace:auto.packOf', { v1: trackedJob.batch.currentPackIndex, v2: trackedJob.batch.totalPacks, v3: trackedJob.batch.currentPackLabel })
                     : `${formatJobStatusLabel(isZeroUploadFailure ? 'failed' : trackedJob.status)} — ${trackedJob.label}`}
                 </span>
                 {trackedJob.batch && (
@@ -1074,7 +1074,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                       <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">{t('workspace:adminSfxImporter.allPacksSynced')}</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-[#38bdf8]/20 border border-[#38bdf8]/35 text-[10px] font-semibold uppercase tracking-wide text-[#38bdf8]">
-                        {missingPackCount > 0 ? `${missingPackCount} Missing` : 'Smallest First'}
+                        {missingPackCount > 0 ? t('workspace:auto.missing2', { v1: missingPackCount }) : t('workspace:auto.smallestFirst')}
                       </span>
                     )}
                   </div>
@@ -1102,10 +1102,10 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   <Layers className="w-3.5 h-3.5" />
                   <span>
                     {overwriteAllPacks
-                      ? 'Overwrite & Re-Import All Packs'
+                      ? t('workspace:auto.overwriteReImportAllPacks')
                       : !loadingPresets && presets.length > 0 && missingPackCount === 0
-                        ? 'All Packs Imported'
-                        : 'Import All Missing Packs'}
+                        ? t('workspace:auto.allPacksImported')
+                        : t('workspace:auto.importAllMissingPacks')}
                   </span>
                 </button>
               </div>
@@ -1200,7 +1200,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                         }`}
                       >
                         <CloudUpload className="w-3.5 h-3.5" />
-                        <span>{preset.isImported ? 'Re-Sync Missing' : 'Import Pack'}</span>
+                        <span>{preset.isImported ? t('workspace:auto.reSyncMissing') : t('workspace:auto.importPack')}</span>
                       </button>
                     </div>
                   ))}
@@ -1247,7 +1247,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={urlLicense}
                     onChange={(v) => setUrlLicense(v === 'original' ? 'original' : 'cc0')}
                     options={LICENSE_OPTIONS}
-                    ariaLabel="URL import license"
+                    ariaLabel={t('workspace:ariaLabels.urlImportLicense')}
                   />
                 </div>
               </div>
@@ -1259,7 +1259,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={urlCategory}
                     onChange={setUrlCategory}
                     options={categoryOptions}
-                    ariaLabel="URL import force category"
+                    ariaLabel={t('workspace:ariaLabels.urlImportForceCategory')}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1364,7 +1364,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={zipLicense}
                     onChange={(v) => setZipLicense(v === 'original' ? 'original' : 'cc0')}
                     options={LICENSE_OPTIONS}
-                    ariaLabel="ZIP upload license"
+                    ariaLabel={t('workspace:ariaLabels.zipUploadLicense')}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1373,7 +1373,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={zipCategory}
                     onChange={setZipCategory}
                     options={categoryOptions}
-                    ariaLabel="ZIP upload force category"
+                    ariaLabel={t('workspace:ariaLabels.zipUploadForceCategory')}
                   />
                 </div>
               </div>
@@ -1473,7 +1473,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={filesLicense}
                     onChange={(v) => setFilesLicense(v === 'original' ? 'original' : 'cc0')}
                     options={LICENSE_OPTIONS}
-                    ariaLabel="Individual upload license"
+                    ariaLabel={t('workspace:ariaLabels.individualUploadLicense')}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1482,7 +1482,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                     value={filesCategory}
                     onChange={setFilesCategory}
                     options={categoryOptions}
-                    ariaLabel="Individual upload category"
+                    ariaLabel={t('workspace:ariaLabels.individualUploadCategory')}
                   />
                 </div>
               </div>
@@ -1494,7 +1494,7 @@ export const AdminSfxImporterModal: React.FC<AdminSfxImporterModalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 disabled:opacity-50 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {filesUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                  <span>{t('workspace:adminSfxImporter.upload')}{' '}{soundFiles.length > 0 ? `${soundFiles.length} Sound(s)` : 'Sounds'}</span>
+                  <span>{t('workspace:adminSfxImporter.upload')}{' '}{soundFiles.length > 0 ? t('workspace:auto.soundS', { v1: soundFiles.length }) : t('workspace:nav.subtabs.sounds')}</span>
                 </button>
               </div>
             </form>

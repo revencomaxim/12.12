@@ -1,6 +1,11 @@
 import express, { type Request, type Response, type Router } from 'express';
 import { Type } from '@google/genai';
 import type { AiRouterTask } from '../services/aiRouter.ts';
+import {
+  buildAiLanguageDirective,
+  buildAiLanguageFinalReminder,
+  getRequestUiLanguage,
+} from '../../server/requestLanguage.ts';
 
 export interface VoiceFidelityBeatInput {
   id: string;
@@ -195,7 +200,23 @@ export function createScriptFidelityRouter(deps: ScriptFidelityRouterDependencie
       const allText = editableBeats.map((b) => b.text).join('\n');
       const detectedCliches = detectAiClichesInText(allText);
 
-      const prompt = `You are a ruthless Voice DNA Script Editor. Your ONLY job is to make this creator's script sound 100% spoken by a real human in THEIR voice — NOT written by an LLM.
+      const uiLanguage = getRequestUiLanguage(req);
+      const contentLanguage =
+        typeof body.contentOutputLanguage === 'string' ? body.contentOutputLanguage : undefined;
+      const langDirective = buildAiLanguageDirective({
+        uiLanguage,
+        contentLanguage,
+        scope: 'script_and_content',
+      });
+      const finalReminder = buildAiLanguageFinalReminder({
+        uiLanguage,
+        contentLanguage,
+        scope: 'script_and_content',
+      });
+
+      const prompt = `${langDirective}
+
+You are a ruthless Voice DNA Script Editor. Your ONLY job is to make this creator's script sound 100% spoken by a real human in THEIR voice — NOT written by an LLM.
 
 ${brainResolved.brainBlock ? `${brainResolved.brainBlock}\n` : ''}
 CREATOR VOICE DNA:
@@ -221,7 +242,7 @@ ${editableBeats
     (b) =>
       `- beatId: "${b.id}" | section: "${b.section}" | time: "${b.timeSegment}"\n  current: ${JSON.stringify(b.text)}`
   )
-  .join('\n')}`;
+  .join('\n')}${finalReminder ? `\n\n${finalReminder}` : ''}`;
 
       const rawParsed = (await deps.generateStructuredJson({
         prompt,

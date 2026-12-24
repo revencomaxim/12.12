@@ -124,7 +124,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
   return (
     <section
       data-testid={`${testIdPrefix}-strip`}
-      aria-label={`Visual Notes for ${targetLabel || targetType}`}
+      aria-label={t('studio:auto.visualNotesFor', { v1: targetLabel || targetType })}
       className={`hidden md:block rounded-xl border px-3.5 py-2.5 ${
         lightMode
           ? 'bg-white border-[#CBD5E1] text-[#0F172A]'
@@ -187,7 +187,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
                     <>
                       <img
                         src={url}
-                        alt={note.note_text || 'Attached visual note'}
+                        alt={note.note_text || t('studio:auto.attachedVisualNote')}
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -204,7 +204,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
                       lightMode ? 'text-[#0F172A]' : 'text-[#E2E8F0]'
                     }`}
                   >
-                    {note.note_text || 'Visual reference'}
+                    {note.note_text || t('studio:auto.visualReference')}
                   </p>
                   {note.tags && note.tags.length > 0 && (
                     <p
@@ -240,7 +240,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
           </button>
           <img
             src={blobUrls[lightboxNote.id]}
-            alt={lightboxNote.note_text || 'Visual note'}
+            alt={lightboxNote.note_text || t('studio:auto.visualNote')}
             onClick={(e) => e.stopPropagation()}
             className="max-w-[85vw] max-h-[75vh] object-contain rounded-xl border border-white/15 shadow-2xl"
           />

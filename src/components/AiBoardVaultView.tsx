@@ -316,7 +316,7 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
                 ) : (
                   <RefreshCw className="w-3.5 h-3.5 text-[var(--ab-accent)]" />
                 )}
-                {isSyncingIgViews ? 'Syncing IG Views...' : 'Sync IG Views'}
+                {isSyncingIgViews ? tUi('board:auto.syncingIgViews') : tUi('board:auto.syncIgViews')}
               </button>
             )}
             <button
@@ -355,7 +355,7 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
               />
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Vault item kind"
+                ariaLabel={tUi('board:ariaLabels.vaultItemKind')}
                 value={kind}
                 onChange={(val) => setKind(val as VaultItemKind)}
                 options={[
@@ -369,7 +369,7 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
               />
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Social platform"
+                ariaLabel={tUi('board:ariaLabels.socialPlatform')}
                 value={platform}
                 onChange={(val) => setPlatform(val as SocialPlatform)}
                 options={[
@@ -458,7 +458,7 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
               onClick={() => setBrandScope((s) => (s === 'active' ? 'all' : 'active'))}
               className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-mono border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap shrink-0"
             >
-              {brandScope === 'active' ? `${activeBrand.name} Only` : 'All Brands'}
+              {brandScope === 'active' ? tUi('board:auto.only', { v1: activeBrand.name }) : tUi('board:auto.allBrands')}
             </button>
           </div>
         </div>
@@ -550,7 +550,7 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
                         )}
                         <button
                           type="button"
-                          aria-label={`Delete swipe ${item.title}`}
+                          aria-label={tUi('board:auto.deleteSwipe', { v1: item.title })}
                           onClick={(e) => {
                             e.stopPropagation();
                             onDeleteVaultItem(item.id);
@@ -599,7 +599,7 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
                       }
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" />
-                      {onOpenVaultItemAsDedicatedBoard ? 'Drop on Active' : 'Drop on Active Board'}
+                      {onOpenVaultItemAsDedicatedBoard ? tUi('board:auto.dropOnActive') : tUi('board:auto.dropOnActiveBoard')}
                     </button>
                   </div>
                 </article>

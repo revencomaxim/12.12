@@ -554,7 +554,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 <ObsidianSelect
                   id="director-script-context-select"
                   size="sm"
-                  ariaLabel="Active Script Context"
+                  ariaLabel={tVis('visual:ariaLabels.activeScriptContext')}
                   value={selectedScript?.id || ''}
                   onChange={setSelectedScriptId}
                   options={scripts.slice(0, 20).map((sc) => ({
@@ -645,7 +645,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                     className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
                   >
                     {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Aperture className="w-4 h-4" />}
-                    <span>{isRunning ? 'Inspecting Frame...' : 'Critique Frame & Lighting'}</span>
+                    <span>{isRunning ? tVis('visual:auto.inspectingFrame') : tVis('visual:auto.critiqueFrameLighting')}</span>
                   </button>
                   {framePreviewUrl && (
                     <button
@@ -757,7 +757,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   id="recipe-gear-input"
                   size="sm"
                   data-testid="camera-recipe-gear-select"
-                  ariaLabel="Your Camera or Gear"
+                  ariaLabel={tVis('visual:ariaLabels.yourCameraOrGear')}
                   value={
                     recipeGear === '__custom__' || CAMERA_GEAR_PRESETS.includes(recipeGear)
                       ? recipeGear
@@ -813,7 +813,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sliders className="w-4 h-4" />}
-              <span>{isRunning ? 'Dialing Settings...' : 'Generate Exact Camera Recipe'}</span>
+              <span>{isRunning ? tVis('visual:auto.dialingSettings') : tVis('visual:auto.generateExactCameraRecipe')}</span>
             </button>
 
             {recipeResult && (
@@ -880,8 +880,8 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   onChange={(e) => setShotListCustomConcept(e.target.value)}
                   placeholder={
                     selectedScript
-                      ? `Using "${selectedScript.title}" automatically — or type custom beats here...`
-                      : 'Describe your Reel idea or beats...'
+                      ? tVis('visual:auto.usingAutomaticallyOrTypeCustom', { v1: selectedScript.title })
+                      : tVis('visual:auto.describeYourReelIdeaOr')
                   }
                   className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md resize-none focus:outline-none focus:border-[#2BB3C0]"
                 />
@@ -906,7 +906,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clapperboard className="w-4 h-4" />}
-              <span>{isRunning ? 'Blocking Solo Setups...' : 'Direct This Shoot (Batch Shot List)'}</span>
+              <span>{isRunning ? tVis('visual:auto.blockingSoloSetups') : tVis('visual:auto.directThisShootBatchShot')}</span>
             </button>
 
             {shotListResult && (
@@ -952,7 +952,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                             >
                               <button
                                 type="button"
-                                aria-label={`Mark shot ${shot.shotCode} filmed`}
+                                aria-label={tVis('visual:auto.markShotFilmed', { v1: shot.shotCode })}
                                 onClick={() =>
                                   setCheckedShotCodes((prev) => ({ ...prev, [shotKey]: !prev[shotKey] }))
                                 }
@@ -997,7 +997,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 <label htmlFor="hook-autopsy-input" className="text-xs font-medium text-[#A2B3BC]">{tVis('visual:directorToolkit.pasteADraftHookScript')}</label>
                 <VoiceDictationButton
                   compact
-                  label="Dictate"
+                  label={tVis('visual:auto.dictate')}
                   onTranscript={(txt) =>
                     setHookDraftText((prev) => (prev.trim() ? `${prev.trim()} ${txt}` : txt))
                   }
@@ -1010,8 +1010,8 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 onChange={(e) => setHookDraftText(e.target.value)}
                 placeholder={
                   selectedScript
-                    ? `Leave empty to audit "${selectedScript.title}" — or paste any rough hook / caption here...`
-                    : 'Paste your opening 3 seconds or rough Reel idea...'
+                    ? tVis('visual:auto.leaveEmptyToAuditOr', { v1: selectedScript.title })
+                    : tVis('visual:auto.pasteYourOpening3Seconds')
                 }
                 className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md resize-none focus:outline-none focus:border-[#2BB3C0]"
               />
@@ -1033,7 +1033,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
               >
                 {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Flame className="w-4 h-4" />}
-                <span>{isRunning ? 'Auditing Retention...' : 'Run Hook & Retention Autopsy'}</span>
+                <span>{isRunning ? tVis('visual:auto.auditingRetention') : tVis('visual:auto.runHookRetentionAutopsy')}</span>
               </button>
             </div>
 
@@ -1132,8 +1132,8 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 onChange={(e) => setPackagingTopic(e.target.value)}
                 placeholder={
                   selectedScript
-                    ? `Using "${selectedScript.title}" automatically — or paste your final edit summary...`
-                    : 'Describe your finished Reel...'
+                    ? tVis('visual:auto.usingAutomaticallyOrPasteYour', { v1: selectedScript.title })
+                    : tVis('visual:auto.describeYourFinishedReel')
                 }
                 className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md resize-none focus:outline-none focus:border-[#2BB3C0]"
               />
@@ -1147,7 +1147,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackageCheck className="w-4 h-4" />}
-              <span>{isRunning ? 'Building Launch Kit...' : 'Build Pre-Post Packaging Kit'}</span>
+              <span>{isRunning ? tVis('visual:auto.buildingLaunchKit') : tVis('visual:auto.buildPrePostPackagingKit')}</span>
             </button>
 
             {packagingResult && (
@@ -1309,11 +1309,11 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
               >
                 {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <LifeBuoy className="w-4 h-4" />}
-                <span>{isRunning ? 'Building 30s Rescue...' : 'Give Me ONE Shot Right Now'}</span>
+                <span>{isRunning ? tVis('visual:auto.building30sRescue') : tVis('visual:auto.giveMeOneShotRight')}</span>
               </button>
               <VoiceDictationButton
                 compact
-                label="Speak Blocker"
+                label={tVis('visual:auto.speakBlocker')}
                 onTranscript={(txt) => setRescueBlocker(txt)}
               />
             </div>
@@ -1368,8 +1368,8 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                   onChange={(e) => setTransitionCustomText(e.target.value)}
                   placeholder={
                     selectedScript
-                      ? `Using "${selectedScript.title}" beats automatically — or describe your shots...`
-                      : 'Describe Beat 1 -> Beat 2 -> Beat 3...'
+                      ? tVis('visual:auto.usingBeatsAutomaticallyOrDescribe', { v1: selectedScript.title })
+                      : tVis('visual:auto.describeBeat1Beat2')
                   }
                   className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md resize-none focus:outline-none focus:border-[#2BB3C0]"
                 />
@@ -1394,7 +1394,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
               className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Film className="w-4 h-4" />}
-              <span>{isRunning ? 'Choreographing Cuts...' : 'Plan Match-Cuts & Transitions'}</span>
+              <span>{isRunning ? tVis('visual:auto.choreographingCuts') : tVis('visual:auto.planMatchCutsTransitions')}</span>
             </button>
 
             {transitionResult && (

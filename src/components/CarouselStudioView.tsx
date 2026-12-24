@@ -1153,7 +1153,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
           onClose={() => setMobileStudioActionsOpen(false)}
           overlayId="carousel-mobile-actions-sheet"
           title={tVis('visual:carouselStudio.carouselActions2')}
-          subtitle={activeDeck?.title || 'Photo Designer'}
+          subtitle={activeDeck?.title || tVis('visual:carouselStudio.photoDesigner')}
           testId="carousel-mobile-actions-sheet"
         >
           <div className="space-y-2.5 pb-1">
@@ -1162,7 +1162,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#7E90A0]">{tVis('visual:carouselStudio.switchSavedDeck')}</span>
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Switch saved carousel deck"
+                  ariaLabel={tVis('visual:ariaLabels.switchSavedCarouselDeck')}
                   value={activeDeck?.id ?? ''}
                   onChange={(nextId) => {
                     onSelectDeck(nextId);
@@ -1223,7 +1223,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   ) : (
                     <Wand2 className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
                   )}
-                  <span>{isPolishingDeck ? 'Polishing...' : 'Director Polish'}</span>
+                  <span>{isPolishingDeck ? 'Polishing...' : tVis('visual:carouselStudio.directorPolish')}</span>
                 </span>
                 <span className="text-[11px] font-mono text-[#7DD3FC]">{tVis('visual:carouselStudio.hookAmpFlow')}</span>
               </button>
@@ -1253,7 +1253,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     ) : (
                       <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" />
                     )}
-                    <span>{inPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}</span>
+                    <span>{inPipeline ? tVis('visual:auto.inPipeline') : tVis('visual:auto.addToPipeline')}</span>
                   </span>
                   <span className="text-[11px] text-[#8A9AA8]">{stageLabel}</span>
                 </button>
@@ -1281,10 +1281,10 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                       activeDeck.isFavorite ? 'fill-[#38bdf8] text-[#38bdf8]' : 'text-[#8CA0AB]'
                     }`}
                   />
-                  <span>{activeDeck.isFavorite ? 'Favorited Deck' : 'Favorite Deck'}</span>
+                  <span>{activeDeck.isFavorite ? tVis('visual:auto.favoritedDeck') : tVis('visual:auto.favoriteDeck')}</span>
                 </span>
                 <span className="text-[11px] text-[#8A9AA8]">
-                  {activeDeck.isFavorite ? 'Saved' : 'Star'}
+                  {activeDeck.isFavorite ? tVis('visual:auto.saved') : tVis('visual:auto.star')}
                 </span>
               </button>
             )}
@@ -1333,8 +1333,8 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               aria-pressed={Boolean(activeDeck.isFavorite)}
               aria-label={
                 activeDeck.isFavorite
-                  ? `Unfavorite carousel ${activeDeck.title}`
-                  : `Favorite carousel ${activeDeck.title}`
+                  ? tVis('visual:auto.unfavoriteCarousel', { v1: activeDeck.title })
+                  : tVis('visual:auto.favoriteCarousel', { v1: activeDeck.title })
               }
               onClick={() => onSaveDeck(toggleDeckFavorite(activeDeck))}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border rounded-md md:rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
@@ -1342,14 +1342,14 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   ? 'bg-[#191a1f] text-[#7dd3fc] border-[#38bdf8]'
                   : 'bg-[#111B21] md:bg-white/[0.04] text-[#8CA0AB] border-[#24353F] md:border-white/[0.08] hover:border-[#38bdf8] hover:text-[#F1F5F6]'
               }`}
-              title={activeDeck.isFavorite ? 'Remove deck from favorites' : 'Star favorite carousel deck'}
+              title={activeDeck.isFavorite ? tVis('visual:auto.removeDeckFromFavorites') : tVis('visual:auto.starFavoriteCarouselDeck')}
             >
               <Star
                 className={`w-3.5 h-3.5 ${
                   activeDeck.isFavorite ? 'fill-[#38bdf8] text-[#38bdf8]' : ''
                 }`}
               />
-              {activeDeck.isFavorite ? 'Favorited' : 'Favorite'}
+              {activeDeck.isFavorite ? tVis('visual:auto.favorited') : tVis('visual:auto.favorite')}
             </button>
           )}
 
@@ -1364,7 +1364,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             }`}
           >
             <ImagePlus className="w-3.5 h-3.5" />
-            {showAnalyzer ? 'Close Reference Analyzer' : 'Analyze Reference Carousel'}
+            {showAnalyzer ? tVis('visual:auto.closeReferenceAnalyzer') : tVis('visual:auto.analyzeReferenceCarousel')}
           </button>
 
           <button
@@ -1447,7 +1447,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         <img src={img.previewUrl} alt={img.name} className="w-full h-full object-cover" />
                         <button
                           type="button"
-                          aria-label={`Remove ${img.name}`}
+                          aria-label={tVis('visual:auto.remove', { v1: img.name })}
                           onClick={() => setRefImages((prev) => prev.filter((x) => x.id !== img.id))}
                           className="absolute top-0.5 right-0.5 p-0.5 bg-black/75 text-white rounded cursor-pointer"
                         >
@@ -1484,7 +1484,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer disabled:opacity-50"
             >
               {isAnalyzingRef && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {isAnalyzingRef ? 'Extracting Blueprint...' : 'Extract Reusable Carousel Blueprint'}
+              {isAnalyzingRef ? tVis('visual:auto.extractingBlueprint') : tVis('visual:auto.extractReusableCarouselBlueprint')}
             </button>
           </form>
         </section>
@@ -1508,7 +1508,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[#A2B3BC]">{tVis('visual:carouselStudio.contentTopicPillar')}</span>
                 <span className="text-[11px] font-mono text-[#7D939E]">
-                  {activeTopicCategory ? activeTopicCategory.shortLabel : 'All 5 Pillars'}
+                  {activeTopicCategory ? activeTopicCategory.shortLabel : tVis('visual:auto.all5Pillars')}
                 </span>
               </div>
               <div
@@ -1634,7 +1634,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                     <ObsidianSelect
                       size="sm"
                       data-testid="planner-slide-count-select"
-                      ariaLabel="Exact slide count 1 to 15"
+                      ariaLabel={tVis('visual:ariaLabels.exactSlideCount1To15')}
                       value={String(slideCount)}
                       onChange={(val) => setSlideCount(clampCarouselSlideCount(Number(val)))}
                       options={Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => ({
@@ -1696,7 +1696,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 <label htmlFor="carousel-topic-input" className="text-xs font-semibold text-[#A2B3BC]">{tVis('visual:carouselStudio.lifeMomentLessonOrVisual')}</label>
                 <VoiceDictationButton
                   compact
-                  label="Dictate"
+                  label={tVis('visual:auto.dictate')}
                   onTranscript={(spoken) =>
                     setTopicInput((prev) => mergeTranscriptText(prev, spoken))
                   }
@@ -1772,7 +1772,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   <div className="w-56 sm:w-64 min-w-0">
                     <ObsidianSelect
                       size="sm"
-                      ariaLabel="Starter look for Photo Manager conversion"
+                      ariaLabel={tVis('visual:ariaLabels.starterLookForPhotoManagerConversion')}
                       value={ideaComboId}
                       onChange={setIdeaComboId}
                       options={[
@@ -1891,8 +1891,8 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             {visibleDecks.length === 0 ? (
               <p className="text-xs text-[#7D939E] py-3">
                 {deckFilterMode === 'favorites'
-                  ? 'No favorite decks yet. Star any deck to keep it pinned here.'
-                  : 'No decks yet. Generate a carousel concept above or click Blank Deck.'}
+                  ? tVis('visual:auto.noFavoriteDecksYetStar')
+                  : tVis('visual:auto.noDecksYetGenerateA')}
               </p>
             ) : (
               <div className="divide-y divide-[#1A2830] max-h-60 overflow-y-auto -mx-4 px-4">
@@ -1917,12 +1917,12 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                           {d.slides.length}{' '}{tVis('visual:carouselStudio.slides')}{' '}{getStageMeta(getCarouselStage(d)).shortLabel} · {d.formatLabel}
                         </div>
                         <div className="text-sm font-medium text-[#F1F5F6] truncate mt-0.5">
-                          {d.title || 'Untitled Carousel'}
+                          {d.title || tVis('visual:auto.untitledCarousel')}
                         </div>
                       </button>
                       <button
                         type="button"
-                        aria-label={d.isFavorite ? `Unstar ${d.title}` : `Star ${d.title}`}
+                        aria-label={d.isFavorite ? tVis('visual:auto.unstar', { v1: d.title }) : tVis('visual:auto.star2', { v1: d.title })}
                         onClick={() => onSaveDeck(toggleDeckFavorite(d))}
                         className={`p-1.5 cursor-pointer shrink-0 ${
                           d.isFavorite
@@ -1934,7 +1934,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Delete carousel ${d.title}`}
+                        aria-label={tVis('visual:auto.deleteCarousel', { v1: d.title })}
                         onClick={() => onDeleteDeck(d.id)}
                         className="p-1.5 text-[#6D828D] hover:text-[#F87171] cursor-pointer shrink-0"
                       >
@@ -2081,8 +2081,8 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         aria-pressed={inPipeline}
                         title={
                           inPipeline
-                            ? `In Shoot Board (${stageLabel})`
-                            : 'Add carousel deck to Shoot Board Pipeline'
+                            ? tVis('visual:auto.inShootBoard', { v1: stageLabel })
+                            : tVis('visual:auto.addCarouselDeckToShoot')
                         }
                         onClick={() => onAddToPipeline(activeDeck)}
                         className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
@@ -2096,7 +2096,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         ) : (
                           <Clapperboard className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
                         )}
-                        <span>{inPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}</span>
+                        <span>{inPipeline ? tVis('visual:auto.inPipeline') : tVis('visual:auto.addToPipeline')}</span>
                       </button>
                     );
                   })()}
@@ -2207,7 +2207,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                                 {currentSlide.role}
                               </div>
                               <div className="font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
-                                {currentSlide.headline || 'Slide Headline'}
+                                {currentSlide.headline || tVis('visual:auto.slideHeadline')}
                               </div>
                               <p className="text-xs text-[#C6D4DB] leading-relaxed">
                                 {currentSlide.bodyCopy}
@@ -2243,7 +2243,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                             key={s.id}
                             type="button"
                             draggable
-                            title={`Slide ${s.slideNumber} — drag to reorder`}
+                            title={tVis('visual:auto.slideDragToReorder', { v1: s.slideNumber })}
                             onDragStart={(e) => {
                               setDraggedPlannerIdx(idx);
                               setDropPlannerIdx(idx);
@@ -2418,7 +2418,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         <ObsidianSelect
                           id="planner-slide-transition-select"
                           size="sm"
-                          ariaLabel="Slide transition effect"
+                          ariaLabel={tVis('visual:ariaLabels.slideTransitionEffect')}
                           value={currentSlide.transition ?? 'inherit'}
                           onChange={(val) => {
                             if (val === 'inherit') {

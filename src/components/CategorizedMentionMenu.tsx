@@ -93,11 +93,11 @@ export const CategorizedMentionMenu: React.FC<CategorizedMentionMenuProps> = ({
           </div>
         ) : (
           <span>
-            {mode === 'search' ? 'Search Workspace Sources' : 'Mention Workspace Section'}
+            {mode === 'search' ? t('board:auto.searchWorkspaceSources') : t('board:auto.mentionWorkspaceSection')}
           </span>
         )}
         <span className="shrink-0">
-          {mode === 'categories' ? 'Enter to open' : 'Enter to tag'}
+          {mode === 'categories' ? t('board:auto.enterToOpen') : t('board:auto.enterToTag')}
         </span>
       </div>
 

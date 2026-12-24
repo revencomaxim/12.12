@@ -202,7 +202,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
           </div>
           <p className="text-xs font-mono tabular-nums text-[#8C9AA6] truncate">{t('explore:calendarPlaybook.anchor')}{' '}{anchorDisplay}
             {' · '}{t('explore:calendarPlaybook.monthMix')}{' '}{insights.monthCategoryCounts.script}{' '}{t('explore:calendarPlaybook.script')}{' '}{insights.monthCategoryCounts.film}{' '}{t('explore:calendarPlaybook.film')}{' '}{insights.monthCategoryCounts.edit}{' '}{t('explore:calendarPlaybook.edit')}{' '}{insights.monthCategoryCounts.post}{' '}{t('explore:calendarPlaybook.post')}{' '}{insights.bestCompletionWeekday
-              ? ` · Strongest day: ${insights.bestCompletionWeekday}`
+              ? t('explore:auto.strongestDay', { v1: insights.bestCompletionWeekday })
               : ''}
           </p>
         </div>
@@ -214,7 +214,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
           onClick={() => setExpanded((prev) => !prev)}
           className="inline-flex items-center gap-1.5 min-h-[38px] md:min-h-[32px] px-3 py-1.5 rounded-lg bg-[#0A0D12] border border-white/[0.08] hover:border-[#38bdf8]/45 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          <span>{expanded ? 'Collapse' : 'Open Playbook'}</span>
+          <span>{expanded ? t('explore:productionCalendar.collapse') : t('explore:auto.openPlaybook')}</span>
           {expanded ? (
             <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
           ) : (
@@ -327,7 +327,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                       {pat.isCustom && (
                         <button
                           type="button"
-                          aria-label={`Delete saved pattern ${pat.name}`}
+                          aria-label={t('explore:auto.deleteSavedPattern', { v1: pat.name })}
                           data-testid={`calendar-pattern-delete-${pat.id}`}
                           onClick={() => onDeleteCustomPattern(pat.id)}
                           className="self-center mr-2 w-8 h-8 inline-flex items-center justify-center rounded-lg text-[#71717A] hover:text-[#FCA5A5] hover:bg-white/[0.06] cursor-pointer shrink-0"
@@ -357,7 +357,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                       className="inline-flex items-center justify-center gap-1.5 min-h-[42px] md:min-h-[36px] px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-xs font-semibold text-[#0B0D10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{t('explore:calendarPlaybook.apply')}{' '}{previewTasks.length > 0 ? `${previewTasks.length} Steps` : 'Pattern'}{' '}{t('explore:calendarPlaybook.to')}{' '}{selectedDateKey === todayKey ? 'Today' : selectedDateKey}
+                      <span>{t('explore:calendarPlaybook.apply')}{' '}{previewTasks.length > 0 ? t('explore:auto.steps', { v1: previewTasks.length }) : t('explore:auto.pattern')}{' '}{t('explore:calendarPlaybook.to')}{' '}{selectedDateKey === todayKey ? t('explore:calendar.today') : selectedDateKey}
                       </span>
                     </button>
                   </div>
@@ -447,7 +447,7 @@ export const CalendarPatternPlaybookBar: React.FC<CalendarPatternPlaybookBarProp
                             className="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[30px] px-3 py-1 rounded-lg bg-[#151B22] hover:bg-[#1C242E] border border-white/[0.1] hover:border-[#38bdf8]/50 text-xs font-medium text-[#F1F5F6] cursor-pointer whitespace-nowrap"
                           >
                             <CalendarPlus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-                            <span>{t('explore:calendarPlaybook.slotOn')}{' '}{selectedDateKey === todayKey ? 'Today' : selectedDateKey}</span>
+                            <span>{t('explore:calendarPlaybook.slotOn')}{' '}{selectedDateKey === todayKey ? t('explore:calendar.today') : selectedDateKey}</span>
                           </button>
                           <button
                             type="button"

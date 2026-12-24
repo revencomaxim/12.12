@@ -334,7 +334,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] tracking-tight">
-                {activeEditorLabel} · {isDaVinciEditor ? 'Gravity Edit Prompt' : 'Edit Guide'}
+                {activeEditorLabel} · {isDaVinciEditor ? t('studio:auto.gravityEditPrompt') : t('studio:auto.editGuide')}
               </h2>
               {isExpanded ? (
                 <ChevronUp className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
@@ -352,7 +352,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className={isAiCutNotesOutOfSync ? 'text-[#38bdf8]' : 'text-[#34D399]'}>
-                    {isAiCutNotesOutOfSync ? 'AI Cut Notes out of sync' : 'AI Cut Notes attached'}
+                    {isAiCutNotesOutOfSync ? t('studio:auto.aiCutNotesOutOf') : t('studio:auto.aiCutNotesAttached')}
                   </span>
                 </>
               )}
@@ -400,8 +400,8 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 {isGeneratingCutNotes
                   ? 'Directing...'
                   : aiCutNotes?.markdown
-                    ? 'Regenerate Cuts'
-                    : 'Generate AI Cut Notes'}
+                    ? t('studio:auto.regenerateCuts')
+                    : t('studio:auto.generateAiCutNotes')}
               </span>
             </button>
 
@@ -463,8 +463,8 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 className="block text-xs font-medium text-[#A2B3BC]"
               >
                 {isDaVinciEditor
-                  ? 'Footage File Name (on PC · Optional)'
-                  : 'Source Clip / Project File (Optional)'}
+                  ? t('studio:auto.footageFileNameOnPc')
+                  : t('studio:auto.sourceClipProjectFileOptional')}
               </label>
               <input
                 id="gravity-footage-filename"
@@ -731,7 +731,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
               <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
                 <span className="text-[#D7E2E7] font-semibold">
-                  {isDaVinciEditor ? 'Live Merged Edit Plan' : 'Live Editing Guide'}
+                  {isDaVinciEditor ? t('studio:auto.liveMergedEditPlan') : t('studio:auto.liveEditingGuide')}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{structuredSections.length}{' '}{t('studio:gravityEdit.sections')}</span>

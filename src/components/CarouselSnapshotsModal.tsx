@@ -133,7 +133,7 @@ export const CarouselSnapshotsModal: React.FC<CarouselSnapshotsModalProps> = ({
                       <RotateCcw className="w-3 h-3" />{t('visual:carouselSnapshots.restore')}</button>
                     <button
                       type="button"
-                      aria-label={`Delete snapshot ${snap.label}`}
+                      aria-label={t('visual:auto.deleteSnapshot', { v1: snap.label })}
                       onClick={() => onDeleteSnapshot(snap.id)}
                       className="p-1.5 text-[#7D939E] hover:text-[#F87171] cursor-pointer"
                     >

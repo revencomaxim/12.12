@@ -1,4 +1,387 @@
 {
+  "ariaLabels": {
+    "contentArchetype": "Content-Archetyp",
+    "directorTtsVoice": "Regie-TTS-Stimme",
+    "editingStyle": "Schnittstil",
+    "productionFormat": "Produktionsformat",
+    "scriptStyle": "Skriptstil",
+    "selectScriptBlueprintToDissect": "Skript-Blueprint zur Analyse auswählen",
+    "targetLength": "Ziellänge",
+    "videoFormat": "Videoformat"
+  },
+  "auto": {
+    "aacAudioencoderIsUnavailableOn": "AAC AudioEncoder ist in diesem Browser nicht verfügbar – WebM (VP9 + Opus) wird lokal über WebCodecs exportiert.",
+    "actionAndLightingFor": "Aktion und Beleuchtung für {{v1}}",
+    "actionAndLightingForShot": "Aktion und Beleuchtung für Einstellung {{v1}}",
+    "active": "Aktiv",
+    "activeArchived": "{{v1}} aktiv · {{v2}} archiviert",
+    "activeInBeat01": "· Aktiv in Beat 01",
+    "activeScript": "Aktives Skript",
+    "adaptingScript": "Skript wird angepasst...",
+    "addATrackOrSfx": "Track oder SFX hinzufügen – wird automatisch unter deine Stimme gemischt.",
+    "addMusicSfx": "Musik / SFX hinzufügen",
+    "addOverallScriptNotesCta": "Allgemeine Skriptnotizen, CTA-Anpassungen oder Feedback zur Markenkonformität hinzufügen...",
+    "addRhythmLiveness": "Rhythmus & Lebendigkeit hinzufügen",
+    "addToFavorites": "Zu Favoriten hinzufügen",
+    "addToPipeline": "Zur Pipeline hinzufügen",
+    "addingRhythm": "Rhythmus wird hinzugefügt...",
+    "addsToBrief": "Zum Briefing hinzufügen",
+    "adjustSwap": "Anpassen / Tauschen",
+    "adjustTargetDurationFor": "Ziel-Dauer für {{v1}} anpassen",
+    "aiCutNotesAttached": "AI Cut Notes angehängt",
+    "aiCutNotesOutOf": "AI Cut Notes nicht synchron",
+    "allFloors": "Alle Ebenen",
+    "allScriptsAreArchivedCreate": "Alle Skripte sind archiviert! Erstelle oben einen neuen Entwurf oder stelle einen aus dem Archiv wieder her.",
+    "ambientSfxCueFor": "Umgebungs-SFX-Hinweis für {{v1}}",
+    "analyzeVerifiedMetricsAndSave": "Verifizierte Metriken analysieren und bewährte Regeln in der AI Memory speichern",
+    "analyzingClipOf": "Analysiere Clip {{v1}} von {{v2}}: {{v3}}",
+    "analyzingTrainingAi": "Analysiere & trainiere AI...",
+    "apply": "Anwenden",
+    "applyFix": "Korrektur anwenden",
+    "applyViralPolish": "Viral-Feinschliff anwenden",
+    "approveScript": "Skript freigeben",
+    "approved": "Freigegeben",
+    "approvedForFilming": "Für Dreh freigegeben",
+    "archiveScript": "Skript {{v1}} archivieren",
+    "archiveScript2": "Skript archivieren",
+    "assembleTakesBRoll": "Takes & B-Roll zusammenstellen",
+    "assemblingTakes": "Takes werden zusammengestellt...",
+    "attachedVisualNote": "Visuelle Notiz angehängt",
+    "bRollFramingAndMovement": "B-Roll-Framing und Bewegung für {{v1}}",
+    "bRollFramingFor": "B-Roll-Framing für {{v1}}",
+    "batchFilmAllRoleA": "Zuerst alle Zeilen für Rolle A drehen, dann Requisite für Rolle B tauschen...",
+    "beat": "Beat {{v1}}: {{v2}} ({{v3}})",
+    "beatLabel": "Beat-Label {{v1}}",
+    "beatPacingProportions": "{{v1}} Beat-Pacing-Verhältnisse",
+    "beatSectionName": "Name des Beat-Abschnitts {{v1}}",
+    "beatTitle": "Beat {{v1}} Titel",
+    "briefBlueprintsPlaybookPolish": "Briefing, Blueprints, Playbook & Feinschliff",
+    "briefShootCaptionEditResults": "Briefing, Dreh, Caption, Schnitt & Ergebnisse",
+    "buildFromBeats": "Aus Beats erstellen",
+    "buildingCarousel": "Carousel wird erstellt...",
+    "buildingComparison": "Vergleich wird erstellt...",
+    "buildingInterviewGuide": "Interview-Leitfaden wird erstellt...",
+    "buildingListicle": "Listicle wird erstellt...",
+    "buildingPovPlan": "POV-Plan wird erstellt...",
+    "buildingShotList": "Shot List wird erstellt...",
+    "buildingSkitScript": "Skit-Skript wird erstellt...",
+    "buildingStoryboard": "Storyboard wird erstellt...",
+    "buildingTransformation": "Transformation wird erstellt...",
+    "buildingTutorial": "Tutorial wird erstellt...",
+    "bundlingZip": "Zippe Dateien...",
+    "calibrateDnaForSharperHooks": "DNA für schärfere Hooks kalibrieren",
+    "cameraDeliveryCue": "Kamera- & Delivery-Hinweis",
+    "cameraShootStyle": "Kamera- & Drehstil",
+    "cameraSpecsCutTrigger": "Kamera-Specs & Cut-Trigger",
+    "captionBar26": "Caption-Leiste · 26%",
+    "captionsOff": "Captions AUS",
+    "captionsOn": "Captions AN",
+    "change": "Ändern",
+    "changesRequested": "Änderungen angefordert",
+    "chestUpFramingKeyLight": "Framing Brust aufwärts, Hauptlicht 45° versetzt, warme Lampe im Hintergrund.",
+    "cinematicShotList": "Cinematic Shot List",
+    "classifyAsAFlop": "Als Flop klassifizieren",
+    "classifyAsAProvenBanger": "Als bewährten Banger klassifizieren",
+    "classifyAsASolidPerformer": "Als solide Performance klassifizieren",
+    "clearRetakeFlag": "Retake-Markierung entfernen",
+    "clickToDropAtPlayhead": "{{v1}} — zum Einfügen an der Abspielposition klicken",
+    "clientCanWeTweakOne": "KUNDE: Können wir noch eine Kleinigkeit ändern? EDITOR: ...",
+    "clientReviewLinkCopied": "Kunden-Review-Link kopiert!",
+    "comment": "Kommentar",
+    "completeFilming": "Dreharbeiten abschließen",
+    "confirmRemoveLocalScript": "Möchtest du \"{{v1}}\" wirklich dauerhaft aus deiner lokalen Bibliothek entfernen?",
+    "copied": "Kopiert!",
+    "copiedMarkdown": "Markdown kopiert",
+    "copyMarkdown": "Markdown kopieren",
+    "copyShareableClientLink": "Teilbaren Kunden-Link kopieren",
+    "createScriptNow": "Skript jetzt erstellen",
+    "creatorAudio": "Creator-Audio",
+    "criticGateAutoRevisedScript": "Critic Gate Skript-Revision ({{v1}} → {{v2}}/100)",
+    "criticGateScore100": "Critic Gate Score: {{v1}}/100",
+    "currentlyFeedingAiGenerationPrompts": "AI-Generierungs-Prompts werden verarbeitet — zum Pausieren klicken",
+    "custom": "Benutzerdefiniert",
+    "custom2": "+ Benutzerdefiniert",
+    "customRewriteFor": "Benutzerdefinierte Neufassung für \"{{v1}}\"{{v2}}...",
+    "cut": "Schnitt",
+    "cutOrAmbientSfxFor": "Schnitt oder Umgebungs-SFX für {{v1}}",
+    "cutOrSfxCueFor": "Schnitt- oder SFX-Cue für {{v1}}",
+    "cutOrSfxForShot": "Schnitt oder SFX für Einstellung {{v1}}",
+    "cutOrTimingCueFor": "Schnitt- oder Timing-Cue für {{v1}}",
+    "cutTimingFor": "Schnitt-Timing für {{v1}}",
+    "dayNumberTitle": "Tag {{v1}}: {{v2}}",
+    "deleteLearning": "Lerninhalt {{v1}} löschen",
+    "deleteScript": "Skript löschen",
+    "deliveryNoteFor": "Lieferhinweis für {{v1}}",
+    "describeTheSpecificMomentRealization": "Beschreibe den spezifischen Moment, die Erkenntnis oder den Fehler...",
+    "dialogueCue": "Dialog-Cue",
+    "dialogueScriptFor": "Dialogskript für {{v1}}",
+    "dictateSpokenLinesFor": "Gesprochene Zeilen für {{v1}} diktieren",
+    "directorEyeCamera": "Director Eye Kamera",
+    "directorEyeShotChecklist": "Director Eye & Shot-Checkliste",
+    "directorNoteFor": "Regieanweisung für {{v1}}",
+    "directorOrEditNoteFor": "Regie- oder Schnittanweisung für {{v1}}",
+    "directorOrGearNoteFor": "Regie- oder Ausrüstungshinweis für {{v1}}",
+    "directorPolish": "Regie-Feinschliff",
+    "dismiss": "{{v1}} verwerfen",
+    "download": "{{v1}} herunterladen",
+    "downloadSfxPack": "SFX-Paket herunterladen ({{v1}})",
+    "downloadSubripSrtCaptionsSynced": "SubRip .SRT-Untertitel synchron zu deinen Schnitten herunterladen",
+    "draftingScript": "Skript wird entworfen...",
+    "eGAdded25Lb": "z. B. 11 kg in 8 Wochen zugenommen",
+    "eGWhyMostCreators": "z. B. Warum die meisten Creator in den ersten 3 Sekunden Zuschauer verlieren (und die 1 Lösung, die ich nutze)",
+    "editAiGeneratedScriptBeats": "Bearbeite AI-generierte Skript-Beats, führe eine schnelle Neufassung durch oder protokolliere verifizierte Ergebnisse nach der Veröffentlichung. Kleine Tippfehler werden ignoriert – nur echte handwerkliche Anpassungen werden gespeichert.",
+    "editCaptionAt": "Untertitel bei {{v1}} bearbeiten",
+    "editGuide": "Schnitt-Guide",
+    "editRequest": "Schnittanfrage",
+    "editStructure": "Struktur bearbeiten",
+    "editText": "Text bearbeiten",
+    "enablesAnimatedWordByWord": "Aktiviert animierte Wort-für-Wort-Untertitel, 112%-Zoom-Punch-in und Broadcast-Voice-Polishing mit einem Klick.",
+    "enterOrFetchRealNumeric": "Gib zuerst echte numerische Metriken ein oder rufe sie ab",
+    "export": "Exportieren",
+    "exportMp4": "MP4 exportieren",
+    "exportToGoogleDocs": "In Google Docs exportieren",
+    "exportWebm": "WebM exportieren",
+    "favoriteScript": "Skript {{v1}} favorisieren",
+    "favoriteScript2": "Skript favorisieren",
+    "fetchLiveReelResultsOr": "Rufe Live-Reel-Ergebnisse ab oder protokolliere numerische Metriken, um das Learning Lab freizuschalten",
+    "filterByFormat": "{{v1}} nach Format filtern",
+    "finishShot": "Fertig → Einstellung",
+    "flagThisShotForA": "Diese Einstellung für einen Retake markieren",
+    "floor": "Floor {{v1}}",
+    "footageFileNameOnPc": "Dateiname des Rohmaterials (auf PC · Optional)",
+    "framingAndMovementFor": "Bildgestaltung und Bewegung für {{v1}}",
+    "framingForShot": "Framing für Einstellung {{v1}}",
+    "freeformCut": "Freier Schnitt",
+    "fullscreenMode": "Vollbildmodus",
+    "geminiDirector": "Gemini Director",
+    "generateAiCutNotes": "AI-Schnittnotizen generieren",
+    "generateOrAlignCaptionsIn": "Untertitel im Tab „Polnisch“ generieren oder ausrichten, um den .SRT-Download freizuschalten",
+    "generateScript": "Skript generieren",
+    "generateScriptDraft": "Skriptentwurf generieren",
+    "generating": "Wird generiert…",
+    "googleDocSyncLink": "Google Docs Sync / Link",
+    "gravityEditPrompt": "Gravity-Edit-Prompt",
+    "groundedIn": "Basiert auf {{v1}}",
+    "guestPausesMidLaughWarm": "Gast hält mitten im Lachen inne; warmes Nachmittagslicht von der Straße...",
+    "handheldStreetTwoShotTight": "Handgeführte Street-Two-Shot, enges Mikrofon-Setup...",
+    "hideCustom": "Benutzerdefiniert ausblenden",
+    "hideInspector": "Inspektor ausblenden",
+    "hidePicker": "Auswahl ausblenden",
+    "hideProductionCues": "Produktionshinweise ausblenden",
+    "hideReadThroughTimer": "Lesetimer ausblenden",
+    "hideReelsHud": "Reels HUD ausblenden",
+    "hideTimer": "Timer ausblenden",
+    "holdMic2sLongerTo": "Mikrofon 2s länger halten, um die echte Antwort zu erhalten...",
+    "hoodieOnForEditorSunglasses": "Hoodie für den Editor, Sonnenbrille für den Kunden; Schreibtischlampe als Hauptlicht...",
+    "hostBoldQuestionGuestHonest": "HOST: Mutige Frage... GAST: Ehrliche Reaktion...",
+    "hypothesizedStrengths": "Vermutete Stärken",
+    "icons18": "Icons · 18%",
+    "ideaCue": "Ideen-Hinweis: {{v1}}",
+    "inPipeline": "In Pipeline · {{v1}}",
+    "inZipPack": "{{v1}} {{v2}} im ZIP-Paket",
+    "insert": "{{v1}} einfügen ({{v2}})",
+    "jumpPlayheadTo": "Abspielkopf zu {{v1}} springen",
+    "jumpToWarning": "Zu Warnung springen: {{v1}}",
+    "k1ClickReelScript": "1-Klick Reel → Skript",
+    "k1PickYourOpeningViral": "1. Wähle deinen viralen Hook-Einstieg",
+    "k2PickYourOpeningViral": "2. Wähle deinen viralen Hook-Einstieg",
+    "k4PublishedReelResultsCloses": "4. Veröffentlichte Reel-Ergebnisse (Loop schließen → AI Learning Lab)",
+    "k60SecondFirstScriptWin": "60-Sekunden-Skript-Erfolg",
+    "k6HookStyles": "6 Hook-Stile",
+    "keyPoint": "Kernpunkt {{v1}}",
+    "lines": "{{v1}} Zeilen",
+    "linkScript": "Skript verknüpfen",
+    "liveEditingGuide": "Live-Schnittanleitung",
+    "liveMergedEditPlan": "Live-Schnittplan",
+    "loadingSfxVault": "SFX-Vault wird geladen...",
+    "loadingSoundsLibrary": "Sound-Bibliothek wird geladen...",
+    "localAudioFile": "Lokale Audiodatei",
+    "localVideo": "Lokales Video",
+    "lockedPace": "Festes Tempo",
+    "lockedTripodRoleALooking": "Stativ – Rolle A schaut nach rechts, Rolle B nach links...",
+    "manageGoogleDocLink": "Google Docs Link verwalten",
+    "markAsBanger": "Als Banger markieren",
+    "markAsSolid": "Als solide markieren",
+    "markBeatAsFilmed": "Beat {{v1}} als gefilmt markieren",
+    "markBeatBRollAs": "Beat {{v1}} B-Roll als gefilmt markieren",
+    "markResolved": "Als erledigt markieren",
+    "markShotAsFilmed": "Einstellung {{v1}} als gefilmt markieren",
+    "markdownPlainTextPdfWord": "Markdown, Klartext, PDF, Word & JSON",
+    "markedShot": "Einstellung markiert ✓",
+    "matchReelAuto": "Reel anpassen (Auto)",
+    "matchReelS": "Reel anpassen (~{{v1}}s)",
+    "moveScriptToArchiveLibrary": "Skript ins Archiv verschieben",
+    "movedToYourArchiveLibrary": "„{{v1}}“ wurde in dein Archiv verschoben.",
+    "multiplyCampaign": "Kampagne vervielfältigen",
+    "nailed": "· Geschafft",
+    "newHooks": "Neue Hooks",
+    "noActiveScriptsMatch": "Keine aktiven Skripte entsprechen „{{v1}}“.",
+    "noArchivedScriptsMatchThis": "Keine archivierten Skripte entsprechen diesem Filter.",
+    "noFavoriteScriptsMatchThis": "Keine Favoriten entsprechen diesem Filter.",
+    "noFavoriteScriptsYetTap": "Noch keine Favoriten. Tippe auf das Stern-Symbol bei einem Skript, um es hier anzuheften.",
+    "noHooksMatchYourCurrent": "Keine Hooks entsprechen deinem aktuellen Filter.",
+    "noLibraryTracksMatchedTry": "Keine passenden Library-Tracks gefunden – versuche eine andere Suche oder lade eine lokale .MP3/.WAV-Datei hoch.",
+    "noRulesMatchThisFilter": "Keine Regeln entsprechen diesem Filter",
+    "noSavedOrCustomHooks": "Noch keine gespeicherten oder eigenen Hooks – wechsle zu „Alle“, um bewährte Muster zu durchsuchen.",
+    "noScriptsYetCreateYour": "Noch keine Skripte – erstelle dein erstes Skript oder adaptiere eines von VideoRadar.",
+    "noSfxItemsMatched": "Keine passenden SFX-Elemente gefunden.",
+    "noVoiceoverOnThisBeat": "Noch kein VO für diesen Beat.",
+    "notSet": "Nicht festgelegt",
+    "note": "Notiz",
+    "notesForShot": "Notizen für Shot {{v1}}",
+    "off": "Aus",
+    "onScreenTextFor": "Text auf dem Bildschirm für {{v1}}",
+    "onScreenTextForShot": "Text auf dem Bildschirm für Shot {{v1}}",
+    "optionalTypeYourOwnDetail": "Optional – gib dein eigenes Detail ein...",
+    "optionalVoiceoverFor": "Optionales VO für {{v1}}",
+    "overall": "Gesamt",
+    "pauseRoughCutPreview": "Rohschnitt-Vorschau pausieren",
+    "pausedClickToReEnable": "Pausiert – klicken, um in AI-Prompts wieder zu aktivieren",
+    "pendingClientReview": "Wartet auf Kundenfreigabe",
+    "performanceCadenceFor": "Performance-Kadenz für {{v1}}",
+    "pickAShelfOrAny": "Wähle ein Regal oder eines der 11 Videoformate",
+    "pinAsGoldenExample": "Als goldenes Beispiel anpinnen",
+    "pinExemplar": "Exemplar anpinnen",
+    "pinRule": "Regel anpinnen",
+    "pinRuleSoAiAlways": "Regel anpinnen, damit AI sie immer priorisiert",
+    "pinnedAsGoldenExample": "Als goldenes Beispiel angepinnt",
+    "pinnedProtectedFromAutoPruning": "Angepinnt (vor automatischem Löschen geschützt)",
+    "playRoughCutPreview": "Rohschnitt-Vorschau abspielen",
+    "polishingScript": "Skript wird optimiert...",
+    "prePublishRevisionChecklistNot": "Checkliste vor Veröffentlichung (nicht in AI-Memory übernommen)",
+    "prePublishRisksTightenBefore": "Risiken vor Veröffentlichung / Vor Dreh optimieren",
+    "preview": "Vorschau {{v1}}",
+    "previewBeat": "Vorschau Beat {{v1}}: {{v2}} ({{v3}})",
+    "productionCues": "+ Produktionshinweise ({{v1}})",
+    "productionCues2": "+ Produktionshinweise",
+    "publishedReelResults": "Ergebnisse der veröffentlichten Reels",
+    "quickRewriteOptionsFor": "Optionen zum schnellen Umschreiben für {{v1}}",
+    "rankingHooks": "Hooks werden bewertet...",
+    "raw": "Roh",
+    "reRankForCurrentAnswers": "Für aktuelle Antworten neu bewerten",
+    "reSyncViralPolish": "Viral-Optimierung neu synchronisieren",
+    "readThroughTimer": "Lese-Timer",
+    "ready": "· Bereit",
+    "redoThisScript": "Skript neu erstellen",
+    "reelCampaign": "Reel-Kampagne",
+    "referenceBlueprint": "Referenz-Blueprint",
+    "referenceFrameForScene": "Referenz-Frame für Szene {{v1}}",
+    "referenceVideo": "Referenzvideo",
+    "refreshForUpdatedDna": "Aktualisieren für neues DNA",
+    "refreshSparks": "Sparks aktualisieren",
+    "regenerateCuts": "Schnitte neu generieren",
+    "rehearsalTimer": "Proben-Timer",
+    "remove": "{{v1}} entfernen",
+    "removeBeat": "Beat {{v1}} entfernen",
+    "removeFavorite": "Favorit entfernen",
+    "removeFromFavorites": "Aus Favoriten entfernen",
+    "removeFromFavorites2": "{{v1}} aus Favoriten entfernen",
+    "removeKeyPoint": "Kernpunkt {{v1}} entfernen",
+    "removeLearnedRule": "Gelernte Regel entfernen: {{v1}}",
+    "removeRule": "Regel entfernen",
+    "renderHardwareAcceleratedVideo14": "Hardware-beschleunigtes Video rendern + -14 LUFS gemastertes VO lokal via WebCodecs",
+    "renderingVideo": "Video wird gerendert...",
+    "reopen": "Wieder öffnen",
+    "replacesPoints": "Ersetzt Punkte",
+    "requiresActualNumericPerformanceInputs": "Erfordert tatsächliche numerische Performance-Daten (Aufrufe, Likes, Saves, Shares oder Follower > 0)",
+    "restoreFromArchive": "Aus Archiv wiederherstellen",
+    "restoreScriptToActive": "Skript auf „Aktiv“ setzen",
+    "restoreScriptToActive2": "Skript {{v1}} auf „Aktiv“ setzen",
+    "restoredToActiveScripts": "„{{v1}}“ wurde zu den aktiven Skripten wiederhergestellt.",
+    "retake": "Neuer Take!",
+    "review": "Überprüfen",
+    "rulesInjectedIntoFutureAi": "Regeln in zukünftige AI-Skripte übernommen (6-Beat-Struktur beibehalten)",
+    "runningPrePublishCheck": "Führe Pre-Publish-Check durch...",
+    "saveResultTrainPlaybook": "Ergebnis speichern & Playbook trainieren",
+    "saved": "Gespeichert",
+    "savedEdl": "· EDL gespeichert",
+    "savedLocallySignInTo": "Lokal gespeichert · Anmelden, um Voice DNA in der Cloud zu synchronisieren",
+    "sayNextBeatTakeTwo": "Sage \"next beat\", \"take two\" oder \"check my frame\"",
+    "scriptLinkedCut": "Skript-verknüpfter Schnitt",
+    "scroll": "Scrollen",
+    "search": "Suchen",
+    "searchActiveScripts": "Aktive Skripte durchsuchen...",
+    "searchArchivedScripts": "Archivierte Skripte durchsuchen...",
+    "searchFavoriteScripts": "Favorisierte Skripte durchsuchen...",
+    "searchRisersWhooshesHits": "Risers, Whooshes, Hits suchen...",
+    "searchSoundsLibraryTracks": "Sounds Library-Tracks suchen...",
+    "selectAnyHookToApply": "Wähle einen Hook für Q4 oder schließe das Fenster, um deinen aktuellen Hook beizubehalten",
+    "selectProject": "Projekt auswählen",
+    "sfxOrCutCueFor": "SFX- oder Schnitt-Cue für {{v1}}",
+    "sharpeningBriefFrom": "Schärfe {{v1}}-Briefing von @{{v2}}",
+    "sharpeningYourBrief": "Schärfe dein {{v1}}-Briefing",
+    "shootDayFilmingMode": "Drehtag-Filmmodus: {{v1}}",
+    "shot": "Aufnahme ✓",
+    "shot2": "Aufnahme {{v1}}",
+    "shotChecklist": "Aufnahme-Checkliste ({{v1}}/{{v2}})",
+    "shotThumbnail": "Aufnahme-Thumbnail",
+    "shotTitle": "Aufnahmetitel {{v1}}",
+    "showFewerIdeas": "Weniger Ideen anzeigen",
+    "showInspectorSettings": "Inspektor / Einstellungen anzeigen",
+    "showReelsHud": "Reels HUD anzeigen",
+    "slow": "· Langsam",
+    "sourceClipProjectFileOptional": "Quellclip / Projektdatei (optional)",
+    "speakIdea": "Idee einsprechen",
+    "speech": "Sprache",
+    "spokenLineFor": "Gesprochene Zeile für {{v1}}",
+    "spokenScriptFor": "Gesprochenes Skript für {{v1}}",
+    "startRead": "Lesung starten",
+    "startRehearsal": "Probe starten",
+    "startRunThrough": "Durchlauf starten",
+    "stop": "Stopp {{v1}}",
+    "storyboardBeatTitle": "Storyboard-Beat-Titel {{v1}}",
+    "streamingAudioTrackAnalyzingWaveform": "Audio-Track wird gestreamt & Wellenform analysiert...",
+    "structureFrom": "Struktur von @{{v1}}",
+    "suggestATighterLineOr": "Schlage eine prägnantere Zeile oder Tempoänderung für {{v1}} vor...",
+    "switch": "Wechseln",
+    "switchBackToAllTo": "Wechsle zurück zu „Alle“, um jede aktive Stimme, Struktur und Ergebnisregel zu prüfen.",
+    "switchScript": "Skript wechseln",
+    "syncsLinkedScriptBeatsInto": "Synchronisiert {{v1}} verknüpfte Skript-Beats in animierte Untertitel, 112% Zoom-Punch-in und Broadcast-Stimme.",
+    "tightPace": "Straffes Tempo",
+    "timeForShot": "Zeit für Aufnahme {{v1}}",
+    "timeRangeFor": "Zeitbereich für {{v1}}",
+    "timeSegmentFor": "Zeitsegment für {{v1}}",
+    "timecodeFor": "Timecode für {{v1}}",
+    "timingFor": "Timing für {{v1}}",
+    "titleForShot": "Titel für Aufnahme {{v1}}",
+    "toggleFilmedForShot": "Aufnahme {{v1}} als gefilmt markieren",
+    "topUi14": "Oberes UI · 14%",
+    "trainingPlaybook": "Playbook trainieren...",
+    "turnIntoCarousel": "In Carousel umwandeln",
+    "typeYourOwnAnswer": "Eigene Antwort eingeben...",
+    "unpinExemplar": "Exemplar lösen",
+    "unpinRule": "Regel lösen",
+    "untitled": "Unbenannt {{v1}}",
+    "untitledProject": "Unbenanntes Projekt",
+    "useCustomScriptReference": "Eigenes Skript / Referenz verwenden",
+    "useFreeformModeOrAlign": "Freiform-Modus nutzen oder Takes an einem gespeicherten Skript ausrichten",
+    "useSfx": "SFX verwenden",
+    "useThisIdea": "Diese Idee verwenden",
+    "useThisIdeaAgain": "Diese Idee erneut verwenden",
+    "useTrack": "Track verwenden",
+    "videoEditorStoryboardInspectorExport": "Video Editor, Storyboard, Inspektor & Export",
+    "visual": "Visual",
+    "visualCueFor": "Visual-Cue für {{v1}}",
+    "visualNote": "Visual-Notiz",
+    "visualNotesFor": "Visual-Notizen für {{v1}}",
+    "visualReference": "Visual-Referenz",
+    "visualShotFor": "Visual-Shot für {{v1}}",
+    "vocalCadenceFor": "Sprechtempo für {{v1}}",
+    "voiceDnaPlaybookUpdated": "Voice DNA & Playbook aktualisiert",
+    "voiceOn": "Stimme AN",
+    "voiceTrack": "Voice-Track",
+    "voiceTrackOn": "Voice-Track AN",
+    "voiceoverFor": "Voiceover für {{v1}}",
+    "voiceoverScriptFor": "Voiceover-Skript für {{v1}}",
+    "whatCoreTopicStoryOr": "Welches Kernthema, welche Story oder welches Experiment möchtest du filmen?",
+    "whatDidnTWorkTighten": "Was nicht funktionierte / Nächstes Mal straffen",
+    "whatIsYourVideoAbout": "Worum geht es in deinem Video?",
+    "whatWorked": "Was funktionierte",
+    "winningPattern": "Erfolgsmuster",
+    "you": "Du",
+    "yourAiPlaybookLearnsAutomatically": "Dein AI Playbook lernt automatisch",
+    "yourArchiveLibraryIsEmpty": "Deine Archiv-Bibliothek ist leer. Archiviere genutzte oder für später gespeicherte Skripte, ohne sie zu löschen."
+  },
   "beatTimeline": {
     "dragRightEdgeToAdjustBeat": "Rechte Kante ziehen, um Beat-Dauer anzupassen",
     "resizingTargetDuration": "Ziel-Dauer anpassen:",
@@ -32,7 +415,7 @@
     "advancedBrief": "Erweitertes Briefing",
     "aiDraftsCleanlyFromYourIdea": "KI entwirft sauber basierend auf deiner Idee & deinem Vertrag",
     "allOptionalTapWhatMattersSkip": "Alles optional – tippe an, was wichtig ist, überspringe den Rest",
-    "arc": "Arc",
+    "arc": "Bogen",
     "askAi": "KI fragen",
     "back": "Zurück",
     "backToBrief": "Zurück zum Briefing",
@@ -377,9 +760,9 @@
     "openGuidedBrief": "Geführtes Briefing öffnen",
     "pasteReadyCaptionBulletsCtaAnd": "Fertige Caption, Bulletpoints, CTA und Hashtags...",
     "productionFormat": "Produktionsformat",
-    "scriptInspector": "Script Inspector",
+    "scriptInspector": "Skript-Inspektor",
     "scriptSettings": "Script-Einstellungen",
-    "scriptStudioInspector": "Script Studio Inspector",
+    "scriptStudioInspector": "Script Studio Inspektor",
     "scriptStyle": "Script-Stil",
     "socialCaption": "Social Caption",
     "socialCaption2": "Social Caption",
@@ -439,7 +822,7 @@
     "autoScroll": "Auto-Scroll",
     "awake": "Aktiv",
     "backToScript": "Zurück zum Script",
-    "beatCards": "Beat Cards",
+    "beatCards": "Beat-Karten",
     "blueprintShootSequence": "Blueprint-Drehsequenz",
     "camera": "Kamera",
     "camera2": "Kamera:",
@@ -495,6 +878,312 @@
     "visualShotFollowCameraFramingAnd": "(Visueller Shot — folge dem Framing und den Regieanweisungen unten.)",
     "vo": "VO: „",
     "wpm": "WPM"
+  },
+  "genSteps": {
+    "brief_concepts": {
+      "headline": "Erstellung von 3 Skript-Ideen",
+      "steps": {
+        "diverge_concepts": {
+          "detail": "Erstellung kontrastierender Ansätze, damit du die stärkste Richtung wählen kannst.",
+          "label": "Entwicklung 3 verschiedener Konzepte"
+        },
+        "dna_brief": {
+          "detail": "Abgleich von Stimmlage, Ziellänge und gewähltem Komplexitätsgrad.",
+          "label": "Analyse von Creator DNA & Brief"
+        },
+        "polish_pitches": {
+          "detail": "Entfernen allgemeiner Formulierungen und Finalisierung der Beat-Outlines.",
+          "label": "Klischees filtern & Hooks schärfen",
+          "longWaitDetail": "Finalisierung der Hooks & Qualitätsprüfung..."
+        },
+        "viral_structure": {
+          "detail": "Analyse von Pacing-Beats und 3-Sekunden-Scroll-Stop-Openern.",
+          "label": "Mapping von Viral-Struktur & Hooks"
+        }
+      }
+    },
+    "express_adapt": {
+      "headline": "Skript an deine Stimme anpassen",
+      "steps": {
+        "extract_blueprint": {
+          "detail": "Extrahiere gesprochene Struktur, Rhythmus-Beats und die Hook-Formel für den Einstieg.",
+          "label": "Blueprint extrahieren"
+        },
+        "map_dna": {
+          "detail": "Übertrage die erfolgreiche Struktur auf deine Nische, deinen Tonfall und deine Beweisführung.",
+          "label": "Creator DNA zuordnen"
+        },
+        "quality_pacing": {
+          "detail": "Überprüfe die Hook-Wirkung, das wortgenaue Timing der Beats und die Pointe der Untertitel.",
+          "label": "Qualitäts- & Pacing-Check",
+          "longWaitDetail": "Beats & Pacing werden optimiert..."
+        },
+        "write_beats": {
+          "detail": "Entwirf kamerataugliche Dialoge, visuelle Hinweise und scroll-stoppende Einstiege.",
+          "label": "Beats & Hooks schreiben"
+        }
+      }
+    },
+    "express_adapt_before_after": {
+      "headline": "Deine Vorher-Nachher-Transformation erstellen",
+      "steps": {
+        "design_reveal_beats": {
+          "detail": "Strukturiere den kontrastreichen Einstieg, Wendepunkte, Übergangs-Trigger und die Auflösung.",
+          "label": "Vorher -> Prozess -> Nachher Beats"
+        },
+        "inspect_contrast_arc": {
+          "detail": "Analysiere Hook-Teaser, Wendepunkt und Match-Cut-Timing der Referenz.",
+          "label": "Referenz-Cadence prüfen"
+        },
+        "lock_continuity_dna": {
+          "detail": "Ordne Belichtungssperre, Kameraausrichtung und Farbkorrektur-Shifts deinem Equipment zu.",
+          "label": "Framing & Gear-Kontinuität"
+        },
+        "reveal_pacing_check": {
+          "detail": "Überprüfe die Vollständigkeit der Transformation, die Klarheit der Match-Cuts und das Timing der Auflösung.",
+          "label": "Vorher -> Nachher Pacing-Check",
+          "longWaitDetail": "Transformations-Reveal & Kontinuität werden finalisiert..."
+        }
+      }
+    },
+    "express_adapt_listicle_tips": {
+      "headline": "Deine schnelle Listen-Übersicht erstellen",
+      "steps": {
+        "build_numbered_resets": {
+          "detail": "Kombiniere jeden nummerierten Punkt mit verschiedenen Kamerawinkeln und präzisen Pop/Cut-Cues.",
+          "label": "Nummerierte Badges & Cut-Resets"
+        },
+        "inspect_list_cadence": {
+          "detail": "Analysiere die quantifizierte Hook-Struktur, das Item-Pacing und die Rhythmik der Pattern-Interrupts.",
+          "label": "Listen-Rhythmus & Visual Resets"
+        },
+        "listicle_integrity_check": {
+          "detail": "Überprüfe die versprochene vs. gelieferte Anzahl, unnötige Füll-Übergänge und prägnantes Pacing.",
+          "label": "Genauigkeits- & Anti-Füll-Check",
+          "longWaitDetail": "Nummerierte Punkte & Visual Resets werden finalisiert..."
+        },
+        "order_list_items": {
+          "detail": "Lege die Anzahl der Punkte fest und spare dir den wirkungsvollsten Tipp für den Schluss auf.",
+          "label": "Items mit Best-Last-Steigerung"
+        }
+      }
+    },
+    "express_adapt_pov_day_in_life": {
+      "headline": "Dein POV-Storyboard erstellen",
+      "steps": {
+        "inspect_pov_flow": {
+          "detail": "Analysiere das First-Person-Framing, den Szenenverlauf und die Textur der Umgebungsgeräusche.",
+          "label": "POV-Szenenrhythmus prüfen"
+        },
+        "layer_diegetic_audio": {
+          "detail": "Starte direkt in die Action mit echten Umgebungs-Audio-Cues und ohne klischeehafte Intros.",
+          "label": "Mid-Action Hook & diegetische SFX"
+        },
+        "match_pov_gear": {
+          "detail": "Passe First-Person/Stativ-Setups und chronologische Momente an deinen echten Tag an.",
+          "label": "POV-Gear & Routine-Beats"
+        },
+        "pov_ambient_check": {
+          "detail": "Überprüfe den Mid-Action-Einstieg, den chronologischen Faden und das bodenständige Szenen-Pacing.",
+          "label": "POV-Ambient- & Authentizitäts-Check",
+          "longWaitDetail": "POV-Szenenverlauf & Audio-Textur werden finalisiert..."
+        }
+      }
+    },
+    "express_adapt_shot_list": {
+      "headline": "Deine filmische Shot List erstellen",
+      "steps": {
+        "design_shot_list": {
+          "detail": "Plane nummerierte Shots, Framing, praktische Beleuchtung, SFX-Hits und Cut-Trigger.",
+          "label": "Shot List & Übergänge planen"
+        },
+        "inspect_visual_cuts": {
+          "detail": "Analysiere Shot-Größen, Kamerabewegungen, Lichtstimmung und die Cut-Cadence der Referenz.",
+          "label": "Visuelle Cuts & Licht prüfen"
+        },
+        "match_gear_dna": {
+          "detail": "Passe Brennweiten, Stabilisator-Moves und NLE-Notizen an dein Produktions-Kit an.",
+          "label": "Kamera- & Gear-DNA abgleichen"
+        },
+        "visual_shootability_check": {
+          "detail": "Überprüfe die Stärke des visuellen Hooks, die Shot-Vielfalt, Lichtkontinuität und Klarheit am Set.",
+          "label": "Visuelles Pacing & Shootability",
+          "longWaitDetail": "Shot-Sequenz & Shootability werden finalisiert..."
+        }
+      }
+    },
+    "express_adapt_skit_character": {
+      "headline": "Dein Skit-Skript erstellen",
+      "steps": {
+        "draft_character_conflict": {
+          "detail": "Steige direkt in die Charakter-Spannung mit eskalierenden komödiantischen Wendungen ein.",
+          "label": "Konflikt-Setup & Eskalation"
+        },
+        "inspect_skit_timing": {
+          "detail": "Analysiere die Eskalations-Beats der Referenz, Deadpan-Pausen und Punchline-Cutoffs.",
+          "label": "Komödien-Rhythmus & Timing"
+        },
+        "skit_punchline_check": {
+          "detail": "Überprüfe präzise Sprecher-Tags, Solo-Shootability und hartes Cutoff-Timing.",
+          "label": "Rollenverteilung & Punchline-Check",
+          "longWaitDetail": "Charakter-Beats & komödiantisches Timing werden finalisiert..."
+        },
+        "stage_eyelines_and_roles": {
+          "detail": "Lege klare Charakter-Tags, entgegengesetzte Blickachsen für Solo-Aufnahmen und Beat-Timings fest.",
+          "label": "Blickachsen, Requisiten & Snap-Cuts"
+        }
+      }
+    },
+    "express_adapt_split_screen_comparison": {
+      "headline": "Deinen Split-Screen-Vergleich erstellen",
+      "steps": {
+        "comparison_quality_check": {
+          "detail": "Überprüfe den sofortigen Kontrast in Beat 1, keine Füll-Reaktionen und eine klare Auflösung.",
+          "label": "Kontrast-Klarheit & Urteils-Check",
+          "longWaitDetail": "Split-Screen-Framing & Labels werden finalisiert..."
+        },
+        "inspect_comparison_frame": {
+          "detail": "Analysiere visuelle Kontrast-Beats, Side-by-Side-Timing und das Pacing der Referenz.",
+          "label": "Split-Frame-Geometrie & Hook"
+        },
+        "map_ab_contrast": {
+          "detail": "Lege Side-by-Side-Badges, Green-Screen-Layout-Cues und einen klaren Urteils-Bogen fest.",
+          "label": "A-vs-B visuellen Beweis mappen"
+        },
+        "sync_comparison_beats": {
+          "detail": "Kombiniere präzises Links/Rechts-Framing mit prägnanten Kommentaren oder stummen Beweisen.",
+          "label": "Split-Cuts & Kontrast-Labels syncen"
+        }
+      }
+    },
+    "express_adapt_storytelling_minidoc": {
+      "headline": "Erstellung deines Mini-Doc Storyboards",
+      "steps": {
+        "draft_minidoc_beats": {
+          "detail": "Kombination von gesprochener Narration mit B-Roll-Nachstellungen, Belegen und Musik-Drops.",
+          "label": "In-medias-res Bogen & visueller Beweis"
+        },
+        "inspect_story_arc": {
+          "detail": "Analyse der Spannungskurve, visuellen Belege und Audio-Wechsel aus der Referenz.",
+          "label": "Prüfung des Erzähltempos"
+        },
+        "map_story_dna": {
+          "detail": "Abgleich deines Wendepunkts, der Voice DNA und deiner echten Filmausrüstung.",
+          "label": "Story-Einsatz & Kamera-Kit"
+        },
+        "minidoc_quality_check": {
+          "detail": "Überprüfung des Beat 1 Hooks, der Twist-Auflösung und des natürlichen Wortbudgets.",
+          "label": "Story-Spannung & Pacing-Check",
+          "longWaitDetail": "Optimierung von Story-Bogen & visueller Beweissynchronisation..."
+        }
+      }
+    },
+    "express_adapt_street_interview": {
+      "headline": "Erstellung deines Interview-Skripts",
+      "steps": {
+        "draft_host_guest_arc": {
+          "detail": "Erstellung eines polarisierenden Beat 1 Openers, natürlicher Antworten und präziser Nachfragen.",
+          "label": "Strukturierung des HOST / GUEST Dialogs"
+        },
+        "inspect_interview_rhythm": {
+          "detail": "Analyse des Q&A-Rhythmus, der Mikrofonübergaben und der Schnittkadenz der Reaktionen.",
+          "label": "Prüfung von Interview-Beat & Cold-Open Hook"
+        },
+        "interview_realism_check": {
+          "detail": "Überprüfung der HOST/GUEST Sprecher-Tags und Vermeidung steifer Straßen-Intro-Klischees.",
+          "label": "Multi-Sprecher & Anti-Klischee-Check",
+          "longWaitDetail": "Finalisierung der Dialogwechsel & Nachfragen..."
+        },
+        "stage_mic_and_cameras": {
+          "detail": "Kombination jedes Austauschs mit Two-Shot-Framing, Whip-Cuts und Profi-Tipps für Interviewer.",
+          "label": "Inszenierung von Mikrofon & Reaktionen"
+        }
+      }
+    },
+    "express_adapt_tutorial_breakdown": {
+      "headline": "Erstellung deines Tutorial-Walkthroughs",
+      "steps": {
+        "inspect_tutorial_rhythm": {
+          "detail": "Analyse des ergebnisorientierten Hooks, der Cutaways und des Tempos der Einzelschritte.",
+          "label": "Prüfung von Demo-Framing & Callout-Tempo"
+        },
+        "map_tutorial_steps": {
+          "detail": "Unterteilung deines Workflows in kristallklare visuelle Aktionen und exakte Einstellungen.",
+          "label": "Sequenzierung replizierbarer Schritte"
+        },
+        "pair_demo_visuals": {
+          "detail": "Mapping von Overhead/Screen-Crops, On-Screen-Labels und Tipps für saubere Aufnahmen.",
+          "label": "Kopplung von Schritten mit Zoom & Screen-Cues"
+        },
+        "tutorial_clarity_check": {
+          "detail": "Überprüfung des Sofort-Ergebnis-Hooks, Verzicht auf Füll-Intros und präzise Schrittabfolge.",
+          "label": "Schrittklarheit & Ergebnis-Check",
+          "longWaitDetail": "Finalisierung der Tutorial-Schritte & visuellen Callouts..."
+        }
+      }
+    },
+    "express_adapt_voiceover_broll": {
+      "headline": "Erstellung deines VO + B-Roll Storyboards",
+      "steps": {
+        "inspect_vo_broll": {
+          "detail": "Analyse der Schnittkadenz, der Stimmung des Framings und des emotionalen Bogens.",
+          "label": "Prüfung von visuellem Pacing & Rhythmus"
+        },
+        "map_vo_dna": {
+          "detail": "Abgleich der Voice DNA mit deiner tatsächlichen Filmaktivität und deinem Objektiv-Kit.",
+          "label": "Abgleich von Voiceover-Ton & Kamera-Gear"
+        },
+        "pair_vo_broll": {
+          "detail": "Schreiben fundierter Narration passend zu kontinuierlichen physischen Aufnahmen und Umgebungsgeräuschen.",
+          "label": "Kopplung von Voiceover mit B-Roll"
+        },
+        "vo_counterpoint_check": {
+          "detail": "Überprüfung des natürlichen Wortbudgets, Anti-Klischee-Phrasierung und Vermeidung von direktem In-die-Kamera-Sprechen.",
+          "label": "VO-Kontrapunkt & Pacing-Check",
+          "longWaitDetail": "Optimierung von VO-Kontrapunkt & B-Roll-Sync..."
+        }
+      }
+    },
+    "full_script": {
+      "headline": "Schreiben deines vollständigen Produktionsskripts",
+      "steps": {
+        "lock_direction": {
+          "detail": "Verankerung deines gewählten Konzepts, Story-Bogens und Komplexitätsgrads.",
+          "label": "Fixierung von Richtung & Hook"
+        },
+        "quality_gate": {
+          "detail": "Überprüfung des Wortbudgets, der Hook-Wirkung und der Caption-Auflösung.",
+          "label": "Regie-Qualitätsprüfung",
+          "longWaitDetail": "Finalisierung von Hooks & Qualitätscheck..."
+        },
+        "visual_audio_cues": {
+          "detail": "Kopplung jedes Beats mit Framing-Notizen, On-Screen-Text und Schnittrhythmus.",
+          "label": "Layering von Visuals, B-Roll & Schnitt-Cues"
+        },
+        "write_spoken": {
+          "detail": "Schreiben natürlicher, kamerafertiger Dialoge, angepasst an deine Ziellaufzeit.",
+          "label": "Entwurf der gesprochenen Zeilen"
+        }
+      }
+    },
+    "viral_hooks": {
+      "headline": "Erstellung frischer viraler Hooks",
+      "steps": {
+        "draft_styles": {
+          "detail": "Schreiben von Variationen wie Neugier-Lücke, Konträr, Story und Beweis.",
+          "label": "Entwurf von Scroll-Stop-Hook-Stilen"
+        },
+        "rank_punch": {
+          "detail": "Optimierung der Wortanzahl für sofortige Lesbarkeit auf Mobilgeräten.",
+          "label": "Schärfung der 3-Sekunden-Retention",
+          "longWaitDetail": "Finalisierung von Hooks & Qualitätscheck..."
+        },
+        "scan_script": {
+          "detail": "Analyse des Beat 1 Kontexts, der Themen-Spannung und des Creator-Tons.",
+          "label": "Analyse von Skript-Winkel & DNA"
+        }
+      }
+    }
   },
   "generationProgress": {
     "developing": "Entwickle:",
@@ -715,13 +1404,13 @@
     "rules": "Regeln)",
     "saveLog": "Log speichern",
     "savedLog": "Log gespeichert",
-    "saves": "Saves",
+    "saves": "Speicherungen",
     "savingAs": "Speichere als",
     "solid": "Solide",
     "status": "Status:",
     "unpublishedDraftsStay": "Unveröffentlichte Entwürfe bleiben",
     "untested": "Ungetestet",
-    "views": "Views"
+    "views": "Aufrufe"
   },
   "playbook": {
     "activePlaybookSignals": "Aktive Playbook-Signale",
@@ -729,9 +1418,9 @@
     "applied": "angewendet",
     "archetypes": {
       "all": "Alle Skripte",
-      "case_study_breakdown": "Case Study Breakdown",
+      "case_study_breakdown": "Fallstudien-Analyse",
       "cinematic_visual_montage": "Cinematic Visual Montage",
-      "contrarian_tutorial": "Contrarian Tutorial",
+      "contrarian_tutorial": "Konträres Tutorial",
       "experiment_verdict": "Experiment-Fazit",
       "general_short_form": "Allgemeines Short-Form",
       "mistake_reframe": "Fehler-Reframe",
@@ -975,11 +1664,11 @@
     "exportReady": "Export bereit",
     "exportResolution": "Export-Auflösung",
     "exportSrt": ".SRT exportieren",
-    "fps": "fps",
+    "fps": "FPS",
     "framingGuides": "Framing & Hilfslinien",
     "freeformModeNoScriptRequired": "Freeform-Modus · Kein Skript erforderlich",
     "generateFromTakes": "Aus Takes generieren",
-    "igSafeZones": "IG Safe Zones",
+    "igSafeZones": "Instagram Safe Zones",
     "kept": "behalten ·",
     "label": "→",
     "linkedLdquo": "Verknüpft: &ldquo;",
@@ -1217,6 +1906,28 @@
     "refreshMatchedSfx": "SFX-Matches aktualisieren",
     "rescan": "Neu scannen",
     "sfxVault": "SFX-Vault"
+  },
+  "shelves": {
+    "dialogue_skits": {
+      "label": "Dialoge & Sketche",
+      "singular": "Dialog-Skript",
+      "tagline": "Skripte für mehrere Sprecher mit Gegenblickrichtung und Rollenfiltern für Batch-Produktionen"
+    },
+    "scripts": {
+      "label": "Skripte",
+      "singular": "Skript",
+      "tagline": "Gesprochene Hooks, direkte Ansprache in die Kamera und Teleprompter-Tempo"
+    },
+    "shot_lists": {
+      "label": "Shot Lists",
+      "singular": "Shot List",
+      "tagline": "Visuelle Aufnahmepläne, Tabellen für Bildausschnitt & Licht sowie Checklisten für den Dreh"
+    },
+    "storyboards": {
+      "label": "Storyboards",
+      "singular": "Storyboard",
+      "tagline": "Side-by-Side-Storyboards für VO und B-Roll mit audio-zentrierter VO Booth"
+    }
   },
   "taxonomyBar": {
     "archetype": "Archetyp",

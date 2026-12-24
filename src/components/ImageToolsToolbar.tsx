@@ -281,13 +281,13 @@ export const ImageToolsToolbar: React.FC<ImageToolsToolbarProps> = ({
           <button
             type="button"
             data-testid="image-replace-photo-btn"
-            aria-label={hasPhoto ? 'Replace slide photo' : 'Upload slide photo'}
-            title={hasPhoto ? 'Replace Slide Photo' : 'Upload Slide Photo'}
+            aria-label={hasPhoto ? t('visual:auto.replaceSlidePhoto') : t('visual:auto.uploadSlidePhoto')}
+            title={hasPhoto ? t('visual:auto.replaceSlidePhoto2') : t('visual:auto.uploadSlidePhoto2')}
             onClick={onRequestUploadPhoto}
             className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded bg-[#080D11] border border-[#24353F] text-[#D7E2E7] hover:border-[#2BB3C0] cursor-pointer"
           >
             <ImagePlus className="w-3 h-3 text-[#2BB3C0]" />
-            <span>{hasPhoto ? 'Swap' : 'Photo'}</span>
+            <span>{hasPhoto ? t('visual:auto.swap') : t('visual:carouselStudio.photo')}</span>
           </button>
         </div>
       </div>

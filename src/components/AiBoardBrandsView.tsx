@@ -470,7 +470,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
               style={{ backgroundColor: 'var(--ab-surface)' }}
             >
               <Check className="w-3.5 h-3.5 text-sky-400" />
-              {selectedBrand.isDefault ? 'Default Brand' : 'Set as Default'}
+              {selectedBrand.isDefault ? tUi('board:auto.defaultBrand') : tUi('board:auto.setAsDefault')}
             </button>
             <button
               type="button"
@@ -481,7 +481,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
             {selectedBrand.id !== DEFAULT_OTTERCREW_BRAND_ID && (
               <button
                 type="button"
-                aria-label={`Delete brand ${selectedBrand.name}`}
+                aria-label={tUi('board:auto.deleteBrand', { v1: selectedBrand.name })}
                 onClick={() => onDeleteBrand(selectedBrand.id)}
                 className="p-2 rounded-xl border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
               >
@@ -537,7 +537,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                 disabled={isRefining || !refineInstruction.trim()}
                 className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold disabled:opacity-50 cursor-pointer shrink-0"
               >
-                {isRefining ? 'Refining...' : 'Apply Refinement'}
+                {isRefining ? 'Refining...' : tUi('board:auto.applyRefinement')}
               </button>
             </div>
           </form>
@@ -670,7 +670,7 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                       {trait}
                       <button
                         type="button"
-                        aria-label={`Remove trait ${trait}`}
+                        aria-label={tUi('board:auto.removeTrait', { v1: trait })}
                         onClick={() =>
                           updateField({
                             toneAttributes: (selectedBrand.toneAttributes || []).filter(
@@ -1038,8 +1038,8 @@ export const AiBoardBrandsView: React.FC<AiBoardBrandsViewProps> = ({
                   <Sparkles className="w-4 h-4" />
                 )}
                 {isAnalyzing
-                  ? 'Analyzing Connected Links & Voice DNA...'
-                  : `Refresh & Analyze ${selectedBrand.name} Voice DNA`}
+                  ? tUi('board:auto.analyzingConnectedLinksVoiceDna')
+                  : tUi('board:auto.refreshAnalyzeVoiceDna', { v1: selectedBrand.name })}
               </button>
             </section>
           </div>

@@ -160,8 +160,8 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
             <p className="font-body text-[13px] font-semibold text-[#F3F5F7]">{t('explore:feedMemoryDrawer.useFeedMemoryForVideoradar')}{' '}</p>
             <p className="font-mono text-[11px] text-[#8D99A6] mt-0.5">
               {memory.memoryEnabled
-                ? 'ON: ~65% matched / ~35% fresh discovery'
-                : 'OFF: 100% broad niche discovery'}
+                ? t('explore:auto.on65Matched35Fresh')
+                : t('explore:auto.off100BroadNicheDiscovery')}
             </p>
           </div>
           <button
@@ -246,7 +246,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               if (addError) setAddError(null);
             }}
             placeholder={activeAddOption.placeholder}
-            aria-label={`Add ${activeAddOption.label.toLowerCase()} to Feed Memory`}
+            aria-label={t('explore:auto.addToFeedMemory', { v1: activeAddOption.label.toLowerCase() })}
             data-testid="feed-memory-add-input"
             maxLength={64}
             className="flex-1 min-w-0 min-h-[44px] md:min-h-[38px] px-3 rounded-[8px] border border-white/[0.12] bg-[#191a1f] text-[16px] md:text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/60"
@@ -295,7 +295,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 <button
                   type="button"
                   data-testid={`feed-memory-remove-niche-${item.key}`}
-                  aria-label={`Remove niche ${item.label}`}
+                  aria-label={t('explore:auto.removeNiche', { v1: item.label })}
                   disabled={isUpdating}
                   onClick={() => void onRemoveItem('niche', item.key)}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] ml-0.5 rounded-[6px] text-[#9BBAC0] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
@@ -336,7 +336,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 <button
                   type="button"
                   data-testid={`feed-memory-remove-keyword-${item.key}`}
-                  aria-label={`Remove keyword ${item.label}`}
+                  aria-label={t('explore:auto.removeKeyword', { v1: item.label })}
                   disabled={isUpdating}
                   onClick={() => void onRemoveItem('keyword', item.key)}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] ml-0.5 rounded-[6px] text-[#8D99A6] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
@@ -371,7 +371,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 <button
                   type="button"
                   data-testid={`feed-memory-remove-format-${item.key}`}
-                  aria-label={`Remove format ${item.label}`}
+                  aria-label={t('explore:auto.removeFormat', { v1: item.label })}
                   disabled={isUpdating}
                   onClick={() => void onRemoveItem('format', item.key)}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] ml-0.5 rounded-[6px] text-[#8D99A6] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
@@ -410,7 +410,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                 <button
                   type="button"
                   data-testid={`feed-memory-remove-creator-${item.handle}`}
-                  aria-label={`Remove creator @${item.handle}`}
+                  aria-label={t('explore:auto.removeCreator', { v1: item.handle })}
                   disabled={isUpdating}
                   onClick={() => void onRemoveItem('creator', item.handle)}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[26px] md:min-h-[26px] ml-0.5 rounded-[6px] text-[#8a8f98] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
@@ -481,7 +481,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               ) : (
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>{isResetting ? 'Clearing...' : 'Clear All Memory'}</span>
+              <span>{isResetting ? 'Clearing...' : t('explore:auto.clearAllMemory')}</span>
             </button>
           ) : (
             <div className="flex flex-wrap items-center gap-2 w-full justify-between rounded-[8px] border border-[#f43f5e]/35 bg-[#f43f5e]/10 px-2.5 py-2">
@@ -500,7 +500,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                   onClick={() => void handleConfirmClear()}
                   className="inline-flex items-center justify-center min-h-[44px] md:min-h-[32px] px-3 rounded-[7px] bg-[#f43f5e] hover:bg-[#e11d48] text-[#ffffff] font-body text-[11px] font-semibold cursor-pointer disabled:opacity-60"
                 >
-                  {isResetting ? 'Clearing...' : 'Confirm Clear'}
+                  {isResetting ? 'Clearing...' : t('explore:auto.confirmClear')}
                 </button>
               </div>
             </div>

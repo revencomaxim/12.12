@@ -424,7 +424,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-bold text-violet-400">{inspectedSkill.name}</h3>
                       <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
-                        {inspectedSkill.id === activeSkillId ? 'Active in AI' : 'Trained'}
+                        {inspectedSkill.id === activeSkillId ? t('workspace:auto.activeInAi') : t('workspace:auto.trained')}
                       </span>
                     </div>
                     {inspectedSkill.tagline && (

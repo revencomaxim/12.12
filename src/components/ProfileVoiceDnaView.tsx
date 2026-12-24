@@ -2040,10 +2040,15 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   {t('settings:profileDna.tabooWords.quickBansLabel')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {QUICK_TABOO_SUGGESTIONS.filter(
-                    (s) =>
-                      !idVoice.tabooWords.some((w) => w.toLowerCase() === s.toLowerCase())
-                  ).map((suggestion) => (
+                  {t('settings:profileDna.tabooWords.quickBansList')
+                    .split('|')
+                    .map((s) => s.trim())
+                    .filter(
+                      (s) =>
+                        s.length > 0 &&
+                        !idVoice.tabooWords.some((w) => w.toLowerCase() === s.toLowerCase())
+                    )
+                    .map((suggestion) => (
                     <button
                       key={suggestion}
                       type="button"

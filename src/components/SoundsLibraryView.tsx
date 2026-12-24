@@ -235,7 +235,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
           {/* Play Button / Cover */}
           <button
             type="button"
-            aria-label={isPlaying ? `Pause ${track.title}` : `Play ${track.title}`}
+            aria-label={isPlaying ? t('explore:auto.pause', { v1: track.title }) : t('explore:auto.play', { v1: track.title })}
             onClick={() => onTogglePlay(track)}
             className={`relative w-12 h-12 rounded-lg border shrink-0 flex items-center justify-center overflow-hidden cursor-pointer transition-colors ${
               isPlaying
@@ -276,7 +276,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <div className="text-sm font-semibold text-[#F8FAFC] truncate">
-                {track.title || 'Untitled Audio'}
+                {track.title || t('explore:auto.untitledAudio')}
               </div>
               {track.dna_fit_reason && (
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-sky-500/30 bg-sky-500/10 text-[10px] font-medium text-sky-300 shrink-0 max-w-[180px] truncate">
@@ -349,7 +349,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               ) : (
                 <Bookmark className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span className="truncate">{track.is_saved ? 'Saved' : 'Save to Vault'}</span>
+              <span className="truncate">{track.is_saved ? t('explore:ideaNotes.saved') : t('explore:vaultHookBank.saveToVault')}</span>
             </button>
 
             <button
@@ -360,7 +360,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">
-                {mode === 'saved' ? 'Build in Studio' : 'Adapt in Studio'}
+                {mode === 'saved' ? t('explore:ideaNotes.buildInStudio') : t('explore:auto.adaptInStudio')}
               </span>
             </button>
           </div>
@@ -433,8 +433,8 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     )}
                     <span>
                       {isDownloading && downloadingFormat === 'wav'
-                        ? 'Preparing .WAV...'
-                        : 'Download .WAV'}
+                        ? t('explore:auto.preparingWav')
+                        : t('explore:auto.downloadWav')}
                     </span>
                     {!isDownloading && (
                       <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">{t('explore:soundsLibrary.nle')}{' '}</span>
@@ -473,7 +473,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     <span>
                       {isDownloading && downloadingFormat === 'm4a'
                         ? 'Downloading...'
-                        : 'Download .M4A'}
+                        : t('explore:auto.downloadM4a')}
                     </span>
                     {!isDownloading && (
                       <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-sky-500/20 text-sky-200">{t('explore:soundsLibrary.pref')}{' '}</span>
@@ -1782,7 +1782,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC]">
-              {mode === 'saved' ? 'Saved Sounds' : 'Sounds Library'}
+              {mode === 'saved' ? tUi('explore:auto.savedSounds') : tUi('explore:sfxVault.soundsLibrary')}
             </h1>
             {mode === 'library' && (
               <span
@@ -1822,7 +1822,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               ) : (
                 <Dna className="w-3.5 h-3.5" />
               )}
-              <span>{pulling ? 'Pulling...' : 'Pull DNA Mix'}</span>
+              <span>{pulling ? 'Pulling...' : tUi('explore:soundsLibrary.pullDnaMix')}</span>
             </button>
           ) : mode === 'library' ? (
             <button
@@ -1837,7 +1837,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" />
               )}
-              <span>{pulling ? 'Pulling...' : 'Pull Trending'}</span>
+              <span>{pulling ? 'Pulling...' : tUi('explore:auto.pullTrending')}</span>
             </button>
           ) : null}
 
@@ -1877,8 +1877,8 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={
                 mode === 'saved'
-                  ? 'Filter saved tracks by title or artist...'
-                  : 'Search songs, artists, or paste link...'
+                  ? tUi('explore:auto.filterSavedTracksByTitle')
+                  : tUi('explore:auto.searchSongsArtistsOrPaste')
               }
               className="w-full min-w-0 rounded-lg border border-white/[0.08] bg-[#111419] pl-9 pr-8 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:border-sky-500/60 focus:outline-none"
             />
@@ -1899,7 +1899,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               disabled={pulling || !searchQuery.trim()}
               className="min-h-[42px] px-3.5 py-2 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-sky-500/50 text-xs font-semibold text-[#F8FAFC] disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0"
             >
-              {pulling ? 'Pulling...' : 'Pull Live'}
+              {pulling ? tUi('explore:auto.pulling') : tUi('explore:auto.pullLive')}
             </button>
           )}
         </form>
@@ -1929,7 +1929,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                     }`}
                   >
                     {opt.id === 'dna' && <Dna className="w-3 h-3 shrink-0" />}
-                    <span>{opt.label}</span>
+                    <span>{tUi(`explore:soundSort.${opt.id}`)}</span>
                   </button>
                 );
               })}
@@ -1985,7 +1985,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
               <Dna className="w-4 h-4 text-sky-400 shrink-0" />
               <div className="text-xs text-[#F8FAFC] font-medium truncate">{tUi('explore:soundsLibrary.curatedForYourCreatorDna')}{' '}
                 <span className="text-sky-300">
-                  {dnaSummary || dnaContext.niche || 'Short-form Creator Mix'}
+                  {dnaSummary || dnaContext.niche || tUi('explore:auto.shortFormCreatorMix')}
                 </span>
               </div>
             </div>
@@ -2084,21 +2084,21 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
           <Volume2 className="w-7 h-7 text-sky-400 mx-auto" />
           <div className="text-sm font-semibold text-[#F8FAFC]">
             {mode === 'saved'
-              ? 'Saved Sounds'
+              ? tUi('explore:auto.savedSounds')
               : searchQuery.trim()
-                ? 'No matching tracks found'
+                ? tUi('explore:auto.noMatchingTracksFound')
                 : sort === 'dna'
-                  ? 'Ready to build your Creator DNA mix'
-                  : 'No sounds in library yet'}
+                  ? tUi('explore:auto.readyToBuildYourCreator')
+                  : tUi('explore:auto.noSoundsInLibraryYet')}
           </div>
           <p className="text-xs text-[#A1A1AA] max-w-md mx-auto">
             {mode === 'saved'
-              ? 'No saved sounds yet — bookmark any track to find it here.'
+              ? tUi('explore:auto.noSavedSoundsYetBookmark')
               : searchQuery.trim()
-                ? 'No tracks matched — try artist + song title or paste an Instagram Reel/audio link.'
+                ? tUi('explore:auto.noTracksMatchedTryArtist')
                 : sort === 'dna'
-                  ? 'Generate tracks tailored to your Creator DNA niche, tone, and editing style.'
-                  : 'Pull trending Instagram audio or search any song title above to populate the library.'}
+                  ? tUi('explore:auto.generateTracksTailoredToYour')
+                  : tUi('explore:auto.pullTrendingInstagramAudioOr')}
           </p>
           {mode === 'library' ? (
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -2110,7 +2110,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] text-[#0B0D10] text-xs font-semibold cursor-pointer"
                 >
                   <Search className="w-3.5 h-3.5" />
-                  <span>{pulling ? 'Searching...' : 'Search Songs & Reels'}</span>
+                  <span>{pulling ? 'Searching...' : tUi('explore:auto.searchSongsReels')}</span>
                 </button>
               )}
               {sort === 'dna' ? (

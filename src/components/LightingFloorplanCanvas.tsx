@@ -389,7 +389,7 @@ export const LightingFloorplanCanvas: React.FC<LightingFloorplanCanvasProps> = (
                   {selectedNode.kind !== 'subject' && (
                     <button
                       type="button"
-                      aria-label={`Remove ${selectedNode.label}`}
+                      aria-label={t('visual:auto.remove', { v1: selectedNode.label })}
                       onClick={() => handleRemoveNode(selectedNode.id)}
                       className="p-1.5 text-[#7D939E] hover:text-[#F87171] rounded border border-[#24353F] cursor-pointer"
                     >

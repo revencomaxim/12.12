@@ -2316,7 +2316,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
             }`}
           >
             <Captions className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            <span>{captionsEnabled ? 'Captions ON' : 'Captions OFF'}</span>
+            <span>{captionsEnabled ? t('studio:auto.captionsOn') : t('studio:auto.captionsOff')}</span>
           </button>
         </div>
       </div>
@@ -2448,7 +2448,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               <input
                 type="text"
                 value={cue.text}
-                aria-label={`Edit caption at ${formatDetailedTime(cue.startSec)}`}
+                aria-label={t('studio:auto.editCaptionAt', { v1: formatDetailedTime(cue.startSec) })}
                 onChange={(e) => handleUpdateCaptionCueText(cue.id, e.target.value)}
                 className="w-full min-w-0 px-2.5 py-2 md:py-1 text-base md:text-xs text-[#F1F5F6] bg-[#060A0D] border border-white/[0.1] focus:border-[#2BB3C0] rounded-md focus:outline-none"
               />
@@ -2479,11 +2479,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                   {musicTrack.sourceType === 'sfx'
                     ? `SFX · ${musicTrack.artist || 'Vault'}`
                     : musicTrack.sourceType === 'local'
-                      ? 'Local audio file'
-                      : musicTrack.artist || 'Sounds Library'}
+                      ? t('studio:auto.localAudioFile')
+                      : musicTrack.artist || t('studio:roughCutEditor.soundsLibrary')}
                   {musicAudioBuffer
                     ? ` · ${formatDetailedTime(musicAudioBuffer.duration)}`
-                    : ' · Ready'}
+                    : t('studio:auto.ready')}
                 </p>
               </div>
 
@@ -2693,8 +2693,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 onChange={(e) => setMusicSearchQuery(e.target.value)}
                 placeholder={
                   musicCatalogTab === 'library'
-                    ? 'Search Sounds Library tracks...'
-                    : 'Search risers, whooshes, hits...'
+                    ? t('studio:auto.searchSoundsLibraryTracks')
+                    : t('studio:auto.searchRisersWhooshesHits')
                 }
                 aria-label={t('studio:roughCutEditor.searchSoundsLibraryOrSfx')}
                 className="w-full min-w-0 pl-8 pr-3 py-2 md:py-1.5 text-base md:text-xs text-[#F1F5F6] bg-[#060A0D] border border-white/[0.1] focus:border-[#2BB3C0] rounded-lg focus:outline-none"
@@ -2705,7 +2705,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               disabled={isFetchingMusicCatalog}
               className="min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
             >
-              {isFetchingMusicCatalog ? 'Loading...' : 'Search'}
+              {isFetchingMusicCatalog ? 'Loading...' : t('studio:auto.search')}
             </button>
           </form>
 
@@ -2721,8 +2721,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               libraryTracks.length === 0 ? (
                 <p className="text-xs text-[#64748B] py-3 text-center">
                   {isFetchingMusicCatalog
-                    ? 'Loading Sounds Library...'
-                    : 'No library tracks matched — try another search or drop a local .MP3/.WAV.'}
+                    ? t('studio:auto.loadingSoundsLibrary')
+                    : t('studio:auto.noLibraryTracksMatchedTry')}
                 </p>
               ) : (
                 libraryTracks.slice(0, 18).map((track) => {
@@ -2741,7 +2741,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                           {track.title}
                         </div>
                         <div className="text-[11px] font-mono text-[#7D939E] truncate">
-                          {track.artist || 'Creator Audio'}
+                          {track.artist || t('studio:auto.creatorAudio')}
                           {track.duration_ms
                             ? ` · ${formatTimeMMSS(track.duration_ms / 1000)}`
                             : ''}
@@ -2757,7 +2757,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             : 'bg-[#131D24] text-[#E2EBEE] hover:bg-[#1A2730] border border-white/[0.1]'
                         }`}
                       >
-                        {selected ? 'Active' : 'Use Track'}
+                        {selected ? t('studio:auto.active') : t('studio:auto.useTrack')}
                       </button>
                     </div>
                   );
@@ -2765,7 +2765,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               )
             ) : sfxItems.length === 0 ? (
               <p className="text-xs text-[#64748B] py-3 text-center">
-                {isFetchingMusicCatalog ? 'Loading SFX Vault...' : 'No SFX items matched.'}
+                {isFetchingMusicCatalog ? t('studio:auto.loadingSfxVault') : t('studio:auto.noSfxItemsMatched')}
               </p>
             ) : (
               sfxItems.slice(0, 18).map((item) => {
@@ -2800,7 +2800,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                           : 'bg-[#131D24] text-[#E2EBEE] hover:bg-[#1A2730] border border-white/[0.1]'
                       }`}
                     >
-                      {selected ? 'Active' : 'Use SFX'}
+                      {selected ? t('studio:auto.active') : t('studio:auto.useSfx')}
                     </button>
                   </div>
                 );
@@ -2919,7 +2919,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
           <div className="space-y-0.5 min-w-0">
             <div className="text-xs font-semibold text-[#E2F7FA]">
               {t('studio:roughCutEditor.savedRoughCutFound')}{savedCutCount}{' '}{t('studio:roughCutEditor.cuts')}{' '}{savedCueCount}{' '}{t('studio:roughCutEditor.captionsForLsquo')}
-              {savedEdl.fileFingerprint.name || 'local video'}{t('studio:roughCutEditor.rsquo')}
+              {savedEdl.fileFingerprint.name || t('studio:auto.localVideo')}{t('studio:roughCutEditor.rsquo')}
             </div>
             <p className="text-[11px] text-[#94B0BC]">
               {t('studio:roughCutEditor.relinkYourRawLocalClipTo')}
@@ -2980,7 +2980,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 {script ? (
                   <>
                     <span className="truncate max-w-[240px] sm:max-w-[280px]">
-                      {t('studio:roughCutEditor.linkedLdquo')}{script.title || 'Active Script'}{t('studio:roughCutEditor.rdquo')}
+                      {t('studio:roughCutEditor.linkedLdquo')}{script.title || t('studio:auto.activeScript')}{t('studio:roughCutEditor.rdquo')}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">{scriptBeats.length}{' '}{t('studio:roughCutEditor.beats')}</span>
@@ -3176,8 +3176,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         )}
                         <span>
                           {isAssemblingMultiClip
-                            ? aiStepLabel || 'Assembling Takes...'
-                            : 'Assemble Takes & B-Roll'}
+                            ? aiStepLabel || t('studio:auto.assemblingTakes')
+                            : t('studio:auto.assembleTakesBRoll')}
                         </span>
                         {!isAssemblingMultiClip && (
                           <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#070B0E]/80 tabular-nums">
@@ -3201,7 +3201,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                           </div>
                           <div className="text-[11px] font-mono tabular-nums text-[#7D939E]">
                             {formatDetailedTime(clip.durationSec)} ·{' '}
-                            {clip.hasSpeech ? 'Speech' : 'Visual'}
+                            {clip.hasSpeech ? t('studio:auto.speech') : t('studio:auto.visual')}
                           </div>
                         </div>
 
@@ -3222,7 +3222,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                           {clips.length > 1 && (
                             <button
                               type="button"
-                              aria-label={`Remove ${clip.fileName}`}
+                              aria-label={t('studio:auto.remove', { v1: clip.fileName })}
                               onClick={() => handleRemoveClip(clip.clipId)}
                               className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-7 md:w-7 text-[#94A3B8] hover:text-[#FCA5A5] bg-[#090F13] border border-white/[0.08] rounded-md cursor-pointer"
                             >
@@ -3354,19 +3354,13 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                           className="pointer-events-none absolute inset-0"
                         >
                           <div className="absolute top-0 left-0 right-0 h-[14%] bg-[#EF4444]/18 border-b border-dashed border-[#FCA5A5]/70 flex items-end justify-center pb-1">
-                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
-                              Top UI · 14%
-                            </span>
+                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]"> {t('studio:auto.topUi14')} </span>
                           </div>
                           <div className="absolute top-[14%] right-0 bottom-[26%] w-[18%] bg-[#38bdf8]/16 border-l border-dashed border-[#7dd3fc]/70 flex items-center justify-center">
-                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#7dd3fc] [writing-mode:vertical-rl]">
-                              Icons · 18%
-                            </span>
+                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#7dd3fc] [writing-mode:vertical-rl]"> {t('studio:auto.icons18')} </span>
                           </div>
                           <div className="absolute bottom-0 left-0 right-0 h-[26%] bg-[#EF4444]/18 border-t border-dashed border-[#FCA5A5]/70 flex items-start justify-center pt-1">
-                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
-                              Caption Bar · 26%
-                            </span>
+                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]"> {t('studio:auto.captionBar26')} </span>
                           </div>
                         </div>
                       )}
@@ -3463,7 +3457,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         type="button"
                         data-testid="rough-cut-play-btn"
                         onClick={handleTogglePlayPause}
-                        aria-label={isPlaying ? 'Pause rough cut preview' : 'Play rough cut preview'}
+                        aria-label={isPlaying ? t('studio:auto.pauseRoughCutPreview') : t('studio:auto.playRoughCutPreview')}
                         className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {isPlaying ? (
@@ -3504,7 +3498,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                       }`}
                     >
                       <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{t('studio:roughCutEditor.cuts3')}{' '}{previewCutsEnabled ? 'ON' : 'Raw'}</span>
+                      <span>{t('studio:roughCutEditor.cuts3')}{' '}{previewCutsEnabled ? 'ON' : t('studio:auto.raw')}</span>
                     </button>
                   </div>
                 </section>
@@ -3619,8 +3613,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             <Loader2 className="w-4 h-4 animate-spin text-[#2BB3C0]" aria-hidden="true" />
                             <span>
                               {clipDecodeProgress
-                                ? `Analyzing clip ${clipDecodeProgress.index} of ${clipDecodeProgress.total}: ${clipDecodeProgress.fileName}`
-                                : 'Streaming audio track & analyzing waveform...'}
+                                ? t('studio:auto.analyzingClipOf', { v1: clipDecodeProgress.index, v2: clipDecodeProgress.total, v3: clipDecodeProgress.fileName })
+                                : t('studio:auto.streamingAudioTrackAnalyzingWaveform')}
                             </span>
                           </div>
                         ) : (
@@ -3666,7 +3660,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                         key={w.id}
                                         type="button"
                                         data-testid={`retention-pin-${w.id}`}
-                                        aria-label={`Jump to warning: ${w.title}`}
+                                        aria-label={t('studio:auto.jumpToWarning', { v1: w.title })}
                                         title={w.title}
                                         onClick={() => {
                                           handleSeekToEditedTime(w.timelineSec, false);
@@ -3862,7 +3856,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                       onClick={() => handleApplyRetentionFix(selectedWarning)}
                                       className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-lg cursor-pointer whitespace-nowrap"
                                     >
-                                      {selectedWarning.fixLabel || 'Apply Fix'}
+                                      {selectedWarning.fixLabel || t('studio:auto.applyFix')}
                                     </button>
                                   )}
                                   <button
@@ -4080,11 +4074,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                               : 'text-[#34D399] bg-[#0B1F1B] border-[#34D399]/35 hover:bg-[#102C26]'
                                           }`}
                                         >
-                                          {seg.enabled ? 'Cut' : 'Restore'}
+                                          {seg.enabled ? t('studio:auto.cut') : t('studio:roughCutEditor.restore')}
                                         </button>
                                         <button
                                           type="button"
-                                          aria-label={`Jump playhead to ${formatDetailedTime(seg.startSec)}`}
+                                          aria-label={t('studio:auto.jumpPlayheadTo', { v1: formatDetailedTime(seg.startSec) })}
                                           onClick={() =>
                                             handleSeekAndPlay(seg.startSec, true, seg.clipId)
                                           }
@@ -4119,8 +4113,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                           </div>
                           <p className="text-xs text-[#9BB0BC] leading-relaxed">
                             {scriptBeats.length > 0
-                              ? `Syncs ${scriptBeats.length} linked script beats into animated captions, 112% zoom punch-in, and broadcast voice.`
-                              : 'Enables animated word-by-word captions, 112% zoom punch-in, and broadcast voice polish in one tap.'}
+                              ? t('studio:auto.syncsLinkedScriptBeatsInto', { v1: scriptBeats.length })
+                              : t('studio:auto.enablesAnimatedWordByWord')}
                           </p>
                         </div>
                         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
@@ -4133,8 +4127,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span>
                               {captionsEnabled && autoPunchIn.enabled && voicePreset === 'broadcast'
-                                ? 'Re-Sync Viral Polish'
-                                : 'Apply Viral Polish'}
+                                ? t('studio:auto.reSyncViralPolish')
+                                : t('studio:auto.applyViralPolish')}
                             </span>
                           </button>
                           <button
@@ -4326,7 +4320,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                               <button
                                 key={preset.kind}
                                 type="button"
-                                title={`${preset.description} — click to drop at playhead`}
+                                title={t('studio:auto.clickToDropAtPlayhead', { v1: preset.description })}
                                 data-testid={`sfx-add-${preset.kind}`}
                                 onClick={() => handleAddSfxCueAtPlayhead(preset.kind)}
                                 className="inline-flex items-center gap-1 min-h-[36px] md:h-7 px-2.5 rounded-lg border border-white/[0.1] bg-[#0D1418] hover:border-[#38bdf8]/50 text-[11px] font-medium text-[#E2E8F0] hover:text-white cursor-pointer whitespace-nowrap"
@@ -4376,7 +4370,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                     </button>
                                     <button
                                       type="button"
-                                      aria-label={`Remove ${cue.label}`}
+                                      aria-label={t('studio:auto.remove', { v1: cue.label })}
                                       onClick={() =>
                                         setSfxCues((prev) => prev.filter((c) => c.id !== cue.id))
                                       }
@@ -4429,7 +4423,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                       ? `${musicTrack.duckedVolumeDb} dB`
                                       : 'OFF'
                                   }`
-                                : 'Add a track or SFX — dips automatically under your voice.'}
+                                : t('studio:auto.addATrackOrSfx')}
                             </p>
                           </div>
                           <button
@@ -4441,10 +4435,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                             <Music2 className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
                             <span>
                               {musicPanelExpanded
-                                ? 'Hide Picker'
+                                ? t('studio:auto.hidePicker')
                                 : musicTrack
-                                  ? 'Adjust / Swap'
-                                  : 'Add Music / SFX'}
+                                  ? t('studio:auto.adjustSwap')
+                                  : t('studio:auto.addMusicSfx')}
                             </span>
                           </button>
                         </div>
@@ -4479,10 +4473,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         disabled={gpuButtonDisabled}
                         title={
                           isWebmFallback
-                            ? 'AAC AudioEncoder is unavailable on this browser — exporting WebM (VP9 + Opus) locally via WebCodecs.'
+                            ? t('studio:auto.aacAudioencoderIsUnavailableOn')
                             : gpuBlockedByBrowser
                               ? exportCapabilities?.reason
-                              : 'Render hardware-accelerated video + -14 LUFS mastered voice locally via WebCodecs'
+                              : t('studio:auto.renderHardwareAcceleratedVideo14')
                         }
                         onClick={() => void handleExportVideo()}
                         className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 text-sm font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded-xl transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
@@ -4494,10 +4488,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                         )}
                         <span>
                           {isExportingVideo
-                            ? 'Rendering Video...'
+                            ? t('studio:auto.renderingVideo')
                             : isWebmFallback
-                              ? 'Export WebM'
-                              : 'Export MP4'}
+                              ? t('studio:auto.exportWebm')
+                              : t('studio:auto.exportMp4')}
                         </span>
                       </button>
 
@@ -4751,8 +4745,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                                 onClick={handleExportSrt}
                                 title={
                                   editedCaptionCues.length === 0
-                                    ? 'Generate or align captions in the Polish tab to unlock .SRT download'
-                                    : 'Download SubRip .SRT captions synced to your kept cuts'
+                                    ? t('studio:auto.generateOrAlignCaptionsIn')
+                                    : t('studio:auto.downloadSubripSrtCaptionsSynced')
                                 }
                                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                               >

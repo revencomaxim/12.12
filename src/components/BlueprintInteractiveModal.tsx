@@ -336,7 +336,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
             ) : (
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            <span>{dnaPreview ? 'Your DNA Preview' : 'Preview in My DNA'}</span>
+            <span>{dnaPreview ? t('visual:auto.yourDnaPreview') : t('visual:auto.previewInMyDna')}</span>
           </button>
         </div>
       </div>
@@ -469,8 +469,8 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#38bdf8]">
                   {previewMode === 'dna' && activeDnaBeat
-                    ? 'Spoken Script (Your DNA)'
-                    : 'Spoken Script Line'}
+                    ? t('visual:auto.spokenScriptYourDna')
+                    : t('visual:auto.spokenScriptLine')}
                 </span>
               </div>
               <p className="text-sm text-[#F8FAFC] leading-relaxed font-medium">{t('visual:blueprintModal.ldquo')}{displayedSpoken}{t('visual:blueprintModal.rdquo')}</p>
@@ -580,10 +580,10 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
           </div>
           <span className="text-[11px] font-mono text-[#64748B]">
             {isLoadingClips
-              ? 'Checking safe pool...'
+              ? t('visual:auto.checkingSafePool')
               : exampleClips.length > 0
-                ? `${exampleClips.length} verified example${exampleClips.length > 1 ? 's' : ''}`
-                : 'Pacing Reference Guide'}
+                ? t('visual:auto.verifiedExample', { v1: exampleClips.length, v2: exampleClips.length > 1 ? 's' : '' })
+                : t('visual:auto.pacingReferenceGuide')}
           </span>
         </div>
 
@@ -634,7 +634,7 @@ export const BlueprintInteractiveModal: React.FC<BlueprintInteractiveModalProps>
                       <div className="relative w-14 h-20 rounded-md overflow-hidden bg-[#18202B] shrink-0">
                         <img
                           src={clip.thumbUrl}
-                          alt={`@${clip.handle} reference reel`}
+                          alt={t('visual:auto.referenceReel', { v1: clip.handle })}
                           className="w-full h-full object-cover"
                           loading="lazy"
                         />

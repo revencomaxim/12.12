@@ -503,7 +503,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                   <Loader2 className="w-4 h-4 animate-spin" />{tUi('explore:soundLab.designingSoundtrackSfxBlueprint')}{' '}</>
               ) : (
                 <>
-                  <Music className="w-4 h-4" />{tUi('explore:soundLab.generate')}{' '}{mode === 'pro' ? '90s Mini-Doc Cue Sheet' : '35s Reel Cue Sheet'}
+                  <Music className="w-4 h-4" />{tUi('explore:soundLab.generate')}{' '}{mode === 'pro' ? tUi('explore:auto.k90sMiniDocCueSheet') : tUi('explore:auto.k35sReelCueSheet')}
                 </>
               )}
             </button>
@@ -523,8 +523,8 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                   <Activity className="w-4 h-4 text-[#2BB3C0] shrink-0" />
                   <span className="text-xs font-mono uppercase tracking-wider text-[#F1F5F6] truncate">
                     {uploadedBeatGrid
-                      ? `Uploaded Beat Grid: ${uploadedBeatGrid.fileName}`
-                      : `Multi-Stem Synth Engine · ${activeTrack?.title}`}
+                      ? tUi('explore:auto.uploadedBeatGrid', { v1: uploadedBeatGrid.fileName })
+                      : tUi('explore:auto.multiStemSynthEngine', { v1: activeTrack?.title ?? '' })}
                   </span>
                 </div>
                 {uploadedBeatGrid && (
@@ -552,7 +552,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                     return (
                       <div
                         key={idx}
-                        title={`${barSec.toFixed(1)}s · Energy ${barVal}%`}
+                        title={tUi('explore:auto.sEnergy', { v1: barSec.toFixed(1), v2: barVal })}
                         style={{ height: `${Math.max(10, barVal)}%` }}
                         className={`flex-1 rounded-t-xs transition-colors ${
                           isPlayed
@@ -672,7 +672,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                   className={`w-4 h-4 text-[#2BB3C0] ${isGenerating || isAuditioning ? 'animate-spin' : ''}`}
                 />
                 <h2 className="text-sm font-semibold text-[#F1F5F6]">
-                  {activeTrack ? activeTrack.title : 'Active Soundtrack Blueprint'}
+                  {activeTrack ? activeTrack.title : tUi('explore:auto.activeSoundtrackBlueprint')}
                 </h2>
               </div>
             </div>
@@ -795,7 +795,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#F1F5F6] truncate">{t.title}</span>
                       <span className="text-[11px] font-mono text-[#2BB3C0] shrink-0">
-                        {t.blueprint?.bpm ? `${t.blueprint.bpm} BPM` : t.mood || 'Cue'}
+                        {t.blueprint?.bpm ? `${t.blueprint.bpm} BPM` : t.mood || tUi('explore:auto.cue')}
                       </span>
                     </div>
                     <p className="text-xs text-[#7D939E] line-clamp-1 mt-1">{t.prompt}</p>

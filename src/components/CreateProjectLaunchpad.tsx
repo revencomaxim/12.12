@@ -180,14 +180,14 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-[#f7f8f8]">
-                      {config.singular}
+                      {t(`studio:shelves.${shelfId}.singular`)}
                     </span>
                     <span className={`font-mono text-[10px] uppercase tracking-wider ${accent.tagClass}`}>
-                      {config.label}
+                      {t(`studio:shelves.${shelfId}.label`)}
                     </span>
                   </div>
                   <p className="text-xs text-[#8a8f98] leading-snug">
-                    {config.tagline}
+                    {t(`studio:shelves.${shelfId}.tagline`)}
                   </p>
                 </div>
               </button>
@@ -202,7 +202,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
                       onClick={() => onSelectFormat(chip.formatId, shelfId)}
                       className={`inline-flex items-center min-h-[44px] md:min-h-[28px] px-3 md:px-2.5 py-1 rounded-md border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${accent.chipClass}`}
                     >
-                      {chip.label}
+                      {t(`explore:formats.${chip.formatId}.shortLabel`)}
                     </button>
                   ))}
                 </div>
@@ -260,7 +260,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-[#f7f8f8]">
                   <span className="truncate max-w-[340px]">
-                    {latestProject.title?.trim() || 'Untitled Project'}
+                    {latestProject.title?.trim() || t('studio:auto.untitledProject')}
                   </span>
                   <span className="font-mono text-[11px] font-medium text-[#38bdf8]">
                     · {formatStageLabel(latestProject.productionStage)}

@@ -1248,6 +1248,11 @@ Save this checklist for your next script and follow for more repeatable growth s
 
 export default function App() {
   useRequireNamespace('workspace');
+  useRequireNamespace('explore');
+  useRequireNamespace('board');
+  useRequireNamespace('settings');
+  useRequireNamespace('studio');
+  useRequireNamespace('visual');
   const { language: activeUiLanguage, setLanguage: setAppUiLanguage, t: appT } = useLanguage();
   const uiLanguageRef = useRef<UiLanguage>(activeUiLanguage);
   const uiLanguageInitialMountRef = useRef(true);
@@ -15253,7 +15258,7 @@ export default function App() {
               <span className="leading-snug">
                 {verificationStatusMessage ||
                   emailVerificationGateMessage ||
-                  `Verify your email${googleUser?.email ? ` (${googleUser.email})` : ''} to spend your 30 free credits.`}
+                  appT('workspace:auto.verifyYourEmailToSpend', { v1: googleUser?.email ? ` (${googleUser.email})` : '' })}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -15265,8 +15270,8 @@ export default function App() {
                 className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3.5 py-2 font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 {resendVerificationCooldownSec > 0
-                  ? `Resend in ${resendVerificationCooldownSec}s`
-                  : 'Resend Verification Email'}
+                  ? appT('workspace:auto.resendInS', { v1: resendVerificationCooldownSec })
+                  : appT('workspace:auto.resendVerificationEmail')}
               </button>
               <button
                 type="button"
@@ -16446,9 +16451,9 @@ export default function App() {
               >
                 {(
                   [
-                    { id: 'library', label: 'Music' },
-                    { id: 'sfx-vault', label: 'SFX Vault' },
-                    { id: 'sound-lab', label: 'AI Sound Lab' },
+                    { id: 'library', label: appT('explore:soundsSubnav.library') },
+                    { id: 'sfx-vault', label: appT('explore:soundsSubnav.sfxVault') },
+                    { id: 'sound-lab', label: appT('explore:soundsSubnav.soundLab') },
                   ] as const
                 ).map((tab) => {
                   const isActive = discoverSoundsMode === tab.id;
@@ -16635,8 +16640,8 @@ export default function App() {
             <VaultSubnavBar
               activeMode={vaultBlueprintsMode}
               tabs={[
-                { id: 'blueprints', label: `Reference Blueprints (${effectiveVaultScripts.length})` },
-                { id: 'hooks', label: 'Hook Bank (210+)' },
+                { id: 'blueprints', label: appT('explore:vaultSubnav.referenceBlueprintsCount', { count: effectiveVaultScripts.length }) },
+                { id: 'hooks', label: appT('explore:vaultSubnav.hookBankCount') },
                 { id: 'docs', label: 'Google Docs' },
               ]}
               onSelectMode={handleSelectVaultBlueprintsMode}
@@ -17150,7 +17155,7 @@ export default function App() {
                         >
                           <span className="inline-flex items-center gap-2 min-w-0">
                             <Clapperboard className="w-4 h-4 text-[#38bdf8] shrink-0" />
-                            <span className="text-xs font-medium text-[#F8FAFC] truncate">{appT('workspace:appShell.storyboard')}{pickedScript?.title || 'Select Script'}
+                            <span className="text-xs font-medium text-[#F8FAFC] truncate">{appT('workspace:appShell.storyboard')}{pickedScript?.title || appT('workspace:auto.selectScript')}
                             </span>
                           </span>
                           <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
@@ -17162,7 +17167,7 @@ export default function App() {
                         onClose={() => setMobileStoryboardPickerOpen(false)}
                         overlayId="mobile-storyboard-script-sheet"
                         title={appT('workspace:appShell.storyboardScriptSource')}
-                        subtitle="Pick a script to generate or open its 6-frame shot board"
+                        subtitle={appT('workspace:auto.pickAScriptToGenerate')}
                         testId="mobile-storyboard-script-sheet"
                       >
                         <div className="space-y-3 pb-2">
@@ -17189,10 +17194,10 @@ export default function App() {
                                     >
                                       <span className="min-w-0">
                                         <span className="block text-sm font-semibold truncate">
-                                          {scriptItem.title || 'Untitled Script'}
+                                          {scriptItem.title || appT('workspace:director.untitledScript')}
                                         </span>
                                         <span className="block text-[11px] font-mono text-[#94A3B8] truncate">
-                                          {scriptItem.category || 'Script'} · {scriptItem.targetLength || '30-45s'}
+                                          {scriptItem.category || appT('workspace:agent.mention.types.script')} · {scriptItem.targetLength || '30-45s'}
                                         </span>
                                       </span>
                                       {isSelected && (
@@ -17268,13 +17273,13 @@ export default function App() {
                             <>
                               <div
                                 className="min-w-[200px] flex-1 max-w-[340px] xl:max-w-[460px]"
-                                title={pickedScript?.title || 'Select script for storyboard'}
+                                title={pickedScript?.title || appT('workspace:auto.selectScriptForStoryboard')}
                               >
                                 <ObsidianSelect
                                   size="sm"
-                                  ariaLabel="Select script for storyboard"
+                                  ariaLabel={appT('workspace:ariaLabels.selectScriptForStoryboard')}
                                   data-testid="storyboard-script-picker"
-                                  title={pickedScript?.title || 'Select script for storyboard'}
+                                  title={pickedScript?.title || appT('workspace:auto.selectScriptForStoryboard')}
                                   value={effectivePickerId}
                                   onChange={(nextId) => {
                                     setStoryboardPickerScriptId(nextId);
@@ -18286,13 +18291,13 @@ export default function App() {
         open={pendingDocSyncConfirm !== null}
         title={
           pendingDocSyncConfirm?.kind === 'enable-global'
-            ? 'Enable Automatic Google Doc Sync?'
-            : 'Update Linked Google Doc?'
+            ? appT('workspace:auto.enableAutomaticGoogleDocSync')
+            : appT('workspace:auto.updateLinkedGoogleDoc')
         }
         description={
           pendingDocSyncConfirm?.kind === 'enable-global'
-            ? 'When turned on, edits made in Script Studio will automatically replace the body of dedicated Google Docs created from those scripts. Master series documents where you appended episodes remain manual and will never be overwritten.'
-            : 'This will replace the contents of the linked dedicated Google Doc with your latest Script Studio edits.'
+            ? appT('workspace:auto.whenTurnedOnEditsMade')
+            : appT('workspace:auto.thisWillReplaceTheContents')
         }
         details={
           pendingDocSyncConfirm?.kind === 'enable-global'

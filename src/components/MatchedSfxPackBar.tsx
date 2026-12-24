@@ -763,8 +763,8 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
             )}
             <span>
               {exportingZip
-                ? 'Bundling .zip…'
-                : `Download SFX Pack (${selectedCount})`}
+                ? t('studio:auto.bundlingZip')
+                : t('studio:auto.downloadSfxPack', { v1: selectedCount })}
             </span>
           </button>
         </div>
@@ -822,7 +822,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                     type="button"
                     role="checkbox"
                     aria-checked={isSelected}
-                    aria-label={`${isSelected ? 'Exclude' : 'Include'} ${item.title} in ZIP pack`}
+                    aria-label={t('studio:auto.inZipPack', { v1: isSelected ? 'Exclude' : 'Include', v2: item.title })}
                     onClick={() => handleToggleSelect(item.id)}
                     className={`shrink-0 cursor-pointer transition-colors ${
                       isSelected
@@ -844,7 +844,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                     type="button"
                     data-testid={`${testIdPrefix}-play-${item.id}`}
                     onClick={() => void handleTogglePlay(item)}
-                    aria-label={isPlaying ? `Stop ${item.title}` : `Preview ${item.title}`}
+                    aria-label={isPlaying ? t('studio:auto.stop', { v1: item.title }) : t('studio:auto.preview', { v1: item.title })}
                     className={`inline-flex items-center justify-center w-7 h-7 rounded-md shrink-0 cursor-pointer transition-colors ${
                       isPlaying
                         ? 'bg-[#38bdf8] text-[#0B0D10]'
@@ -886,8 +886,8 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                     data-testid={`${testIdPrefix}-download-single-${item.id}`}
                     onClick={() => void handleDownloadSingle(item)}
                     disabled={isDownloadingThis}
-                    title={`Download ${item.title}`}
-                    aria-label={`Download ${item.title}`}
+                    title={t('studio:auto.download', { v1: item.title })}
+                    aria-label={t('studio:auto.download', { v1: item.title })}
                     className={`inline-flex items-center justify-center w-7 h-7 rounded-md shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
                       lightMode
                         ? 'text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]'
@@ -969,7 +969,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void handleTogglePlay(alt)}
-                                aria-label={isAltPlaying ? `Stop ${alt.title}` : `Preview ${alt.title}`}
+                                aria-label={isAltPlaying ? t('studio:auto.stop', { v1: alt.title }) : t('studio:auto.preview', { v1: alt.title })}
                                 className={`inline-flex items-center justify-center w-6 h-6 rounded shrink-0 cursor-pointer ${
                                   isAltPlaying
                                     ? 'bg-[#38bdf8] text-[#0B0D10]'

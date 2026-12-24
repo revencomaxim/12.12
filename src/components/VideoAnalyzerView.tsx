@@ -882,7 +882,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       ) : (
                         <Maximize2 className="w-3.5 h-3.5 text-zinc-400" />
                       )}
-                      <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode (F)'}</span>
+                      <span>{isFullscreen ? t('visual:auto.exitFullscreen') : t('visual:auto.fullscreenModeF')}</span>
                     </button>
                   </div>
                 )}
@@ -893,8 +893,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               type="button"
               data-testid="analyzer-fullscreen-btn"
               aria-pressed={isFullscreen}
-              aria-label={isFullscreen ? 'Exit fullscreen video analyzer' : 'Enter fullscreen video analyzer'}
-              title={isFullscreen ? 'Exit Fullscreen (Esc / F)' : 'Fullscreen Analyzer Mode (F)'}
+              aria-label={isFullscreen ? t('visual:auto.exitFullscreenVideoAnalyzer') : t('visual:auto.enterFullscreenVideoAnalyzer')}
+              title={isFullscreen ? t('visual:auto.exitFullscreenEscF') : t('visual:auto.fullscreenAnalyzerModeF')}
               onClick={() => setIsFullscreen((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border cursor-pointer whitespace-nowrap transition-colors ${
                 isFullscreen
@@ -907,7 +907,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               ) : (
                 <Maximize2 className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
-              <span>{isFullscreen ? 'Exit' : 'Full'}</span>
+              <span>{isFullscreen ? t('visual:storyboardStudio.exit') : t('visual:photoCarousel.full')}</span>
             </button>
           )}
         </div>
@@ -1131,7 +1131,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#F8FAFC] truncate">
-                        {selectedFile?.name || 'Staged Reference Video'}
+                        {selectedFile?.name || t('visual:auto.stagedReferenceVideo')}
                       </p>
                       {selectedFile && (
                         <p className="text-xs text-zinc-400 font-mono">
@@ -1177,7 +1177,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         ) : (
                           <Sparkles className="w-3.5 h-3.5" />
                         )}
-                        <span>{isRunning ? 'Analyzing...' : 'Analyze Video'}</span>
+                        <span>{isRunning ? 'Analyzing...' : t('visual:videoAnalyzer.analyzeVideo')}</span>
                       </button>
                     </div>
                   </div>
@@ -1190,8 +1190,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                     </div>
                     <h2 className="text-lg sm:text-xl font-semibold text-[#F8FAFC] tracking-tight">
                       {jobState?.fileName && isRunning
-                        ? `Analyzing ${jobState.fileName}…`
-                        : 'Reverse-Engineer Any Reel or Short'}
+                        ? t('visual:auto.analyzing', { v1: jobState.fileName })
+                        : t('visual:auto.reverseEngineerAnyReelOr')}
                     </h2>
                     <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">{t('visual:videoAnalyzer.dropAnMp4MovClip')}</p>
                   </div>
@@ -1409,7 +1409,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                                   onDeleteSavedAnalysis(item.id);
                                 }}
                                 title={t('visual:videoAnalyzer.deleteAnalysisFromHistory')}
-                                aria-label={`Delete ${item.fileName}`}
+                                aria-label={t('visual:auto.delete2', { v1: item.fileName })}
                                 data-testid={`analyzer-history-delete-${item.id}`}
                                 className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
                               >
@@ -1507,7 +1507,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               <div>
                 <h3 className="text-base font-bold flex items-center gap-2">
                   <Send className="w-4 h-4 text-[#2BB3C0]" />{t('visual:videoAnalyzer.transferVideoAiAnalysis')}</h3>
-                <p className="text-xs text-[#8CA0AB] mt-0.5">{t('visual:videoAnalyzer.send')}<strong>{analysis?.fileName || selectedFile?.name || 'this reference video'}</strong>{t('visual:videoAnalyzer.alongWithItsHooksPacing')}</p>
+                <p className="text-xs text-[#8CA0AB] mt-0.5">{t('visual:videoAnalyzer.send')}<strong>{analysis?.fileName || selectedFile?.name || t('visual:auto.thisReferenceVideo')}</strong>{t('visual:videoAnalyzer.alongWithItsHooksPacing')}</p>
               </div>
               <button
                 type="button"
@@ -1585,7 +1585,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                     id="transfer-board-select"
                     size="sm"
                     data-testid="transfer-board-select"
-                    ariaLabel="Target Strategy Board"
+                    ariaLabel={t('visual:ariaLabels.targetStrategyBoard')}
                     value={selectedBoardId}
                     onChange={(nextId) => {
                       setSelectedBoardId(nextId);
@@ -1609,7 +1609,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       id="transfer-group-select"
                       size="sm"
                       data-testid="transfer-group-select"
-                      ariaLabel="Specific Group or Tab Inside Board"
+                      ariaLabel={t('visual:ariaLabels.specificGroupOrTabInsideBoard')}
                       value={selectedGroupId}
                       onChange={setSelectedGroupId}
                       options={[
@@ -1652,7 +1652,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                 ) : (
                   <Send className="w-3.5 h-3.5" />
                 )}
-                {isTransferring ? 'Transferring...' : 'Transfer Now'}
+                {isTransferring ? 'Transferring...' : t('visual:auto.transferNow')}
               </button>
             </div>
           </div>

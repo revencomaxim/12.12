@@ -117,7 +117,7 @@ export const StoryboardFrameVisual: React.FC<StoryboardFrameVisualProps> = ({
       {frame.aiImageDataUrl ? (
         <img
           src={frame.aiImageDataUrl}
-          alt={`Storyboard frame ${frame.beatIndex + 1}: ${frame.section}`}
+          alt={t('visual:auto.storyboardFrame', { v1: frame.beatIndex + 1, v2: frame.section })}
           className="absolute inset-0 w-full h-full object-cover"
         />
       ) : (

@@ -574,8 +574,8 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     {isReverseTrial
-                      ? `Pro Preview · ${Math.max(1, trialDaysRemaining)}d left`
-                      : 'Free Preview · Upgrade'}
+                      ? t('workspace:auto.proPreviewDLeft', { v1: Math.max(1, trialDaysRemaining) })
+                      : t('workspace:auto.freePreviewUpgrade')}
                   </span>
                 </button>
               </div>
@@ -694,9 +694,9 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               >
                 {cloudSynced
                   ? pendingCloudSyncCount > 0
-                    ? `Syncing (${pendingCloudSyncCount} queued)`
-                    : 'Cloud Synced'
-                  : 'Local Session'}
+                    ? t('workspace:auto.syncingQueued', { v1: pendingCloudSyncCount })
+                    : t('workspace:nav.shell.cloudSynced')
+                  : t('workspace:auto.localSession')}
               </span>
             </div>
 
@@ -704,7 +704,9 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <h2 className="text-base font-semibold text-[#f7f8f8] truncate">
                 {user?.displayName ||
                   user?.email ||
-                  (isGuestSession ? 'Guest Session' : 'Local Creator')}
+                  (isGuestSession
+                    ? t('workspace:auto.guestSession')
+                    : t('workspace:auto.localCreator'))}
               </h2>
               <p className="text-xs text-[#8a8f98] mt-0.5 break-words">
                 {user?.email ||
@@ -769,7 +771,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full bg-[#ffffff] hover:bg-[#e7e9ee] text-xs font-semibold text-[#08090a] cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>{isSigningIn ? 'Signing in...' : 'Sign In to Sync'}</span>
+                  <span>{isSigningIn ? t('workspace:auto.signingIn') : t('workspace:nav.shell.signInToSync')}</span>
                 </button>
                 {isGuestSession && (
                   <button
@@ -881,8 +883,8 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#8a8f98] mt-1">
                       <span>
                         {isYearly
-                          ? `Billed ${formatEurFromCents(plan.yearlyPriceCents, true)}/yr`
-                          : `Billed monthly · ${plan.monthlyCredits.toLocaleString()} cr/mo (${planOutputTranslation})`}
+                          ? t('workspace:auto.billedYr2', { v1: formatEurFromCents(plan.yearlyPriceCents, true) })
+                          : t('workspace:auto.billedMonthlyCrMo', { v1: plan.monthlyCredits.toLocaleString(), v2: planOutputTranslation })}
                       </span>
                       {isYearly && (
                         <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-2 py-0.5 text-[10px] font-semibold text-[#22c55e]">{t('workspace:planUsage.save')}{formatEurFromCents(savingsCents, true)}/yr
@@ -897,13 +899,15 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                     )}
                   </div>
 
-                  <p className="text-xs text-[#8a8f98] leading-relaxed">{plan.tagline}</p>
+                  <p className="text-xs text-[#8a8f98] leading-relaxed">
+                    {t(`workspace:planCatalog.${plan.tier}.tagline`)}
+                  </p>
 
                   <ul className="space-y-1.5 pt-2 border-t border-white/[0.08] text-xs text-[#d0d6e0]">
-                    {plan.highlights.map((item) => (
+                    {plan.highlights.map((item, idx) => (
                       <li key={item} className="flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0 mt-0.5" />
-                        <span>{item}</span>
+                        <span>{t(`workspace:planCatalog.${plan.tier}.h${idx}`)}</span>
                       </li>
                     ))}
                   </ul>
@@ -937,10 +941,10 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
                     {isCurrentTier
-                      ? 'Current Active Plan'
+                      ? t('workspace:auto.currentActivePlan')
                       : !user
-                        ? `Sign In to Choose ${plan.name}`
-                        : `Choose ${plan.name}`}
+                        ? t('workspace:auto.signInToChoose', { v1: plan.name })
+                        : t('workspace:auto.choose', { v1: plan.name })}
                   </span>
                 </button>
               </div>

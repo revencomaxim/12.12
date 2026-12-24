@@ -202,8 +202,8 @@ export const AdminBillingTelemetryCard: React.FC = () => {
           </div>
           <div className="text-[11px] text-[#94A3B8]">
             {totalPaidSubs > 0
-              ? `${totalPaidSubs} paid · ${subs?.freeUsers ?? 0} free`
-              : `No paid subscribers yet · ${subs?.freeUsers ?? 0} free`}
+              ? t('workspace:auto.paidFree', { v1: totalPaidSubs, v2: subs?.freeUsers ?? 0 })
+              : t('workspace:auto.noPaidSubscribersYetFree', { v1: subs?.freeUsers ?? 0 })}
           </div>
           {subs && totalPaidSubs > 0 && (
             <div className="text-[10px] font-mono text-[#64748B] truncate">
@@ -244,7 +244,7 @@ export const AdminBillingTelemetryCard: React.FC = () => {
             {display.grossMarginLabel}
           </div>
           <div className="text-[11px] text-[#94A3B8]">
-            {display.hasRevenue ? 'Target >= 40% (emerald)' : '€0.00 spend · No paid MRR yet'}
+            {display.hasRevenue ? t('workspace:auto.target40Emerald') : t('workspace:auto.k000SpendNoPaid')}
           </div>
         </div>
       </div>

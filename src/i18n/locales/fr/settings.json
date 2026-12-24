@@ -1,4 +1,55 @@
 {
+  "auto": {
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[MANQUANT] GOOGLE_CLOUD_PROJECT (ID de projet en minuscules, ou project_id dans GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "missingGoogleVertexCredentialsJson": "[MANQUANT] GOOGLE_VERTEX_CREDENTIALS_JSON ou Cloud Run ADC",
+    "okAuth": "[OK] Auth ({{v1}})",
+    "vertexAi": "Vertex AI ({{v1}})"
+  },
+  "dnaChecks": {
+    "audienceOffer": {
+      "hint": "Définissez votre audience et l'offre ou le lead magnet vers lesquels vos Reels redirigent.",
+      "label": "Audience et Offre"
+    },
+    "brandNiche": {
+      "hint": "Définissez votre niche principale et votre positionnement en une phrase pour des hooks percutants.",
+      "label": "Niche et Positionnement"
+    },
+    "channelsRhythm": {
+      "hint": "Choisissez votre objectif de publication hebdomadaire et vos jours de tournage préférés.",
+      "label": "Cadence et Tournage"
+    },
+    "ctaGuardrails": {
+      "hint": "Ajoutez au moins un CTA enregistré et les mots à bannir de vos scripts générés.",
+      "label": "CTA et Mots interdits"
+    },
+    "gearFormat": {
+      "hint": "Choisissez votre style d'éclairage ou votre équipement pour des indications de réalisation réalistes.",
+      "label": "Matériel et Éclairage"
+    },
+    "igHandle": {
+      "hint": "Liez votre @handle pour que Channel Pulse et le suivi des performances soient personnalisés.",
+      "label": "Identifiant Instagram"
+    },
+    "studioReadyHint": "Votre DNA de créateur est prêt : chaque script, storyboard et brief Pulse correspondra à votre voix.",
+    "visualKit": {
+      "hint": "Définissez votre ambiance visuelle ou votre filigrane pour des carousels et des cadres cohérents.",
+      "label": "Ambiance et Kit Visuel"
+    },
+    "voiceTone": {
+      "hint": "Décrivez votre ton ou calibrez votre DNA vocal à partir de vos anciens scripts.",
+      "label": "Voix et Ton"
+    }
+  },
+  "legacySettings": {
+    "settingsProfileTourTitle": "Profil IA Créateur & Aperçu interactif",
+    "settingsRecalibrateBtn": "Recalibrer le profil IA",
+    "settingsReplayTourBtn": "Lancer l'aperçu interactif (3 min)",
+    "settingsTitle": "Paramètres du Studio",
+    "settingsVideoGoalDesc": "Suivez manuellement le nombre de vidéos terminées et votre objectif total—sans compte à rebours quotidien imposé.",
+    "settingsVideoGoalTitle": "Suivi d'objectifs vidéo",
+    "settingsVideosDone": "Vidéos terminées"
+  },
   "mastery": {
     "archetypes": {
       "complete_beginner": {
@@ -23,7 +74,7 @@
         "description": "Unifier lifestyle, expertise et éducation via un point de vue tranché sans dilution.",
         "label": "Personal Brand / Multi-piliers",
         "shortLabel": "Multi-piliers",
-        "stageBadge": "Story-Led"
+        "stageBadge": "Axé sur le récit"
       },
       "plateaued_intermediate": {
         "description": "Briser les plafonds de vues en affinant les hooks de la Frame-1, les ponts 3–7s et la portée.",
@@ -77,7 +128,7 @@
       "systemStatusAdminBtn": "État du système (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Core Loop actif — navigation et Agent IA concentrés sur Découverte, Vault, Script Studio, Tournage et Pipeline. Activez à tout moment.",
+      "advancedStudiosOffDesc": "Boucle principale active — la navigation et l'Agent IA restent concentrés sur Découverte, Coffre, Script Studio, Tournage et Pipeline. Activez-le à tout moment sans perte de données.",
       "advancedStudiosOnDesc": "Les 21 studios sont visibles dans la navigation et les outils IA (Stratégie, Carrousels, Studio Visuel, Storyboard, Repurpose, DM, Chaînes suivies).",
       "advancedStudiosTitle": "Studios avancés",
       "autoReferencePulseBtn": "Auto-référencer les succès de ma chaîne dans les briefs & drafts",
@@ -87,7 +138,7 @@
         "direct_director": "Réalisateur direct",
         "fast_executor": "Exécuteur rapide"
       },
-      "coreLoop": "Core Loop",
+      "coreLoop": "Boucle principale",
       "defaultStartPageAria": "Page de démarrage par défaut",
       "defaultStartPageLabel": "Page de démarrage par défaut (à l'ouverture)",
       "dmAutopilotLabel": "Sortie Auto-Pilot DM par défaut (si Reel envoyé)",
@@ -123,9 +174,9 @@
         "refreshAria": "Actualiser le playbook de niche appris",
         "rhythmPrefix": "Rythmique : {{text}}",
         "tabs": {
-          "anti": "Anti-Patterns",
+          "anti": "Anti-modèles",
           "cta": "Playbook CTA",
-          "formats": "Top Formats",
+          "formats": "Meilleurs formats",
           "hooks": "Hooks Gagnants",
           "retention": "Règles Rétention"
         },
@@ -139,7 +190,7 @@
         "discover": "01 Découverte · VideoRadar",
         "pipeline": "04 Pipeline",
         "pulse": "Pulse de ma chaîne",
-        "script-studio": "03 Studio · Script Studio",
+        "script-studio": "03 Studio · Projets",
         "studio": "03 Studio · Agent IA"
       },
       "subtitle": "Passez de la boucle Découverte-à-Tournage aux Studios Avancés, et ajustez les paramètres de coaching IA.",
@@ -149,7 +200,7 @@
       "viralPatternModes": {
         "full_viral_remix": {
           "description": "Laisse l'IA restructurer librement les hooks et le rythme selon les patterns les plus performants de vos gagnants et de votre playbook.",
-          "label": "Full Viral Remix"
+          "label": "Remix viral complet"
         },
         "respect_debate": {
           "description": "Respecte votre blueprint, ton, matériel et langue, puis ajoute une vérification du Directeur Créatif basée sur votre playbook.",
@@ -157,7 +208,7 @@
         },
         "strict_lock": {
           "description": "Suit votre structure de script et votre Blueprint de référence à la lettre sans aucune modification structurelle.",
-          "label": "Strict Lock"
+          "label": "Verrouillage strict"
         }
       }
     },
@@ -324,7 +375,7 @@
       "subtitle": "Alimente les indications de plans, le débit WPM, les templates NLE et les préférences audio.",
       "title": "Matériel, débit et formats par défaut"
     },
-    "headerSubtitle": "Chaque bloc ici adapte le Script Studio, Hook Bank, Carousels, Sounds, Repurpose, l'IA et l'Auto-Pilot Instagram.",
+    "headerSubtitle": "Chaque bloc enregistré ici adapte Script Studio, Banque d'accroches, Carousels, Sons, Repurpose, Assistant IA personnel et Pilote auto Instagram DM.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# rejet} other {# rejets}} · {{taboo}} tabous",
       "dislikedArchetypesTitle": "Archétypes rejetés",
@@ -407,6 +458,7 @@
       "emptyState": "Aucun mot tabou — ajoutez des clichés ci-dessous ou tapez les vôtres.",
       "inputPlaceholder": "Ajouter un mot ou une phrase à bannir...",
       "quickBansLabel": "Clichés à bannir",
+      "quickBansList": "révolutionnaire|débloquer|tout déchirer|astuce secrète|explorer|époustouflant|exploser",
       "removeAria": "Supprimer {{word}}",
       "subtitle": "Bannis des scripts IA, de la banque de hooks, du Repurpose et du pilote auto DM.",
       "title": "Mots tabous / Liste noire"
@@ -635,7 +687,7 @@
     "videoGoal": {
       "decreaseDoneAria": "Diminuer le nombre de vidéos",
       "increaseDoneAria": "Augmenter le nombre de vidéos",
-      "syncBtn": "Sync ({{count}})",
+      "syncBtn": "Synchroniser ({{count}})",
       "targetLabel": "Objectif vidéo (Cible)"
     }
   },
@@ -740,7 +792,7 @@
         "flop_feedback": "Sauvetage de flop",
         "settings": "Sync espace de travail"
       },
-      "title": "Creator Memory",
+      "title": "Mémoire du créateur",
       "unpinRuleTooltip": "Désépingler la règle",
       "wordsCap": "{{count}} / {{max}} mots"
     },

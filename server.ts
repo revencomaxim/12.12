@@ -490,6 +490,7 @@ import { enforceExpressAiRateLimit } from './server/aiRateLimiter.ts';
 import {
   attachRequestUiLanguageMiddleware,
   buildAiLanguageDirective,
+  buildAiLanguageFinalReminder,
   getRequestUiLanguage,
 } from './server/requestLanguage.ts';
 import { buildArchetypeAndMasteryPromptLine } from './src/utils/creatorMasteryProfile.ts';
@@ -1266,7 +1267,23 @@ async function generateStructuredJson(params: {
   buildFallback?: (reason: string) => Record<string, unknown>;
 }): Promise<Record<string, unknown>> {
   const routerTask = (params.task ?? 'general') as AiRouterTask;
-  const compactPrompt = compactPromptWhitespace(params.prompt);
+  let compactPrompt = compactPromptWhitespace(params.prompt);
+  // Automatically append end-of-prompt language reinforcement whenever a non-English
+  // `[LANG=...]` directive is present so English source Reels/schemas never pull Gemini back into English.
+  const combinedLangProbe = `${params.systemInstruction || ''}\n${compactPrompt}`;
+  if (!compactPrompt.includes('FINAL REMINDER:')) {
+    const langMatch = /\[LANG=(?:UI:)?([A-Za-z]+)(?:\s*\(([a-z]{2})\)|\s*\|)/.exec(combinedLangProbe);
+    const detectedLang = langMatch?.[2] || langMatch?.[1] || '';
+    if (detectedLang && !/^en(?:glish)?$/i.test(detectedLang)) {
+      const autoReminder = buildAiLanguageFinalReminder({
+        uiLanguage: detectedLang,
+        scope: 'all_fields',
+      });
+      if (autoReminder) {
+        compactPrompt = `${compactPrompt}\n\n${autoReminder}`;
+      }
+    }
+  }
 
   // Let aiRouter.resolveMaxOutputTokensForTask own profile-aware output token budgets
   // (only pass an explicit caller floor when minOutputTokens was specified).
@@ -7409,6 +7426,12 @@ Extract:
         scope: 'chat_and_coaching',
       });
 
+      const chatFinalReminder = buildAiLanguageFinalReminder({
+        uiLanguage: chatUiLang,
+        contentLanguage: chatContentLang,
+        scope: 'chat_and_coaching',
+      });
+
       const composed = composePrefixCachedChatPrompt({
         staticSystemInstruction:
           'You are the Creator AI Director. Deliver concise, practical, camera-ready creative direction with zero fluff.',
@@ -7417,7 +7440,7 @@ Extract:
         activeProjectContextBlock: roleInstruction,
         rollingSummary: summaryResult.rollingSummary,
         recentMessages: windowSplit.recentMessages,
-        volatileTurnContextBlock: chatLangDirective,
+        volatileTurnContextBlock: [chatLangDirective, chatFinalReminder].filter(Boolean).join('\n\n'),
         userMessage: message.trim().slice(0, 4000),
       });
 
@@ -13918,6 +13941,11 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         contentLanguage: boardBrainCtx?.dna?.contentOutputLanguage || null,
         scope: 'chat_and_coaching',
       });
+      const boardChatFinalReminder = buildAiLanguageFinalReminder({
+        uiLanguage: boardChatUiLang,
+        contentLanguage: boardBrainCtx?.dna?.contentOutputLanguage || null,
+        scope: 'chat_and_coaching',
+      });
 
       const composedBoard = composePrefixCachedChatPrompt({
         staticSystemInstruction: staticBoardSystemInstruction,
@@ -13926,7 +13954,7 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         activeProjectContextBlock: activeBoardProjectBlock,
         rollingSummary: summaryResult.rollingSummary,
         recentMessages: windowSplit.recentMessages,
-        volatileTurnContextBlock: [boardChatLangDirective, volatileBoardTurnContext]
+        volatileTurnContextBlock: [boardChatLangDirective, volatileBoardTurnContext, boardChatFinalReminder]
           .filter(Boolean)
           .join('\n\n'),
         userMessage: message.trim().slice(0, 4000),
@@ -15998,6 +16026,12 @@ MANDATORY RESPONSE RULES:
           ? { mimeType: attachMatch[1], data: attachMatch[2] }
           : null;
 
+      const copilotTurnUiLang = getRequestUiLanguage(req);
+      const copilotFinalReminder = buildAiLanguageFinalReminder({
+        uiLanguage: copilotTurnUiLang,
+        scope: 'all_fields',
+      });
+
       const composedCopilot = composePrefixCachedChatPrompt({
         staticSystemInstruction: staticCopilotInstruction,
         creatorProfileBlock: '',
@@ -16005,7 +16039,7 @@ MANDATORY RESPONSE RULES:
         activeProjectContextBlock: activeWorkspaceBlock,
         rollingSummary: summaryResult.rollingSummary,
         recentMessages: windowSplit.recentMessages,
-        volatileTurnContextBlock: volatileTurnContext,
+        volatileTurnContextBlock: [volatileTurnContext, copilotFinalReminder].filter(Boolean).join('\n\n'),
         userMessage: cleanMessage,
         attachmentInlineData: validAttachment,
       });

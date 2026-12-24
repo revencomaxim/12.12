@@ -243,7 +243,7 @@ export const BoardImportModal: React.FC<BoardImportModalProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#38bdf8] text-[#0B0C0E] hover:opacity-90 text-xs font-semibold transition-opacity cursor-pointer disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{mode === 'new' ? 'Create Board & Open' : 'Add to Board'}</span>
+            <span>{mode === 'new' ? t('board:auto.createBoardOpen') : t('board:auto.addToBoard')}</span>
           </button>
         </div>
       </form>

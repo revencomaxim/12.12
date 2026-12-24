@@ -258,12 +258,97 @@ export interface LocaleTranslationPlan {
   preservedMap: Record<string, string>;
 }
 
+export const STRICT_NON_TRANSLATABLE_BRANDS = new Set([
+  'YouTuMax', 'YouTuMax AI', 'Instagram', 'Instagram Reels', 'TikTok', 'YouTube', 'YouTube Shorts',
+  'VideoRadar', 'DaVinci Resolve', 'DaVinci', 'CTA', 'CTAs', 'B-Roll', 'AI', 'DNA', 'ADN', 'FAQ',
+  'OK', 'PRO', 'Pro', 'URL', 'URLs', 'PDF', 'PNG', 'JPG', 'JPEG', 'WEBP', 'MP4', 'MOV', 'MP3',
+  'WAV', 'OGG', 'CSV', 'JSON', 'SRT', 'VTT', 'FPS', 'WPM', 'LUT', 'LUTs', 'SFX', 'POV', 'VO',
+  'UI', 'API', 'HD', '4K', '2K', '1080p', '9:16', '16:9', '4:5', '1:1', 'Stripe', 'Supabase',
+  'Cloudflare R2', 'Google Docs', 'Google', 'Apple Pay', 'PayPal', 'Link', 'Meta', 'ChatGPT',
+  'Gemini', 'Vertex AI', 'ScrapeCreators', 'Herascrape', 'ShortVidAPI', 'IG', 'YT', 'DM', 'DMs',
+  'ID', 'Esc', 'Enter', 'Tab', 'Ctrl', 'Cmd', 'Shift', 'Alt', 'Space', 'cURL', 'n8n', 'Make',
+  'HTTP', 'HTTPS', 'MCP', 'BYOK', 'OAuth', 'OTP', 'EUR', 'USD', 'cr', 'MB', 'KB', 'GB', 'ms',
+  'BPM', 'px', 'HEX', 'RGB', 'H1', 'H2', 'H3', 'A-Roll', 'J-Cut', 'L-Cut', 'Reels', 'Shorts',
+  'iPhone', 'Sony', 'Canon', 'Nikon', 'DJI', 'CapCut', 'Premiere', 'Final Cut', 'Notion',
+  'Slack', 'WhatsApp', 'LinkedIn', 'X', 'Twitter', 'Threads', 'Facebook', 'Snapchat',
+  'Pinterest', 'Reddit', 'Impressum', 'GDPR', 'DSGVO', 'EU', 'DE', 'EN', 'RO', 'ES', 'FR',
+  'IT', 'PT', 'RU', 'YM', 'Beta', 'LIVE', 'FCPXML', 'EDL', 'XML', 'SRT', 'LUT', 'SDR', 'HDR',
+]);
+
+export const MIXED_LANGUAGE_ENGLISH_UI_PHRASES: readonly RegExp[] = [
+  /\bAdapt Script\b/,
+  /\bBuild Shot List\b/,
+  /\bPull Fresh Videos?\b/,
+  /\bMore like this\b/i,
+  /\bUse this idea\b/i,
+  /\bFeed Memory\b/,
+  /\bVideo Editor\b/,
+  /\bVideo Analyzer\b/,
+  /\bChannel Pulse\b/,
+  /\bScript Studio\b/,
+  /\bShot Lists?\b/,
+  /\bDialogue & Skits\b/,
+  /\bTalking Head\b/,
+  /\bBlueprints \/ Hooks\b/,
+  /\bDM Inbox\b/,
+  /\bMy Niche\b/,
+];
+
+export function isStrictBrandOrTechnicalToken(val: string): boolean {
+  const t = String(val || '').trim();
+  if (!t) return true;
+  if (STRICT_NON_TRANSLATABLE_BRANDS.has(t)) return true;
+  const stripped = t
+    .replace(/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/g, '')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '')
+    .replace(/\/api\/[a-zA-Z0-9_/:.-]+/g, '')
+    .replace(/\b[A-Z][A-Z0-9_]{3,}\b/g, '')
+    .replace(/\.[a-z0-9]{2,4}\b/gi, '')
+    .replace(/[0-9€$£%+:.,/·—–\-_()[\]!?#@&*→←↑↓↗…•'"`~\s]+/g, '');
+  if (stripped.length <= 1) return true;
+  const words = t
+    .replace(/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/g, ' ')
+    .replace(/[()[\]·—–\-_/|,:;!?•→←↑↓↗+"'&]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (
+    words.length > 0 &&
+    words.every(
+      (w) =>
+        STRICT_NON_TRANSLATABLE_BRANDS.has(w) ||
+        /^[0-9]+(?:[.,][0-9]+)?(?:%|x|s|ms|px|cr|k|M|K|fps|wpm|d|h|m|p|GB|MB|KB)?$/i.test(w) ||
+        /^[A-Z0-9_]{2,}$/.test(w)
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isUntranslatedOrMixedEnglishCopy(enVal: string, curVal: string): boolean {
+  const enTrim = String(enVal || '').trim();
+  const curTrim = String(curVal || '').trim();
+  if (!curTrim) return true;
+  if (curTrim === enTrim && !isStrictBrandOrTechnicalToken(enTrim)) {
+    return true;
+  }
+  if (curTrim !== enTrim) {
+    for (const re of MIXED_LANGUAGE_ENGLISH_UI_PHRASES) {
+      if (re.test(curTrim)) return true;
+    }
+  }
+  return false;
+}
+
 export function planLocaleTranslation(
   localesRoot: string,
   namespace: string,
   enFlat: Record<string, string>,
   locale: TargetLocale,
-  batchSize = BATCH_SIZE
+  batchSize = BATCH_SIZE,
+  fixEnglishCopies = false
 ): LocaleTranslationPlan {
   const targetPath = path.join(localesRoot, locale, `${namespace}.json`);
   let existingFlat: Record<string, string> = {};
@@ -287,7 +372,8 @@ export function planLocaleTranslation(
         JSON.stringify(extractPlaceholders(enVal)) === JSON.stringify(extractPlaceholders(cur));
       const pluralMatch =
         JSON.stringify(extractPluralVarNames(enVal)) === JSON.stringify(extractPluralVarNames(cur));
-      if (phMatch && pluralMatch && hasBalancedBraces(cur)) {
+      const needsEnglishFix = fixEnglishCopies && isUntranslatedOrMixedEnglishCopy(enVal, cur);
+      if (phMatch && pluralMatch && hasBalancedBraces(cur) && !needsEnglishFix) {
         preservedMap[k] = cur;
         continue;
       }
@@ -318,8 +404,8 @@ function buildTranslationSystemPrompt(locale: TargetLocale): string {
     `You are a native ${meta.englishName} (${meta.nativeName}) product localization specialist for YouTuMax, a short-form video creator studio.`,
     `Translate EVERY string value in the input JSON object from English into idiomatic, natural ${meta.englishName}. Avoid literal robotic translations.`,
     `Creator glossary rules:`,
-    `- Keep brand & platform names untouched: "YouTuMax", "Instagram Reels", "TikTok", "YouTube Shorts", "VideoRadar", "Instagram", "YouTube", "Stripe", "Supabase", "Cloudflare R2", "Google Docs".`,
-    `- Use natural creator terminology used by local creators (e.g. Hook / хук, B-Roll, CTA, Reels, Shorts).`,
+    `- Keep ONLY strict brand/platform/acronym tokens untouched: "YouTuMax", "Instagram", "Instagram Reels", "TikTok", "YouTube", "YouTube Shorts", "VideoRadar", "DaVinci Resolve", "Stripe", "Supabase", "Cloudflare R2", "Google Docs", "CTA", "B-Roll", "AI", "DNA", "SFX", "POV", "VO", "FPS", "WPM", "LUT", "PDF", "PNG", "MP4", "CSV", "JSON", "URL", "API".`,
+    `- ALWAYS translate ALL generic UI, navigation, feature, format, and button labels into natural ${meta.englishName} — NEVER leave English phrases like "Video Editor", "Brainstorm", "Video Analyzer", "Carousels", "Repurpose", "Channel Pulse", "DM Inbox", "Script Studio", "Shot Lists", "Talking Head", "Blueprints / Hooks", "Feed Memory", "Adapt Script", "Pull Fresh Videos", "More like this", "Use this idea", "My Niche", "Draft", "Save", "Copy", or "Compact" untranslated or mixed inside ${meta.englishName} sentences!`,
     `- Keep short navigation tabs, badges, and pill labels concise (<= 16 characters where possible so 1024px desktop headers never overflow).`,
     `- Preserve EVERY {{placeholder}} variable token VERBATIM (exact spelling & braces, never translate variable names).`,
     `- ONLY use ICU plural blocks ({var, plural, ...}) when the English source value ALREADY contains ", plural,". NEVER convert a plain {{count}} placeholder into an ICU plural block.`,
@@ -529,6 +615,7 @@ export interface CliOptions {
   namespaces: string[];
   all: boolean;
   dryRun: boolean;
+  fixEnglishCopies: boolean;
   model: string;
   localesRoot: string;
 }
@@ -537,6 +624,7 @@ export function parseCliArgs(argv: string[], rootDir = process.cwd()): CliOption
   let nsRaw = '';
   let all = false;
   let dryRun = false;
+  let fixEnglishCopies = false;
   let model = DEFAULT_PRIMARY_MODEL;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -545,6 +633,8 @@ export function parseCliArgs(argv: string[], rootDir = process.cwd()): CliOption
       all = true;
     } else if (arg === '--dry-run') {
       dryRun = true;
+    } else if (arg === '--fix-english-copies' || arg === '--retranslate-untranslated') {
+      fixEnglishCopies = true;
     } else if (arg === '--ns' && argv[i + 1]) {
       nsRaw = argv[i + 1];
       i += 1;
@@ -577,7 +667,7 @@ export function parseCliArgs(argv: string[], rootDir = process.cwd()): CliOption
     namespaces = ['workspace', 'settings'];
   }
 
-  return { namespaces, all, dryRun, model, localesRoot };
+  return { namespaces, all, dryRun, fixEnglishCopies, model, localesRoot };
 }
 
 export async function runTranslateCli(opts: CliOptions): Promise<void> {
@@ -603,7 +693,7 @@ export async function runTranslateCli(opts: CliOptions): Promise<void> {
     }
 
     const plans = TARGET_LOCALES.map((locale) =>
-      planLocaleTranslation(opts.localesRoot, ns, enFlat, locale, BATCH_SIZE)
+      planLocaleTranslation(opts.localesRoot, ns, enFlat, locale, BATCH_SIZE, opts.fixEnglishCopies)
     );
 
     console.log(

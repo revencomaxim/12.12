@@ -1,4 +1,55 @@
 {
+  "auto": {
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[LIPSEȘTE] GOOGLE_CLOUD_PROJECT (ID-ul de proiect cu litere mici sau project_id din GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "missingGoogleVertexCredentialsJson": "[LIPSEȘTE] GOOGLE_VERTEX_CREDENTIALS_JSON sau Cloud Run ADC",
+    "okAuth": "[OK] Autentificare ({{v1}})",
+    "vertexAi": "Vertex AI ({{v1}})"
+  },
+  "dnaChecks": {
+    "audienceOffer": {
+      "hint": "Definește cine te urmărește și către ce ofertă sau lead magnet direcționezi Reels-urile.",
+      "label": "Audiență și Ofertă"
+    },
+    "brandNiche": {
+      "hint": "Stabilește-ți nișa principală și poziționarea într-o singură frază pentru a păstra hook-urile relevante.",
+      "label": "Nișă și Poziționare"
+    },
+    "channelsRhythm": {
+      "hint": "Alege obiectivul săptămânal de postare și zilele preferate pentru filmare.",
+      "label": "Ritm și Zile de filmare"
+    },
+    "ctaGuardrails": {
+      "hint": "Adaugă cel puțin un CTA salvat și cuvinte de interzis în scripturile generate.",
+      "label": "CTA-uri și Cuvinte interzise"
+    },
+    "gearFormat": {
+      "hint": "Alege stilul de iluminare sau echipamentul foto pentru indicații realiste în Scene Director.",
+      "label": "Echipament și Lumină"
+    },
+    "igHandle": {
+      "hint": "Conectează-ți @handle-ul pentru ca Pulsul canalului și monitorizarea performanței să fie specifice ție.",
+      "label": "Handle Instagram"
+    },
+    "studioReadyHint": "Creator DNA este gata de studio — fiecare script, storyboard și brief Pulse va reflecta vocea ta.",
+    "visualKit": {
+      "hint": "Setează vibe-ul vizual sau handle-ul pentru watermark pentru carousels și cadre consistente.",
+      "label": "Vibe și Kit vizual"
+    },
+    "voiceTone": {
+      "hint": "Descrie tonul vocii tale sau calibrează Voice DNA folosind scripturi anterioare.",
+      "label": "Voce și Ton"
+    }
+  },
+  "legacySettings": {
+    "settingsProfileTourTitle": "Profil AI Creator & Previzualizare Interactivă",
+    "settingsRecalibrateBtn": "Recalibrare Profil AI",
+    "settingsReplayTourBtn": "Lansează Previzualizarea Interactivă de 3 Min",
+    "settingsTitle": "Setări Studio",
+    "settingsVideoGoalDesc": "Urmărește manual câte videoclipuri ai finalizat și obiectivul tău total—fără numărători inverse zilnice obligatorii.",
+    "settingsVideoGoalTitle": "Tracker Obiective Video",
+    "settingsVideosDone": "Videoclipuri Finalizate"
+  },
   "mastery": {
     "archetypes": {
       "complete_beginner": {
@@ -22,7 +73,7 @@
       "personal_brand_multipillar": {
         "description": "Unificarea stilului de viață, a expertizei și a educației printr-o perspectivă clară, fără diluarea nișei.",
         "label": "Brand Personal / Multi-Pillar",
-        "shortLabel": "Multi-Pillar",
+        "shortLabel": "Multi-Pilon",
         "stageBadge": "Bazat pe Story"
       },
       "plateaued_intermediate": {
@@ -47,7 +98,7 @@
       "novice_full": "Novice · Complet",
       "short": {
         "auto": "Auto",
-        "developing_fading": "Fading",
+        "developing_fading": "Estompare",
         "mastered_shorthand": "Scurt",
         "novice_full": "Complet"
       }
@@ -77,10 +128,10 @@
       "systemStatusAdminBtn": "Stare Sistem (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Core Loop activ — navigarea și AI Agent rămân concentrate pe Discover, Vault, Script Studio, On-Set Filming și Pipeline. Poți activa oricând fără a pierde date.",
-      "advancedStudiosOnDesc": "Toate cele 21 de studiouri sunt vizibile în navigare și în instrumentele AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
+      "advancedStudiosOffDesc": "Core Loop activ — navigarea și AI Agent rămân concentrate pe Discover, Vault, Studio scenarii, On-Set Filming și Pipeline. Activează oricând fără a pierde date.",
+      "advancedStudiosOnDesc": "Toate cele 21 de studiouri sunt vizibile în navigare și în instrumentele AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, Mesaje DM, Tracked Channels).",
       "advancedStudiosTitle": "Studiouri Avansate",
-      "autoReferencePulseBtn": "Auto-referențiază câștigătorii din My Channel Pulse în brief-urile și draft-urile AI",
+      "autoReferencePulseBtn": "Referențiere automată a câștigătorilor My Pulsul canalului în brief-uri și ciorne AI",
       "coachingStyleLabel": "Stil de Coaching AI",
       "coachingStyles": {
         "calm_strategist": "Strateg Calm",
@@ -139,7 +190,7 @@
         "discover": "01 Descoperă · VideoRadar",
         "pipeline": "04 Pipeline",
         "pulse": "Pulsul canalului",
-        "script-studio": "03 Studio · Script Studio",
+        "script-studio": "03 Studio · Proiecte",
         "studio": "03 Studio · Agent AI"
       },
       "subtitle": "Comută între bucla principală Descoperă-până-la-Filmări și toate Studiourile Avansate și ajustează setările de coaching AI.",
@@ -217,7 +268,7 @@
       "defaultPostingTimeLabel": "Ora implicită de postare",
       "funnelAttract": "Atracție (Reach)",
       "funnelMixLabel": "Mix funnel conținut (%)",
-      "funnelNurture": "Nurture (Depth)",
+      "funnelNurture": "Nurture (Profunzime)",
       "funnelPositioning": "Poziționare (Ofertă)",
       "funnelTotal": "Total: {{total}}%",
       "hashtagStrategies": {
@@ -229,7 +280,7 @@
       "igCaptionFormatLabel": "Format implicit caption IG",
       "igFormats": {
         "emoji": "Emoji Beats",
-        "minimal": "Clean Minimal",
+        "minimal": "Minimalist",
         "steps": "Pași numerotați"
       },
       "platformGuardNote": "Păstrează cel puțin 1 platformă activă selectată.",
@@ -290,7 +341,7 @@
         },
         "talking_head": {
           "hint": "Prezentare directă + inserții vizuale",
-          "label": "Talking Head"
+          "label": "Vorbit la cameră"
         },
         "text_broll": {
           "hint": "Suprapuneri vizuale pe muzică",
@@ -298,7 +349,7 @@
         },
         "vo_broll": {
           "hint": "Voiceover cu secvențe de acțiune",
-          "label": "Voiceover + B-Roll"
+          "label": "VO + B-Roll"
         }
       },
       "lightingPresets": {
@@ -324,7 +375,7 @@
       "subtitle": "Configurează indiciile de filmare, ritmul de citire, template-urile NLE și preferințele audio.",
       "title": "Echipament, Ritm și Formate"
     },
-    "headerSubtitle": "Tot ce salvezi aici adaptează Script Studio, Hook Bank, Carousels, Sounds, Repurpose și AI-ul tău personal.",
+    "headerSubtitle": "Fiecare bloc salvat aici adaptează Studio scenarii, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper și Instagram DM Auto-Pilot.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# dislike} few {# dislike-uri} other {# de dislike-uri}} · {{taboo}} tabu",
       "dislikedArchetypesTitle": "Arhetipuri evitate",
@@ -407,6 +458,7 @@
       "emptyState": "Niciun cuvânt tabu adăugat — adaugă clișee mai jos sau scrie-le pe ale tale.",
       "inputPlaceholder": "Adaugă cuvânt sau expresie de evitat...",
       "quickBansLabel": "Interzicere rapidă clișee",
+      "quickBansList": "revoluționar|deblochează|rupe tot|truc secret|pătrunde|uluitor|avântă-te",
       "removeAria": "Elimină {{word}}",
       "subtitle": "Eliminate și interzise în Scripturi AI, Hook Bank, Repurpose și DM Auto-Pilot.",
       "title": "Cuvinte tabu / Listă de evitat"
@@ -740,7 +792,7 @@
         "flop_feedback": "Recuperare Flop",
         "settings": "Sincronizare Workspace"
       },
-      "title": "Creator Memory",
+      "title": "Memorie Creator",
       "unpinRuleTooltip": "Anulează fixarea",
       "wordsCap": "{{count}} / {{max}} cuvinte"
     },

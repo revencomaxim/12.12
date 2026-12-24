@@ -545,7 +545,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
               className="h-9 px-4 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0 transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{triggering ? 'Starting...' : 'Run Job'}</span>
+              <span>{triggering ? 'Starting...' : t('workspace:auto.runJob')}</span>
             </button>
           </div>
           {triggerNotice && (
@@ -793,7 +793,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-semibold text-[#F8FAFC]">
-                                {item.creator_handle ? `@${item.creator_handle.replace(/^@+/, '')}` : 'Creator'}
+                                {item.creator_handle ? `@${item.creator_handle.replace(/^@+/, '')}` : t('workspace:auto.creator')}
                               </span>
                               {item.views !== null && (
                                 <span className="text-[11px] font-mono text-[#CBD5E1]">
@@ -810,7 +810,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                                     : 'bg-white/[0.04] border-white/[0.1] text-[#CBD5E1]'
                                 }`}
                               >
-                                {item.from_cache ? 'Cached' : 'Fresh'}
+                                {item.from_cache ? t('workspace:auto.cached') : t('workspace:auto.fresh')}
                               </span>
                               {item.format_subtype && (
                                 <span className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[10px] text-[#CBD5E1]">
@@ -978,10 +978,10 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                                 <div>
                                   <div className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1">{t('workspace:adminAiLab.spokenDeliveryAmpWpm')}</div>
                                   <div>
-                                    {mech.spoken_delivery?.has_speech ? 'Spoken' : 'Silent/Text'}
+                                    {mech.spoken_delivery?.has_speech ? t('workspace:analyzingBadge.spoken') : 'Silent/Text'}
                                     {mech.spoken_delivery?.wpm ? ` · ${mech.spoken_delivery.wpm} WPM` : ''}
                                     {mech.spoken_delivery?.avg_sentence_words
-                                      ? ` · ~${mech.spoken_delivery.avg_sentence_words} words/sentence`
+                                      ? t('workspace:auto.wordsSentence', { v1: mech.spoken_delivery.avg_sentence_words })
                                       : ''}
                                   </div>
                                   <div className="text-[#94A3B8]">{t('workspace:adminAiLab.tone')}{cleanText(mech.spoken_delivery?.tone)} · {cleanText(mech.spoken_delivery?.cadence_notes)}
@@ -996,7 +996,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                                   <div>
                                     <span className="text-[#94A3B8]">{t('workspace:adminAiLab.cta')}{cleanText(mech.cta_mechanic?.type)} · {cleanText(mech.cta_mechanic?.timing)}): </span>
                                     {cleanText(mech.cta_mechanic?.cta_pattern)}
-                                    {mech.cta_mechanic?.loop_to_start ? ' · Loops to start' : ''}
+                                    {mech.cta_mechanic?.loop_to_start ? t('workspace:auto.loopsToStart') : ''}
                                   </div>
                                 </div>
                               </div>
@@ -1054,7 +1054,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                         ? `Synthesized ${new Date(
                             String(jobPlaybook.synthesized_at || jobPlaybook.updated_at || '')
                           ).toLocaleString()}`
-                        : 'Synthesized'}
+                        : t('workspace:auto.synthesized')}
                     </span>
                   </div>
 

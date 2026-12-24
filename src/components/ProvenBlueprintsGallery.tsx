@@ -288,7 +288,7 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                     <div
                       className="flex items-center gap-1 h-3 w-full"
                       role="group"
-                      aria-label={`${bp.name} beat pacing proportions`}
+                      aria-label={t('studio:auto.beatPacingProportions', { v1: bp.name })}
                     >
                       {bp.beats.map((beat, idx) => {
                         const colors =
@@ -309,8 +309,8 @@ export const ProvenBlueprintsGallery: React.FC<ProvenBlueprintsGalleryProps> = (
                               setHoveredBeatByCard((prev) => ({ ...prev, [bp.id]: idx }));
                             }}
                             style={{ width: `${beat.durationPct}%` }}
-                            title={`Beat ${beat.index}: ${beat.label} (${beat.timeRange})`}
-                            aria-label={`Preview Beat ${beat.index}: ${beat.label} (${beat.timeRange})`}
+                            title={t('studio:auto.beat', { v1: beat.index, v2: beat.label, v3: beat.timeRange })}
+                            aria-label={t('studio:auto.previewBeat', { v1: beat.index, v2: beat.label, v3: beat.timeRange })}
                             className={`h-full rounded-sm transition-all cursor-pointer ${colors.bar} ${
                               isInspected
                                 ? 'ring-1 ring-white/80 scale-y-110 opacity-100'

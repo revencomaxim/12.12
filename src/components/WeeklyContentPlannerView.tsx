@@ -379,7 +379,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
             type="button"
             data-testid={`weekly-task-toggle-${task.id}`}
             onClick={() => onUpdateCalendarTask(task.id, { completed: !task.completed })}
-            aria-label={task.completed ? `Mark ${task.title} incomplete` : `Mark ${task.title} complete`}
+            aria-label={task.completed ? tUi('explore:auto.markIncomplete', { v1: task.title }) : tUi('explore:auto.markComplete', { v1: task.title })}
             className={`mt-0.5 flex items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
               compact ? 'w-5 h-5' : 'w-6 h-6'
             } ${
@@ -415,7 +415,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
           <button
             type="button"
             onClick={() => onDeleteCalendarTask(task.id)}
-            aria-label={`Delete ${task.title}`}
+            aria-label={tUi('explore:auto.delete2', { v1: task.title })}
             className="inline-flex items-center justify-center w-6 h-6 rounded-md text-[#64748B] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -463,7 +463,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
               </>
             ) : (
               <span className="text-[10.5px] text-[#64748B] whitespace-nowrap">
-                {task.completed ? 'Done' : compact ? 'Move' : 'Check when done'}
+                {task.completed ? tUi('explore:auto.done') : compact ? tUi('explore:pipelineBoard.move') : tUi('explore:auto.checkWhenDone')}
               </span>
             )}
           </div>
@@ -819,7 +819,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                 {weekDays.map((d) => (
                   <option key={d.dateKey} value={d.dateKey}>
                     {d.dayLong} · {d.monthShort} {d.dayNum}
-                    {d.isToday ? ' (Today)' : ''}
+                    {d.isToday ? tUi('explore:auto.today') : ''}
                   </option>
                 ))}
               </select>
@@ -1099,7 +1099,7 @@ export const WeeklyContentPlannerView: React.FC<WeeklyContentPlannerViewProps> =
                     {script.title}
                   </button>
                   <div className="text-[11px] font-mono text-[#8a8f98] mt-1">
-                    {script.targetLength || '~35s'} · {script.category || 'Script'}
+                    {script.targetLength || '~35s'} · {script.category || tUi('explore:weeklyPlanner.script')}
                   </div>
                 </div>
 

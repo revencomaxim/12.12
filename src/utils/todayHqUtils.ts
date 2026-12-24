@@ -88,9 +88,33 @@ export const COPILOT_QUICK_MODES: readonly CopilotQuickModeOption[] = [
   },
 ] as const;
 
-export function getCopilotQuickMode(id: CopilotQuickModeId): CopilotQuickModeOption | null {
+export type TodayHqTranslator = (key: string, params?: Record<string, string | number>) => string;
+
+function trHq(
+  t: TodayHqTranslator | undefined,
+  key: string,
+  fallback: string,
+  params?: Record<string, string | number>
+): string {
+  if (!t) return fallback;
+  const out = t(key, params);
+  return out && out !== key && out !== key.replace(/^workspace:/, '') ? out : fallback;
+}
+
+export function getLocalizedCopilotQuickModes(t?: TodayHqTranslator): readonly CopilotQuickModeOption[] {
+  if (!t) return COPILOT_QUICK_MODES;
+  return COPILOT_QUICK_MODES.map((m) => ({
+    ...m,
+    label: trHq(t, `workspace:todayHq.quickModes.${m.id}.label`, m.label),
+    shortLabel: trHq(t, `workspace:todayHq.quickModes.${m.id}.shortLabel`, m.shortLabel),
+    description: trHq(t, `workspace:todayHq.quickModes.${m.id}.description`, m.description),
+    starterPrompt: trHq(t, `workspace:todayHq.quickModes.${m.id}.starterPrompt`, m.starterPrompt),
+  }));
+}
+
+export function getCopilotQuickMode(id: CopilotQuickModeId, t?: TodayHqTranslator): CopilotQuickModeOption | null {
   if (id === 'general') return null;
-  return COPILOT_QUICK_MODES.find((m) => m.id === id) ?? null;
+  return getLocalizedCopilotQuickModes(t).find((m) => m.id === id) ?? null;
 }
 
 export interface ActiveProjectCopilotContext {
@@ -284,14 +308,15 @@ export interface NextProductionAction {
 }
 
 function buildLifecycleForStage(
-  stage: ProductionStage | 'empty'
+  stage: ProductionStage | 'empty',
+  t?: TodayHqTranslator
 ): NextProductionAction['lifecycleSteps'] {
   const order: Array<{ id: 'idea' | 'script' | 'film' | 'carousel' | 'published'; label: string }> = [
-    { id: 'idea', label: 'Idea' },
-    { id: 'script', label: 'Script' },
-    { id: 'film', label: 'Filming' },
-    { id: 'carousel', label: 'Carousel' },
-    { id: 'published', label: 'Published' },
+    { id: 'idea', label: trHq(t, 'workspace:todayHq.lifecycle.idea', 'Idea') },
+    { id: 'script', label: trHq(t, 'workspace:todayHq.lifecycle.script', 'Script') },
+    { id: 'film', label: trHq(t, 'workspace:todayHq.lifecycle.film', 'Filming') },
+    { id: 'carousel', label: trHq(t, 'workspace:todayHq.lifecycle.carousel', 'Carousel') },
+    { id: 'published', label: trHq(t, 'workspace:todayHq.lifecycle.published', 'Published') },
   ];
 
   const activeIdx =
@@ -324,7 +349,9 @@ export function resolveNextProductionAction(params: {
   notes: IdeaNote[];
   calendarTasks?: CalendarPlanItem[];
   todayKey?: string;
+  t?: TodayHqTranslator;
 }): NextProductionAction {
+  const { t } = params;
   const activeScripts = (params.scripts || [])
     .filter((s) => !s.archived)
     .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
@@ -333,16 +360,22 @@ export function resolveNextProductionAction(params: {
   const readyToFilm = activeScripts.find((s) => getScriptStage(s) === 'scripted');
   if (readyToFilm) {
     const beatCount = readyToFilm.timeline?.length || 0;
+    const lenSuffix = readyToFilm.targetLength ? ` · ${readyToFilm.targetLength}` : '';
     return {
       kind: 'film-ready-script',
-      eyebrow: 'NEXT PRODUCTION ACTION · READY TO FILM',
-      headline: readyToFilm.title || 'Film Next Ready Script',
-      subline: `${beatCount} beats ready${readyToFilm.targetLength ? ` · ${readyToFilm.targetLength}` : ''} · Open Filming Mode with your teleprompter & shot checklist.`,
-      ctaLabel: 'Film Next Ready Script',
-      secondaryCtaLabel: 'Open Script',
+      eyebrow: trHq(t, 'workspace:todayHq.actions.readyToFilm.eyebrow', 'NEXT PRODUCTION ACTION · READY TO FILM'),
+      headline: readyToFilm.title || trHq(t, 'workspace:todayHq.actions.readyToFilm.headline', 'Film Next Ready Script'),
+      subline: trHq(
+        t,
+        'workspace:todayHq.actions.readyToFilm.subline',
+        `${beatCount} beats ready${lenSuffix} · Open Filming Mode with your teleprompter & shot checklist.`,
+        { count: beatCount, lengthSuffix: lenSuffix }
+      ),
+      ctaLabel: trHq(t, 'workspace:todayHq.actions.readyToFilm.cta', 'Film Next Ready Script'),
+      secondaryCtaLabel: trHq(t, 'workspace:todayHq.actions.readyToFilm.secondaryCta', 'Open Script'),
       scriptId: readyToFilm.id,
       stage: 'scripted',
-      lifecycleSteps: buildLifecycleForStage('scripted'),
+      lifecycleSteps: buildLifecycleForStage('scripted', t),
     };
   }
 
@@ -351,13 +384,13 @@ export function resolveNextProductionAction(params: {
   if (draftScript) {
     return {
       kind: 'continue-script',
-      eyebrow: 'NEXT PRODUCTION ACTION · SCRIPT IN PROGRESS',
-      headline: draftScript.title || 'Continue Script Draft',
-      subline: 'Tighten your hook and beats so this script is locked and ready to film.',
-      ctaLabel: 'Continue Script',
+      eyebrow: trHq(t, 'workspace:todayHq.actions.continueScript.eyebrow', 'NEXT PRODUCTION ACTION · SCRIPT IN PROGRESS'),
+      headline: draftScript.title || trHq(t, 'workspace:todayHq.actions.continueScript.headline', 'Continue Script Draft'),
+      subline: trHq(t, 'workspace:todayHq.actions.continueScript.subline', 'Tighten your hook and beats so this script is locked and ready to film.'),
+      ctaLabel: trHq(t, 'workspace:todayHq.actions.continueScript.cta', 'Continue Script'),
       scriptId: draftScript.id,
       stage: 'idea',
-      lifecycleSteps: buildLifecycleForStage('idea'),
+      lifecycleSteps: buildLifecycleForStage('idea', t),
     };
   }
 
@@ -370,13 +403,16 @@ export function resolveNextProductionAction(params: {
     const st = getScriptStage(shotOrEdited);
     return {
       kind: 'log-published-results',
-      eyebrow: st === 'edited' ? 'NEXT PRODUCTION ACTION · READY TO PUBLISH' : 'NEXT PRODUCTION ACTION · FOOTAGE SHOT',
-      headline: shotOrEdited.title || 'Finish & Publish Reel',
-      subline: 'Review the script, repurpose into a Carousel, or link the published Instagram Reel URL to pull real views.',
-      ctaLabel: 'Continue Script',
+      eyebrow:
+        st === 'edited'
+          ? trHq(t, 'workspace:todayHq.actions.readyToPublish.eyebrow', 'NEXT PRODUCTION ACTION · READY TO PUBLISH')
+          : trHq(t, 'workspace:todayHq.actions.footageShot.eyebrow', 'NEXT PRODUCTION ACTION · FOOTAGE SHOT'),
+      headline: shotOrEdited.title || trHq(t, 'workspace:todayHq.actions.readyToPublish.headline', 'Finish & Publish Reel'),
+      subline: trHq(t, 'workspace:todayHq.actions.readyToPublish.subline', 'Review the script, repurpose into a Carousel, or link the published Instagram Reel URL to pull real views.'),
+      ctaLabel: trHq(t, 'workspace:todayHq.actions.continueScript.cta', 'Continue Script'),
       scriptId: shotOrEdited.id,
       stage: st,
-      lifecycleSteps: buildLifecycleForStage(st),
+      lifecycleSteps: buildLifecycleForStage(st, t),
     };
   }
 
@@ -389,13 +425,13 @@ export function resolveNextProductionAction(params: {
       activeNotes[0];
     return {
       kind: 'develop-note',
-      eyebrow: 'NEXT PRODUCTION ACTION · IDEA READY TO DEVELOP',
-      headline: topNote.title || 'Develop Your Top Idea',
-      subline: 'Turn this captured note into structured hooks and a filming-ready script.',
-      ctaLabel: 'Develop Idea in Brainstorm',
+      eyebrow: trHq(t, 'workspace:todayHq.actions.developNote.eyebrow', 'NEXT PRODUCTION ACTION · IDEA READY TO DEVELOP'),
+      headline: topNote.title || trHq(t, 'workspace:todayHq.actions.developNote.headline', 'Develop Your Top Idea'),
+      subline: trHq(t, 'workspace:todayHq.actions.developNote.subline', 'Turn this captured note into structured hooks and a filming-ready script.'),
+      ctaLabel: trHq(t, 'workspace:todayHq.actions.developNote.cta', 'Develop Idea in Brainstorm'),
       noteId: topNote.id,
       stage: 'idea',
-      lifecycleSteps: buildLifecycleForStage('empty'),
+      lifecycleSteps: buildLifecycleForStage('empty', t),
     };
   }
 
@@ -406,23 +442,23 @@ export function resolveNextProductionAction(params: {
   if (postedWithoutResults) {
     return {
       kind: 'log-published-results',
-      eyebrow: 'NEXT PRODUCTION ACTION · CLOSE RESULTS LOOP',
-      headline: postedWithoutResults.title || 'Fetch Live Reel Results',
-      subline: 'Paste your published Instagram Reel URL on this script to fetch live views and unlock Learning Lab.',
-      ctaLabel: 'Link Published Reel',
+      eyebrow: trHq(t, 'workspace:todayHq.actions.closeResults.eyebrow', 'NEXT PRODUCTION ACTION · CLOSE RESULTS LOOP'),
+      headline: postedWithoutResults.title || trHq(t, 'workspace:todayHq.actions.closeResults.headline', 'Fetch Live Reel Results'),
+      subline: trHq(t, 'workspace:todayHq.actions.closeResults.subline', 'Paste your published Instagram Reel URL on this script to fetch live views and unlock Learning Lab.'),
+      ctaLabel: trHq(t, 'workspace:todayHq.actions.closeResults.cta', 'Link Published Reel'),
       scriptId: postedWithoutResults.id,
       stage: 'posted',
-      lifecycleSteps: buildLifecycleForStage('posted'),
+      lifecycleSteps: buildLifecycleForStage('posted', t),
     };
   }
 
   // 6. Fresh empty workspace
   return {
     kind: 'create-first-idea',
-    eyebrow: 'NEXT PRODUCTION ACTION · START HERE',
-    headline: 'Create Your First Idea',
-    subline: 'Brainstorm a scroll-stopping angle tailored to your niche and turn it into your first filming-ready script.',
-    ctaLabel: 'Create Your First Idea',
-    lifecycleSteps: buildLifecycleForStage('empty'),
+    eyebrow: trHq(t, 'workspace:todayHq.actions.startHere.eyebrow', 'NEXT PRODUCTION ACTION · START HERE'),
+    headline: trHq(t, 'workspace:todayHq.actions.startHere.headline', 'Create Your First Idea'),
+    subline: trHq(t, 'workspace:todayHq.actions.startHere.subline', 'Brainstorm a scroll-stopping angle tailored to your niche and turn it into your first filming-ready script.'),
+    ctaLabel: trHq(t, 'workspace:todayHq.actions.startHere.cta', 'Create Your First Idea'),
+    lifecycleSteps: buildLifecycleForStage('empty', t),
   };
 }

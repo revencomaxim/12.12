@@ -584,7 +584,7 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
           <div className="w-36 shrink-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="Director TTS voice"
+              ariaLabel={t('studio:ariaLabels.directorTtsVoice')}
               value={voiceName}
               onChange={(val) => setVoiceName(val as StudioVoiceOption)}
               options={STUDIO_VOICES.map((v) => ({
@@ -735,7 +735,7 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
               ) : (
                 <div>
                   <span className="block text-[10px] font-mono uppercase tracking-wider text-[#7D939E] mb-1">
-                    {item.speaker === 'you' ? 'You' : 'Gemini Director'}
+                    {item.speaker === 'you' ? t('studio:auto.you') : t('studio:auto.geminiDirector')}
                   </span>
                   <p className="whitespace-pre-wrap">{item.text}</p>
                 </div>

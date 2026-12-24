@@ -1,3 +1,4 @@
+import { translateFromActiveLanguage } from '../../i18n/activeUiLanguageStore.ts';
 import type {
   ColorGradeSettings,
   CuratedFontId,
@@ -554,7 +555,11 @@ export function createDefaultTextLayers(
     {
       id: `txt-tag-${baseId}`,
       role: 'tag',
-      text: copy?.tag?.trim() || (copy?.watermarkHandle ? `@${copy.watermarkHandle.replace(/^@/, '')}` : 'STUDIO DISPATCH · 01'),
+      text:
+        copy?.tag?.trim() ||
+        (copy?.watermarkHandle
+          ? `@${copy.watermarkHandle.replace(/^@/, '')}`
+          : translateFromActiveLanguage('visual:tastePacks.defaultTag', undefined, 'STUDIO DISPATCH · 01')),
       visible: true,
       x: 0.5,
       y: 0.19,
@@ -576,7 +581,13 @@ export function createDefaultTextLayers(
     {
       id: `txt-headline-${baseId}`,
       role: 'headline',
-      text: copy?.headline?.trim() || 'Build visuals people pause to study.',
+      text:
+        copy?.headline?.trim() ||
+        translateFromActiveLanguage(
+          'visual:tastePacks.defaultHeadline',
+          undefined,
+          'Build visuals people pause to study.'
+        ),
       visible: true,
       x: 0.5,
       y: 0.66,
@@ -598,7 +609,13 @@ export function createDefaultTextLayers(
     {
       id: `txt-subhead-${baseId}`,
       role: 'subhead',
-      text: copy?.subhead?.trim() || 'Drop any photo, dial in your grade, and export sharp 9:16 or 4:5 frames.',
+      text:
+        copy?.subhead?.trim() ||
+        translateFromActiveLanguage(
+          'visual:tastePacks.defaultSubhead',
+          undefined,
+          'Drop any photo, dial in your grade, and export sharp 9:16 or 4:5 frames.'
+        ),
       visible: true,
       x: 0.5,
       y: 0.78,

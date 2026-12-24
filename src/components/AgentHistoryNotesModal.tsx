@@ -136,7 +136,7 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
           }`}
         >{t('workspace:agentHistory.bullet')}</button>
         <span className="ml-auto text-[11px] text-emerald-400 flex items-center gap-1 tabular-nums">
-          <Check size={12} /> {savedPing ? 'Inserted' : 'Auto-saved'}
+          <Check size={12} /> {savedPing ? t('workspace:auto.inserted') : 'Auto-saved'}
         </span>
       </div>
 
@@ -536,7 +536,7 @@ export const AgentGuidedTourOverlay: React.FC<AgentGuidedTourOverlayProps> = ({
               }}
               className="px-3.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold transition-colors"
             >
-              {isLast ? 'Finish Tour' : 'Next Tip'}
+              {isLast ? t('workspace:auto.finishTour') : t('workspace:auto.nextTip')}
             </button>
           </div>
         </div>

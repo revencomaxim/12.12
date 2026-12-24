@@ -237,7 +237,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
                 className={`w-3.5 h-3.5 ${isSyncingIgPulse ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              <span>{isSyncingIgPulse ? 'Syncing…' : 'Sync IG Results'}</span>
+              <span>{isSyncingIgPulse ? tWs('workspace:auto.syncing') : tWs('workspace:auto.syncIgResults')}</span>
             </button>
           )}
           <button
@@ -319,8 +319,8 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
           className="border-t border-white/[0.07] pt-4 pb-1 text-xs text-[#94A3B8] leading-relaxed"
         >
           {activeFilter === 'all'
-            ? 'No learned patterns yet. Log a post-publish check-in, rewrite a draft in Script Studio, or sync your Instagram Pulse to start building your playbook automatically.'
-            : `No ${FILTER_TABS.find((t) => t.id === activeFilter)?.label.toLowerCase() || 'rules'} recorded for this profile yet.`}
+            ? tWs('workspace:auto.noLearnedPatternsYetLog')
+            : tWs('workspace:auto.noRecordedForThisProfile', { v1: FILTER_TABS.find((t) => t.id === activeFilter)?.label.toLowerCase() || 'rules' })}
         </div>
       ) : (
         <ul
@@ -371,7 +371,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
 
                 <button
                   type="button"
-                  aria-label={`Remove rule: ${rule.ruleText.slice(0, 50)}`}
+                  aria-label={tWs('workspace:auto.removeRule', { v1: rule.ruleText.slice(0, 50) })}
                   data-testid={`heart-loop-dismiss-${rule.id}`}
                   disabled={dismissingId === rule.id}
                   onClick={() => void handleDismissRule(rule)}

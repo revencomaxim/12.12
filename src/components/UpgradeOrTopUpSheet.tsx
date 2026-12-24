@@ -360,7 +360,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                         <span className="text-xs font-normal text-[#8a8f98]">{display.periodSuffix}</span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-mono text-[#8a8f98]">
-                        <span>{isYearly ? `Billed €${plan.yearlyTotalEur}/yr` : 'Billed monthly'}</span>
+                        <span>{isYearly ? t('workspace:auto.billedYr', { v1: plan.yearlyTotalEur }) : t('workspace:auto.billedMonthly')}</span>
                         {isYearly && (
                           <span className="rounded-full bg-[#22c55e]/12 border border-[#22c55e]/35 px-1.5 py-0.5 text-[10px] font-semibold text-[#22c55e]">{t('workspace:upgradeSheet.save')}{plan.yearlySavingsEur}/yr
                           </span>
@@ -406,10 +406,10 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                     {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>
                       {isCurrent
-                        ? 'Current Plan'
+                        ? t('workspace:auto.currentPlan')
                         : !isSignedIn
-                          ? `Sign In · ${plan.name}`
-                          : `Choose ${plan.name}`}
+                          ? t('workspace:auto.signIn', { v1: plan.name })
+                          : t('workspace:auto.choose', { v1: plan.name })}
                     </span>
                   </button>
                 </div>
@@ -454,7 +454,7 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                 >
                   {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
-                    {!isSignedIn ? 'Sign In to Buy Pack' : `Buy +${pack.credits} Credits · ${pack.priceEur}`}
+                    {!isSignedIn ? t('workspace:auto.signInToBuyPack') : t('workspace:auto.buyCredits', { v1: pack.credits, v2: pack.priceEur })}
                   </span>
                 </button>
               </div>

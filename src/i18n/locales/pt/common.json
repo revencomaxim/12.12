@@ -1,179 +1,118 @@
 {
   "actions": {
-    "save": "Salvar",
+    "apply": "Aplicar",
+    "back": "Voltar",
     "cancel": "Cancelar",
     "close": "Fechar",
-    "apply": "Aplicar",
-    "retry": "Tentar novamente",
-    "delete": "Excluir",
-    "edit": "Editar",
-    "copy": "Copiar",
-    "copied": "Copiado",
-    "done": "Concluído",
-    "back": "Voltar",
     "continue": "Continuar",
-    "loading": "Carregando…",
-    "search": "Pesquisar",
+    "copied": "Copiado",
+    "copy": "Copiar",
+    "delete": "Excluir",
+    "done": "Concluído",
+    "edit": "Editar",
     "filters": "Filtros",
-    "reset": "Redefinir"
+    "loading": "Carregando…",
+    "reset": "Redefinir",
+    "retry": "Tentar novamente",
+    "save": "Salvar",
+    "search": "Pesquisar"
+  },
+  "errors": {
+    "AUTH_REQUIRED": "Faça login para usar este recurso.",
+    "BILLING_UNAVAILABLE": "O serviço de cobrança está temporariamente indisponível. Tente novamente.",
+    "GENERATION_FAILED": "Não foi possível concluir a geração. Seu trabalho continua intacto — tente novamente.",
+    "GUEST_EXPIRED": "A sessão de visitante expirou. Faça login para continuar.",
+    "GUEST_INVALID_ORIGIN": "Solicitação de sessão de visitante rejeitada por origem não autorizada.",
+    "GUEST_INVALID_TOKEN": "Sessão de visitante inválida ou revogada.",
+    "GUEST_RATE_LIMITED": "Muitas sessões de visitante iniciadas recentemente. Aguarde alguns minutos ou entre com o Google.",
+    "GUEST_START_FAILED": "Não foi possível iniciar a sessão de visitante agora. Tente novamente.",
+    "INSUFFICIENT_CREDITS": "Créditos insuficientes para esta ação. Faça upgrade ou adicione um pacote de créditos.",
+    "INVALID_INPUT": "Forneça dados válidos e tente novamente.",
+    "NETWORK_ERROR": "Erro de rede — verifique sua conexão e tente novamente.",
+    "ONBOARDING_ANALYZE_FAILED": "Não foi possível analisar esse perfil agora. Você pode inserir os detalhes da marca manualmente.",
+    "ONBOARDING_IG_TIMEOUT": "O escaneamento do Instagram expirou — tente novamente em instantes ou cole um link / envie um arquivo.",
+    "ONBOARDING_IG_UNREACHABLE": "Não foi possível acessar esse perfil do Instagram agora — cole um link direto ou envie o arquivo.",
+    "ONBOARDING_INSUFFICIENT_DATA": "Não encontramos dados públicos suficientes nesse perfil (privado, novo ou vazio). Configure seu Creator DNA manualmente em 30 segundos.",
+    "ONBOARDING_INVALID_HANDLE": "Digite um @perfil público do Instagram ou URL válida, ou mude para Colar link do vídeo.",
+    "ONBOARDING_INVALID_MODE": "Modo de análise inválido. Use escaneamento do Instagram, link de vídeo ou envio de arquivo.",
+    "ONBOARDING_INVALID_VIDEO_URL": "Cole um link público válido de Instagram Reels, TikTok ou YouTube Shorts.",
+    "ONBOARDING_NO_REELS": "Nenhum Reel público encontrado nesse perfil — cole um link, envie um vídeo ou crie seus primeiros vencedores.",
+    "ONBOARDING_SAVE_FAILED": "Não foi possível salvar seu Creator DNA agora. Tente novamente.",
+    "ONBOARDING_SELECT_REELS": "Selecione de 1 a 4 Reels na grade para analisar.",
+    "ONBOARDING_SYNTHESIZE_FAILED": "Não foi possível sintetizar seu Creator DNA agora. Tente novamente.",
+    "ONBOARDING_UNSUPPORTED_PLATFORM": "Apenas links públicos de Instagram, TikTok ou YouTube são suportados aqui. Para vídeos locais, use Enviar vídeo.",
+    "ONBOARDING_VIDEO_REQUIRED": "Anexe um arquivo de vídeo .mp4, .mov ou .webm para analisar.",
+    "ONBOARDING_WINNER_ANALYZE_FAILED": "Não foi possível analisar os vídeos selecionados agora. Tente novamente.",
+    "PLAN_UPGRADE_REQUIRED": "Este recurso exige um plano superior.",
+    "PREFLIGHT_UNAVAILABLE": "A auditoria Pre-Flight está temporariamente indisponível. Tente novamente em instantes.",
+    "RATE_LIMITED": "Muitas solicitações para {{label}} agora — aguarde {{wait}} e tente novamente.",
+    "RATE_LIMITED_DAY": "Você atingiu o limite diário de {{label}} ({{limit}}/dia). Tente novamente em {{wait}}.",
+    "UNAUTHORIZED": "Faça login para continuar.",
+    "UPSTREAM_UNAVAILABLE": "O serviço de IA está temporariamente ocupado. Seu trabalho continua intacto — tente novamente.",
+    "WITHDRAWAL_FAILED": "Não foi possível registrar seu pedido de desistência agora. Envie um e-mail direto ao suporte.",
+    "WITHDRAWAL_INVALID_EMAIL": "Informe um endereço de e-mail válido para receber sua confirmação durável de desistência.",
+    "WITHDRAWAL_INVALID_INPUT": "Informe seu nome, um e-mail válido e confirme a declaração de desistência.",
+    "WITHDRAWAL_RATE_LIMITED": "Muitas solicitações de desistência nesta conexão. Aguarde uma hora ou envie um e-mail direto ao suporte."
   },
   "language": {
-    "label": "Idioma",
     "description": "Escolha o idioma da interface. O VideoRadar e o coaching de IA se adaptam automaticamente.",
+    "label": "Idioma",
     "selectorAria": "Idioma da interface",
     "workspaceUiOnly": "(interface e coaching)"
   },
-  "radar": {
-    "language": {
-      "selectorTitle": "Mix de idiomas do Feed",
-      "selectorHint": "Misture Reels no seu idioma com destaques globais em inglês ou filtre por um único idioma.",
-      "smartMixLabel": "Smart Mix ({{percent}}% {{language}} + Global)",
-      "smartMixPill": "{{language}} + Global · {{percent}}%",
-      "strictOnlyLabel": "Somente {{language}}",
-      "englishOnlyLabel": "Somente inglês",
-      "allLanguagesLabel": "Todos os idiomas",
-      "autoFiltered": "Filtrado automaticamente"
-    }
-  },
-  "plurals": {
-    "videos": "{count, plural, one {# vídeo} other {# vídeos}}",
-    "scripts": "{count, plural, one {# roteiro} other {# roteiros}}",
-    "credits": "{count, plural, one {# crédito} other {# créditos}}",
-    "days": "{count, plural, one {# dia} other {# dias}}",
-    "winners": "{count, plural, one {# vencedor analisado} other {# vencedores analisados}}",
-    "reels": "{count, plural, one {# Reel} other {# Reels}}"
-  },
   "niches": {
-    "presets": {
-      "fitness": {
-        "label": "Fitness e Performance",
-        "shortLabel": "Fitness",
-        "description": "Força, nutrição, hipertrofia, mobilidade e transformações de coaching."
+    "bottlenecks": {
+      "idea-drought": {
+        "description": "Difícil encontrar temas novos e autênticos sempre.",
+        "label": "Falta de ideias",
+        "shortLabel": "Falta de ideias"
       },
-      "marketing": {
-        "label": "Marketing e Crescimento",
-        "shortLabel": "Marketing",
-        "description": "Anúncios pagos, posicionamento, copywriting, funis e análises de marca."
+      "mid-retention-drop": {
+        "description": "Bom começo, mas o público sai na metade.",
+        "label": "Queda no meio do vídeo",
+        "shortLabel": "Queda no meio"
       },
-      "mathematics": {
-        "label": "Matemática e STEM",
-        "shortLabel": "Mat e STEM",
-        "description": "Intuição matemática, provas, física, programação e engenharia."
+      "opening-hooks": {
+        "description": "As pessoas pulam o vídeo antes da ideia principal.",
+        "label": "Ganchos 0–3s",
+        "shortLabel": "Ganchos 0–3s"
       },
-      "biology": {
-        "label": "Biologia e Ciência",
-        "shortLabel": "Biologia",
-        "description": "Fisiologia humana, neurociência, ecologia, experimentos e divulgação."
+      "publishing-consistency": {
+        "description": "Atrito demais entre a ideia crua e o vídeo publicado.",
+        "label": "Consistência de postagem",
+        "shortLabel": "Consistência"
       },
-      "saas": {
-        "label": "SaaS e Negócios",
-        "shortLabel": "SaaS e Biz",
-        "description": "Fundadores, lançamentos, fluxos B2B, automação com IA e receita."
-      },
-      "education": {
-        "label": "Educação e Aprendizado",
-        "shortLabel": "Educação",
-        "description": "Sistemas de estudo, idiomas, carreira, tutoriais e clareza didática."
-      },
-      "filmmaking": {
-        "label": "Filmmaking e Storytelling Visual",
-        "shortLabel": "Filmmaking",
-        "description": "Cinematografia, iluminação, ritmo de edição, cor e técnica de câmera."
-      },
-      "custom": {
-        "label": "Nicho personalizado",
-        "shortLabel": "Personalizado",
-        "description": "Defina seu próprio mercado ou categoria de criador."
+      "weak-ctas": {
+        "description": "Assistem e curtem, mas raramente salvam, seguem ou mandam DM.",
+        "label": "CTAs fracos",
+        "shortLabel": "CTAs fracos"
       }
     },
-    "quickStart": {
-      "fitness": { "label": "Fitness e Nutrição", "primaryNiche": "Fitness e Força" },
-      "business": { "label": "Negócios e Marketing", "primaryNiche": "Negócios e Marketing" },
-      "tech-ai": { "label": "IA e Tecnologia", "primaryNiche": "IA e Tecnologia" },
-      "cooking": { "label": "Culinária e Receitas", "primaryNiche": "Culinária e Receitas" },
-      "beauty": { "label": "Beleza e Skincare", "primaryNiche": "Beleza e Skincare" },
-      "travel": { "label": "Viagens e Lifestyle", "primaryNiche": "Viagens e Lifestyle" },
-      "finance": { "label": "Finanças Pessoais", "primaryNiche": "Finanças Pessoais" },
-      "filmmaking": { "label": "Filmmaking e Vídeo", "primaryNiche": "Filmmaking e Vídeo" }
-    },
-    "formats": {
-      "talking_head": { "label": "Falando para a câmera", "shortDesc": "Roteiro direto para a câmera + teleprompter" },
-      "cinematic_broll": { "label": "B-Roll Cinematográfico", "shortDesc": "Lista de planos e enquadramento por cena" },
-      "voiceover_broll": { "label": "Locução + B-Roll", "shortDesc": "Voz narrada combinada com cenas visuais" },
-      "skit_character": { "label": "Esquetes", "shortDesc": "Diálogo de personagens e cartões de fala" },
-      "first_person_pov": { "label": "Primeira pessoa (POV)", "shortDesc": "Perspectiva imersiva do criador" },
-      "faceless_broll_text": { "label": "Sem rosto / B-Roll + Texto", "shortDesc": "Cenas visuais com texto dinâmico" },
-      "screen_recording": { "label": "Gravação de tela / Demo", "shortDesc": "Demonstração ao vivo e análise de UI" },
-      "green_screen": { "label": "Fundo verde / Reação", "shortDesc": "Comentário sobre mídia de referência" },
-      "split_screen": { "label": "Tela dividida", "shortDesc": "Contraste visual lado a lado" },
-      "handheld_vlog": { "label": "Vlog na mão", "shortDesc": "Movimento natural e ritmo narrativo" },
-      "before_after": { "label": "Antes e Depois", "shortDesc": "Prova visual de transformação" },
-      "skit_roleplay": { "label": "Esquete / Roleplay", "shortDesc": "Cena com vários personagens" },
-      "street_interview": { "label": "Entrevista na rua", "shortDesc": "Perguntas rápidas com o público" },
-      "silent_text_loop": { "label": "Loop visual com texto", "shortDesc": "Gancho visual com legenda em loop" },
-      "episodic_series": { "label": "Série em episódios", "shortDesc": "História recorrente em várias partes" },
-      "broll_voiceover": { "label": "B-Roll + Locução", "shortDesc": "Locução sobre cenas selecionadas" },
-      "demo_tutorial": { "label": "Demo / Tutorial", "shortDesc": "Demonstração passo a passo" },
-      "pov_story": { "label": "POV / História", "shortDesc": "Gancho narrativo em primeira pessoa" }
-    },
     "businessTypes": {
-      "solo-creator": { "label": "Marca Pessoal / Criador", "description": "Crescer audiência, autoridade e patrocínios" },
-      "coach-consultant": { "label": "Coach / Consultor", "description": "Atrair DMs qualificadas e clientes de alto valor" },
-      "agency-studio": { "label": "Agência / Estúdio", "description": "Mostrar provas, estudos de caso e contratos mensais" },
-      "saas-product": { "label": "SaaS / Produto Digital", "description": "Gerar cadastros, demos e demanda de produto" },
-      "educator-course": { "label": "Educador / Criador de Cursos", "description": "Ensinar temas complexos e lotar turmas" },
-      "ecommerce-brand": { "label": "E-Commerce / Marca Local", "description": "Transformar alcance em vendas diretas" }
-    },
-    "growthObjectives": {
-      "viral-views": { "label": "Visualizações Virais e Alcance", "shortLabel": "Alcance Viral", "description": "Maximize alcance para não seguidores, compartilhamentos e Reels virais." },
-      "followers-subscribers": { "label": "Seguidores e Inscritos", "shortLabel": "Seguidores", "description": "Converta curiosos em seguidores recorrentes." },
-      "high-ticket-clients": { "label": "Clientes Premium e Vendas", "shortLabel": "Clientes e Vendas", "description": "Transforme autoridade em DMs qualificadas e reuniões." },
-      "watch-time-retention": { "label": "Tempo de exibição e Retenção", "shortLabel": "Retenção", "description": "Segure 70%+ após o segundo 3 e aumente replays completos." },
-      "stronger-ctas": { "label": "CTAs mais fortes e Conversão", "shortLabel": "CTAs e Conversão", "description": "Transforme visualizações passivas em salvamentos, cliques e leads." }
-    },
-    "bottlenecks": {
-      "opening-hooks": { "label": "Ganchos 0–3s", "shortLabel": "Ganchos 0–3s", "description": "As pessoas pulam o vídeo antes da ideia principal." },
-      "mid-retention-drop": { "label": "Queda no meio do vídeo", "shortLabel": "Queda no meio", "description": "Bom começo, mas o público sai na metade." },
-      "idea-drought": { "label": "Falta de ideias", "shortLabel": "Falta de ideias", "description": "Difícil encontrar temas novos e autênticos sempre." },
-      "weak-ctas": { "label": "CTAs fracos", "shortLabel": "CTAs fracos", "description": "Assistem e curtem, mas raramente salvam, seguem ou mandam DM." },
-      "publishing-consistency": { "label": "Consistência de postagem", "shortLabel": "Consistência", "description": "Atrito demais entre a ideia crua e o vídeo publicado." }
-    },
-    "speakingCadence": {
-      "punchy-short": { "label": "Direto e ágil (8–12 palavras/linha)", "description": "Frases curtas com cortes visuais nítidos a cada 2–3 segundos." },
-      "clear-explainer": { "label": "Didático claro (12–16 palavras/linha)", "description": "Clareza passo a passo com analogias visuais fortes." },
-      "intimate-story": { "label": "Storyteller próximo (ritmo natural)", "description": "Ritmo calmo, pausas estratégicas antes dos insights e tom pessoal." },
-      "bold-authority": { "label": "Autoridade firme e análise", "description": "Afirmações seguras provadas na hora com exemplos reais." }
-    },
-    "tones": {
-      "direct_zero_fluff": "Direto e sem enrolação",
-      "contrarian_sharp": "Contrário e afiado",
-      "warm_story_driven": "Acolhedor e narrativo",
-      "analytical_data_backed": "Analítico e baseado em dados",
-      "high_energy_punchy": "Energético e vibrante",
-      "calm_authoritative": "Calmo e seguro",
-      "witty_conversational": "Espirituoso e leve",
-      "visual_demonstrative": "Visual e demonstrativo"
-    },
-    "occupations": {
-      "coach_mentor": "Coach / Mentor",
-      "educator_teacher": "Educador / Professor",
-      "copywriter_strategist": "Copywriter / Estrategista",
-      "researcher_scientist": "Pesquisador / Cientista",
-      "founder_operator": "Fundador / Operador",
-      "marketer_media_buyer": "Marketer / Gestor de Tráfego",
-      "designer_creative": "Designer / Criativo",
-      "software_engineer": "Engenheiro de Software / Builder",
-      "filmmaker_editor": "Filmmaker / Editor de Vídeo",
-      "clinician_health": "Clínico / Profissional de Saúde",
-      "consultant_advisor": "Consultor / Conselheiro",
-      "storyteller_host": "Storyteller / Apresentador"
-    },
-    "milestones": {
-      "m_0_10k": "0 → 10K Seguidores (6 m)",
-      "m_10k_50k": "10K → 50K Seguidores (6 m)",
-      "m_50k_100k": "50K → 100K Seguidores (6–12 m)",
-      "m_100k_500k": "100K → 500K+ Autoridade (12 m)",
-      "m_revenue_first": "Receita e Leads Inbound primeiro"
+      "agency-studio": {
+        "description": "Mostrar provas, estudos de caso e contratos mensais",
+        "label": "Agência / Estúdio"
+      },
+      "coach-consultant": {
+        "description": "Atrair DMs qualificadas e clientes de alto valor",
+        "label": "Coach / Consultor"
+      },
+      "ecommerce-brand": {
+        "description": "Transformar alcance em vendas diretas",
+        "label": "E-Commerce / Marca Local"
+      },
+      "educator-course": {
+        "description": "Ensinar temas complexos e lotar turmas",
+        "label": "Educador / Criador de Cursos"
+      },
+      "saas-product": {
+        "description": "Gerar cadastros, demos e demanda de produto",
+        "label": "SaaS / Produto Digital"
+      },
+      "solo-creator": {
+        "description": "Crescer audiência, autoridade e patrocínios",
+        "label": "Marca Pessoal / Criador"
+      }
     },
     "cadences": {
       "c_2_3": "2–3 posts / semana",
@@ -182,55 +121,264 @@
       "c_7": "Diário (7 posts / semana)"
     },
     "contentLanguages": {
-      "english": "Inglês",
-      "german": "Alemão",
-      "romanian": "Romeno",
-      "spanish": "Espanhol",
-      "french": "Francês",
-      "italian": "Italiano",
-      "portuguese": "Português",
-      "russian": "Russo",
-      "hindi": "Hindi",
       "arabic": "Árabe",
+      "english": "Inglês",
+      "french": "Francês",
+      "german": "Alemão",
+      "hindi": "Hindi",
+      "italian": "Italiano",
       "japanese": "Japonês",
-      "korean": "Coreano"
+      "korean": "Coreano",
+      "portuguese": "Português",
+      "romanian": "Romeno",
+      "russian": "Russo",
+      "spanish": "Espanhol"
+    },
+    "formats": {
+      "before_after": {
+        "label": "Antes e Depois",
+        "shortDesc": "Prova visual de transformação"
+      },
+      "broll_voiceover": {
+        "label": "B-Roll + Locução",
+        "shortDesc": "Locução sobre cenas selecionadas"
+      },
+      "cinematic_broll": {
+        "label": "B-Roll Cinematográfico",
+        "shortDesc": "Lista de planos e enquadramento por cena"
+      },
+      "demo_tutorial": {
+        "label": "Demonstração / Tutorial",
+        "shortDesc": "Demonstração passo a passo"
+      },
+      "episodic_series": {
+        "label": "Série em episódios",
+        "shortDesc": "História recorrente em várias partes"
+      },
+      "faceless_broll_text": {
+        "label": "Sem rosto / B-Roll + Texto",
+        "shortDesc": "Cenas visuais com texto dinâmico"
+      },
+      "first_person_pov": {
+        "label": "Primeira pessoa (POV)",
+        "shortDesc": "Perspectiva imersiva do criador"
+      },
+      "green_screen": {
+        "label": "Fundo verde / Reação",
+        "shortDesc": "Comentário sobre mídia de referência"
+      },
+      "handheld_vlog": {
+        "label": "Vlog na mão",
+        "shortDesc": "Movimento natural e ritmo narrativo"
+      },
+      "pov_story": {
+        "label": "POV / História",
+        "shortDesc": "Gancho narrativo em primeira pessoa"
+      },
+      "screen_recording": {
+        "label": "Gravação de tela / Demo",
+        "shortDesc": "Demonstração ao vivo e análise de UI"
+      },
+      "silent_text_loop": {
+        "label": "Loop visual com texto",
+        "shortDesc": "Gancho visual com legenda em loop"
+      },
+      "skit_character": {
+        "label": "Esquetes",
+        "shortDesc": "Diálogo de personagens e cartões de fala"
+      },
+      "skit_roleplay": {
+        "label": "Esquete / Roleplay",
+        "shortDesc": "Cena com vários personagens"
+      },
+      "split_screen": {
+        "label": "Tela dividida",
+        "shortDesc": "Contraste visual lado a lado"
+      },
+      "street_interview": {
+        "label": "Entrevista na rua",
+        "shortDesc": "Perguntas rápidas com o público"
+      },
+      "talking_head": {
+        "label": "Falando para a câmera",
+        "shortDesc": "Roteiro direto para a câmera + teleprompter"
+      },
+      "voiceover_broll": {
+        "label": "Locução + B-Roll",
+        "shortDesc": "Voz narrada combinada com cenas visuais"
+      }
+    },
+    "growthObjectives": {
+      "followers-subscribers": {
+        "description": "Converta curiosos em seguidores recorrentes.",
+        "label": "Seguidores e Inscritos",
+        "shortLabel": "Seguidores"
+      },
+      "high-ticket-clients": {
+        "description": "Transforme autoridade em DMs qualificadas e reuniões.",
+        "label": "Clientes Premium e Vendas",
+        "shortLabel": "Clientes e Vendas"
+      },
+      "stronger-ctas": {
+        "description": "Transforme visualizações passivas em salvamentos, cliques e leads.",
+        "label": "CTAs mais fortes e Conversão",
+        "shortLabel": "CTAs e Conversão"
+      },
+      "viral-views": {
+        "description": "Maximize alcance para não seguidores, compartilhamentos e Reels virais.",
+        "label": "Visualizações Virais e Alcance",
+        "shortLabel": "Alcance Viral"
+      },
+      "watch-time-retention": {
+        "description": "Segure 70%+ após o segundo 3 e aumente replays completos.",
+        "label": "Tempo de exibição e Retenção",
+        "shortLabel": "Retenção"
+      }
+    },
+    "milestones": {
+      "m_0_10k": "0 → 10K Seguidores (6 m)",
+      "m_100k_500k": "100K → 500K+ Autoridade (12 m)",
+      "m_10k_50k": "10K → 50K Seguidores (6 m)",
+      "m_50k_100k": "50K → 100K Seguidores (6–12 m)",
+      "m_revenue_first": "Receita e Leads Inbound primeiro"
+    },
+    "occupations": {
+      "clinician_health": "Clínico / Profissional de Saúde",
+      "coach_mentor": "Coach / Mentor",
+      "consultant_advisor": "Consultor / Conselheiro",
+      "copywriter_strategist": "Copywriter / Estrategista",
+      "designer_creative": "Designer / Criativo",
+      "educator_teacher": "Educador / Professor",
+      "filmmaker_editor": "Filmmaker / Editor de Vídeo",
+      "founder_operator": "Fundador / Operador",
+      "marketer_media_buyer": "Marketer / Gestor de Tráfego",
+      "researcher_scientist": "Pesquisador / Cientista",
+      "software_engineer": "Engenheiro de Software / Builder",
+      "storyteller_host": "Storyteller / Apresentador"
+    },
+    "presets": {
+      "biology": {
+        "description": "Fisiologia humana, neurociência, ecologia, experimentos e divulgação.",
+        "label": "Biologia e Ciência",
+        "shortLabel": "Biologia"
+      },
+      "custom": {
+        "description": "Defina seu próprio mercado ou categoria de criador.",
+        "label": "Nicho personalizado",
+        "shortLabel": "Personalizado"
+      },
+      "education": {
+        "description": "Sistemas de estudo, idiomas, carreira, tutoriais e clareza didática.",
+        "label": "Educação e Aprendizado",
+        "shortLabel": "Educação"
+      },
+      "filmmaking": {
+        "description": "Cinematografia, iluminação, ritmo de edição, cor e técnica de câmera.",
+        "label": "Filmmaking e Storytelling Visual",
+        "shortLabel": "Cinema"
+      },
+      "fitness": {
+        "description": "Força, nutrição, hipertrofia, mobilidade e transformações de coaching.",
+        "label": "Fitness e Performance",
+        "shortLabel": "Fitness"
+      },
+      "marketing": {
+        "description": "Anúncios pagos, posicionamento, copywriting, funis e análises de marca.",
+        "label": "Marketing e Crescimento",
+        "shortLabel": "Marketing"
+      },
+      "mathematics": {
+        "description": "Intuição matemática, provas, física, programação e engenharia.",
+        "label": "Matemática e STEM",
+        "shortLabel": "Mat e STEM"
+      },
+      "saas": {
+        "description": "Fundadores, lançamentos, fluxos B2B, automação com IA e receita.",
+        "label": "SaaS e Negócios",
+        "shortLabel": "SaaS e Biz"
+      }
+    },
+    "quickStart": {
+      "beauty": {
+        "label": "Beleza e Skincare",
+        "primaryNiche": "Beleza e Skincare"
+      },
+      "business": {
+        "label": "Negócios e Marketing",
+        "primaryNiche": "Negócios e Marketing"
+      },
+      "cooking": {
+        "label": "Culinária e Receitas",
+        "primaryNiche": "Culinária e Receitas"
+      },
+      "filmmaking": {
+        "label": "Filmmaking e Vídeo",
+        "primaryNiche": "Filmmaking e Vídeo"
+      },
+      "finance": {
+        "label": "Finanças Pessoais",
+        "primaryNiche": "Finanças Pessoais"
+      },
+      "fitness": {
+        "label": "Fitness e Nutrição",
+        "primaryNiche": "Fitness e Força"
+      },
+      "tech-ai": {
+        "label": "IA e Tecnologia",
+        "primaryNiche": "IA e Tecnologia"
+      },
+      "travel": {
+        "label": "Viagens e Lifestyle",
+        "primaryNiche": "Viagens e Lifestyle"
+      }
+    },
+    "speakingCadence": {
+      "bold-authority": {
+        "description": "Afirmações seguras provadas na hora com exemplos reais.",
+        "label": "Autoridade firme e análise"
+      },
+      "clear-explainer": {
+        "description": "Clareza passo a passo com analogias visuais fortes.",
+        "label": "Didático claro (12–16 palavras/linha)"
+      },
+      "intimate-story": {
+        "description": "Ritmo calmo, pausas estratégicas antes dos insights e tom pessoal.",
+        "label": "Storyteller próximo (ritmo natural)"
+      },
+      "punchy-short": {
+        "description": "Frases curtas com cortes visuais nítidos a cada 2–3 segundos.",
+        "label": "Direto e ágil (8–12 palavras/linha)"
+      }
+    },
+    "tones": {
+      "analytical_data_backed": "Analítico e baseado em dados",
+      "calm_authoritative": "Calmo e seguro",
+      "contrarian_sharp": "Contrário e afiado",
+      "direct_zero_fluff": "Direto e sem enrolação",
+      "high_energy_punchy": "Energético e vibrante",
+      "visual_demonstrative": "Visual e demonstrativo",
+      "warm_story_driven": "Acolhedor e narrativo",
+      "witty_conversational": "Espirituoso e leve"
     }
   },
-  "errors": {
-    "RATE_LIMITED": "Muitas solicitações para {{label}} agora — aguarde {{wait}} e tente novamente.",
-    "RATE_LIMITED_DAY": "Você atingiu o limite diário de {{label}} ({{limit}}/dia). Tente novamente em {{wait}}.",
-    "UNAUTHORIZED": "Faça login para continuar.",
-    "AUTH_REQUIRED": "Faça login para usar este recurso.",
-    "INSUFFICIENT_CREDITS": "Créditos insuficientes para esta ação. Faça upgrade ou adicione um pacote de créditos.",
-    "PLAN_UPGRADE_REQUIRED": "Este recurso exige um plano superior.",
-    "NETWORK_ERROR": "Erro de rede — verifique sua conexão e tente novamente.",
-    "GENERATION_FAILED": "Não foi possível concluir a geração. Seu trabalho continua intacto — tente novamente.",
-    "PREFLIGHT_UNAVAILABLE": "A auditoria Pre-Flight está temporariamente indisponível. Tente novamente em instantes.",
-    "UPSTREAM_UNAVAILABLE": "O serviço de IA está temporariamente ocupado. Seu trabalho continua intacto — tente novamente.",
-    "INVALID_INPUT": "Forneça dados válidos e tente novamente.",
-    "BILLING_UNAVAILABLE": "O serviço de cobrança está temporariamente indisponível. Tente novamente.",
-    "GUEST_INVALID_ORIGIN": "Solicitação de sessão de visitante rejeitada por origem não autorizada.",
-    "GUEST_RATE_LIMITED": "Muitas sessões de visitante iniciadas recentemente. Aguarde alguns minutos ou entre com o Google.",
-    "GUEST_EXPIRED": "A sessão de visitante expirou. Faça login para continuar.",
-    "GUEST_INVALID_TOKEN": "Sessão de visitante inválida ou revogada.",
-    "GUEST_START_FAILED": "Não foi possível iniciar a sessão de visitante agora. Tente novamente.",
-    "WITHDRAWAL_RATE_LIMITED": "Muitas solicitações de desistência nesta conexão. Aguarde uma hora ou envie um e-mail direto ao suporte.",
-    "WITHDRAWAL_INVALID_EMAIL": "Informe um endereço de e-mail válido para receber sua confirmação durável de desistência.",
-    "WITHDRAWAL_INVALID_INPUT": "Informe seu nome, um e-mail válido e confirme a declaração de desistência.",
-    "WITHDRAWAL_FAILED": "Não foi possível registrar seu pedido de desistência agora. Envie um e-mail direto ao suporte.",
-    "ONBOARDING_INSUFFICIENT_DATA": "Não encontramos dados públicos suficientes nesse perfil (privado, novo ou vazio). Configure seu Creator DNA manualmente em 30 segundos.",
-    "ONBOARDING_ANALYZE_FAILED": "Não foi possível analisar esse perfil agora. Você pode inserir os detalhes da marca manualmente.",
-    "ONBOARDING_SAVE_FAILED": "Não foi possível salvar seu Creator DNA agora. Tente novamente.",
-    "ONBOARDING_INVALID_HANDLE": "Digite um @perfil público do Instagram ou URL válida, ou mude para Colar link do vídeo.",
-    "ONBOARDING_NO_REELS": "Nenhum Reel público encontrado nesse perfil — cole um link, envie um vídeo ou crie seus primeiros vencedores.",
-    "ONBOARDING_IG_TIMEOUT": "O escaneamento do Instagram expirou — tente novamente em instantes ou cole um link / envie um arquivo.",
-    "ONBOARDING_IG_UNREACHABLE": "Não foi possível acessar esse perfil do Instagram agora — cole um link direto ou envie o arquivo.",
-    "ONBOARDING_VIDEO_REQUIRED": "Anexe um arquivo de vídeo .mp4, .mov ou .webm para analisar.",
-    "ONBOARDING_SELECT_REELS": "Selecione de 1 a 4 Reels na grade para analisar.",
-    "ONBOARDING_INVALID_VIDEO_URL": "Cole um link público válido de Instagram Reels, TikTok ou YouTube Shorts.",
-    "ONBOARDING_UNSUPPORTED_PLATFORM": "Apenas links públicos de Instagram, TikTok ou YouTube são suportados aqui. Para vídeos locais, use Enviar vídeo.",
-    "ONBOARDING_INVALID_MODE": "Modo de análise inválido. Use escaneamento do Instagram, link de vídeo ou envio de arquivo.",
-    "ONBOARDING_WINNER_ANALYZE_FAILED": "Não foi possível analisar os vídeos selecionados agora. Tente novamente.",
-    "ONBOARDING_SYNTHESIZE_FAILED": "Não foi possível sintetizar seu Creator DNA agora. Tente novamente."
+  "plurals": {
+    "credits": "{count, plural, one {# crédito} other {# créditos}}",
+    "days": "{count, plural, one {# dia} other {# dias}}",
+    "reels": "{count, plural, one {# Reel} other {# Reels}}",
+    "scripts": "{count, plural, one {# roteiro} other {# roteiros}}",
+    "videos": "{count, plural, one {# vídeo} other {# vídeos}}",
+    "winners": "{count, plural, one {# vencedor analisado} other {# vencedores analisados}}"
+  },
+  "radar": {
+    "language": {
+      "allLanguagesLabel": "Todos os idiomas",
+      "autoFiltered": "Filtrado automaticamente",
+      "englishOnlyLabel": "Somente inglês",
+      "selectorHint": "Misture Reels no seu idioma com destaques globais em inglês ou filtre por um único idioma.",
+      "selectorTitle": "Mix de idiomas do Feed",
+      "smartMixLabel": "Smart Mix ({{percent}}% {{language}} + Global)",
+      "smartMixPill": "{{language}} + Global · {{percent}}%",
+      "strictOnlyLabel": "Somente {{language}}"
+    }
   }
 }

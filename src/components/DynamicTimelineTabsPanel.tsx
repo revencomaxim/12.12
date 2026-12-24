@@ -440,7 +440,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
           <div className="w-full sm:w-32 shrink-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="Timeline item type"
+              ariaLabel={tVis('visual:ariaLabels.timelineItemType')}
               value={newItemType}
               onChange={(val) =>
                 setNewItemType(val as TimelineCollectionItem['item_type'])
@@ -458,8 +458,8 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             type="text"
             value={newItemTitle}
             onChange={(e) => setNewItemTitle(e.target.value)}
-            placeholder={`Add item to "${activeTabName}"…`}
-            aria-label={`Add item to ${activeTabName}`}
+            placeholder={tVis('visual:auto.addItemTo', { v1: activeTabName })}
+            aria-label={tVis('visual:auto.addItemTo2', { v1: activeTabName })}
             data-testid="timeline-add-item-title"
             maxLength={180}
             className="w-full sm:flex-1 min-w-0 bg-[#13181E] border border-[#222B35] rounded-[6px] px-3 py-2 text-base sm:text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:outline-none focus:border-[#38bdf8]"
@@ -470,7 +470,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
             data-testid="timeline-toggle-details-btn"
             className="w-full sm:w-auto inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#1D4D57] text-[11px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer whitespace-nowrap"
           >
-            <span>{showExtraFields ? 'Hide details' : '+ Reel / Transcript'}</span>
+            <span>{showExtraFields ? tVis('visual:auto.hideDetails') : tVis('visual:auto.reelTranscript')}</span>
           </button>
           <button
             type="submit"
@@ -572,8 +572,8 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                       onClick={() => void handleToggleItemDone(item)}
                       aria-label={
                         item.status === 'done'
-                          ? `Mark "${item.title}" active`
-                          : `Mark "${item.title}" done`
+                          ? tVis('visual:auto.markActive', { v1: item.title })
+                          : tVis('visual:auto.markDone', { v1: item.title })
                       }
                       className={`inline-flex h-5 w-5 items-center justify-center rounded-full border transition-colors shrink-0 cursor-pointer ${
                         item.status === 'done'
@@ -647,8 +647,8 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                         aria-expanded={isExpanded}
                         aria-label={
                           isExpanded
-                            ? `Hide preview for "${item.title}"`
-                            : `Preview "${item.title}"`
+                            ? tVis('visual:auto.hidePreviewFor', { v1: item.title })
+                            : tVis('visual:auto.preview', { v1: item.title })
                         }
                         data-testid={`timeline-preview-toggle-${item.id}`}
                         onClick={() =>
@@ -672,7 +672,7 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
                     <button
                       type="button"
                       onClick={() => void handleDeleteItem(item)}
-                      aria-label={`Delete "${item.title}"`}
+                      aria-label={tVis('visual:auto.delete', { v1: item.title })}
                       className="inline-flex items-center justify-center w-7 h-7 rounded-[6px] text-[#8D99A6] hover:text-[#E04F4F] hover:bg-[#13181E] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

@@ -247,12 +247,38 @@ export function normalizeStoredVideoFormat(raw: unknown): VideoRadarStoredFormat
   return norm === 'all' ? 'unclassified' : norm;
 }
 
+export type FormatTranslator = (key: string) => string;
+
+function trFmt(t: FormatTranslator | undefined, key: string, fallback: string): string {
+  if (!t) return fallback;
+  const out = t(key);
+  return out && out !== key && out !== key.replace(/^explore:/, '') ? out : fallback;
+}
+
+export function getLocalizedVideoRadarFormats(t?: FormatTranslator): readonly VideoRadarFormatMeta[] {
+  if (!t) return VIDEO_RADAR_FORMATS;
+  return VIDEO_RADAR_FORMATS.map((fmt) => ({
+    ...fmt,
+    label: trFmt(t, `explore:formats.${fmt.id}.label`, fmt.label),
+    shortLabel: trFmt(t, `explore:formats.${fmt.id}.shortLabel`, fmt.shortLabel),
+    description: trFmt(t, `explore:formats.${fmt.id}.description`, fmt.description),
+  }));
+}
+
 export function getVideoRadarFormatMeta(
-  id: VideoRadarStoredFormat | string | null | undefined
+  id: VideoRadarStoredFormat | string | null | undefined,
+  t?: FormatTranslator
 ): VideoRadarFormatMeta | null {
   const normalized = normalizeVideoRadarFormat(id);
   if (normalized === 'all') return null;
-  return VIDEO_RADAR_FORMAT_BY_ID[normalized] || null;
+  const base = VIDEO_RADAR_FORMAT_BY_ID[normalized] || null;
+  if (!base || !t) return base;
+  return {
+    ...base,
+    label: trFmt(t, `explore:formats.${base.id}.label`, base.label),
+    shortLabel: trFmt(t, `explore:formats.${base.id}.shortLabel`, base.shortLabel),
+    description: trFmt(t, `explore:formats.${base.id}.description`, base.description),
+  };
 }
 
 const HIDDEN_FORMAT_BADGE_KEYS = new Set([
@@ -272,13 +298,13 @@ const HIDDEN_FORMAT_BADGE_KEYS = new Set([
  * UI badge label (e.g. `talking_head` -> `"Talking Head"`, `cinematic_broll` -> `"Cinematic B-Roll"`).
  * Returns `null` for `unclassified`, `unknown`, or empty values so callers hide the pill cleanly.
  */
-export function formatVideoFormatBadgeLabel(raw?: string | null): string | null {
+export function formatVideoFormatBadgeLabel(raw?: string | null, t?: FormatTranslator): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const key = toFormatLookupKey(trimmed);
   if (!key || HIDDEN_FORMAT_BADGE_KEYS.has(key)) return null;
-  const meta = getVideoRadarFormatMeta(trimmed);
+  const meta = getVideoRadarFormatMeta(trimmed, t);
   if (meta) return meta.shortLabel;
   if (/^[a-z0-9_-]+$/i.test(trimmed) && /[_-]/.test(trimmed)) {
     return trimmed

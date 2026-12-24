@@ -240,7 +240,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                     )}
                   </div>
                   <p className="text-xs font-semibold text-[#F8FAFC] truncate">
-                    {script.title || 'Untitled Script'}
+                    {script.title || t('workspace:director.untitledScript')}
                   </p>
                 </button>
               );
@@ -288,8 +288,8 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
           </div>
           <p className="text-[11px] text-[#64748B]">
             {analytics.totalViews > 0
-              ? `${formatCompactMetric(analytics.totalViews)} total logged views`
-              : 'Add view counts to benchmark'}
+              ? t('workspace:auto.totalLoggedViews', { v1: formatCompactMetric(analytics.totalViews) })
+              : t('workspace:auto.addViewCountsToBenchmark')}
           </p>
         </div>
 
@@ -355,7 +355,7 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
                       >{t('workspace:playbookHub.openScript')}</button>
                     </div>
                     <h3 className="text-xs sm:text-sm font-semibold text-[#F8FAFC] truncate">
-                      {script.title || 'Untitled Script'}
+                      {script.title || t('workspace:director.untitledScript')}
                     </h3>
                   </div>
 
@@ -387,8 +387,8 @@ export const PerformancePlaybookHubView: React.FC<PerformancePlaybookHubViewProp
           <h2 className="text-base sm:text-lg font-semibold text-[#F8FAFC]">{t('workspace:playbookHub.unlockYourWinningHooksAmp')}</h2>
           <p className="text-xs sm:text-sm text-[#94A3B8] max-w-lg mx-auto leading-relaxed">
             {activeScripts.length > 0
-              ? 'Log your first post-publish result above to see which hook styles and video formats outperform your baseline — and train your AI Playbook automatically.'
-              : 'Create your first script, film & publish it, then log a 10-second check-in here to see exactly which hooks and formats drive views.'}
+              ? t('workspace:auto.logYourFirstPostPublish')
+              : t('workspace:auto.createYourFirstScriptFilm')}
           </p>
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
             {activeScripts.length > 0 ? (

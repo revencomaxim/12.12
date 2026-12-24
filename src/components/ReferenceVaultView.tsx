@@ -294,7 +294,10 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               id="style-dna-heading"
               className="mt-1 font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#f7f8f8] [text-wrap:balance]"
             >
-              {inspectedStyle.name}
+              {inspectedStyle.id === 'mr-solo-system-days-20-30' &&
+              inspectedStyle.name === 'Creator Core Short-Form Blueprint'
+                ? t('explore:referenceVault.coreBlueprintName')
+                : inspectedStyle.name}
             </h1>
           </div>
 
@@ -314,7 +317,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 <div className="w-56 min-w-0">
                   <ObsidianSelect
                     data-testid="style-profile-select"
-                    ariaLabel="Active Script Style"
+                    ariaLabel={t('explore:ariaLabels.activeScriptStyle')}
                     value={activeStyle.id}
                     onChange={(nextId) => {
                       onSelectStyle(nextId);
@@ -441,7 +444,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                             : 'text-[#8a8f98]'
                       }`}
                     >
-                      {isActive ? 'Active' : isInspected ? 'Viewing' : `~${profile.targetDurationSeconds}s`}
+                      {isActive ? t('explore:auto.active') : isInspected ? t('explore:auto.viewing') : `~${profile.targetDurationSeconds}s`}
                     </span>
                     {!isBuiltIn && !isRenaming && onUpdateStyleProfile && (
                       <button
@@ -452,7 +455,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                           setRenameDraft(profile.name);
                         }}
                         title={t('explore:referenceVault.renameCustomScriptStyle')}
-                        aria-label={`Rename ${profile.name}`}
+                        aria-label={t('explore:auto.rename', { v1: profile.name })}
                         className="p-1 text-[#6D828D] hover:text-[#2BB3C0] rounded cursor-pointer transition-colors"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -464,7 +467,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                         data-testid={`delete-style-btn-${profile.id}`}
                         onClick={() => onDeleteStyleProfile(profile.id)}
                         title={t('explore:referenceVault.deleteCustomScriptStyle')}
-                        aria-label={`Delete ${profile.name}`}
+                        aria-label={t('explore:auto.delete2', { v1: profile.name })}
                         className="p-1 text-[#6D828D] hover:text-[#F87171] rounded cursor-pointer transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -536,7 +539,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                     >{t('explore:referenceVault.orLoadOneOfYourSaved')}{' '}</label>
                     <ObsidianSelect
                       id="custom-style-saved-script"
-                      ariaLabel="Or Load One of Your Saved Scripts"
+                      ariaLabel={t('explore:ariaLabels.orLoadOneOfYourSaved')}
                       value={selectedSeedScriptId}
                       onChange={handlePickSavedScriptSeed}
                       placeholder={t('explore:referenceVault.chooseASavedScript')}
@@ -597,7 +600,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 text-sm font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isAnalyzing && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isAnalyzing ? 'Analyzing Script Style...' : 'Extract & Save Script Style'}
+                {isAnalyzing ? t('explore:auto.analyzingScriptStyle') : t('explore:auto.extractSaveScriptStyle')}
               </button>
             </div>
           </form>
@@ -658,8 +661,8 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               <h3 className="text-xs font-semibold text-[#2BB3C0]">{t('explore:referenceVault.signature')}{' '}{inspectedStyle.beatStructure.length}{t('explore:referenceVault.beatCutPacingBlueprint')}{' '}</h3>
               <span className="text-[11px] font-mono tabular-nums text-[#7D939E]">
                 {isInspectingActive
-                  ? 'Active in Brainstorm, Script Studio & AI Agent'
-                  : 'Click "Set as Active Blueprint" above to apply across Studio'}
+                  ? t('explore:auto.activeInBrainstormScriptStudio')
+                  : t('explore:auto.clickSetAsActiveBlueprint')}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -753,7 +756,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 }`}
               >
                 {isBangerTab && <Flame className="w-3 h-3" aria-hidden="true" />}
-                <span>{isBangerTab ? `Banger Winners (${bangerCount})` : cat}</span>
+                <span>{isBangerTab ? t('explore:auto.bangerWinners', { v1: bangerCount }) : cat}</span>
               </button>
             );
           })}
@@ -826,7 +829,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                           }`}
                         >
                           <Flame className="w-2.5 h-2.5" aria-hidden="true" />
-                          {isTopFollowerDriver ? '#1 Follower Driver' : 'Banger Winner'}
+                          {isTopFollowerDriver ? '#1 Follower Driver' : t('explore:auto.bangerWinner')}
                         </span>
                       )}
                     </div>
@@ -880,7 +883,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                           <Flame className="w-3 h-3" aria-hidden="true" />
                           {selectedScript.id === topFollowerBangerId
                             ? '#1 Follower-Driver Reference'
-                            : 'Auto-Vaulted Banger Winner'}
+                            : t('explore:auto.autoVaultedBangerWinner')}
                         </span>
                       )}
                     </div>

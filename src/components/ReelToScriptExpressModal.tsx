@@ -274,7 +274,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#38bdf8]">
                 <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{sourceReel ? '1-Click Reel → Script' : '60-Second First Script Win'}</span>
+                <span>{sourceReel ? t('studio:auto.k1ClickReelScript') : t('studio:auto.k60SecondFirstScriptWin')}</span>
               </div>
               <h2
                 id="express-reel-script-title"
@@ -390,7 +390,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono uppercase tracking-[0.07em] text-[#94A3B8]">
-                  {sourceReel ? '1. Pick your opening viral hook angle' : '2. Pick your opening viral hook angle'}
+                  {sourceReel ? t('studio:auto.k1PickYourOpeningViral') : t('studio:auto.k2PickYourOpeningViral')}
                 </span>
                 <span className="text-[11px] text-[#8D99A6]">{t('studio:expressModal.swappableAnytimeInStudio')}</span>
               </div>
@@ -613,7 +613,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                   <>
                     <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>
-                      {hasActiveApiSession ? 'Generate Script' : 'Create Script Now'}
+                      {hasActiveApiSession ? t('studio:auto.generateScript') : t('studio:auto.createScriptNow')}
                     </span>
                     <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                   </>

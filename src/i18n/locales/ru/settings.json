@@ -1,4 +1,55 @@
 {
+  "auto": {
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[ОТСУТСТВУЕТ] GOOGLE_CLOUD_PROJECT (ID проекта в нижнем регистре или project_id внутри GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "missingGoogleVertexCredentialsJson": "[ОТСУТСТВУЕТ] GOOGLE_VERTEX_CREDENTIALS_JSON или Cloud Run ADC",
+    "okAuth": "[OK] Авторизация ({{v1}})",
+    "vertexAi": "Vertex AI ({{v1}})"
+  },
+  "dnaChecks": {
+    "audienceOffer": {
+      "hint": "Определите свою аудиторию и то, на какой оффер или лид-магнит ведут ваши Reels.",
+      "label": "Аудитория и оффер"
+    },
+    "brandNiche": {
+      "hint": "Укажите основную нишу и позиционирование в одном предложении, чтобы хуки были точными.",
+      "label": "Ниша и позиционирование"
+    },
+    "channelsRhythm": {
+      "hint": "Выберите еженедельную цель по публикациям и удобные дни для съемок.",
+      "label": "График и дни съемок"
+    },
+    "ctaGuardrails": {
+      "hint": "Добавьте хотя бы один сохраненный CTA и слова, которые нужно исключить из сценариев.",
+      "label": "CTA и стоп-слова"
+    },
+    "gearFormat": {
+      "hint": "Выберите стиль освещения или оборудование для реалистичных указаний в Scene Director.",
+      "label": "Оборудование и свет"
+    },
+    "igHandle": {
+      "hint": "Укажите свой @handle, чтобы Пульс канала и отслеживание трендов работали для вашего аккаунта.",
+      "label": "Instagram Handle"
+    },
+    "studioReadyHint": "Creator DNA готов к работе: каждый сценарий, раскадровка и бриф Pulse будут соответствовать вашему стилю.",
+    "visualKit": {
+      "hint": "Настройте визуальный стиль или водяной знак для единообразия каруселей и кадров.",
+      "label": "Визуальный стиль"
+    },
+    "voiceTone": {
+      "hint": "Опишите манеру речи или настройте Voice DNA на основе прошлых сценариев.",
+      "label": "Голос и тон"
+    }
+  },
+  "legacySettings": {
+    "settingsProfileTourTitle": "AI-профиль автора и интерактивный обзор",
+    "settingsRecalibrateBtn": "Перекалибровать AI-профиль",
+    "settingsReplayTourBtn": "Запустить 3-мин. интерактивный обзор",
+    "settingsTitle": "Настройки студии",
+    "settingsVideoGoalDesc": "Отслеживайте количество готовых видео и общую цель вручную — без принудительного ежедневного отсчета.",
+    "settingsVideoGoalTitle": "Трекер целей по видео",
+    "settingsVideosDone": "Видео готово"
+  },
   "mastery": {
     "archetypes": {
       "complete_beginner": {
@@ -253,7 +304,7 @@
       "closeAria": "Закрыть окно создания профиля",
       "createBtn": "Создать профиль",
       "dialogAria": "Создать профиль автора",
-      "eyebrow": "Creator DNA",
+      "eyebrow": "DNA автора",
       "handleLabel": "Instagram-ник",
       "handlePlaceholder": "@никнейм",
       "nameLabel": "Название профиля *",
@@ -321,10 +372,10 @@
       "runtimeNote": "Применяется к новым сценариям и адаптациям Hook Bank, не меняя уже сохраненные.",
       "secondsShort": "{{sec}}с",
       "speakingPaceLabel": "Темп речи (время чтения)",
-      "subtitle": "Влияет на подсказки в Script Studio, темп WPM, шаблоны NLE и настройки звука.",
+      "subtitle": "Управляет подсказками для съемки в Студия сценариев, темпом чтения WPM в реальном времени, шаблонами Edit Prompt NLE и настройками форматов SFX.",
       "title": "Оборудование, темп и форматы"
     },
-    "headerSubtitle": "Настройки адаптируют Script Studio, Hook Bank, карусели, звук, репурпосинг и AI-помощника.",
+    "headerSubtitle": "Каждый сохраненный здесь блок адаптирует Студия сценариев, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper и Instagram DM Auto-Pilot.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# дизлайк} few {# дизлайка} many {# дизлайков} other {# дизлайка}} · {{taboo}} табу",
       "dislikedArchetypesTitle": "Нежелательные архетипы",
@@ -407,6 +458,7 @@
       "emptyState": "Список пуст — добавьте клише или введите свои слова.",
       "inputPlaceholder": "Добавить слово или фразу в стоп-лист...",
       "quickBansLabel": "Быстрые стоп-слова",
+      "quickBansList": "революционный|разблокировать|порвать всех|секретный хак|погрузиться|срывающий крышу|взлететь",
       "removeAria": "Удалить {{word}}",
       "subtitle": "Исключаются из ИИ-сценариев, банка хуков, репурпосинга и автопилота в DM.",
       "title": "Стоп-слова / Запрещенные фразы"
@@ -469,7 +521,7 @@
       "vertexPowerDesc": "Направляет сложные и творческие задачи на Gemini 4 Hydrogen (HIGH/MEDIUM), а вспомогательные — на Gemini 3.8 Flash.",
       "vertexPowerSrToggle": "Включить Vertex Max Power (Hydrogen везде)",
       "vertexPowerTitle": "Vertex Max Power (Hydrogen везде)",
-      "vertexSubtitle": "Google Cloud Billing ({{location}})"
+      "vertexSubtitle": "Биллинг Google Cloud ({{location}})"
     },
     "advancedMode": {
       "levels": {

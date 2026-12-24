@@ -1239,7 +1239,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             {!mobileFullScreen && onToggleFullscreen && (
               <button
                 type="button"
-                aria-label={isFullscreen ? 'Exit fullscreen chat' : 'Fullscreen chat (F)'}
+                aria-label={isFullscreen ? tUi('board:auto.exitFullscreenChat') : tUi('board:auto.fullscreenChatF')}
                 title={tUi('board:chatNode.toggleFullscreenF')}
                 onClick={() => onToggleFullscreen(node.id)}
                 className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
@@ -1281,7 +1281,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           <div className="w-28 shrink-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="Brand Voice DNA"
+              ariaLabel={tUi('board:ariaLabels.brandVoiceDna')}
               value={node.chatBrandId === null ? '__none__' : node.chatBrandId || board.brandId}
               onChange={(val) =>
                 onUpdateNode(node.id, {
@@ -1298,7 +1298,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           <div className="flex-1 min-w-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="AI Focus Mode"
+              ariaLabel={tUi('board:ariaLabels.aiFocusMode')}
               value={effectiveSkillId ? `skill:${effectiveSkillId}` : focusPreset}
               onChange={(val) => {
                 if (val === '__add_skill__') {
@@ -1348,7 +1348,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               <div className="min-w-[176px] w-auto shrink-0 whitespace-nowrap">
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Production Format"
+                  ariaLabel={tUi('board:ariaLabels.productionFormat')}
                   data-testid="board-chat-format-select"
                   title={tUi('board:chatNode.outputProductionFormat')}
                   value={node.chatProductionFormat || 'auto'}
@@ -1386,7 +1386,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               }`}
             >
               <GraduationCap className="w-3.5 h-3.5" />
-              <span>{activeSkill ? 'Skill' : '+ Skill'}</span>
+              <span>{activeSkill ? tUi('board:auto.skill') : tUi('board:auto.skill2')}</span>
             </button>
           )}
         </div>
@@ -1475,7 +1475,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                 <div className="text-[10px] text-[var(--ab-muted)] mb-1">{tUi('board:chatNode.fontSize')}</div>
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Chat font size"
+                  ariaLabel={tUi('board:ariaLabels.chatFontSize')}
                   value={settings.fontSize}
                   onChange={(val) =>
                     updateSettings({ fontSize: val as ChatNodeSettings['fontSize'] })
@@ -1492,7 +1492,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                 <div className="text-[10px] text-[var(--ab-muted)] mb-1">{tUi('board:chatNode.messageWidth')}</div>
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Message width"
+                  ariaLabel={tUi('board:ariaLabels.messageWidth')}
                   value={settings.messageWidth}
                   onChange={(val) =>
                     updateSettings({
@@ -1578,7 +1578,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       key={edge.id}
                       type="button"
                       onClick={() => onTogglePauseEdge?.(edge.id)}
-                      title={edge.isPaused ? 'Click to resume this wire' : 'Click to pause this wire'}
+                      title={edge.isPaused ? tUi('board:auto.clickToResumeThisWire') : tUi('board:auto.clickToPauseThisWire')}
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-medium cursor-pointer ${
                         edge.isPaused
                           ? 'border-slate-700 bg-slate-900/60 text-slate-500 line-through'
@@ -1815,7 +1815,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                             }
                             className="px-2 py-1 rounded bg-[var(--ab-accent)] text-white text-[11px] font-semibold cursor-pointer"
                           >
-                            {openLandingPreviewIds[msg.id] ? 'Hide Preview' : 'Live HTML Preview'}
+                            {openLandingPreviewIds[msg.id] ? tUi('board:auto.hidePreview') : tUi('board:auto.liveHtmlPreview')}
                           </button>
                           <button
                             type="button"
@@ -1832,7 +1832,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                             className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--ab-border)] text-[11px] cursor-pointer"
                           >
                             <Code2 className="w-3 h-3" />
-                            {copiedId === `${msg.id}-html` ? 'HTML Copied' : 'Copy HTML'}
+                            {copiedId === `${msg.id}-html` ? tUi('board:auto.htmlCopied') : tUi('board:auto.copyHtml')}
                           </button>
                         </div>
                       </div>
@@ -2048,7 +2048,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       ) : (
                         <Copy className="w-3 h-3" />
                       )}
-                      {copiedId === msg.id ? 'Copied' : 'Copy'}
+                      {copiedId === msg.id ? tUi('board:auto.copied') : tUi('board:agentModals.copy')}
                     </button>
                     <button
                       type="button"
@@ -2181,8 +2181,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           {isConvertingThis
                             ? 'Analyzing...'
                             : isMeta
-                              ? 'Send Draft to Script'
-                              : 'To Script'}
+                              ? tUi('board:auto.sendDraftToScript')
+                              : tUi('board:videoDatabase.toScript')}
                         </button>
                       );
                     })()}
@@ -2236,7 +2236,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                         <button
                           key={starVal}
                           type="button"
-                          aria-label={`Rate response ${starVal} stars`}
+                          aria-label={tUi('board:auto.rateResponseStars', { v1: starVal })}
                           onClick={() =>
                             commitMessagesForActiveThread(
                               messages.map((m) =>
@@ -2562,8 +2562,8 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             data-testid="ai-board-chat-mic-btn"
             title={
               isRecordingVoice
-                ? 'Listening... click to stop recording'
-                : 'Speak prompt directly into AI Agent'
+                ? tUi('board:auto.listeningClickToStopRecording')
+                : tUi('board:auto.speakPromptDirectlyIntoAi')
             }
             aria-label={tUi('board:chatNode.voicePromptDictation')}
             onClick={() => {
@@ -2709,8 +2709,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               }}
               className="inline-flex items-center gap-1 py-0.5 hover:text-[var(--ab-text)] cursor-pointer"
             >
-              <Sparkles className="w-3 h-3" /> @ Sources
-            </button>
+              <Sparkles className="w-3 h-3" /> {tUi('board:auto.sources')} </button>
             {onCreateReadyPostFromChat && (
               <button
                 type="button"

@@ -854,7 +854,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
 
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-[240px]">
                   <ObsidianSelect
-                    ariaLabel="Import source from workspace"
+                    ariaLabel={t('board:ariaLabels.importSourceFromWorkspace')}
                     data-testid="repurpose-source-importer"
                     value=""
                     placeholder={t('board:contentStudio.importFromWorkspace')}
@@ -932,7 +932,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         }`}
                       >
                         {active && <Check className="w-3.5 h-3.5" />}
-                        <span>{target.label}</span>
+                        <span>{t(`board:repurposeTargets.${target.id}`)}</span>
                       </button>
                     );
                   })}
@@ -969,12 +969,12 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         <span className="whitespace-nowrap">{t('board:contentStudio.scriptStyle')}</span>
                         <div className="w-[210px] min-w-0">
                           <ObsidianSelect
-                            ariaLabel="Script Style"
+                            ariaLabel={t('board:ariaLabels.scriptStyle')}
                             data-testid="repurpose-script-style-select"
                             value={selectedStyleKey}
                             onChange={(nextVal) => setSelectedStyleKey(nextVal)}
                             options={[
-                              { value: '', label: 'Default Voice Cadence' },
+                              { value: '', label: t('board:auto.defaultVoiceCadence') },
                               ...styleProfiles.map((style) => ({
                                 value: `style:${style.id}`,
                                 label: style.name,
@@ -1129,7 +1129,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                   ) : (
                                     <Copy className="w-3 h-3" />
                                   )}
-                                  <span>{copiedKey === copyId ? 'Copied' : 'Copy'}</span>
+                                  <span>{copiedKey === copyId ? t('board:auto.copied') : t('board:agentModals.copy')}</span>
                                 </button>
                               </div>
                             </div>
@@ -1182,7 +1182,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
-                              <span>{copiedKey === 'carousel-outline' ? 'Copied' : 'Copy'}</span>
+                              <span>{copiedKey === 'carousel-outline' ? t('board:auto.copied') : t('board:agentModals.copy')}</span>
                             </button>
                           </div>
                         </div>
@@ -1241,7 +1241,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                 ) : (
                                   <Bookmark className="w-3 h-3" />
                                 )}
-                                <span>{hooksSavedToVault ? 'Saved to Vault' : 'Save to Vault'}</span>
+                                <span>{hooksSavedToVault ? t('board:auto.savedToVault') : t('board:chatNode.saveToVault')}</span>
                               </button>
                             )}
                             <button
@@ -1262,7 +1262,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
-                              <span>{copiedKey === 'all-hooks' ? 'Copied' : 'Copy All'}</span>
+                              <span>{copiedKey === 'all-hooks' ? t('board:auto.copied') : t('board:auto.copyAll')}</span>
                             </button>
                           </div>
                         </div>
@@ -1283,11 +1283,11 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                                 </div>
                                 <button
                                   type="button"
-                                  aria-label={`Copy hook ${idx + 1}`}
+                                  aria-label={t('board:auto.copyHook', { v1: idx + 1 })}
                                   onClick={() => void copyToClipboard(hook, key, 'Hook copied ✓')}
                                   className="px-2 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-medium text-zinc-300 shrink-0 cursor-pointer transition-colors"
                                 >
-                                  {copiedKey === key ? 'Copied ✓' : 'Copy'}
+                                  {copiedKey === key ? t('board:contentStudio.copied') : t('board:agentModals.copy')}
                                 </button>
                               </div>
                             );
@@ -1341,7 +1341,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
-                              <span>{copiedKey === 'newsletter' ? 'Copied' : 'Copy'}</span>
+                              <span>{copiedKey === 'newsletter' ? t('board:auto.copied') : t('board:agentModals.copy')}</span>
                             </button>
                           </div>
                         </div>
@@ -1393,7 +1393,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="w-[220px] min-w-0">
                     <ObsidianSelect
-                      ariaLabel="Attach source to packaging desk"
+                      ariaLabel={t('board:ariaLabels.attachSourceToPackagingDesk')}
                       data-testid="packaging-source-picker"
                       value=""
                       placeholder={t('board:contentStudio.attachSource')}
@@ -1433,7 +1433,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
                     <span>
-                      {isGeneratingPack ? 'Packaging…' : 'Generate Platform Pack'}
+                      {isGeneratingPack ? t('board:auto.packaging') : t('board:auto.generatePlatformPack')}
                     </span>
                   </button>
                 </div>
@@ -1481,7 +1481,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       onClick={() => setShowAllPlatforms((prev) => !prev)}
                       className="px-2.5 py-1.5 rounded-xl text-[11px] font-medium border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
                     >
-                      {showAllPlatforms ? 'Active only' : 'Show all'}
+                      {showAllPlatforms ? t('board:auto.activeOnly') : t('board:auto.showAll')}
                     </button>
                   )}
                 </div>
@@ -1503,7 +1503,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         htmlFor="packaging-cover-title"
                         className="text-xs font-medium text-zinc-300"
                       >
-                        {activePlatformMeta.coverTitleLabel}
+                        {t(`board:packaging.coverTitleLabel.${deskPlatform}`)}
                       </label>
                       <div className="flex items-center gap-2">
                         <button
@@ -1574,7 +1574,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
                         >
                           <AlignLeft className="w-3 h-3 text-[#38bdf8]" />
-                          <span>{getPlatformSpacingButtonLabel(deskPlatform)}</span>
+                          <span>{t(`board:packaging.spacing.${deskPlatform}`)}</span>
                         </button>
                         <span
                           data-testid="packaging-caption-counter"
@@ -1949,7 +1949,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
 
                           <button
                             type="button"
-                            aria-label={`Delete ${post.title}`}
+                            aria-label={t('board:auto.delete', { v1: post.title })}
                             onClick={() => {
                               removeStudioPost(post.id);
                               if (editingPostId === post.id) resetPackagingDesk();
@@ -2014,7 +2014,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
-                          <span>{copiedKey === postCopyId ? 'Copied' : 'Copy Pack'}</span>
+                          <span>{copiedKey === postCopyId ? t('board:auto.copied') : t('board:auto.copyPack')}</span>
                         </button>
 
                         {!isScheduled && (

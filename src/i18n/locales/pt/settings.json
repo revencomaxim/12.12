@@ -1,4 +1,55 @@
 {
+  "auto": {
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[AUSENTE] GOOGLE_CLOUD_PROJECT (ID do projeto em minúsculas, ou project_id dentro de GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "missingGoogleVertexCredentialsJson": "[AUSENTE] GOOGLE_VERTEX_CREDENTIALS_JSON ou Cloud Run ADC",
+    "okAuth": "[OK] Autenticação ({{v1}})",
+    "vertexAi": "Vertex AI ({{v1}})"
+  },
+  "dnaChecks": {
+    "audienceOffer": {
+      "hint": "Defina quem assiste e para qual oferta/lead magnet seus Reels apontam.",
+      "label": "Público e Oferta"
+    },
+    "brandNiche": {
+      "hint": "Defina seu Nicho Principal e Posicionamento em uma frase para manter os ganchos afiados.",
+      "label": "Nicho e Posicionamento"
+    },
+    "channelsRhythm": {
+      "hint": "Escolha sua meta de postagem semanal e dias preferidos de gravação.",
+      "label": "Cadência e Gravação"
+    },
+    "ctaGuardrails": {
+      "hint": "Adicione pelo menos um CTA salvo e palavras a serem banidas dos scripts gerados.",
+      "label": "CTAs e Palavras Proibidas"
+    },
+    "gearFormat": {
+      "hint": "Escolha seu estilo de iluminação ou kit de câmera para instruções realistas do Diretor de Cena.",
+      "label": "Equipamento e Luz"
+    },
+    "igHandle": {
+      "hint": "Vincule seu @handle para que o Channel Pulse e o rastreamento de outliers foquem em você.",
+      "label": "Handle do Instagram"
+    },
+    "studioReadyHint": "O DNA do Criador está pronto para o estúdio — cada script, storyboard e briefing do Pulse combinará com sua voz.",
+    "visualKit": {
+      "hint": "Defina a Vibe Visual ou o handle da marca d'água para carousels e quadros consistentes.",
+      "label": "Vibe e Kit Visual"
+    },
+    "voiceTone": {
+      "hint": "Descreva seu tom de fala ou calibre o DNA de Voz a partir de scripts anteriores.",
+      "label": "Voz e Tom"
+    }
+  },
+  "legacySettings": {
+    "settingsProfileTourTitle": "Perfil de IA do Criador e Prévia Interativa",
+    "settingsRecalibrateBtn": "Recalibrar Perfil de IA",
+    "settingsReplayTourBtn": "Iniciar Prévia Interativa de 3 Min",
+    "settingsTitle": "Configurações do Studio",
+    "settingsVideoGoalDesc": "Acompanhe manualmente quantos vídeos você concluiu e sua meta total—sem contagem regressiva diária obrigatória.",
+    "settingsVideoGoalTitle": "Rastreador de Metas de Vídeo",
+    "settingsVideosDone": "Vídeos Concluídos"
+  },
   "mastery": {
     "archetypes": {
       "complete_beginner": {
@@ -16,7 +67,7 @@
       "part_time_builder": {
         "description": "Protegendo janelas de tempo curtas com eficiência em lote e gravação de baixo atrito.",
         "label": "Criador Part-Time",
-        "shortLabel": "Part-Time",
+        "shortLabel": "Meio Período",
         "stageBadge": "9h–18h / 10h/sem"
       },
       "personal_brand_multipillar": {
@@ -87,7 +138,7 @@
         "direct_director": "Diretor Direto",
         "fast_executor": "Executor Rápido"
       },
-      "coreLoop": "Core Loop",
+      "coreLoop": "Ciclo Principal",
       "defaultStartPageAria": "Página Inicial Padrão no Desktop",
       "defaultStartPageLabel": "Página Inicial Padrão no Desktop (Ao abrir a raiz do app)",
       "dmAutopilotLabel": "Saída Padrão do Piloto Automático de DM (Quando o remetente envia um Reel simples)",
@@ -139,7 +190,7 @@
         "discover": "01 Descobrir · VideoRadar",
         "pipeline": "04 Pipeline",
         "pulse": "Pulso do Canal",
-        "script-studio": "03 Studio · Script Studio",
+        "script-studio": "03 Estúdio · Projetos",
         "studio": "03 Studio · Agente IA"
       },
       "subtitle": "Alterne entre o fluxo principal de Descobrir-para-Gravar e todos os Studios Avançados, e ajuste as configurações de coaching da IA.",
@@ -254,7 +305,7 @@
       "createBtn": "Criar Perfil",
       "dialogAria": "Criar Perfil de Criador",
       "eyebrow": "DNA do Criador",
-      "handleLabel": "Instagram Handle",
+      "handleLabel": "Handle do Instagram",
       "handlePlaceholder": "@novo_handle",
       "nameLabel": "Nome do Perfil *",
       "namePlaceholder": "ex: Client Lab ou Fitness",
@@ -271,7 +322,7 @@
       "promptAfter": "? Seus roteiros e boards permanecerão intactos, e seu perfil restante se tornará o ativo.",
       "promptBefore": "Excluir perfil "
     },
-    "dmInboxBtn": "DM Inbox",
+    "dmInboxBtn": "Caixa de Entrada DM",
     "duplicateBtn": "Duplicar",
     "eyebrow": "DNA DO CRIADOR · MECANISMO DE PERSONALIZAÇÃO",
     "gearFormat": {
@@ -321,10 +372,10 @@
       "runtimeNote": "Aplicado automaticamente a novos roteiros, adaptações do Hook Bank e rascunhos de IA, sem alterar roteiros salvos anteriormente.",
       "secondsShort": "{{sec}}s",
       "speakingPaceLabel": "Ritmo de fala (Tempo de leitura)",
-      "subtitle": "Define as marcações de cena no Script Studio, ritmo de leitura em tempo real (WPM), modelos de edição NLE e preferências de áudio.",
+      "subtitle": "Potencializa as sugestões de cena do Script Studio, ritmo de WPM em tempo real, modelos de edição NLE e preferências de formato de áudio.",
       "title": "Equipamento, Ritmo e Formatos Padrão"
     },
-    "headerSubtitle": "Tudo o que for salvo aqui adapta o Script Studio, Hook Bank, Carrosséis, Sounds, Repurpose, IA Pessoal e o Auto-Pilot de DMs do Instagram.",
+    "headerSubtitle": "Cada bloco salvo aqui adapta o Script Studio, Banco de Hooks, Carousels, Sounds, Repurpose, Assistente de IA Pessoal e o Piloto Automático de DM do Instagram.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# dislike} other {# dislikes}} · {{taboo}} proibido",
       "dislikedArchetypesTitle": "Arquétipos rejeitados",
@@ -407,6 +458,7 @@
       "emptyState": "Nenhuma palavra proibida adicionada — adicione clichês abaixo ou digite os seus.",
       "inputPlaceholder": "Adicione palavra ou frase para nunca dizer...",
       "quickBansLabel": "Banir clichês comuns",
+      "quickBansList": "divisor de águas|desbloquear|arrebentar|truque secreto|aprofundar|surpreendente|disparar",
       "removeAria": "Remover {{word}}",
       "subtitle": "Removidas e banidas de Scripts de IA, Banco de Hooks, Repurpose e DM Auto-Pilot.",
       "title": "Palavras Proibidas / Lista de Nunca Dizer"
@@ -740,7 +792,7 @@
         "flop_feedback": "Resgate de Flop",
         "settings": "Sincronização de Workspace"
       },
-      "title": "Creator Memory",
+      "title": "Memória do Criador",
       "unpinRuleTooltip": "Desfixar regra",
       "wordsCap": "{{count}} / {{max}} palavras"
     },

@@ -168,7 +168,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   : 'bg-[#080D11] text-[#8CA0AB] border-[#1E2E37] hover:text-[#F1F5F6]'
               }`}
             >
-              {layer.role === 'custom' ? `Text ${idx + 1}` : layer.role}
+              {layer.role === 'custom' ? tVis('visual:auto.text', { v1: idx + 1 }) : layer.role}
             </button>
           );
         })}
@@ -455,7 +455,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       }`}
                     >
                       <Star className="w-2.5 h-2.5" fill={isFav ? 'currentColor' : 'none'} />
-                      <span>{isFav ? 'Saved' : 'Fav'}</span>
+                      <span>{isFav ? tVis('visual:auto.saved') : tVis('visual:auto.fav')}</span>
                     </button>
                   );
                 })()}
@@ -464,7 +464,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 id="layer-main-font"
                 size="sm"
                 data-testid="layer-main-font-select"
-                ariaLabel="Main font"
+                ariaLabel={tVis('visual:ariaLabels.mainFont')}
                 value={activeLayer.fontFamily}
                 onChange={(val) => onUpdateActiveLayer({ fontFamily: val })}
                 options={[
@@ -506,7 +506,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       }`}
                     >
                       <Star className="w-2.5 h-2.5" fill={isFav ? 'currentColor' : 'none'} />
-                      <span>{isFav ? 'Saved' : 'Fav'}</span>
+                      <span>{isFav ? tVis('visual:auto.saved') : tVis('visual:auto.fav')}</span>
                     </button>
                   );
                 })()}
@@ -515,7 +515,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                 id="layer-accent-font"
                 size="sm"
                 data-testid="layer-accent-font-select"
-                ariaLabel="Accent font"
+                ariaLabel={tVis('visual:ariaLabels.accentFont')}
                 value={activeLayer.accentFontFamily}
                 onChange={(val) => onUpdateActiveLayer({ accentFontFamily: val })}
                 options={[
@@ -876,7 +876,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                       : 'bg-[#080D11] text-[#7D939E] border-[#1E2E37] hover:text-[#D7E2E7]'
                   }`}
                 >
-                  {paletteApplyAllSlides ? 'Scope: All Slides' : 'Scope: Slide'}
+                  {paletteApplyAllSlides ? tVis('visual:auto.scopeAllSlides') : tVis('visual:auto.scopeSlide')}
                 </button>
               </div>
               <div className="flex items-center gap-1">

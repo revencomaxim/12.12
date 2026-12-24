@@ -485,13 +485,13 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                   <Sparkles className="w-6 h-6 mx-auto text-[#8b5cf6]/80 mb-2" />
                   <p className="text-sm font-medium text-[#E9F0F3]">
                     {rules.length === 0
-                      ? 'Your AI Playbook learns automatically'
-                      : 'No rules match this filter'}
+                      ? t('studio:auto.yourAiPlaybookLearnsAutomatically')
+                      : t('studio:auto.noRulesMatchThisFilter')}
                   </p>
                   <p className="mt-1 text-xs text-[#8CA0AB] max-w-md mx-auto leading-relaxed">
                     {rules.length === 0
-                      ? 'Edit AI-generated script beats, run a Quick Rewrite, or log verified post-publish Results. Minor typos are ignored — only real craft preferences are saved.'
-                      : 'Switch back to All to inspect every active voice, structure, and result rule.'}
+                      ? t('studio:auto.editAiGeneratedScriptBeats')
+                      : t('studio:auto.switchBackToAllTo')}
                   </p>
                 </div>
               ) : (
@@ -532,11 +532,11 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           <button
                             type="button"
                             disabled={isBusy}
-                            aria-label={rule.pinned ? 'Unpin rule' : 'Pin rule'}
+                            aria-label={rule.pinned ? t('studio:auto.unpinRule') : t('studio:auto.pinRule')}
                             title={
                               rule.pinned
-                                ? 'Pinned (protected from auto-pruning)'
-                                : 'Pin rule so AI always prioritizes it'
+                                ? t('studio:auto.pinnedProtectedFromAutoPruning')
+                                : t('studio:auto.pinRuleSoAiAlways')
                             }
                             data-testid={`playbook-pin-rule-${rule.id}`}
                             onClick={() => void handlePinRuleClick(rule)}
@@ -784,7 +784,7 @@ export const ScriptAiPlaybookModal: React.FC<ScriptAiPlaybookModalProps> = ({
                           <button
                             type="button"
                             disabled={isBusy}
-                            aria-label={ex.pinned ? 'Unpin exemplar' : 'Pin exemplar'}
+                            aria-label={ex.pinned ? t('studio:auto.unpinExemplar') : t('studio:auto.pinExemplar')}
                             onClick={() => void onTogglePinExemplar(ex)}
                             className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer disabled:opacity-50 ${
                               ex.pinned

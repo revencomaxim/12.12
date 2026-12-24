@@ -371,8 +371,9 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         notes,
         calendarTasks,
         todayKey,
+        t,
       }),
-    [scripts, notes, calendarTasks, todayKey]
+    [scripts, notes, calendarTasks, todayKey, t]
   );
 
   const handleTriggerNextAction = () => {

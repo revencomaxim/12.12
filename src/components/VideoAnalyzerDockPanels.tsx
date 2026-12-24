@@ -128,12 +128,12 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
               className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer disabled:opacity-50 shrink-0"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>{selectedFile ? 'Replace Clip' : 'Choose Video'}</span>
+              <span>{selectedFile ? t('visual:auto.replaceClip') : t('visual:auto.chooseVideo')}</span>
             </button>
             <span className="text-[11px] text-[#9FB3BE] truncate max-w-[200px] sm:max-w-[320px]">
               {selectedFile
                 ? `${selectedFile.name} (${formatFileSizeLabel(selectedFile.size)})`
-                : `Up to ${formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES)} · MP4, MOV, WebM`}
+                : t('visual:auto.upToMp4MovWebm', { v1: formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES) })}
             </span>
             {selectedFile && !isRunning && (
               <button
@@ -203,7 +203,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
               <VoiceDictationButton
                 compact
                 disabled={isRunning}
-                label="Dictate"
+                label={t('visual:auto.dictate')}
                 onTranscript={(text) =>
                   onBrandNotesChange(brandNotes.trim() ? `${brandNotes.trim()} ${text}` : text)
                 }
@@ -356,7 +356,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                         onDeleteSavedAnalysis(item.id);
                       }}
                       title={t('visual:videoAnalyzerDock.deleteSavedAnalysis')}
-                      aria-label={`Delete ${item.fileName}`}
+                      aria-label={t('visual:auto.delete2', { v1: item.fileName })}
                       className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -570,7 +570,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
       <div className="space-y-2" data-testid="analyzer-dock-panel-shots">
         <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#7D939E]">
           <span>
-            {analysis.shotByShot.length}{t('visual:videoAnalyzerDock.beatsDissected')}{hasLiveVideo ? ' · Tap any timestamp to jump video' : ''}
+            {analysis.shotByShot.length}{t('visual:videoAnalyzerDock.beatsDissected')}{hasLiveVideo ? t('visual:auto.tapAnyTimestampToJump') : ''}
           </span>
         </div>
         <div className="flex items-stretch gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -588,7 +588,7 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
                     onClick={() => {
                       if (seekSec !== null) onSeekVideoTo(seekSec);
                     }}
-                    title={hasLiveVideo ? `Jump monitor to ${shot.timestamp}` : shot.timestamp}
+                    title={hasLiveVideo ? t('visual:auto.jumpMonitorTo', { v1: shot.timestamp }) : shot.timestamp}
                     className={`inline-flex items-center gap-1 font-mono text-[11px] tabular-nums rounded px-1.5 py-0.5 ${
                       hasLiveVideo && seekSec !== null
                         ? 'bg-[#10242D] text-[#7DE3ED] hover:bg-[#2BB3C0] hover:text-[#070B0E] cursor-pointer transition-colors'

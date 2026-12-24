@@ -4,7 +4,7 @@ import {
   executeRoutedGenerateContent,
   inspectAiProviderReadiness,
 } from '../src/services/aiRouter.ts';
-import { buildAiLanguageDirective } from './requestLanguage.ts';
+import { buildAiLanguageDirective, buildAiLanguageFinalReminder } from './requestLanguage.ts';
 import type { UiLanguage } from '../src/i18n/supportedLanguages.ts';
 import { buildBrainContext, type CreatorBrainContext as BrainContext } from './creatorBrain.ts';
 import {
@@ -885,8 +885,11 @@ async function defaultRunLayer2Ai(params: {
   const categoriesList = VAULT_CANONICAL_CATEGORIES.join(', ');
   const langDirective = buildAiLanguageDirective({
     uiLanguage: uiLanguage ?? 'en',
-    contentLanguage: dna.contentOutputLanguage || undefined,
-    scope: 'chat_and_coaching',
+    scope: 'all_fields',
+  });
+  const finalLangReminder = buildAiLanguageFinalReminder({
+    uiLanguage: uiLanguage ?? 'en',
+    scope: 'all_fields',
   });
 
   const promptText = `You are YouTuMax's Creative Director. Pre-compute an instant, Creator-DNA-tailored Script Brief adaptation for a Reel saved to the user's Vault.
@@ -941,7 +944,7 @@ Return ONLY valid JSON (no markdown fences) following the LANGUAGE RULE above:
     ],
     "blueprintSummary": "1-2 crisp sentences summarizing the adapted blueprint"
   }
-}`;
+}${finalLangReminder ? `\n\n${finalLangReminder}` : ''}`;
 
   const routed = await executeRoutedGenerateContent({
     task: 'sparks',

@@ -648,7 +648,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               <li className="flex items-baseline justify-between gap-2">
                 <span className="font-medium text-[#F1F5F6]">{t('workspace:brainstorm.k01RawThoughtContext')}</span>
                 <span className="font-mono text-xs tabular-nums text-[#2BB3C0]">
-                  {session.rawThought.trim() ? 'Ready' : 'Step 1'}
+                  {session.rawThought.trim() ? t('workspace:adminSfxImporter.ready') : t('workspace:auto.step1')}
                 </span>
               </li>
               <li className="flex items-baseline justify-between gap-2">
@@ -660,7 +660,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                 <span className="font-mono text-xs tabular-nums text-[#7D939E]">
                   {session.questions.length > 0
                     ? `${answeredCount}/${session.questions.length} answered`
-                    : 'Pending'}
+                    : t('workspace:auto.pending')}
                 </span>
               </li>
               <li className="flex items-baseline justify-between gap-2">
@@ -670,7 +670,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   }
                 >{t('workspace:brainstorm.k03OriginalEpisodePitches')}</span>
                 <span className="font-mono text-xs tabular-nums text-[#7D939E]">
-                  {session.ideas.length > 0 ? `${session.ideas.length} pitches` : 'Pending'}
+                  {session.ideas.length > 0 ? `${session.ideas.length} pitches` : t('workspace:auto.pending')}
                 </span>
               </li>
             </ol>
@@ -772,7 +772,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               <VoiceDictationButton
                 compact
                 hideInlineError
-                label="Dictate Idea"
+                label={t('workspace:auto.dictateIdea')}
                 onTranscript={handleAppendIdeaTranscript}
                 onStatusChange={(nextStatus, detail) => {
                   setIdeaDictationStatus(nextStatus);
@@ -864,9 +864,9 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   className="text-[11px] font-mono tabular-nums text-[#5B707B]"
                 >
                   {isRefreshingSparks
-                    ? 'Generating 4 fresh AI ideas...'
+                    ? t('workspace:auto.generating4FreshAiIdeas')
                     : useNicheSparks && sparksCache.source !== 'gemini'
-                      ? `Calibrated for ${activeNicheLabel}`
+                      ? t('workspace:auto.calibratedFor', { v1: activeNicheLabel })
                       : `${
                           sparksCache.source === 'gemini'
                             ? 'AI refreshed'
@@ -901,7 +901,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                   <RefreshCw
                     className={`w-3.5 h-3.5 text-[#2BB3C0] ${isRefreshingSparks ? 'animate-spin' : ''}`}
                   />
-                  <span>{isRefreshingSparks ? 'Refreshing...' : 'Refresh (AI)'}</span>
+                  <span>{isRefreshingSparks ? 'Refreshing...' : t('workspace:auto.refreshAi')}</span>
                 </button>
               </div>
             </div>
@@ -1015,7 +1015,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               <div className="w-full sm:w-80">
                 <ObsidianSelect
                   id="style-select"
-                  ariaLabel="Script Style Blueprint"
+                  ariaLabel={t('workspace:ariaLabels.scriptStyleBlueprint')}
                   data-testid="brainstorm-style-select"
                   value={activeStyle.id}
                   onChange={(nextVal) => onSelectStyle(nextVal)}
@@ -1066,8 +1066,8 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               ) : (
                 <>
                   {session.questions.length > 0
-                    ? 'Regenerate Interview Questions'
-                    : 'Start AI Personalization Interview'}
+                    ? t('workspace:auto.regenerateInterviewQuestions')
+                    : t('workspace:auto.startAiPersonalizationInterview')}
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -1155,7 +1155,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                     <VoiceDictationButton
                       compact
                       hideInlineError
-                      label="Voice"
+                      label={t('workspace:auto.voice')}
                       onTranscript={(spoken) => handleAppendAnswerTranscript(q.id, spoken)}
                       onStatusChange={(nextStatus, detail) =>
                         setQuestionDictationState((prev) => ({

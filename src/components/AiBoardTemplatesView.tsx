@@ -260,10 +260,10 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                       {(tpl.tags || []).join(' · ')}
                     </td>
                     <td className="px-4 py-3 text-[var(--ab-muted)]">
-                      {tpl.authorName || 'Studio Blueprint'}
+                      {tpl.authorName || tUi('board:auto.studioBlueprint')}
                     </td>
                     <td className="px-4 py-3 font-mono tabular-nums text-[var(--ab-muted)]">
-                      {tpl.usageCountLabel || tpl.formatLabel || 'Template'}
+                      {tpl.usageCountLabel || tpl.formatLabel || tUi('board:auto.template')}
                     </td>
                     <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                       <button
@@ -304,16 +304,16 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-[11px] font-mono text-[var(--ab-muted)] truncate">
-                        {isCustom ? 'Saved Blueprint' : tpl.category} · {tpl.formatLabel}
+                        {isCustom ? tUi('board:auto.savedBlueprint') : tpl.category} · {tpl.formatLabel}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <span className="text-[10px] font-mono tabular-nums text-[var(--ab-muted)]">
-                          {tpl.usageCountLabel || tpl.formatLabel || 'Template'}
+                          {tpl.usageCountLabel || tpl.formatLabel || tUi('board:auto.template')}
                         </span>
                         {isCustom && onDeleteCustomTemplate && (
                           <button
                             type="button"
-                            aria-label={`Delete custom template ${tpl.title}`}
+                            aria-label={tUi('board:auto.deleteCustomTemplate', { v1: tpl.title })}
                             onClick={() => onDeleteCustomTemplate(tpl.id)}
                             className="p-1 text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
                           >
@@ -357,7 +357,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
                       type="button"
                       onClick={() => setPreviewTemplate(tpl)}
                       title={tUi('board:templates.previewGroupsAndPrompt')}
-                      aria-label={`Preview template ${tpl.title}`}
+                      aria-label={tUi('board:auto.previewTemplate', { v1: tpl.title })}
                       className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-[var(--ab-border)] text-xs text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />

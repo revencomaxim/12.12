@@ -111,10 +111,33 @@ export function buildAiLanguageDirective(opts: {
     if (uiLang === 'en') {
       return '[LANG=English (en)] Write all user-visible fields natively in natural English.';
     }
-    return `[LANG=${uiMeta.englishName} (${uiMeta.code})] Write ALL user-visible text & JSON fields natively in ${uiMeta.englishName} (${uiMeta.nativeName}). Zero English leaks except natural short-form terms.`;
+    return `[LANG=${uiMeta.englishName} (${uiMeta.code})] Write ALL user-visible text & JSON fields natively in ${uiMeta.englishName} (${uiMeta.nativeName}) even if source Reels/schemas are English. Zero English leaks.`;
   }
 
-  return `[LANG=UI:${uiMeta.englishName}|SCRIPT:${contentMeta.englishName}] Coaching, critiques & labels in ${uiMeta.englishName}; spoken dialogue, hooks & captions in ${contentMeta.englishName} unless user requests ${uiMeta.englishName}.`;
+  return `[LANG=UI:${uiMeta.englishName}|SCRIPT:${contentMeta.englishName}] Coaching, ideas, rationales & labels strictly in ${uiMeta.englishName}; final spoken dialogue & captions in ${contentMeta.englishName}.`;
+}
+
+/**
+ * Concise (`<= 120` chars) end-of-prompt reinforcement placed right before generation
+ * so English source Reels, niches, or JSON field names never pull the LLM back into English.
+ */
+export function buildAiLanguageFinalReminder(opts: {
+  uiLanguage: UiLanguage | string;
+  contentLanguage?: string | null;
+  scope?: AiLanguageDirectiveScope;
+}): string {
+  const uiLang = normalizeUiLanguage(opts.uiLanguage);
+  if (uiLang === 'en') return '';
+  const uiMeta = getUiLanguageMeta(uiLang);
+  const rawContent = String(opts.contentLanguage || '').trim();
+  const hasExplicitContent = Boolean(rawContent) && !/^(?:auto|all|any|default)$/i.test(rawContent);
+  const contentLang = hasExplicitContent ? normalizeUiLanguage(rawContent) : uiLang;
+  const scope = opts.scope ?? 'all_fields';
+  if (scope === 'script_and_content' && hasExplicitContent && contentLang !== uiLang) {
+    const cMeta = getUiLanguageMeta(contentLang);
+    return `FINAL REMINDER: Write coaching/titles/rationales in ${uiMeta.englishName} (${uiMeta.nativeName}); final script lines in ${cMeta.englishName}.`;
+  }
+  return `FINAL REMINDER: Respond 100% natively in ${uiMeta.englishName} (${uiMeta.nativeName}). Translate ideas, rationales & follow-ups — zero English bleed.`;
 }
 
 // Server-only 8-language templates for billing, credit, and rate-limit error codes (0 bytes added to frontend `/`)

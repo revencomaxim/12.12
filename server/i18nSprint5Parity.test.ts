@@ -8,6 +8,7 @@ import {
   ALL_LOCALIZED_FILES,
   SPRINT5_LOCALIZED_FILES,
   scanFilesForI18nLeaks,
+  scanMissingTranslationKeys,
 } from '../scripts/check-i18n-leaks.ts';
 import {
   extractPlaceholders,
@@ -447,4 +448,37 @@ test('Sprint i18n-5: Zero residual English-prompt leaks across backend + full Vi
   });
   assert.match(dualDir, /German/i);
   assert.match(dualDir, /English/i);
+});
+
+test('Global i18n integrity: 0 missing static t() keys across all 8 namespaces and 0 English UI loanword leaks in ro/ru locales', () => {
+  const missing = scanMissingTranslationKeys(ROOT_DIR);
+  assert.deepEqual(
+    missing,
+    [],
+    `Found ${missing.length} unresolved static t() keys:\n${missing
+      .slice(0, 20)
+      .map((m) => `  ${m.file} -> ${m.key}`)
+      .join('\n')}`
+  );
+
+  const bannedRoRuEnglishUiRe =
+    /\b(?:Load Fresh Videos|Creative Inspo|Feed Memory|Talking Head|Video Editor|Channel Pulse|Script Studio|Adapt Script|DM Inbox|AI Sound Lab|Quick Notes)\b/;
+  const loanwordLeaks: string[] = [];
+  for (const locale of ['ro', 'ru'] as const) {
+    for (const ns of ALL_8_NAMESPACES) {
+      const targetPath = path.join(LOCALES_ROOT, locale, `${ns}.json`);
+      if (!fs.existsSync(targetPath)) continue;
+      const flat = flattenLocaleDict(JSON.parse(fs.readFileSync(targetPath, 'utf8')));
+      for (const [k, v] of Object.entries(flat)) {
+        if (bannedRoRuEnglishUiRe.test(v)) {
+          loanwordLeaks.push(`${locale}/${ns}.${k}: "${v}"`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    loanwordLeaks,
+    [],
+    `Found untranslated English UI loanwords in ro/ru locales:\n${loanwordLeaks.slice(0, 20).join('\n')}`
+  );
 });

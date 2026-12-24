@@ -180,7 +180,7 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
 
           <button
             type="button"
-            aria-label={`Dismiss ${headline || 'suggestion'}`}
+            aria-label={t('studio:auto.dismiss', { v1: headline || 'suggestion' })}
             data-testid={`director-pulse-dismiss-${surface}`}
             onClick={() => dismissDirectorNudge(userId, profileId, current.id)}
             className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] inline-flex items-center justify-center rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.18] text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer shrink-0"

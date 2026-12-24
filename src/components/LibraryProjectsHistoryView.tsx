@@ -218,7 +218,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                     : 'bg-[#111215] text-[#8a8f98] border-white/[0.09] hover:text-[#f7f8f8] hover:border-white/[0.2]'
                 }`}
               >
-                {cfg.label} ({shelfCounts[shelfId]})
+                {t(`studio:shelves.${shelfId}.label`)} ({shelfCounts[shelfId]})
               </button>
             );
           })}
@@ -246,10 +246,10 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
         >
           <p className="text-sm font-semibold text-[#f7f8f8]">
             {searchQuery.trim()
-              ? 'No projects match your search'
+              ? t('explore:auto.noProjectsMatchYourSearch')
               : showArchived
-                ? 'No archived projects'
-                : 'No saved projects yet'}
+                ? t('explore:auto.noArchivedProjects')
+                : t('explore:auto.noSavedProjectsYet')}
           </p>
           <p className="text-xs text-[#8a8f98] max-w-md mx-auto">{t('explore:libraryHistory.startANewScriptShotList')}{' '}</p>
           {!showArchived && !searchQuery.trim() && (
@@ -302,7 +302,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                     className="w-full text-left space-y-1 cursor-pointer group"
                   >
                     <h2 className="text-sm font-semibold text-[#f7f8f8] group-hover:text-[#38bdf8] transition-colors line-clamp-2 leading-snug">
-                      {project.title?.trim() || 'Untitled Project'}
+                      {project.title?.trim() || t('explore:auto.untitledProject')}
                     </h2>
                     {summary.previewText && (
                       <p className="text-xs text-[#8a8f98] line-clamp-2 leading-relaxed">
@@ -324,7 +324,7 @@ export const LibraryProjectsHistoryView: React.FC<LibraryProjectsHistoryViewProp
                       <button
                         type="button"
                         onClick={() => onToggleArchiveProject(project.id, !archived)}
-                        aria-label={archived ? 'Restore project' : 'Archive project'}
+                        aria-label={archived ? t('explore:auto.restoreProject') : t('explore:auto.archiveProject')}
                         className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-lg border border-white/[0.09] bg-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                       >
                         {archived ? (

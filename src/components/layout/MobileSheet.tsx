@@ -8,6 +8,7 @@ import {
   shouldCommitSwipeMinimize,
 } from '../../utils/videoDetailsSheetUtils';
 import { useVisualViewport } from '../../hooks/useVisualViewport';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export interface MobileSheetProps {
   open: boolean;
@@ -49,6 +50,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
   ariaLabel,
   children,
 }) => {
+  const { t } = useLanguage();
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -194,7 +196,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
         <section
           role="dialog"
           aria-modal="true"
-          aria-label={ariaLabel || title || 'Sheet'}
+          aria-label={ariaLabel || title || t('workspace:auto.sheet')}
           data-testid={testId}
           onClick={(e) => e.stopPropagation()}
           style={{
@@ -246,7 +248,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label={`Close ${title}`}
+                aria-label={t('workspace:auto.closeTitle', { v1: title })}
                 data-testid={testId ? `${testId}-close-btn` : undefined}
                 className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mr-1.5 rounded-xl text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer shrink-0"
               >

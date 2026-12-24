@@ -272,7 +272,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                 <span>{t('studio:postPublish.n10SecondPostPublishCheckIn')}</span>
               </div>
               <h2 className="text-base font-semibold text-[#F8FAFC] truncate mt-0.5">
-                {script.title || 'Untitled Script'}
+                {script.title || t('studio:common.untitledScript')}
               </h2>
             </div>
             <button
@@ -488,8 +488,8 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   <Check className="w-3.5 h-3.5" />
                   <span>
                     {savedLocallyOnly
-                      ? 'Saved Locally · Sign In to Sync Cloud Voice DNA'
-                      : 'Voice DNA & Playbook Updated'}
+                      ? t('studio:auto.savedLocallySignInTo')
+                      : t('studio:auto.voiceDnaPlaybookUpdated')}
                   </span>
                 </div>
                 <p className="text-xs text-[#E2E8F0] leading-relaxed">{learnedTakeaway}</p>
@@ -502,7 +502,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                 onClick={onClose}
                 className="min-h-[44px] px-4 rounded-xl border border-white/[0.1] text-xs font-medium text-[#CBD5E1] hover:text-white hover:bg-white/[0.05] cursor-pointer"
               >
-                {learnedTakeaway ? 'Done' : 'Cancel'}
+                {learnedTakeaway ? t('studio:filmingMode.done') : t('studio:briefInterview.cancel')}
               </button>
               {!learnedTakeaway && (
                 <button
@@ -516,7 +516,7 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  <span>{isSaving ? 'Training Playbook...' : 'Save Result & Train Playbook'}</span>
+                  <span>{isSaving ? t('studio:auto.trainingPlaybook') : t('studio:auto.saveResultTrainPlaybook')}</span>
                 </button>
               )}
             </div>

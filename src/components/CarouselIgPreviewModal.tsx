@@ -180,7 +180,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
             >
               <img
                 src={photoUrl}
-                alt={`Slide ${slideIndex + 1}`}
+                alt={tVis('visual:auto.slide', { v1: slideIndex + 1 })}
                 draggable={false}
                 className="w-full h-full object-cover"
                 style={{
@@ -195,7 +195,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
         ) : (
           <img
             src={photoUrl}
-            alt={`Slide ${slideIndex + 1}`}
+            alt={tVis('visual:auto.slide', { v1: slideIndex + 1 })}
             draggable={false}
             className="absolute inset-0 w-full h-full object-cover pointer-events-none"
             style={{
@@ -461,7 +461,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                       {displayHandle}
                     </div>
                     <div className="text-[10px] text-[#A8A8A8] mt-0.5">
-                      {CAROUSEL_TRANSITION_OPTIONS.find((o) => o.id === effectiveTransition)?.label ?? 'Slide'} · {safeIdx + 1}/{deck.slides.length}
+                      {CAROUSEL_TRANSITION_OPTIONS.find((o) => o.id === effectiveTransition)?.label ?? tVis('visual:carouselTypography.slide')} · {safeIdx + 1}/{deck.slides.length}
                     </div>
                   </div>
                 </div>
@@ -534,7 +534,7 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
                     <button
                       key={s.id}
                       type="button"
-                      aria-label={`Jump to slide ${idx + 1}`}
+                      aria-label={tVis('visual:auto.jumpToSlide', { v1: idx + 1 })}
                       onClick={() => navigateSlide(idx)}
                       className={`rounded-full transition-all cursor-pointer ${
                         idx === safeIdx
@@ -763,7 +763,7 @@ const IgProfileGridSimulator: React.FC<IgProfileGridSimulatorProps> = ({
                 {customImg ? (
                   <img
                     src={customImg}
-                    alt={`Feed reference ${idx + 2}`}
+                    alt={t('visual:auto.feedReference', { v1: idx + 2 })}
                     className="absolute inset-0 w-full h-full object-cover"
                   />
                 ) : (

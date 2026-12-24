@@ -579,7 +579,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
       <div
         ref={barTrackRef}
         role="slider"
-        aria-label={`Audio scrubber for ${track.title}`}
+        aria-label={t('explore:auto.audioScrubberFor', { v1: track.title })}
         aria-valuemin={0}
         aria-valuemax={Math.round(effectiveDuration)}
         aria-valuenow={Math.round(isActiveTrack ? currentTime : 0)}
@@ -625,7 +625,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
         {/* Zone 1: Directly Draggable Yellow/Amber Clip Window (slides [inSec, outSec] WITHOUT moving white playhead) */}
         <div
           role="group"
-          aria-label={`Drag to move clip window ${clipLabel}`}
+          aria-label={t('explore:auto.dragToMoveClipWindow', { v1: clipLabel })}
           data-testid={`sound-clip-window-${trackId}`}
           style={{
             left: `clamp(0%, calc(${clipMidPct}% - max(${clipWidthPct / 2}%, 18px)), calc(100% - 36px))`,
@@ -654,7 +654,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           {/* Zone 2A: Outer-left IN Handle (zero inward overlap with center drag zone) */}
           <div
             role="button"
-            aria-label={`Clip start ${formatAudioSeconds(clipRange.startSec)}`}
+            aria-label={t('explore:auto.clipStart', { v1: formatAudioSeconds(clipRange.startSec) })}
             data-testid={`sound-clip-in-${trackId}`}
             onPointerDown={(e) => handleZonePointerDown(e, 'resize-start')}
             onPointerMove={handleZonePointerMove}
@@ -672,7 +672,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           {/* Zone 2B: Outer-right OUT Handle (zero inward overlap with center drag zone) */}
           <div
             role="button"
-            aria-label={`Clip end ${formatAudioSeconds(clipRange.endSec)}`}
+            aria-label={t('explore:auto.clipEnd', { v1: formatAudioSeconds(clipRange.endSec) })}
             data-testid={`sound-clip-out-${trackId}`}
             onPointerDown={(e) => handleZonePointerDown(e, 'resize-end')}
             onPointerMove={handleZonePointerMove}
@@ -712,7 +712,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
         >
           <Repeat className="w-3 h-3 shrink-0" />
           <span>
-            {isActiveTrack && isPlaying && isLoopingRange ? 'Looping Clip' : 'Preview Clip'}
+            {isActiveTrack && isPlaying && isLoopingRange ? t('explore:auto.loopingClip') : t('explore:auto.previewClip')}
           </span>
         </button>
 
@@ -728,7 +728,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           ) : (
             <Scissors className="w-3 h-3 shrink-0" />
           )}
-          <span>{exportingClip ? 'Exporting WAV...' : `Download Clip (${clipLabel})`}</span>
+          <span>{exportingClip ? t('explore:auto.exportingWav') : t('explore:auto.downloadClip', { v1: clipLabel })}</span>
           {!exportingClip && <Download className="w-3 h-3 shrink-0" />}
         </button>
       </div>

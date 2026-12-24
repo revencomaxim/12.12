@@ -125,7 +125,7 @@ export const MinimizedVideoDetailsHost: React.FC = () => {
       <div
         role="button"
         tabIndex={0}
-        aria-label={`Restore video details for ${creatorLabel}`}
+        aria-label={t('explore:auto.restoreVideoDetailsFor', { v1: creatorLabel })}
         onClick={restoreMinimizedVideoDetails}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {

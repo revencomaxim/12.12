@@ -163,8 +163,8 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
               </div>
               <p className="text-[11px] text-[#8a8f98] truncate leading-tight">
                 {sourceReelHandle
-                  ? `Sharpening ${mode === 'express' ? 'Express' : 'Advanced'} brief from @${sourceReelHandle}`
-                  : `Sharpening your ${mode === 'express' ? 'Express' : 'Advanced'} brief`}
+                  ? t('studio:auto.sharpeningBriefFrom', { v1: mode === 'express' ? 'Express' : 'Advanced', v2: sourceReelHandle })
+                  : t('studio:auto.sharpeningYourBrief', { v1: mode === 'express' ? 'Express' : 'Advanced' })}
               </p>
             </div>
           </div>
@@ -215,8 +215,8 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
             />
             <span className="truncate">
               {activeContextSources.length > 0
-                ? `Grounded in ${activeContextSources.join(' · ')}`
-                : 'Calibrate DNA for sharper hooks'}
+                ? t('studio:auto.groundedIn', { v1: activeContextSources.join(' · ') })
+                : t('studio:auto.calibrateDnaForSharperHooks')}
             </span>
           </div>
         </div>
@@ -363,7 +363,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                                   : 'bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a]'
                               }`}
                             >
-                              <span>{isSelected ? 'Use this idea again' : 'Use this idea'}</span>
+                              <span>{isSelected ? t('studio:auto.useThisIdeaAgain') : t('studio:auto.useThisIdea')}</span>
                               <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             </button>
                           )}
@@ -415,7 +415,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                             <span>{entry.label}</span>
                             {entry.key === 'keyPoints' && (
                               <span className="text-[9.5px] text-[#38bdf8]">
-                                {entry.keyPointsMode === 'replace' ? 'Replaces points' : 'Adds to brief'}
+                                {entry.keyPointsMode === 'replace' ? t('studio:auto.replacesPoints') : t('studio:auto.addsToBrief')}
                               </span>
                             )}
                           </dt>

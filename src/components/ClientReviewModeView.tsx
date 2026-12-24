@@ -249,7 +249,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{reviewState.status === 'approved' ? 'Approved' : 'Approve Script'}</span>
+                  <span>{reviewState.status === 'approved' ? t('studio:auto.approved') : t('studio:auto.approveScript')}</span>
                 </button>
               </div>
             )}
@@ -304,7 +304,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                         <span>
                           {beatComments.length > 0
                             ? t('studio:plurals.noteCount', { count: beatComments.length })
-                            : 'Comment'}
+                            : t('studio:auto.comment')}
                         </span>
                       </button>
                     )}
@@ -354,7 +354,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                                   : 'text-[#94A3B8] font-mono uppercase'
                               }
                             >
-                              {comment.kind === 'edit_request' ? 'Edit Request' : 'Note'}
+                              {comment.kind === 'edit_request' ? t('studio:auto.editRequest') : t('studio:auto.note')}
                             </span>
                           </div>
                           <p className="text-[#CBD5E1] leading-relaxed">{comment.body}</p>
@@ -456,8 +456,8 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                   onChange={(e) => setCommentBody(e.target.value)}
                   placeholder={
                     selectedBeat
-                      ? `Suggest a tighter line or pacing change for ${selectedBeat.section}...`
-                      : 'Add overall script notes, CTA tweaks, or brand compliance feedback...'
+                      ? t('studio:auto.suggestATighterLineOr', { v1: selectedBeat.section })
+                      : t('studio:auto.addOverallScriptNotesCta')
                   }
                   className="w-full p-3 rounded-xl bg-[#090D12] border border-white/[0.1] focus:border-[#38bdf8] focus:outline-none text-xs sm:text-sm text-[#F8FAFC] placeholder:text-[#475569] resize-y"
                 />
@@ -495,7 +495,7 @@ export const ClientReviewModeView: React.FC<ClientReviewModeViewProps> = ({
                           {comment.authorName}
                         </span>
                         <span className="text-[10px] font-mono text-[#38bdf8] shrink-0">
-                          {comment.beatLabel || 'Overall'}
+                          {comment.beatLabel || t('studio:auto.overall')}
                         </span>
                       </div>
                       <p className="text-xs text-[#CBD5E1] leading-relaxed">{comment.body}</p>

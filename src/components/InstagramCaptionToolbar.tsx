@@ -238,7 +238,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
             title={t('studio:captionToolbar.instantlyBuildAnInstagramReadyVertical')}
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{sourceBuildLabel || 'Build from Beats'}</span>
+            <span>{sourceBuildLabel || t('studio:auto.buildFromBeats')}</span>
           </button>
         )}
 
@@ -347,7 +347,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
               key={item.emoji}
               type="button"
               onClick={() => handleEmojiTap(item.emoji)}
-              title={`Insert ${item.label} (${item.emoji})`}
+              title={t('studio:auto.insert', { v1: item.label, v2: item.emoji })}
               className="px-2 py-1 text-sm bg-[#0D1418] hover:bg-[#1A2830] border border-[#1E2E37] hover:border-[#38bdf8]/60 rounded transition-colors cursor-pointer"
             >
               {item.emoji}

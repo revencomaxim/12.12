@@ -140,7 +140,7 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
           <p className="text-xs text-[#94A3B8] max-w-xl">
             {isGuestSession
               ? snapshot.upgradeSubtext
-              : 'Your Creator DNA, saved scripts, and daily AI workspace allowance stay synced automatically.'}
+              : t('workspace:auto.yourCreatorDnaSavedScripts')}
           </p>
         </div>
 
@@ -196,10 +196,10 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
             </div>
             <p className="text-[11px] text-[#64748B]">
               {metric.id === 'ai_runs'
-                ? 'Resets daily · covers scripts, Voice DNA passes, and AI Agent runs.'
+                ? t('workspace:auto.resetsDailyCoversScriptsVoice')
                 : isGuestSession
-                  ? 'Free account unlocks up to 250 synced scripts across desktop & mobile.'
-                  : 'Synced across your Studio, Pipeline, and On-Set Filming Mode.'}
+                  ? t('workspace:auto.freeAccountUnlocksUpTo')
+                  : t('workspace:auto.syncedAcrossYourStudioPipeline')}
             </p>
           </div>
         ))}

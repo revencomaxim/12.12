@@ -353,7 +353,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                   <button
                     type="button"
                     data-testid={`mobile-board-card-play-btn-${node.id}`}
-                    aria-label={`Play ${node.title} inline`}
+                    aria-label={t('board:auto.playInline', { v1: node.title })}
                     onClick={() => setPlayingNodeId(node.id)}
                     className="absolute bottom-2.5 right-2.5 min-h-[44px] px-3 py-1.5 rounded-xl bg-black/80 hover:bg-[var(--ab-accent)] text-white border border-white/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
@@ -397,11 +397,11 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 {isTranscribing
                   ? 'Transcribing...'
                   : isRecording
-                    ? `Stop (${recordingSeconds}s)`
-                    : 'Record Voice'}
+                    ? t('board:auto.stopS', { v1: recordingSeconds })
+                    : t('board:auto.recordVoice')}
               </button>
               <span className="text-xs font-mono tabular-nums text-[var(--ab-muted)]">
-                {node.durationSeconds ? `${node.durationSeconds}s clip` : 'Ready'}
+                {node.durationSeconds ? `${node.durationSeconds}s clip` : t('board:contentStudio.ready')}
               </span>
             </div>
           )}
@@ -440,7 +440,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
               }`}
             >
               {wired ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-              {wired ? 'Wired' : 'Wire'}
+              {wired ? t('board:auto.wired') : t('board:auto.wire2')}
             </button>
           )}
           {(node.kind === 'link' ||
@@ -484,7 +484,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"
-              aria-label={`Save ${node.title} to Vault`}
+              aria-label={t('board:auto.saveToVault', { v1: node.title })}
               onClick={() =>
                 onSaveToVault({
                   title: node.title,
@@ -505,7 +505,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
             </button>
             <button
               type="button"
-              aria-label={`Duplicate ${node.title}`}
+              aria-label={t('board:auto.duplicate', { v1: node.title })}
               onClick={() => onDuplicateNode(node.id)}
               className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-muted)] hover:text-[var(--ab-text)]"
             >
@@ -513,7 +513,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
             </button>
             <button
               type="button"
-              aria-label={`Delete ${node.title}`}
+              aria-label={t('board:auto.delete', { v1: node.title })}
               onClick={() => onDeleteNode(node.id)}
               className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-muted)] hover:text-red-400"
             >
@@ -695,7 +695,7 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                       />
                       <div className="text-[11px] font-mono text-[var(--ab-muted)]">
                         {t('board:mobileView.cardsCount', { count: members.length })} ·{' '}
-                        {wired ? 'Wired to Chat' : 'Not wired'}
+                        {wired ? t('board:auto.wiredToChat') : t('board:auto.notWired')}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -717,12 +717,12 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                               : 'border-[var(--ab-border)] text-[var(--ab-text)] bg-[var(--ab-surface)]'
                           }`}
                         >
-                          {wired ? 'Wired' : '+ Wire'}
+                          {wired ? t('board:auto.wired') : t('board:auto.wire')}
                         </button>
                       )}
                       <button
                         type="button"
-                        aria-label={`Delete group ${group.title}`}
+                        aria-label={t('board:auto.deleteGroup', { v1: group.title })}
                         onClick={() => onDeleteGroup(group.id)}
                         className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-muted)] hover:text-red-400"
                       >

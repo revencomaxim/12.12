@@ -1,4 +1,55 @@
 {
+  "auto": {
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[FEHLT] GOOGLE_CLOUD_PROJECT (kleingeschriebene Projekt-ID oder project_id in GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "missingGoogleVertexCredentialsJson": "[FEHLT] GOOGLE_VERTEX_CREDENTIALS_JSON oder Cloud Run ADC",
+    "okAuth": "[OK] Authentifizierung ({{v1}})",
+    "vertexAi": "Vertex AI ({{v1}})"
+  },
+  "dnaChecks": {
+    "audienceOffer": {
+      "hint": "Definiere deine Zielgruppe und das Angebot bzw. den Lead-Magneten, auf den deine Reels verweisen.",
+      "label": "Zielgruppe & Angebot"
+    },
+    "brandNiche": {
+      "hint": "Lege deine Hauptnische und eine 1-Satz-Positionierung fest, damit deine Hooks präzise bleiben.",
+      "label": "Nische & Positionierung"
+    },
+    "channelsRhythm": {
+      "hint": "Wähle dein wöchentliches Posting-Ziel und deine bevorzugten Drehtage.",
+      "label": "Taktung & Drehtage"
+    },
+    "ctaGuardrails": {
+      "hint": "Füge mindestens einen gespeicherten CTA und Wörter hinzu, die in generierten Skripten vermieden werden sollen.",
+      "label": "CTAs & Tabuwörter"
+    },
+    "gearFormat": {
+      "hint": "Wähle deinen Lichtstil oder dein Kamera-Setup für realistische Regieanweisungen.",
+      "label": "Ausrüstung & Licht"
+    },
+    "igHandle": {
+      "hint": "Verknüpfe dein @handle, damit Channel Pulse und das Outlier-Tracking auf dich zugeschnitten bleiben.",
+      "label": "Instagram Handle"
+    },
+    "studioReadyHint": "Deine Creator DNA ist einsatzbereit – jedes Skript, Storyboard und Pulse-Briefing wird perfekt auf deine Stimme abgestimmt.",
+    "visualKit": {
+      "hint": "Lege den visuellen Vibe oder das Wasserzeichen-Handle für konsistente Carousels und Frames fest.",
+      "label": "Visueller Vibe & Kit"
+    },
+    "voiceTone": {
+      "hint": "Beschreibe deinen Sprechstil oder kalibriere deine Voice DNA anhand früherer Skripte.",
+      "label": "Stimme & Tonfall"
+    }
+  },
+  "legacySettings": {
+    "settingsProfileTourTitle": "Creator AI-Profil & interaktive Vorschau",
+    "settingsRecalibrateBtn": "AI-Profil neu kalibrieren",
+    "settingsReplayTourBtn": "3-Min. interaktive Vorschau starten",
+    "settingsTitle": "Studio-Einstellungen",
+    "settingsVideoGoalDesc": "Verfolge manuell, wie viele Videos du fertiggestellt hast und was dein Gesamtziel ist—kein erzwungener täglicher Countdown.",
+    "settingsVideoGoalTitle": "Video-Ziel-Tracker",
+    "settingsVideosDone": "Videos fertig"
+  },
   "mastery": {
     "archetypes": {
       "complete_beginner": {
@@ -10,19 +61,19 @@
       "monetizing_coach_founder": {
         "description": "Vertrauen, Saves, DM-Leads und Authority-Conversions aufbauen – ganz ohne Rage-Bait.",
         "label": "Monetarisierender Coach / Founder",
-        "shortLabel": "Coach / Founder",
+        "shortLabel": "Coach / Gründer",
         "stageBadge": "Leads & Vertrauen"
       },
       "part_time_builder": {
         "description": "Knappe Zeitfenster durch Batch-Effizienz und unkompliziertes Filmen optimal nutzen.",
         "label": "Part-Time Creator",
-        "shortLabel": "Part-Time",
+        "shortLabel": "Teilzeit",
         "stageBadge": "9–5 / 10h Woche"
       },
       "personal_brand_multipillar": {
         "description": "Lifestyle, Expertise und Bildung durch eine klare Vision vereinen, ohne den Fokus zu verlieren.",
         "label": "Personal Brand / Multi-Pillar",
-        "shortLabel": "Multi-Pillar",
+        "shortLabel": "Multi-Säulen",
         "stageBadge": "Story-fokussiert"
       },
       "plateaued_intermediate": {
@@ -33,7 +84,7 @@
       }
     },
     "skills": {
-      "bridge_retention": "3–7s Bridge",
+      "bridge_retention": "3–7s Brücke",
       "causal_storytelling": "Kausalität & Tempo",
       "funnel_persuasion": "Funnel & Psychologie",
       "hook_craft": "Hook-Design",
@@ -47,7 +98,7 @@
       "novice_full": "Anfänger · Vollständig",
       "short": {
         "auto": "Auto",
-        "developing_fading": "Fading",
+        "developing_fading": "Ausblendend",
         "mastered_shorthand": "Kurz",
         "novice_full": "Voll"
       }
@@ -55,11 +106,11 @@
     "weeklyShootStyles": {
       "daily_sprint": {
         "hint": "Tägliche kurze Dreh-/Post-Zyklen",
-        "label": "Daily Sprint"
+        "label": "Täglicher Sprint"
       },
       "weekend_batch": {
         "hint": "3–5 Reels in einem Block vorproduzieren",
-        "label": "Weekend Batch"
+        "label": "Wochenend-Batch"
       }
     }
   },
@@ -77,10 +128,10 @@
       "systemStatusAdminBtn": "Systemstatus (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Core Loop aktiv — Navigation und AI Agent konzentrieren sich auf Discover, Vault, Script Studio, On-Set Filming und Pipeline. Jederzeit ohne Datenverlust aktivierbar.",
-      "advancedStudiosOnDesc": "Alle 21 Studios sind in der Navigation und den AI Agent-Tools sichtbar (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
+      "advancedStudiosOffDesc": "Core Loop aktiv — Navigation und AI Agent konzentrieren sich auf Discover, Vault, Script Studio, On-Set Filming und Pipeline. Jederzeit einschaltbar, ohne Daten zu verlieren.",
+      "advancedStudiosOnDesc": "Alle 21 Studios sind in der Navigation und den AI Agent Tools sichtbar (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
       "advancedStudiosTitle": "Erweiterte Studios",
-      "autoReferencePulseBtn": "Meine Channel Pulse-Erfolge automatisch in AI-Briefings & Entwürfen referenzieren",
+      "autoReferencePulseBtn": "My Channel Pulse-Gewinner automatisch in AI-Briefings & Entwürfen referenzieren",
       "coachingStyleLabel": "AI-Coaching-Stil",
       "coachingStyles": {
         "calm_strategist": "Ruhiger Stratege",
@@ -136,11 +187,11 @@
       },
       "startPages": {
         "brainstorm": "Brainstorm Lab",
-        "discover": "01 Discover · VideoRadar",
+        "discover": "01 Entdecken · VideoRadar",
         "pipeline": "04 Pipeline",
-        "pulse": "Mein Channel Pulse",
-        "script-studio": "03 Studio · Script Studio",
-        "studio": "03 Studio · AI Agent"
+        "pulse": "My Channel Pulse",
+        "script-studio": "03 Studio · Skript-Studio",
+        "studio": "03 Studio · KI-Agent"
       },
       "subtitle": "Wechsle zwischen dem Discover-to-Shoot-Kernprozess und allen Advanced Studios und passe die KI-Coaching-Vorgaben an.",
       "title": "KI-Verhalten, Arbeitsmodus & Automatisierungen",
@@ -321,7 +372,7 @@
       "runtimeNote": "Gilt automatisch für neue Skripte, Hook Bank-Adaptionen und KI-Entwürfe, ohne bestehende Skripte zu ändern.",
       "secondsShort": "{{sec}}s",
       "speakingPaceLabel": "Sprechtempo (Lesezeit)",
-      "subtitle": "Steuert Shot-Cues im Script Studio, Live-WPM-Pacing, NLE-Vorlagen und Sounds-Format-Einstellungen.",
+      "subtitle": "Steuert Script Studio Shot-Cues, Live-WPM-Pacing, Edit Prompt NLE-Vorlagen und Sounds-Formatpräferenzen.",
       "title": "Ausrüstung, Sprechtempo & Format-Defaults"
     },
     "headerSubtitle": "Jeder hier gespeicherte Block passt Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper und Instagram DM Auto-Pilot an.",
@@ -407,6 +458,7 @@
       "emptyState": "Noch keine Tabu-Wörter hinzugefügt – wähle Klischees aus oder gib eigene ein.",
       "inputPlaceholder": "Wort oder Phrase hinzufügen, die nie vorkommen soll...",
       "quickBansLabel": "Schnelle Klischee-Sperren",
+      "quickBansList": "game-changer|freischalten|durchstarten|geheimtipp|eintauchen|atemberaubend|durch die Decke gehen",
       "removeAria": "{{word}} entfernen",
       "subtitle": "Wird in KI-Skripten, Hook-Bank, Repurpose & DM Auto-Pilot gefiltert.",
       "title": "Tabu-Wörter / „Never-Say“-Liste"
@@ -617,7 +669,7 @@
       "imageSrToggle": "Auto Carousel Image Sync umschalten",
       "syncPendingDocsBtn": "Ausstehende Docs syncen ({{count}})",
       "syncPhotosNowBtn": "Carousel-Fotos jetzt syncen",
-      "syncingDocsBtn": "Syncing Docs...",
+      "syncingDocsBtn": "Dokumente werden synchronisiert...",
       "syncingPhotosBtn": "Syncing Fotos...",
       "title": "Auto-Sync für Docs & Bilder"
     },

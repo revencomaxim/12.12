@@ -188,11 +188,11 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
             >
               <div className="min-w-0 flex-1">
                 <div className="text-xs sm:text-[13px] font-medium truncate">
-                  {s.title || 'Untitled Script'}
+                  {s.title || t('studio:common.untitledScript')}
                 </div>
                 <div className="text-[11px] text-[#8a8f98] font-mono tabular-nums">
                   {t('studio:plurals.beatCount', { count: beatCount })}
-                  {s.roughCutEdl ? ' · Saved EDL' : ''}
+                  {s.roughCutEdl ? t('studio:auto.savedEdl') : ''}
                 </div>
               </div>
               {isSelected && <Check className="w-4 h-4 text-[#22c55e] shrink-0" />}
@@ -234,7 +234,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
               <div className="flex md:hidden items-center gap-1.5 min-w-0">
                 <Scissors className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
                 <span className="text-xs font-medium text-[#d0d6e0] truncate">
-                  {linkedScript ? 'Script-Linked Cut' : 'Freeform Cut'}
+                  {linkedScript ? t('studio:auto.scriptLinkedCut') : t('studio:auto.freeformCut')}
                 </span>
               </div>
             </div>
@@ -249,7 +249,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
               >
                 <Link2 className="w-3.5 h-3.5 text-[#c4b5fd] shrink-0" aria-hidden="true" />
                 <span className="text-xs font-medium text-[#f7f8f8] truncate">
-                  {linkedScript.title || 'Untitled Script'}
+                  {linkedScript.title || t('studio:common.untitledScript')}
                 </span>
                 {onOpenScriptInStudio && (
                   <button
@@ -287,7 +287,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
                 className="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] text-xs font-semibold text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <FileText className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
-                <span>{linkedScript ? 'Switch Script' : 'Link Script'}</span>
+                <span>{linkedScript ? t('studio:auto.switchScript') : t('studio:auto.linkScript')}</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 text-[#8a8f98] transition-transform ${
                     pickerOpen ? 'rotate-180' : ''
@@ -325,7 +325,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
               className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg bg-[#191a1f] border border-white/[0.09] text-xs font-semibold text-[#f7f8f8] cursor-pointer whitespace-nowrap shrink-0"
             >
               <FileText className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
-              <span>{linkedScript ? 'Switch' : 'Link Script'}</span>
+              <span>{linkedScript ? t('studio:auto.switch') : t('studio:auto.linkScript')}</span>
               <ChevronDown className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
             </button>
           </div>
@@ -340,7 +340,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               <Link2 className="w-3.5 h-3.5 text-[#c4b5fd] shrink-0" aria-hidden="true" />
               <span className="text-xs font-medium text-[#f7f8f8] truncate">
-                {linkedScript.title || 'Untitled Script'}
+                {linkedScript.title || t('studio:common.untitledScript')}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -395,7 +395,7 @@ export const VideoEditorWorkspaceView: React.FC<VideoEditorWorkspaceViewProps> =
         overlayId="mobile-video-editor-script-picker"
         testId="mobile-video-editor-script-picker"
         title={t('studio:videoEditor.linkScriptOptional')}
-        subtitle="Use Freeform mode or align takes to a saved script"
+        subtitle={t('studio:auto.useFreeformModeOrAlign')}
         heightMode="auto"
       >
         {renderScriptOptionsList(true)}

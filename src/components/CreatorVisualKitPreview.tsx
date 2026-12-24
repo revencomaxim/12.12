@@ -102,7 +102,7 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
             }}
           >
             <Sparkles className="w-2.5 h-2.5" />
-            {profileName || 'Creator Kit'}
+            {profileName || t('visual:auto.creatorKit')}
           </span>
 
           <div className="flex items-center gap-1">

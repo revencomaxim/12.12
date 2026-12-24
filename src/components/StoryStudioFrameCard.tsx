@@ -155,7 +155,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             disabled={isRegenerating}
             data-testid={`story-frame-regen-${frame.frameNumber}`}
             onClick={() => setRegenPopoverOpen((prev) => !prev)}
-            aria-label={`Regenerate Frame ${frameNumStr}`}
+            aria-label={t('visual:auto.regenerateFrame', { v1: frameNumStr })}
             aria-expanded={regenPopoverOpen}
             className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-sky-500/15 border border-white/[0.08] hover:border-[#38bdf8]/40 text-[11px] text-[#CBD5E1] hover:text-[#7dd3fc] cursor-pointer transition-colors whitespace-nowrap disabled:opacity-50"
           >
@@ -180,7 +180,7 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
               setIsEditing((prev) => !prev);
               setRegenPopoverOpen(false);
             }}
-            aria-label={isEditing ? `Done editing Frame ${frameNumStr}` : `Edit Frame ${frameNumStr}`}
+            aria-label={isEditing ? t('visual:auto.doneEditingFrame', { v1: frameNumStr }) : t('visual:auto.editFrame', { v1: frameNumStr })}
             className={`hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors whitespace-nowrap disabled:opacity-50 ${
               isEditing
                 ? 'bg-sky-500/15 border-[#38bdf8]/45 text-[#7dd3fc]'
@@ -188,13 +188,13 @@ export const StoryStudioFrameCard: React.FC<StoryStudioFrameCardProps> = ({
             }`}
           >
             <Pencil className="w-3 h-3" />
-            <span>{isEditing ? 'Done' : 'Edit'}</span>
+            <span>{isEditing ? t('visual:photoCarousel.done') : t('visual:auto.edit')}</span>
           </button>
 
           <button
             type="button"
             onClick={onCopy}
-            aria-label={`Copy Frame ${frameNumStr}`}
+            aria-label={t('visual:auto.copyFrame', { v1: frameNumStr })}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] text-[#CBD5E1] cursor-pointer transition-colors whitespace-nowrap"
           >
             {isCopied ? (

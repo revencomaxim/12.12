@@ -39,7 +39,7 @@
     "onceCompletedVideosAreAvailable": "odată ce videoclipurile finalizate sunt disponibile.",
     "openOriginalReel": "Deschide Reel-ul original",
     "pause": "Pauză",
-    "payoff": "Payoff:",
+    "payoff": "Rezultat:",
     "personalWinners": "câștigători personali",
     "personalizedScriptStructure": "Structură script personalizată",
     "playbookFor": "Playbook pentru",
@@ -58,7 +58,7 @@
     "runNow": "Rulează acum",
     "skipReason": "Motivul omiterii:",
     "skipped": "omis",
-    "split": "Split:",
+    "split": "Divizare:",
     "spoken": "Vorbit:",
     "spokenDeliveryAmpWpm": "Livrare vorbită & WPM",
     "step": "Pas",
@@ -210,12 +210,12 @@
     "mention": {
       "filters": {
         "all": "Toate",
-        "board": "Board",
+        "board": "Panou",
         "hook": "Hook-uri",
         "reel": "Reels",
         "script": "Scripturi",
         "template": "Șabloane",
-        "timeline": "Timeline"
+        "timeline": "Cronologie"
       },
       "keyboardHint": "↑↓ · Enter / Tab · Esc",
       "linkAssetHeader": "Conectează activul din Workspace",
@@ -227,12 +227,12 @@
       "noMatchesQuery": "Nicio resursă găsită în workspace pentru \"{{query}}\".",
       "searching": "Se caută în înregistrările workspace-ului...",
       "types": {
-        "board_item": "Board",
-        "hook": "Hook",
+        "board_item": "Panou",
+        "hook": "Cârlig",
         "reel": "Reel",
-        "script": "Script",
+        "script": "Scenariu",
         "template": "Șablon",
-        "timeline": "Timeline"
+        "timeline": "Cronologie"
       }
     },
     "panel": {
@@ -325,7 +325,7 @@
     "addedToPipelineReadyTo": "Adăugat în Pipeline · Gata de filmare",
     "backToScript": "Înapoi la script",
     "backupJson": "Backup (.json)",
-    "board": "Board",
+    "board": "Panou",
     "chooseStoryboardScriptSource": "Alege sursa scriptului pentru storyboard",
     "closeKeyboardShortcuts": "Închide scurtăturile",
     "cloudSyncNotice": "Notificare sincronizare cloud:",
@@ -338,17 +338,17 @@
     "instagramDmInbox": "Inbox Instagram DM",
     "keyboardShortcuts": "Scurtături tastatură",
     "keyboardShortcuts2": "SCURTĂTURI TASTATURĂ",
-    "loadingVideoEditorStudio": "Încarc Video Editor Studio...",
+    "loadingVideoEditorStudio": "Se încarcă Editor video Studio...",
     "loadingView": "Încarc vizualizarea...",
     "loadingYourStudioAccount": "Încarc contul tău de studio...",
     "loadingYoutumax": "Încarc YouTuMax...",
     "month": "Lună",
     "monthAmpPulse": "Lună &amp; Pulse",
     "myChannelPulse": "Pulse canalul meu",
-    "noScriptsDraftedYetCreate": "Niciun script creat încă — fă unul în Script Studio sau construiește un storyboard gol.",
+    "noScriptsDraftedYetCreate": "Nu există scenarii schițate încă — creează unul în Studio scenarii sau construiește un storyboard gol.",
     "noScriptsDraftedYetStart": "Niciun script creat încă — începe unul în Studio sau construiește un board gol mai jos.",
     "openScriptBoard": "Deschide Script Board",
-    "productionBoard": "Production Board",
+    "productionBoard": "Panou de producție",
     "refresh": "Reîmprospătează",
     "repurposeError": "Eroare repurpose:",
     "results": "Rezultate",
@@ -364,6 +364,244 @@
     "weekly": "Săptămânal",
     "weeklySchedule": "Program săptămânal",
     "yourEditsRemainSavedLocally": "Modificările tale rămân salvate local"
+  },
+  "ariaLabels": {
+    "individualUploadCategory": "Categorie încărcare individuală",
+    "individualUploadLicense": "Licență încărcare individuală",
+    "mappedLocation": "Locație mapată",
+    "scriptStyleBlueprint": "Model stil scenariu",
+    "selectProvenBangerOrVaultWinner": "Selectează un succes dovedit sau un câștigător din arhivă",
+    "selectScriptBlueprint": "Selectează model scenariu",
+    "selectScriptForStoryboard": "Selectează scenariul pentru storyboard",
+    "selectScriptToDiagnoseAndRescue": "Selectează scenariul pentru diagnosticare și salvare",
+    "soloObserverCameraRig": "Configurație cameră Solo Observer",
+    "targetRoomOrAutoMatch3": "Țintește camera sau potrivește automat cele mai bune 3 camere",
+    "tieToASavedScript": "Leagă de un scenariu salvat",
+    "urlImportForceCategory": "Forțează categoria la import URL",
+    "urlImportLicense": "Licență import URL",
+    "zipUploadForceCategory": "Forțează categoria la încărcare ZIP",
+    "zipUploadLicense": "Licență încărcare ZIP"
+  },
+  "auto": {
+    "accountPaired": "Cont asociat{{v1}}",
+    "activeInAi": "Activ în AI",
+    "addViewCountsToBenchmark": "Adaugă numărul de vizualizări la benchmark",
+    "aiClustered": "Grupate prin AI",
+    "aiDocumentaryPair": "Pereche documentar AI",
+    "aiHooks": "Cârlige AI",
+    "aiPaired": "Asociat prin AI",
+    "allPacksImported": "Toate pachetele importate",
+    "analyzingNow": "{{v1}} se analizează acum",
+    "analyzingStyleDna": "Se analizează Style DNA...",
+    "analyzingSynthesizing": "Se analizează și se sintetizează…",
+    "appendedEpisode": "Episod adăugat",
+    "appendedFormattedScriptTo": "Scenariu formatat adăugat la „{{v1}}”.",
+    "applyArchetype": "Aplică arhetip",
+    "authorizeGoogleDocsExport": "Autorizează exportul în Google Docs",
+    "authorizingDocs": "Se autorizează Docs...",
+    "autoSyncIsEnabledAuthorize": "Sincronizarea automată este activată. Autorizează Google Docs mai sus pentru această sesiune pentru a trimite modificările în așteptare.",
+    "autoSyncedDocumentUpdates": "Actualizări de document sincronizate automat",
+    "autoVaultedBanger": "Banger salvat automat",
+    "automaticallyKeepsDedicatedGoogleDocs": "Păstrează automat Google Docs dedicate create din scenariile tale sincronizate pe măsură ce editezi. Documentele de serie adăugate rămân manuale.",
+    "avgReel": "· Medie {{v1}}/Reel",
+    "billedMonthly": "Facturat lunar",
+    "billedMonthlyCrMo": "Facturat lunar · {{v1}} cr/lună ({{v2}})",
+    "billedYr": "Facturat {{v1}} €/an",
+    "billedYr2": "Facturat {{v1}}/an",
+    "botReady": "Bot pregătit (@{{v1}})",
+    "buildingStorySequences": "Se construiesc secvențele poveștii...",
+    "buyCredits": "Cumpără +{{v1}} credite · {{v2}}",
+    "cached": "Stocat în cache",
+    "calibratedFor": "Calibrat pentru {{v1}}",
+    "changeClip": "Schimbă clipul",
+    "checkingDoc": "Se verifică documentul...",
+    "choose": "Alege {{v1}}",
+    "clearYourFiltersToView": "Șterge filtrele pentru a vedea toate Reels primite în DM pe Instagram.",
+    "clearYourSearchOrSwitch": "Șterge căutarea sau revino la Toate cârligele pentru a naviga prin toate deschiderile salvate.",
+    "closeTitle": "Închide {{v1}}",
+    "clusterWithAi": "Grupează cu AI",
+    "collapseReelDetails": "Restrânge detaliile Reel",
+    "compactCompartmentHeight": "Înălțime compartiment compactă",
+    "connectSync": "Conectează și sincronizează @{{v1}}",
+    "connectSyncChannel": "Conectează și sincronizează canalul",
+    "copiedBrowserSync": "Sincronizare browser copiată!",
+    "copiedHelper": "Asistent copiat",
+    "copyBrowserSync": "Copiază sincronizarea browserului",
+    "copyBrowserSyncHelper": "Asistent sincronizare browser",
+    "createGoogleDoc": "Creează Google Doc",
+    "createYourFirstScriptFilm": "Creează primul tău scenariu, filmează-l și publică-l, apoi înregistrează un check-in de 10 secunde aici pentru a vedea exact ce hook-uri și formate generează vizualizări.",
+    "createdFormattedGoogleDoc": "Google Doc formatat creat: \"{{v1}}\".",
+    "createdNewDocument": "Document nou creat",
+    "creator": "Creator",
+    "creditsRemainingOpenCreditBalance": "{{v1}} credite rămase — sold credite deschis",
+    "currentActivePlan": "Abonament activ curent",
+    "currentPlan": "Abonament curent",
+    "day": "Ziua {{v1}}: {{v2}}",
+    "deepAiDiagnosisRescue": "Diagnostic și salvare prin AI",
+    "deepen3AnglesWithAi": "Aprofundează 3 unghiuri cu AI",
+    "diagnosingWithAi": "Diagnosticare prin AI...",
+    "dictateIdea": "Dictează ideea",
+    "dictateVoiceRant": "Dictează un monolog vocal",
+    "documentTitle": "Titlu document",
+    "dopplerFailed": "Eroare Doppler: {{v1}}",
+    "dopplerPending": "Doppler: În așteptare",
+    "draftDocScript": "Ciornă scenariu doc",
+    "draftPart": "Ciornă partea {{v1}}",
+    "draftRescuedScript": "Ciornă scenariu salvat",
+    "draftThisHook": "Creează ciornă pentru acest hook",
+    "drag": "Trage {{v1}}",
+    "enableAutomaticGoogleDocSync": "Activezi sincronizarea automată cu Google Doc?",
+    "evicted": "Eliminat",
+    "expandCompartmentHeight": "Extinde înălțimea compartimentului",
+    "expandReelDetails": "Extinde detaliile Reel",
+    "extractActivateStyleDna": "Extrage și activează Style DNA",
+    "fillMissingFields": "Completează câmpurile lipsă",
+    "finishTour": "Finalizează turul",
+    "formattingDoc": "Se formatează documentul...",
+    "forwardAnyPublicReelTo": "Redirecționează orice Reel public pentru a-l transforma în scenarii și hook-uri",
+    "freeAccountUnlocksUpTo": "Contul gratuit deblochează până la 250 de scenarii sincronizate pe desktop și mobil.",
+    "freePreviewUpgrade": "Previzualizare gratuită · Upgrade",
+    "fresh": "Recent",
+    "generate3StorySequences": "Generează 3 secvențe de poveste",
+    "generate5AiHooks": "Generează 5 hook-uri AI",
+    "generating4FreshAiIdeas": "Se generează 4 idei AI noi...",
+    "generatingAiRemixes": "Se generează remixuri AI...",
+    "googleAccount": "Cont Google",
+    "guestSession": "Sesiune invitat",
+    "headOnlyExactCount": "Număr exact doar pentru cap",
+    "hideQrCode": "Ascunde codul QR",
+    "highContrastOpeningProofBefore": "Dovadă de deschidere cu contrast ridicat înainte de contextul verbal.",
+    "importAllMissingPacks": "Importă toate pachetele lipsă",
+    "importPack": "Importă pachet",
+    "inserted": "Inerat",
+    "instantLocalClustering": "Grupare locală instantanee",
+    "instantLocalDraft": "Ciornă locală instantanee",
+    "instantMappedRoomPairing": "Asociere instantanee a camerei mapate",
+    "k000SpendNoPaid": "Cheltuieli 0,00 € · Fără venituri recurente încă",
+    "k3ZoneStrategyBoardReady": "Panou de strategie pe 3 zone pregătit",
+    "k5HooksTemplateReady": "5 hook-uri + șablon pregătite",
+    "loadDoc": "Încarcă document",
+    "localCreator": "Creator local",
+    "localSession": "Sesiune locală",
+    "lockWinnerDraft": "Blochează câștigătorul și creează ciornă",
+    "logYourFirstPostPublish": "Înregistrează primul tău rezultat după publicare mai sus pentru a vedea ce stiluri de hook și formate video depășesc media ta — și antrenează-ți automat AI Playbook.",
+    "loopsToStart": "· Bucle până la început",
+    "missing": "Lipsă",
+    "missing2": "{{v1}} lipsă",
+    "needs3Views": "Necesită 3+ vizualizări",
+    "nextTip": "Sfatul următor",
+    "noDmReelsMatchYour": "Niciun Reel din DM nu corespunde căutării sau filtrului tău",
+    "noLearnedPatternsYetLog": "Încă nu există tipare învățate. Înregistrează un check-in după publicare, rescrie o ciornă în Studio scenarii sau sincronizează-ți Instagram Pulse pentru a începe să-ți construiești automat playbook-ul.",
+    "noPaidSubscribersYetFree": "Fără abonați plătiți încă · {{v1}} gratuit",
+    "noRecordedForThisProfile": "Încă nu există {{v1}} înregistrate pentru acest profil.",
+    "noReelsHit15x": "Niciun Reel nu a atins 1,5x din medie în acest interval încă.",
+    "noSavedHooksMatchThat": "Niciun hook salvat nu corespunde acelui filtru",
+    "noSyncedReelsMatchThe": "Niciun Reel sincronizat nu corespunde ferestrei {{v1}}.",
+    "noneDetected": "nimic detectat",
+    "open": "Deschide @{{v1}}",
+    "openOnInstagram": "Deschide @{{v1}} pe Instagram",
+    "openOnInstagram2": "Deschide {{v1}} pe Instagram",
+    "openingHook": "Cârlig de început: „{{v1}}”",
+    "outlierBaseline": "Bază de referință pentru valori aberante",
+    "overwriteReImportAllPacks": "Suprascrie și reimportă toate pachetele",
+    "packOf": "Pachet {{v1}} din {{v2}} · {{v3}}",
+    "paidFree": "{{v1}} cu plată · {{v2}} gratuit",
+    "pairInstagramWithAOne": "Asociază Instagram cu un cod unic de 4 cifre și redirecționează orice Reel către @{{v1}}, sau accesează direct cârligele salvate și șabloanele de răspuns pentru creștere chiar acum.",
+    "patternsExtracted": "{{v1}} tipare extrase",
+    "pausedByDefaultEnableTo": "Pauză implicită. Activează pentru a menține actualizate automat documentele Google Docs dedicate pentru scripturi după confirmare.",
+    "peak": "· Vârf {{v1}}%",
+    "pending": "În așteptare",
+    "permanentR2PostersMp4On": "Postere permanente R2 · MP4 la cerere",
+    "pickAScriptToGenerate": "Alege un script pentru a genera sau deschide panoul de cadre (6-frame shot board)",
+    "pinHook": "Fixează cârligul",
+    "play": "Redă {{v1}}",
+    "playInline": "Redă {{v1}} în flux",
+    "playTopPerformer": "Redă cel mai bun conținut {{v1}}",
+    "proPreviewDLeft": "Previzualizare Pro · {{v1}} zile rămase",
+    "proPreviewDaysLeft": "Previzualizare Pro · {{v1}} zile rămase",
+    "pruneDeadKeys": "Elimină cheile inactive",
+    "pruned": "Eliminat",
+    "reSyncMissing": "Resincronizează elementele lipsă",
+    "reasonDoppler": "{{v1}} ({{v2}}) Motiv: {{v3}} Doppler: {{v4}}",
+    "refreshAi": "Reîmprospătează (AI)",
+    "regenerateCode": "Regenerează codul",
+    "regenerateInterviewQuestions": "Regenerează întrebările interviului",
+    "remove": "Elimină {{v1}}",
+    "removeRule": "Elimină regula: {{v1}}",
+    "requiresAtLeast2Ready": "Necesită cel puțin 2 elemente pregătite în Mesaje DM",
+    "resendInS": "Retrimite în {{v1}}s",
+    "resendVerificationEmail": "Retrimite e-mailul de verificare",
+    "resetsDailyCoversScriptsVoice": "Se resetează zilnic · acoperă scripturi, treceri Voice DNA și rulări AI Agent.",
+    "restoreToInbox": "Restaurează în Inbox",
+    "reviewAppend": "Revizuiește și adaugă",
+    "runHealthCheck": "Rulează verificarea stării",
+    "runJob": "Rulează sarcina",
+    "saveAnyHookRightHere": "Salvează orice cârlig chiar aici, marchează tipare din DM Reels sau înregistrează un rezultat de succes în Plan → Rezultate pentru a refolosi liniile câștigătoare dintr-o singură atingere.",
+    "saveSeriesToNotes": "Salvează seria în Notițe",
+    "savedToNotes": "Salvat în Notițe",
+    "scanToOpenDmWith": "Scanează pentru a deschide DM cu @{{v1}} și trimite {{v2}}",
+    "scanning": "Se scanează…",
+    "scanningViews": "Se scanează vizualizările...",
+    "selectAll": "Selectează tot",
+    "selectScript": "Selectează scriptul",
+    "selectScriptForStoryboard": "Selectează scriptul pentru storyboard",
+    "sendTo": "Trimite către @{{v1}}",
+    "sheet": "Foaie de calcul",
+    "showAll": "Arată tot ({{v1}})",
+    "showQrCode": "Arată codul QR",
+    "showTop3": "Arată primele 3",
+    "signIn": "Conectare · {{v1}}",
+    "signInToBuyPack": "Conectează-te pentru a cumpăra pachetul",
+    "signInToChoose": "Conectează-te pentru a alege {{v1}}",
+    "signInWithGoogle": "Conectează-te cu Google",
+    "signingIn": "Se conectează...",
+    "simulateReelDm": "Simulează DM pentru Reel",
+    "smallestFirst": "Cele mai mici primele",
+    "soundS": "{{v1}} sunet(e)",
+    "startAiPersonalizationInterview": "Începe interviul de personalizare AI",
+    "startCapturingOrBuildingIn": "Începe capturarea sau crearea dintr-o singură atingere",
+    "step1": "Pasul 1",
+    "syncIgResults": "Sincronizează rezultatele IG",
+    "syncKeys": "Sincronizează cheile",
+    "syncPending": "Sincronizare în așteptare",
+    "syncPendingLinkedDoc": "Sincronizează {{v1}} document(e) legat(e) în așteptare{{v2}}",
+    "syncedAcrossYourStudioPipeline": "Sincronizat în Studio, Pipeline și modul de filmare pe platou.",
+    "syncing": "Se sincronizează…",
+    "syncingPendingDocs": "Se sincronizează documentele în așteptare...",
+    "syncingQueued": "Se sincronizează ({{v1}} în coadă)",
+    "synthesizeLast5ReadyDm": "Sintetizează ultimele 5 Reels DM pregătite în 2 concepte originale de filmare Flagship",
+    "synthesizeRecentDms": "Sintetizează DM-uri recente",
+    "synthesizeSelected": "Sintetizează selectate ({{v1}})",
+    "synthesizeSelectedDmReelsInto": "Sintetizează {{v1}} Reels DM selectate în 2 concepte originale de filmare Flagship",
+    "synthesized": "Sintetizat",
+    "tailoredConceptsReady": "{{v1}} concepte personalizate gata",
+    "target40Emerald": "Țintă >= 40% (smarald)",
+    "thisActionWillModifyAn": "Această acțiune va modifica un document existent din contul tău Google Docs prin inserarea unei pagini noi și adăugarea tabelelor cu scenariul de producție selectat la finalul fișierului.",
+    "thisWillReplaceTheContents": "Aceasta va înlocui conținutul documentului Google Doc dedicat și conectat cu cele mai recente editări din Studio scenarii.",
+    "thumbsMp4OnDemand": "{{v1}} miniaturi · MP4 la cerere",
+    "topPerformer": "Performanță de top",
+    "totalLoggedViews": "{{v1}} vizualizări înregistrate total",
+    "totalPosts": "{{v1}} postări total",
+    "trained": "Antrenat",
+    "unlimitedOwner": "Proprietar nelimitat",
+    "unlimitedOwnerCreditsOpenPlan": "Credite Proprietar nelimitat — Plan și utilizare deschise",
+    "unpinHook": "Detașează hook",
+    "updateLinkedGoogleDoc": "Actualizezi documentul Google Doc conectat?",
+    "updatedFormattedGoogleDoc": "Documentul Google Doc formatat \"{{v1}}\" a fost actualizat.",
+    "uploadMp4Mov": "Încarcă .mp4 / .mov",
+    "uploadScreenshot": "Încarcă captură de ecran",
+    "vaultBlueprint": "Blueprint din seif",
+    "verified": "Verificat",
+    "verify": "Verifică",
+    "verifyYourEmailToSpend": "Verifică-ți adresa de e-mail{{v1}} pentru a cheltui cele 30 de credite gratuite.",
+    "visualPatternInterruptHook": "Hook vizual de întrerupere a tiparului",
+    "voice": "Voce",
+    "whenTurnedOnEditsMade": "Când este activat, editările făcute în Studio scenarii vor înlocui automat conținutul documentelor Google Docs dedicate create din acele scenarii. Documentele de serie principală unde ai adăugat episoade rămân manuale și nu vor fi niciodată suprascrise.",
+    "winningLesson": "Lecție câștigătoare: {{v1}}",
+    "wordsSentence": "· ~{{v1}} cuvinte/propoziție",
+    "writing5AiHooks": "Scriu 5 hook-uri AI...",
+    "yourCreatorDnaSavedScripts": "Creator DNA-ul tău, scenariile salvate și alocarea zilnică pentru spațiul de lucru AI rămân sincronizate automat.",
+    "yourReusableHookVaultIs": "Seiful tău de hook-uri reutilizabile este gata"
   },
   "billing": {
     "dismissNotification": "Închide notificarea"
@@ -417,7 +655,7 @@
     "scriptStyleBlueprint": "Blueprint pentru stilul scenariului",
     "sec": "sec",
     "skipAnyQuestionYouWant": "Sari peste orice întrebare dorești — AI-ul se va concentra cel mai mult pe cele la care răspunzi.",
-    "spark": "spark:",
+    "spark": "scânteie:",
     "speakYourRawIdeaNaturally": "Spune-ți ideea brută natural, apoi apasă butonul roșu pentru a transcrie.",
     "spokenWords": "cuvinte rostite",
     "startFresh": "Începe de la zero",
@@ -514,7 +752,7 @@
     "soloObserverCameraRig": "Echipament cameră observator solo",
     "specificity": "Specificitate",
     "spinAProvenWinnerInto": "Transformă un câștigător dovedit în 3 unghiuri noi",
-    "sticker": "Sticker:",
+    "sticker": "Autocolant:",
     "stopScroll": "Stop-Scroll",
     "swipeFileVoiceNoteClusterer": "Clusterer pentru Swipe-File și notițe vocale ·",
     "targetRoomOrAutoMatch": "Cameră țintă (sau potrivire automată cu cele mai bune 3)",
@@ -551,7 +789,7 @@
     "formats": {
       "cinematic_visual": "Cinematic",
       "hybrid": "Hibrid",
-      "talking_head": "Talking Head",
+      "talking_head": "Vorbit la cameră",
       "voiceover_broll": "VO + B-Roll"
     },
     "launchPack": "Lansează Pachetul de Producție",
@@ -574,6 +812,12 @@
     "cancel": "Anulează",
     "closeConfirmationDialog": "Închide fereastra de confirmare",
     "working": "Se procesează..."
+  },
+  "copilotStarter": {
+    "directorAudit": "Audit regizoral",
+    "hookRewrite": "Rescriere cârlig",
+    "recordingRecipe": "Rețetă de înregistrare",
+    "strategy": "Strategie"
   },
   "creditPill": {
     "cr": "cr",
@@ -711,7 +955,7 @@
       "skit": "Schiță (Skit)",
       "split_screen": "Split Screen",
       "storytime": "Storytime",
-      "talking_head": "Talking Head",
+      "talking_head": "Vorbit la cameră",
       "tutorial": "Tutorial",
       "voiceover_broll": "Voiceover + B-Roll"
     },
@@ -736,7 +980,7 @@
       "edit": "editare",
       "film": "filmare",
       "post": "postare",
-      "script": "script",
+      "script": "scenariu",
       "task": "sarcină"
     },
     "triggers": {
@@ -759,7 +1003,7 @@
         "dnaWhy": {
           "developing_fading": "Creator DNA este încă gol, așa că hook-urile și sugestiile VideoRadar sunt generice. Completează nișa și etapa ta în 2 minute pentru a debloca brief-uri personalizate.",
           "mastered_shorthand": "DNA gol. Setează nișa și etapa pentru a calibra hook-urile.",
-          "novice_full": "Setarea nișei, a publicului și a timpului disponibil îi permite YouTuMax să adapteze fiecare hook și listă de cadre la setup-ul tău real. Odată setat, VideoRadar și Adapt Script nu mai ghicesc, ci se potrivesc exact cu vocea ta. Durează sub 2 minute."
+          "novice_full": "Setarea nișei, a publicului și a intervalului orar zilnic permite YouTuMax să adapteze fiecare hook și listă de cadre la configurația ta reală de filmare. Odată setate, VideoRadar și Adaptează scenariul nu mai ghicesc, ci încep să se potrivească exact cu vocea ta. Durează sub 2 minute."
         },
         "scriptCta": "Creează primul script →",
         "scriptSeedPrompt": "Dă-mi 3 idei concrete și simple de video-uri de 30 de secunde tip talking-head, adaptate nișei mele, ca să pot scrie și filma prima mea victorie azi.",
@@ -798,7 +1042,7 @@
         "seedPrompt": "Creatorul urmărit @{{handle}} tocmai a postat un Reel de tip breakout {{ratio}} („{{title}}”). Explică de ce această structură de hook a performat mai bine și propune 2 moduri originale de a adapta tiparul pentru nișa mea fără a copia.",
         "title": "Remixează Reel-ul breakout {{ratio}} al lui @{{handle}}",
         "why": {
-          "developing_fading": "@{{handle}} a avut un breakout {{ratio}} acum mai puțin de 48h. Deschide Tracked & Adapt Script pentru a împrumuta mecanica structurală a hook-ului pentru propriul tău subiect.",
+          "developing_fading": "@{{handle}} a atins un breakout de {{ratio}} acum mai puțin de 48h. Deschide Tracked & Adaptează scenariul pentru a împrumuta mecanicile structurale ale hook-ului pentru propriul tău subiect.",
           "mastered_shorthand": "Outlier {{ratio}} de la @{{handle}} (<48h). Remixează structura acum.",
           "novice_full": "Un creator din lista ta Tracked tocmai a postat un outlier {{ratio}} în ultimele 48 de ore („{{title}}”). Adaptarea structurii sale de hook dovedite în propria ta voce îți permite să profiti de un format validat înainte ca toată lumea să-l copieze."
         }
@@ -868,6 +1112,24 @@
       }
     },
     "untitledScript": "Script fără titlu"
+  },
+  "directorEngine": {
+    "activePatternsWhy": "{{count}} tipar învățat activ — înregistrează postări noi pentru a le rafina.",
+    "focusLauncher": "Lansator de focus",
+    "launchFreshPackTitle": "Lansează un pachet de producție nou cu 4 timpi",
+    "launchNichePackTitle": "Lansează un pachet de producție nou pentru {{niche}}",
+    "launchPackDefaultWhy": "Creează un scenariu complet de retenție cu 4 timpi și programează filmarea, editarea și postarea dintr-un singur clic.",
+    "launchPackRuleWhy": "Aplică automat modelul tău activ („{{rule}}”) scenariului și programului pe 3 zile.",
+    "lockWeeklyRhythmTitle": "Blochează ritmul de {{target}}/săptămână pentru Filmare și Postare",
+    "logNextReelWhy": "Înregistrează următorul tău Reel publicat în Rezultate și Cârlige pentru a începe să creezi Modele Câștigătoare și Exemple de Top.",
+    "openResults": "Deschide Rezultate",
+    "reviewResultsTitle": "Analizează Rezultatele și Modelele Active",
+    "scheduleWeek": "Programează săptămâna",
+    "weekLockedWhy": "Săptămâna ta are deja {{count}} sloturi de postare blocate — asigură-te că fiecare bloc ajunge la Finalizat.",
+    "weekOpenSlotsWhy": "Ai {{scheduled}}/{{target}} sloturi de postare rezervate săptămâna aceasta. Completează automat zilele libere cu un singur clic.",
+    "zeroScriptsEmpty": "Lansează primul tău Pachet de Producție mai jos pentru a genera un scenariu în 4 timpi și pentru a programa automat Filmarea, Editarea și Postarea.",
+    "zeroScriptsFromNotes": "Ai {{count}} idee(i) salvată(e). Transformă una într-un pachet complet de Scenariu + 3 zile de Filmare/Editare/Postare cu un singur clic mai jos.",
+    "zeroScriptsHeadline": "Nu ai încă niciun videoclip scris în fluxul tău de lucru"
   },
   "dmBotSettings": {
     "adaptThisFastCutStyle": "Adaptează acest stil de tăieturi rapide pentru o filmare B-roll solo la sală (sau prefixează cu hook: / lighting: / board:)",
@@ -1044,7 +1306,7 @@
     "generateCode": "Generează cod",
     "growth": "Creștere",
     "growthCommands": "Comenzi de creștere",
-    "hook": "hook",
+    "hook": "cârlig",
     "hookMechanic03s": "Mecanică hook (0–3s)",
     "hooks": "Hook-uri",
     "ifYouWantASpecific": "dacă dorești un focus specific.",
@@ -1115,7 +1377,7 @@
     "blocksCalibrated": "blocuri calibrate",
     "briefCopied": "Brief copiat",
     "calibratePositioningToneTabooWords": "Calibrează poziționarea, tonul, cuvintele tabu, CTA-urile din DM, iluminarea și cadența dintr-o singură atingere. Handle-ul și numele tău de profil rămân intacte.",
-    "channelPulse": "Channel Pulse",
+    "channelPulse": "Pulsul canalului",
     "copyVoiceBrief": "Copiază brief-ul de voce",
     "creatorDnaReadinessAndQuick": "Pregătire ADN creator și pornire rapidă",
     "dnaReadiness": "Pregătire ADN",
@@ -1161,7 +1423,7 @@
       },
       "dm-inbox": {
         "hint": "Reels din DM-uri Instagram",
-        "label": "DM Inbox"
+        "label": "Mesaje DM"
       },
       "dna": {
         "hint": "Voce, nișă și plan",
@@ -1177,7 +1439,7 @@
       },
       "pulse": {
         "hint": "Statistici performanță canal",
-        "label": "Channel Pulse"
+        "label": "Pulsul canalului"
       },
       "storyboard": {
         "hint": "Scene vizuale și cadre",
@@ -1197,7 +1459,7 @@
       },
       "video-editor": {
         "hint": "Taie tăcerea și adaugă subtitrări",
-        "label": "Video Editor"
+        "label": "Editor video"
       }
     },
     "noToolsMatch": "Nicio unealtă nu se potrivește cu „{{query}}”.",
@@ -1260,7 +1522,7 @@
     "sprintsThisWeek": "{count, plural, one {# sprint săptămâna aceasta} few {# sprinturi săptămâna aceasta} other {# de sprinturi săptămâna aceasta}}",
     "startSprintBtn": "Începe sprintul",
     "startStreak": "Începe seria",
-    "title": "Today's Focus",
+    "title": "Focusul de azi",
     "topNote": "Notiță principală",
     "viewBtn": "Vizualizează",
     "weekStreak": "{count, plural, one {# săptămână serie} few {# săptămâni serie} other {# de săptămâni serie}}"
@@ -1371,7 +1633,7 @@
         "tip2Label": "Triază în câteva secunde",
         "tip3Detail": "Arhivează elementele procesate pentru a păstra doar ideile creative proaspete.",
         "tip3Label": "Păstrează Inbox-ul curat",
-        "title": "Instagram DM Inbox"
+        "title": "Instagram Mesaje DM"
       },
       "dna": {
         "proTip": "Actualizarea Creator DNA îmbunătățește fiecare script, hook și chat AI din studio.",
@@ -1433,7 +1695,7 @@
         "summary": "Tranziții, risere, whoosh-uri și accente sonore create pentru retenție în format scurt.",
         "tip1Detail": "Filtrează după whoosh-uri, hit-uri, click-uri sau risere pentru a se potrivi tăieturilor vizuale.",
         "tip1Label": "Audiază pe categorii",
-        "tip2Detail": "Descarcă fișiere gata de utilizat pentru YouTuMax Video Editor sau timeline-ul tău preferat.",
+        "tip2Detail": "Descarcă fișiere gata de utilizat pentru YouTuMax Editor video sau pentru timeline-ul tău preferat.",
         "tip2Label": "Descarcă audio curat",
         "tip3Detail": "Setează SFX cu 12–18 dB sub voce pentru ca subtitrările și vorbirea să rămână clare.",
         "tip3Label": "Păstrează mixajul subtil",
@@ -1448,7 +1710,7 @@
         "tip2Label": "Previzualizează și iterează",
         "tip3Detail": "Folosirea unei piese de fundal semnătură face conținutul tău instant recognoscibil în feed.",
         "tip3Label": "Refolosește într-o serie",
-        "title": "AI Sound Lab"
+        "title": "Laborator audio AI"
       },
       "sounds": {
         "proTip": "Combină tăieturile rapide de 1–2s ale hook-ului cu un riser dinamic din SFX Vault.",
@@ -1525,7 +1787,7 @@
         "tip2Label": "Subtitrări Clare",
         "tip3Detail": "Randează MP4-uri clare sau exportă timeline-ul când ești gata de publicare.",
         "tip3Label": "Exportă Gata de Post",
-        "title": "Video Editor"
+        "title": "Editor video"
       },
       "videoradar": {
         "proTip": "Apasă pe logo-ul YouTuMax oricând pentru a reveni sus și a da refresh la VideoRadar.",
@@ -1614,10 +1876,10 @@
     "close": "Închide",
     "closeAria": "Închide Daily Brief",
     "completeTaskAria": "Finalizează \"{{title}}\"",
-    "dailyBrief": "Daily Brief",
+    "dailyBrief": "Brief zilnic",
     "dailyBriefAria": "Daily Brief {{name}}",
     "dailyBriefCueAria": "Daily Brief {{name}}: {{cue}}",
-    "dailyBriefWithDate": "Daily Brief · {{date}}",
+    "dailyBriefWithDate": "Brief zilnic · {{date}}",
     "directorCenterAria": "Centru de îndrumare regizorală",
     "discussWithStrategist": "Discută cu Strategul AI →",
     "dismiss": "Închide",
@@ -1799,6 +2061,55 @@
     "viewsTrendMetric": "{{views}} vizionări · @{{handle}} · Trend",
     "whatToDoToday": "Ce ai de făcut azi"
   },
+  "igPulse": {
+    "igPulseAutoSync": "Auto 1x/zi",
+    "igPulseBoardSuggestions": "Sugestii creative pentru Strategy Board",
+    "igPulseBoardSuggestionsDesc": "Adaugă și conectează totul direct în Strategy Board-ul tău activ cu un singur clic",
+    "igPulseCancelViews": "Anulează",
+    "igPulseClickPlay": "Apasă Play pentru vizionare · Apasă pe vizualizări pentru a verifica statisticile exacte",
+    "igPulseCommentsTracked": "comentarii urmărite",
+    "igPulseDesc": "Extrage urmăritori publici, aprecieri, comentarii și vizualizări reale de pe Instagram, în timp ce AI-ul oferă ipoteze bazate pe date.",
+    "igPulseDropAll": "Adaugă tot pe Board",
+    "igPulseDropAndWire": "Adaugă și conectează la Board",
+    "igPulseDropped": "Adăugat pe Board",
+    "igPulseEmptyDesc": "Apasă Sincronizează acum pentru a prelua urmăritorii, aprecierile și comentariile reale de la cele mai recente Reels, sau deschide meniul cu trei puncte de lângă Sincronizează acum pentru a importa vizualizările exacte.",
+    "igPulseEmptyTitle": "Ești gata să sincronizezi metricile reale de pe pagina ta de Instagram",
+    "igPulseEngagement": "IMPLICARE",
+    "igPulseFollowers": "URMĂRITORI",
+    "igPulseIgPlayVerifiedTip": "Număr de vizualizări Instagram verificat",
+    "igPulseImportManual": "Importă vizualizări manual",
+    "igPulseOpenBoard": "Deschide Board →",
+    "igPulseOpenProfile": "Deschide",
+    "igPulsePhotoLabel": "Fotografie",
+    "igPulseRealViewsPlaceholder": "Vizualizări IG exacte",
+    "igPulseReanalyzeWindow": "Reanalizează",
+    "igPulseReminders": "Mementouri sugerate pentru Calendar",
+    "igPulseSaveViews": "Salvează",
+    "igPulseSchedule": "Programează",
+    "igPulseScheduleAll": "Programează tot",
+    "igPulseScheduled": "Programat",
+    "igPulseSyncNow": "Sincronizează acum",
+    "igPulseSynced": "sincronizat",
+    "igPulseSyncing": "Se sincronizează IG...",
+    "igPulseTimeline30d": "Ultimele 30 de zile",
+    "igPulseTimeline7d": "Ultimele 7 zile",
+    "igPulseTimelineAll": "Toate sincronizate",
+    "igPulseTimelineLast10": "Ultimele 10 videoclipuri",
+    "igPulseTimelineLast25": "Ultimele 25 de videoclipuri",
+    "igPulseTimelineLast5": "Ultimele 5 videoclipuri",
+    "igPulseTimelineShortLast10": "Ultimele 10",
+    "igPulseTimelineShortLast25": "Ultimele 25",
+    "igPulseTimelineShortLast5": "Ultimele 5",
+    "igPulseTitle": "Pulse zilnic Instagram și Analizor săptămânal",
+    "igPulseToday": "astăzi",
+    "igPulseTotalLikes": "TOTAL APRECIERI",
+    "igPulseTotalPosts": "total postări",
+    "igPulseTrackedReels": "Reels urmărite și statistici verificate",
+    "igPulseUserVerifiedTip": "Vizualizări exacte verificate de tine din Instagram Insights",
+    "igPulseVerifiedAcrossReels": "Reels verificate",
+    "igPulseVerifiedViews": "VIZUALIZĂRI VERIFICATE",
+    "igPulseWeeklyBrief": "Ipoteze și tipare AI săptămânale"
+  },
   "linkedAssetToast": {
     "dismissNotification": "Închide notificarea",
     "linkedToAiAgent": "Conectat la Agentul AI",
@@ -1833,7 +2144,7 @@
     "pageGuides": {
       "aiboard": {
         "subtitle": "Organizează referințe, notițe și idei vizual cu ajutorul AI.",
-        "title": "Strategy Board"
+        "title": "Panou de strategie"
       },
       "brainstorm": {
         "subtitle": "Transformă o idee brută în hook-uri puternice și unghiuri noi.",
@@ -1881,7 +2192,7 @@
       },
       "sound-lab": {
         "subtitle": "Creează muzică de fundal personalizată, adaptată ritmului tău.",
-        "title": "AI Sound Lab"
+        "title": "Laborator audio AI"
       },
       "sounds": {
         "subtitle": "Găsește piese muzicale în trend pentru următorul tău clip.",
@@ -1930,7 +2241,7 @@
       "dna": "Profil Creator",
       "dnaMobile": "Profil",
       "pipeline": "Planificare",
-      "pipelineMobile": "Plan",
+      "pipelineMobile": "Planificare",
       "studio": "Creație",
       "studioMobile": "Creație",
       "vault": "Bibliotecă",
@@ -2020,7 +2331,7 @@
       "saved": "Salvate",
       "savedSounds": "Sunete salvate",
       "sounds": "Sunete",
-      "strategyBoard": "Strategy Board",
+      "strategyBoard": "Panou de strategie",
       "systemStatus": "Stare sistem",
       "tracked": "Urmărite",
       "visualStudio": "Visual Studio"
@@ -2034,7 +2345,7 @@
     "tools": {
       "aiboard": {
         "desc": "Planifică campanii pe un board vizual",
-        "label": "Strategy Board"
+        "label": "Panou de strategie"
       },
       "brainstorm": {
         "desc": "Generează hook-uri și unghiuri noi",
@@ -2082,7 +2393,7 @@
       },
       "sound-lab": {
         "desc": "Generează muzică de fundal custom",
-        "label": "AI Sound Lab"
+        "label": "Laborator audio AI"
       },
       "sounds": {
         "desc": "Găsește muzică și audio în trend",
@@ -2162,6 +2473,43 @@
       "tourTitle": "Începe turul ghidat în 6 pași al YouTuMax",
       "workflowNextPrefix": "Următorul:",
       "workflowProgressAria": "Fluxul tău de conținut"
+    }
+  },
+  "planCatalog": {
+    "free": {
+      "h0": "30 credite inițiale unice (nu expiră niciodată)",
+      "h1": "Feed VideoRadar cu outlier-e stocate în cache",
+      "h2": "Express Adapt pentru toate cele 11 formate video",
+      "h3": "Editor video local nelimitat (0 credite)",
+      "h4": "Brain V2 până la 1 pas de instrument / tură",
+      "tagline": "Încearcă fluxul complet al studioului cu 30 de credite inițiale — nu este necesar un card bancar."
+    },
+    "pro": {
+      "h0": "180 de credite lunare (~50 Reels complete/lună)",
+      "h1": "Report de credite pe 1 lună",
+      "h2": "AI Agent Board complet, Carousels și Creator DNA",
+      "h3": "2K Pro Visual Studio frames și storyboard-uri 9:16",
+      "h4": "Editor video local nelimitat (0 credite)",
+      "h5": "Brain V2 până la 6 pași de instrument / tură",
+      "tagline": "Pentru creatorii în ascensiune care publică constant pe toate formatele."
+    },
+    "starter": {
+      "h0": "50 de credite lunare (~15 Reels complete/lună)",
+      "h1": "Report de credite pe 1 lună",
+      "h2": "Scouting live pentru nișe prin VideoRadar",
+      "h3": "Express Adapt pentru toate cele 11 formate video",
+      "h4": "Editor video local nelimitat (0 credite)",
+      "h5": "Brain V2 până la 4 pași de instrument / tură",
+      "tagline": "Pentru creatorii solo care postează săptămânal — scouting live, scripturi și Liste de cadre."
+    },
+    "studio": {
+      "h0": "600 de credite lunare (~160 Reels complete/lună)",
+      "h1": "Report de credite pe 1 lună",
+      "h2": "Profiluri Creator DNA multi-brand",
+      "h3": "Generare prioritară pentru toate cele 11 formate video",
+      "h4": "Editor video local nelimitat (0 credite)",
+      "h5": "Brain V2 până la 8 pași de instrument / tură",
+      "tagline": "Pentru creatorii zilnici și producție video multi-brand de mare volum."
     }
   },
   "planUsage": {
@@ -2267,7 +2615,7 @@
     "winners": "{count, plural, one {# câștigător} few {# câștigători} other {# de câștigători}}"
   },
   "pulseBlueprint": {
-    "board": "Board →",
+    "board": "Panou →",
     "briefCopied": "Brief copiat",
     "copyGrowthBrief": "Copiază Growth Brief",
     "creatorDna": "ADN Creator",
@@ -2358,6 +2706,82 @@
     "rePollDopplerForNew": "Reinteroghează Doppler pentru chei noi SCRAPECREATORS_API_KEY_* și resetează cooldown-urile epuizate",
     "systemStatus": "Stare sistem",
     "vars": "Variabile:"
+  },
+  "todayHq": {
+    "actions": {
+      "closeResults": {
+        "cta": "Conectează Reel publicat",
+        "eyebrow": "ACȚIUNE PRODUCȚIE · ÎNCHIDERE CICLU REZULTATE",
+        "headline": "Obține rezultate live Reel",
+        "subline": "Lipește URL-ul Reel-ului tău de Instagram publicat aici pentru a obține vizualizări live și a debloca Learning Lab."
+      },
+      "continueScript": {
+        "cta": "Continuă scenariul",
+        "eyebrow": "ACȚIUNE PRODUCȚIE · SCENARIU ÎN LUCRU",
+        "headline": "Continuă schița scenariului",
+        "subline": "Rafinează hook-ul și ritmul pentru ca scenariul să fie gata de filmare."
+      },
+      "developNote": {
+        "cta": "Dezvoltă ideea în Brainstorm",
+        "eyebrow": "ACȚIUNE PRODUCȚIE · IDEE GATA DE DEZVOLTAT",
+        "headline": "Dezvoltă ideea ta principală",
+        "subline": "Transformă această notă într-un set de hook-uri structurate și un scenariu gata de filmare."
+      },
+      "footageShot": {
+        "eyebrow": "ACȚIUNE PRODUCȚIE · MATERIAL FILMAT"
+      },
+      "readyToFilm": {
+        "cta": "Filmează următorul scenariu",
+        "eyebrow": "ACȚIUNE PRODUCȚIE · GATA DE FILMARE",
+        "headline": "Filmează următorul scenariu",
+        "secondaryCta": "Deschide scenariul",
+        "subline": "{{count}} secvențe gata{{lengthSuffix}} · Deschide modul de filmare cu teleprompter și lista de cadre."
+      },
+      "readyToPublish": {
+        "eyebrow": "ACȚIUNE PRODUCȚIE · GATA DE PUBLICARE",
+        "headline": "Finalizează și publică Reel",
+        "subline": "Revizuiește scenariul, transformă-l într-un Carousel sau adaugă URL-ul Instagram Reel publicat pentru a analiza vizualizările."
+      },
+      "startHere": {
+        "cta": "Creează prima idee",
+        "eyebrow": "ACȚIUNE PRODUCȚIE · ÎNCEPE AICI",
+        "headline": "Creează prima idee",
+        "subline": "Brainstorming pentru un unghi captivant adaptat nișei tale și transformă-l în primul scenariu gata de filmare."
+      }
+    },
+    "lifecycle": {
+      "carousel": "Carousel",
+      "film": "Filmări",
+      "idea": "Idee",
+      "published": "Publicat",
+      "script": "Scenariu"
+    },
+    "quickModes": {
+      "director-audit": {
+        "description": "Auditează scenariul deschis, secțiune cu secțiune, pentru retenție, ritm și claritatea cârligului.",
+        "label": "Audit Regizoral",
+        "shortLabel": "Audit Regizoral",
+        "starterPrompt": "Auditează scenariul meu curent secțiune cu secțiune și spune-mi exact unde ar putea renunța spectatorii și cum să remediez fiecare parte."
+      },
+      "hook-rewrite": {
+        "description": "Generează 5 cârlige mai incisive (0-3s) pentru voce, text pe ecran și vizual pentru proiectul tău.",
+        "label": "Rescriere Cârlig",
+        "shortLabel": "Rescriere Cârlig",
+        "starterPrompt": "Rescrie cârligul de 0-3s al proiectului meu curent în 5 variante mai incisive (cadru vizual + text pe ecran + introducere vocală)."
+      },
+      "recording-recipe": {
+        "description": "Obține planuri de încadrare, iluminare, setări cameră, indicii audio și un plan de filmare cu 3 cadre.",
+        "label": "Rețetă Filmare",
+        "shortLabel": "Rețetă Filmare",
+        "starterPrompt": "Creează o Rețetă Filmare practică (încadrare, iluminare, setări obiectiv/cameră, audio și plan cu 3 cadre) pentru scenariul meu curent."
+      },
+      "strategy": {
+        "description": "Planifică unghiuri, frecvența săptămânală, punți între serii și pârghii de creștere a audienței.",
+        "label": "Strategie",
+        "shortLabel": "Strategie",
+        "starterPrompt": "Oferă-mi o strategie de conținut clară pentru 3 postări, bazată pe proiectul meu curent și profilul de creator."
+      }
+    }
   },
   "upgradeSheet": {
     "alreadySubscribedViewInvoicesOr": "Ești deja abonat? Vezi facturile sau schimbă ciclul de facturare.",

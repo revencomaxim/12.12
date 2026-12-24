@@ -341,7 +341,7 @@ export const BeatTimelineBar: React.FC<BeatTimelineBarProps> = ({
               <div
                 role="slider"
                 tabIndex={0}
-                aria-label={`Adjust target duration for ${b.section}`}
+                aria-label={t('studio:auto.adjustTargetDurationFor', { v1: b.section })}
                 aria-valuemin={MIN_BEAT_DURATION_SECONDS}
                 aria-valuemax={180}
                 aria-valuenow={b.estimatedSeconds}

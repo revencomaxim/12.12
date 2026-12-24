@@ -591,7 +591,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               ) : (
                 <>
                   <RefreshCw className="w-4 h-4" />
-                  <span>{initialHandle ? `Connect & Sync @${initialHandle}` : 'Connect & Sync Channel'}</span>
+                  <span>{initialHandle ? t('workspace:auto.connectSync', { v1: initialHandle }) : t('workspace:auto.connectSyncChannel')}</span>
                 </>
               )}
             </button>
@@ -798,7 +798,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             ) : (
               <RefreshCw className="w-3.5 h-3.5" />
             )}
-            <span>{isSyncing ? 'Syncing…' : 'Sync Now'}</span>
+            <span>{isSyncing ? t('workspace:auto.syncing') : t('workspace:igPulse.igPulseSyncNow')}</span>
           </button>
 
           <div ref={overflowMenuRef} className="relative shrink-0">
@@ -991,7 +991,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   ) : (
                     <Upload className="w-3.5 h-3.5" />
                   )}
-                  <span>{isScanningViews ? 'Scanning…' : 'Upload Screenshot'}</span>
+                  <span>{isScanningViews ? t('workspace:auto.scanning') : t('workspace:auto.uploadScreenshot')}</span>
                 </button>
                 {igReelsGridUrl && (
                   <a
@@ -1010,7 +1010,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   className="h-9 px-3 rounded-lg border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <ClipboardCopy className="w-3.5 h-3.5 text-[#8a8f98]" />
-                  <span>{copiedHelper ? 'Copied Helper' : 'Copy Browser Sync'}</span>
+                  <span>{copiedHelper ? t('workspace:auto.copiedHelper') : t('workspace:auto.copyBrowserSync')}</span>
                 </button>
               </div>
             </div>
@@ -1075,8 +1075,8 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
               </div>
               <div className="text-[11px] text-[#8a8f98] mt-1 tabular-nums">
                 {typeof snapshot.followersCount === 'number' && snapshot.followersCount > 0
-                  ? `${snapshot.postsCount.toLocaleString()} total posts`
-                  : 'Sync pending'}
+                  ? t('workspace:auto.totalPosts', { v1: snapshot.postsCount.toLocaleString() })
+                  : t('workspace:auto.syncPending')}
               </div>
             </div>
           </div>
@@ -1111,7 +1111,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 </span>
               </div>
               <div className="text-[11px] text-[#8a8f98] mt-1 truncate">
-                {analytics.medianViews !== null ? 'Outlier baseline' : 'Needs 3+ views'}
+                {analytics.medianViews !== null ? t('workspace:auto.outlierBaseline') : t('workspace:auto.needs3Views')}
               </div>
             </div>
           </div>
@@ -1141,7 +1141,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
           >
             {PUBLIC_IG_PLAYS_NOTE}
             {typeof analytics.avgViews === 'number' && analytics.avgViews > 0
-              ? ` · Avg ${fmtNum(analytics.avgViews)}/Reel`
+              ? t('workspace:auto.avgReel', { v1: fmtNum(analytics.avgViews) })
               : ''}
           </p>
         </div>
@@ -1155,7 +1155,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             <>
               <button
                 type="button"
-                aria-label={`Play top performer ${getPulsePostDisplayTitle(winnerReel)}`}
+                aria-label={t('workspace:auto.playTopPerformer', { v1: getPulsePostDisplayTitle(winnerReel) })}
                 onClick={() =>
                   onPlayReel(
                     buildPulseReelGlobalItem(
@@ -1196,7 +1196,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center flex-wrap gap-2 text-xs">
                     <span className="font-mono font-semibold text-[#22c55e] tabular-nums">
-                      {winnerRatio !== null ? `${winnerRatio.toFixed(1)}x median` : 'Top Performer'}
+                      {winnerRatio !== null ? `${winnerRatio.toFixed(1)}x median` : t('workspace:auto.topPerformer')}
                     </span>
                     <span aria-hidden="true" className="text-[#8a8f98]">
                       ·
@@ -1526,8 +1526,8 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
           <div className="rounded-2xl border border-dashed border-white/[0.12] bg-[#111215] px-6 py-10 text-center space-y-2.5">
             <p className="text-sm font-medium text-[#d0d6e0]">
               {winnersOnly
-                ? 'No Reels hit 1.5x median in this range yet.'
-                : `No synced Reels match the ${activeRangeLabel} window.`}
+                ? t('workspace:auto.noReelsHit15x')
+                : t('workspace:auto.noSyncedReelsMatchThe', { v1: activeRangeLabel })}
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
               {winnersOnly && (
@@ -1621,7 +1621,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                       <div className="flex items-center justify-center">
                         <button
                           type="button"
-                          aria-label={`Play ${displayTitle}`}
+                          aria-label={t('workspace:auto.play', { v1: displayTitle })}
                           data-testid={`desktop-pulse-play-${post.shortcode}`}
                           onClick={() => onPlayReel(globalReel)}
                           className="w-11 h-11 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white hover:border-white/45 transition-colors flex items-center justify-center cursor-pointer"
@@ -1692,7 +1692,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                           <span>
                             {typeof post.viewCount === 'number' && post.viewCount > 0
                               ? fmtNum(post.viewCount)
-                              : 'Verify'}
+                              : t('workspace:auto.verify')}
                           </span>
                           {onUpdatePostVerifiedViews && (
                             <Edit3 className="w-3 h-3 text-[#8a8f98] group-hover/v:text-[#f7f8f8] transition-colors" />
@@ -1726,7 +1726,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                         href={post.permalink || post.url}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={`Open ${displayTitle} on Instagram`}
+                        aria-label={t('workspace:auto.openOnInstagram2', { v1: displayTitle })}
                         title={t('workspace:desktopPulseHub.openOnInstagram')}
                         className="h-8 w-8 rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-[#8a8f98] hover:text-[#f7f8f8] inline-flex items-center justify-center transition-colors shrink-0"
                       >
@@ -1789,7 +1789,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   onClick={() => setShowAllMoves((v) => !v)}
                   className="h-8 px-2.5 rounded-lg text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer transition-colors"
                 >
-                  {showAllMoves ? 'Show top 3' : `Show all (${allNextMoves.length})`}
+                  {showAllMoves ? t('workspace:auto.showTop3') : t('workspace:auto.showAll', { v1: allNextMoves.length })}
                 </button>
               )}
             </div>

@@ -10,6 +10,7 @@ import {
 import {
   alignRadarSmartMixOnLanguageSwitch,
   getActiveUiLanguage,
+  registerActiveTranslator,
   setActiveUiLanguage,
 } from './activeUiLanguageStore.ts';
 import {
@@ -176,10 +177,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const loadNamespace = useCallback(
     async (ns: I18nNamespace): Promise<TranslationDict> => {
       setLoadedNamespaces((prev) => (prev.includes(ns) ? prev : [...prev, ns]));
-      const [dict] = await Promise.all([
-        loadLocaleNamespace(language, ns),
-        language !== 'en' ? loadLocaleNamespace('en', ns) : Promise.resolve({}),
-      ]);
+      const dict = await loadLocaleNamespace(language, ns);
       setDictVersion((v) => v + 1);
       return dict;
     },
@@ -204,12 +202,16 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const parsed = parseNamespacedKey(key);
       if (parsed.ns) {
         const nsActive = getCachedLocaleNamespace(language, parsed.ns);
+        const directActive = tFromDict(language, nsActive, parsed.key, params);
+        if (directActive !== parsed.key) return directActive;
         const nsFallback = language !== 'en' ? getCachedLocaleNamespace('en', parsed.ns) : undefined;
-        const direct = tFromDict(language, nsActive, parsed.key, params, nsFallback);
-        if (direct !== parsed.key) return direct;
+        const directFb = tFromDict(language, nsFallback, parsed.key, params);
+        if (directFb !== parsed.key) return directFb;
       }
+      // Always search ALL active-language namespaces BEFORE checking any English fallback dictionary
+      // (prevents index misalignment between activeDicts and filtered fallbackDicts from serving EN!).
       for (let i = 0; i < activeDicts.length; i += 1) {
-        const translated = tFromDict(language, activeDicts[i], parsed.key, params, fallbackDicts[i]);
+        const translated = tFromDict(language, activeDicts[i], parsed.key, params);
         if (translated !== parsed.key) return translated;
       }
       for (const fb of fallbackDicts) {
@@ -285,5 +287,7 @@ export function translateFromActiveLanguage(
   }
   return key;
 }
+
+registerActiveTranslator(translateFromActiveLanguage);
 
 export { normalizeUiLanguage };

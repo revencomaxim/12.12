@@ -877,8 +877,8 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                           : ''
                       } · ${failedCount} failed`
                     : bootstrapStatus.batch
-                      ? `Auto-filling SFX Vault · Pack ${bootstrapStatus.batch.currentPackIndex}/${bootstrapStatus.batch.totalPacks} (${bootstrapStatus.batch.currentPackLabel}) · ${readySoundsCount} sounds ready...`
-                      : `Auto-filling SFX Vault · ${bootstrapStatus.label || 'Importing pack'} · ${readySoundsCount} sounds ready...`}
+                      ? t('explore:auto.autoFillingSfxVaultPack', { v1: bootstrapStatus.batch.currentPackIndex, v2: bootstrapStatus.batch.totalPacks, v3: bootstrapStatus.batch.currentPackLabel, v4: readySoundsCount })
+                      : t('explore:auto.autoFillingSfxVaultSounds', { v1: bootstrapStatus.label || 'Importing pack', v2: readySoundsCount })}
                 </span>
               </div>
               <div className="flex items-center gap-2.5 text-[11px] font-mono text-[#94A3B8] shrink-0">
@@ -1006,13 +1006,13 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
               <Waves className="w-10 h-10 text-[#38bdf8]/60 mx-auto" />
               <h3 className="text-sm font-semibold text-[#F8FAFC]">
                 {searchQuery.trim() || selectedCategory !== 'all'
-                  ? 'No sound effects match your current filter'
-                  : 'Your SFX Vault is empty'}
+                  ? t('explore:auto.noSoundEffectsMatchYour')
+                  : t('explore:auto.yourSfxVaultIsEmpty')}
               </h3>
               <p className="text-xs text-[#94A3B8] max-w-md mx-auto">
                 {isAdmin
-                  ? 'Click "Fill Vault / Import Packs" to seed 24 starter editor sounds or import verified CC0 GitHub sound packs with one click.'
-                  : 'Sound effects will appear here as soon as packs are added to the vault.'}
+                  ? t('explore:auto.clickFillVaultImportPacks')
+                  : t('explore:auto.soundEffectsWillAppearHere')}
               </p>
               {isAdmin && (
                 <button
@@ -1055,10 +1055,10 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                     onClick={() => handleTogglePlay(item)}
                     aria-label={
                       isPlaying
-                        ? `Pause ${item.title}`
+                        ? t('explore:auto.pause', { v1: item.title })
                         : isPaused
-                          ? `Resume ${item.title}`
-                          : `Play ${item.title}`
+                          ? t('explore:auto.resume', { v1: item.title })
+                          : t('explore:auto.play', { v1: item.title })
                     }
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                       isPlaying
@@ -1101,7 +1101,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 <div
                   role="slider"
                   tabIndex={0}
-                  aria-label={`Timeline for ${item.title}`}
+                  aria-label={t('explore:auto.timelineFor', { v1: item.title })}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(cardProgressPct)}
@@ -1153,7 +1153,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold uppercase text-emerald-300 shrink-0">
-                      {item.license_type === 'original' ? 'Original' : 'CC0 1.0'}
+                      {item.license_type === 'original' ? t('explore:auto.original') : 'CC0 1.0'}
                     </span>
                     <span className="px-1.5 py-0.5 rounded bg-white/[0.05] text-[10px] font-mono uppercase text-[#94A3B8] shrink-0">
                       {(item.file_format || item.file_ext || 'wav').toUpperCase()}
@@ -1183,7 +1183,7 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                         disabled={deletingId === item.id}
                         onClick={() => void handleDeleteAdminItem(item.id)}
                         title={t('explore:sfxVault.removeFromSfxVault')}
-                        aria-label={`Remove ${item.title}`}
+                        aria-label={t('explore:auto.remove', { v1: item.title })}
                         className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-rose-500/15 border border-white/[0.08] hover:border-rose-500/40 text-[#94A3B8] hover:text-rose-300 cursor-pointer transition-colors"
                       >
                         {deletingId === item.id ? (

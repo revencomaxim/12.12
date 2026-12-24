@@ -556,7 +556,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             <div className="w-48 sm:w-56 min-w-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Active scene plan"
+                ariaLabel={t('visual:ariaLabels.activeScenePlan')}
                 value={activePlan?.id || ''}
                 onChange={(nextId) => {
                   const found = plans.find((p) => p.id === nextId);
@@ -574,7 +574,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             </div>
           ) : (
             <h1 className="text-xs sm:text-sm font-semibold text-white truncate min-w-0">
-              {activePlan?.title || '3D Scene Director'}
+              {activePlan?.title || t('visual:auto.k3dSceneDirector')}
             </h1>
           )}
 
@@ -610,7 +610,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             <div className="w-44 min-w-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Select filmed location"
+                ariaLabel={t('visual:ariaLabels.selectFilmedLocation')}
                 value={activeLocation.id}
                 onChange={(nextId) => {
                   onSelectLocationId(nextId);
@@ -647,7 +647,7 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
             data-testid="scene-fullscreen-btn"
             aria-pressed={isFullscreen}
             onClick={() => setIsFullscreen((v) => !v)}
-            title={isFullscreen ? 'Exit Fullscreen Scene Director (Esc / F)' : 'Fullscreen Scene Director (F)'}
+            title={isFullscreen ? t('visual:auto.exitFullscreenSceneDirectorEsc') : t('visual:auto.fullscreenSceneDirectorF')}
             className={`min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
               isFullscreen
                 ? 'border-[#2BB3C0] bg-[#0F242C] text-[#7DE3ED]'

@@ -94,3 +94,78 @@ export function subscribeActiveUiLanguage(listener: UiLanguageListener): () => v
     listeners.delete(listener);
   };
 }
+
+let fetchInterceptorInstalled = false;
+
+/**
+ * Installs a lightweight, idempotent wrapper on `window.fetch` so EVERY same-origin
+ * `/api/*` request across the entire website automatically carries `X-UI-Language`
+ * with the active UI language (unless the caller explicitly supplied one).
+ */
+export function installGlobalApiLanguageFetchInterceptor(): void {
+  if (fetchInterceptorInstalled || typeof window === 'undefined' || typeof window.fetch !== 'function') {
+    return;
+  }
+  fetchInterceptorInstalled = true;
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    try {
+      const rawUrl =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      const isSameOriginApi =
+        rawUrl.startsWith('/api/') ||
+        (window.location?.origin && rawUrl.startsWith(`${window.location.origin}/api/`));
+      if (isSameOriginApi) {
+        const headers = new Headers(
+          init?.headers ?? (input instanceof Request ? input.headers : undefined)
+        );
+        if (!headers.has('X-UI-Language')) {
+          headers.set('X-UI-Language', getActiveUiLanguage());
+        }
+        return nativeFetch(input, { ...init, headers });
+      }
+    } catch {
+      // Never block network requests if URL/Headers construction throws
+    }
+    return nativeFetch(input, init);
+  };
+}
+
+export type ActiveTranslatorFn = (
+  key: string,
+  params?: Record<string, string | number>,
+  fallback?: string
+) => string;
+
+let registeredTranslator: ActiveTranslatorFn | null = null;
+
+export function registerActiveTranslator(fn: ActiveTranslatorFn): void {
+  registeredTranslator = fn;
+}
+
+/**
+ * Pure-TS isomorphic translator safe for Node 22 native ESM modules and unit tests.
+ * In the browser, LanguageContext registers the live dictionary lookup on startup.
+ * In Node/SSR/tests without a registered browser cache, interpolates `fallback` cleanly.
+ */
+export function translateFromActiveLanguage(
+  key: string,
+  params?: Record<string, string | number>,
+  fallback?: string
+): string {
+  if (registeredTranslator) {
+    return registeredTranslator(key, params, fallback);
+  }
+  if (typeof fallback === 'string') {
+    if (!params) return fallback;
+    return fallback.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_m, k: string) => {
+      const val = params[k];
+      return val === null || val === undefined ? '' : String(val);
+    });
+  }
+  return key;
+}

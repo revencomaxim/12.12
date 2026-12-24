@@ -282,7 +282,7 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
         aria-label={t('explore:reelDownloadMenu.moreOptions')}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        title={isDownloading ? 'Downloading...' : 'More options'}
+        title={isDownloading ? 'Downloading...' : t('explore:reelDownloadMenu.moreOptions')}
         className={triggerClassName}
       >
         {variant === 'card' ? (

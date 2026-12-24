@@ -71,7 +71,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
           <span className="font-display text-[13px] tracking-[0.08em] uppercase text-[#F4F6F8] font-semibold truncate">{t('board:brainstormBrief.strategyBrief4Questions')}{' '}</span>
         </div>
         <span className="font-mono text-[10px] uppercase tracking-[0.06em] px-2 py-0.5 rounded bg-[#123138]/80 border border-[#38B27A]/35 text-[#38B27A] shrink-0">
-          {isLocked ? 'Locked' : 'Brand DNA Active'}
+          {isLocked ? t('board:auto.locked') : t('board:auto.brandDnaActive')}
         </span>
       </div>
 
@@ -226,7 +226,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
           } disabled:opacity-70`}
         >
           <Lock className="w-3.5 h-3.5" />
-          {isLocked ? 'Brief Locked' : isSending ? 'Writing Script...' : 'Lock Brief & Write Script'}
+          {isLocked ? t('board:auto.briefLocked') : isSending ? t('board:auto.writingScript') : t('board:auto.lockBriefWriteScript')}
         </button>
       </div>
     </form>

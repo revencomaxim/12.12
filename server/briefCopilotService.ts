@@ -53,6 +53,7 @@ import {
 import { buildLiveStrategistTurnContext } from './preFlightRubric.ts';
 import {
   buildAiLanguageDirective,
+  buildAiLanguageFinalReminder,
   getRequestUiLanguage,
   localizeServerError,
 } from './requestLanguage.ts';
@@ -1015,21 +1016,29 @@ export async function generateBriefCopilotReply(
   });
   const langDirective = buildAiLanguageDirective({
     uiLanguage,
-    contentLanguage: payload.creatorDna?.contentOutputLanguage,
-    scope: payload.creatorDna?.contentOutputLanguage ? 'chat_and_coaching' : 'all_fields',
+    scope: 'all_fields',
   });
+  const finalLangReminder = buildAiLanguageFinalReminder({
+    uiLanguage,
+    scope: 'all_fields',
+  });
+  const finalPrompt = finalLangReminder ? `${prompt}\n\n${finalLangReminder}` : prompt;
   const turnSystemInstruction = `${BRIEF_COPILOT_SYSTEM_INSTRUCTION}\n\n${langDirective}\n\n${dynamicPlaybook.promptBlock}`;
   const caller = deps?.modelCaller ?? defaultBriefCopilotModelCaller;
 
   let rawModelText: string;
   try {
-    rawModelText = await caller(prompt, turnSystemInstruction);
+    rawModelText = await caller(finalPrompt, turnSystemInstruction);
   } catch (err) {
     if (err instanceof BriefCopilotError) throw err;
     throw new BriefCopilotError(
       'UPSTREAM_UNAVAILABLE',
       503,
-      'Ask AI is temporarily busy. Your brief is untouched — try again in a moment.'
+      localizeServerError(
+        uiLanguage,
+        'GENERATION_FAILED_SHORT',
+        'Ask AI is temporarily busy. Your brief is untouched — try again in a moment.'
+      ).error
     );
   }
 
@@ -1037,7 +1046,11 @@ export async function generateBriefCopilotReply(
     throw new BriefCopilotError(
       'UPSTREAM_UNAVAILABLE',
       503,
-      'Ask AI returned an empty response. Your brief is untouched — try again.'
+      localizeServerError(
+        uiLanguage,
+        'GENERATION_FAILED_SHORT',
+        'Ask AI returned an empty response. Your brief is untouched — try again.'
+      ).error
     );
   }
 

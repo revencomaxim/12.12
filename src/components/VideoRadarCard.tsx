@@ -577,7 +577,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                         e.stopPropagation();
                         onToggleMute();
                       }}
-                      aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                      aria-label={isMuted ? t('explore:auto.unmuteVideo') : t('explore:auto.muteVideo')}
                       className="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-black/75 border border-white/15 text-[11px] font-medium text-white cursor-pointer"
                     >
                       {isMuted ? (
@@ -649,7 +649,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 </>
               ) : (() => {
                 const fmtId = reel.video_format || classifyReelVideoFormat(reel).primaryFormat;
-                const fmtMeta = getVideoRadarFormatMeta(fmtId);
+                const fmtMeta = getVideoRadarFormatMeta(fmtId, t);
                 const hookExcerpt = extractFallbackHookExcerpt(reel);
                 return (
                   <div
@@ -741,7 +741,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 type="button"
                 data-testid={`videoradar-skip-btn-mobile-${reel.shortcode}`}
                 onClick={(e) => onSkipReel(e, reel)}
-                aria-label={`Hide and skip ${reel.title}`}
+                aria-label={t('explore:auto.hideAndSkip', { v1: reel.title })}
                 title={t('explore:videoRadarCard.hideSkip')}
                 className="inline-flex md:hidden items-center justify-center min-w-[44px] min-h-[44px] text-[#d0d6e0] hover:text-[#ef4444] transition-colors duration-[120ms] cursor-pointer shrink-0"
               >
@@ -752,8 +752,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               <button
                 type="button"
                 onClick={(e) => onQuickVaultToggle(e, reel)}
-                aria-label={reel.vault_saved ? 'Remove from Vault' : 'Save to Vault'}
-                title={reel.vault_saved ? 'Saved in Vault' : 'Save to Vault'}
+                aria-label={reel.vault_saved ? t('explore:auto.removeFromVault') : t('explore:vaultHookBank.saveToVault')}
+                title={reel.vault_saved ? t('explore:auto.savedInVault') : t('explore:vaultHookBank.saveToVault')}
                 className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 md:rounded-[6px] md:border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
                   reel.vault_saved
                     ? 'md:bg-[#ffffff] md:border-[#ffffff] text-[#08090a]'
@@ -794,8 +794,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               type="button"
               data-testid={`videoradar-more-like-this-btn-${reel.shortcode}`}
               aria-pressed={isMoreLikeThis}
-              aria-label={isMoreLikeThis ? 'Remove More like this feedback' : 'More like this'}
-              title={isMoreLikeThis ? 'Tuned — click to undo More like this' : 'Tune Radar for similar styles'}
+              aria-label={isMoreLikeThis ? t('explore:auto.removeMoreLikeThisFeedback') : t('explore:feedMemoryDrawer.moreLikeThis')}
+              title={isMoreLikeThis ? t('explore:auto.tunedClickToUndoMore') : t('explore:auto.tuneRadarForSimilarStyles')}
               disabled={isUpdatingTaste}
               onClick={(e) => {
                 e.stopPropagation();
@@ -813,7 +813,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 }`}
               >
                 <ThumbsUp className={`w-3 h-3 shrink-0 ${isMoreLikeThis ? 'fill-current' : ''}`} />
-                <span>{isMoreLikeThis ? 'More like this ✓' : 'More like this'}</span>
+                <span>{isMoreLikeThis ? t('explore:auto.moreLikeThis') : t('explore:feedMemoryDrawer.moreLikeThis')}</span>
               </span>
             </button>
           )}
@@ -830,7 +830,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </h2>
             {(() => {
               const fmtId = reel.video_format || classifyReelVideoFormat(reel).primaryFormat;
-              const fmtMeta = getVideoRadarFormatMeta(fmtId);
+              const fmtMeta = getVideoRadarFormatMeta(fmtId, t);
               if (!fmtMeta) return null;
               return (
                 <span
@@ -865,7 +865,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       : 'bg-[#191a1f] border-white/[0.1] hover:border-white/[0.22] text-[#f7f8f8]'
                   }`}
                 >
-                  {isTracked ? '✓ Tracked' : '+ Track'}
+                  {isTracked ? t('explore:auto.tracked') : t('explore:reelPlayerModal.track')}
                 </span>
               </button>
             )}
@@ -993,15 +993,15 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             <button
               type="button"
               data-testid={`reel-adapt-studio-btn-${reel.shortcode}`}
-              title={adaptButtonLabel || 'Adapt Script'}
-              aria-label={adaptButtonLabel || 'Adapt Script'}
+              title={adaptButtonLabel || t('explore:reelPlayerModal.adaptScript')}
+              aria-label={adaptButtonLabel || t('explore:reelPlayerModal.adaptScript')}
               onClick={(e) => onAdaptInStudio(e, reel)}
               className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 2xl:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 2xl:px-2.5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 highlightAdaptCue ? 'ring-2 ring-[#7c3aed]/75 ring-offset-2 ring-offset-[#111215]' : ''
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
-              <span className="whitespace-nowrap">{adaptButtonLabel?.trim() || 'Adapt Script'}</span>
+              <span className="whitespace-nowrap">{adaptButtonLabel?.trim() || t('explore:reelPlayerModal.adaptScript')}</span>
             </button>
 
             <button
@@ -1019,7 +1019,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               ) : (
                 <Bookmark className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
               )}
-              <span>{reel.vault_saved ? 'Saved' : 'Save'}</span>
+              <span>{reel.vault_saved ? t('explore:ideaNotes.saved') : t('explore:imageNoteCapture.save')}</span>
             </button>
 
             <div className="relative shrink-0" ref={cardMoreMenuRef}>
@@ -1076,7 +1076,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                     }`}
                   >
                     <Film className="w-3.5 h-3.5 shrink-0 text-[#8a8f98]" />
-                    <span>{isAddedToBoard ? '✓ On Board' : '+ Board'}</span>
+                    <span>{isAddedToBoard ? t('explore:auto.onBoard') : t('explore:auto.board')}</span>
                   </button>
 
                   {onTrainBrain && (
@@ -1091,8 +1091,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       }}
                       title={
                         isTrainedInBrain
-                          ? 'Style saved to your profile — click to refresh'
-                          : 'Save this Reel’s pacing and hook style to personalize future scripts'
+                          ? t('explore:auto.styleSavedToYourProfile')
+                          : t('explore:auto.saveThisReelSPacing')
                       }
                       className={`w-full inline-flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg text-left text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                         isTrainedInBrain
@@ -1109,8 +1109,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                         {isTrainingBrain
                           ? 'Matching...'
                           : isTrainedInBrain
-                            ? 'Matched ✓'
-                            : 'Match Style'}
+                            ? t('explore:auto.matched')
+                            : t('explore:auto.matchStyle')}
                       </span>
                     </button>
                   )}
@@ -1123,7 +1123,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       setCardMoreMenuOpen(false);
                       onSkipReel(e, reel);
                     }}
-                    aria-label={`Hide and skip ${reel.title}`}
+                    aria-label={t('explore:auto.hideAndSkip', { v1: reel.title })}
                     className="w-full inline-flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg text-left text-[12px] font-medium text-[#8a8f98] hover:text-[#ef4444] hover:bg-[#ef4444]/10 transition-colors cursor-pointer"
                   >
                     <EyeOff className="w-3.5 h-3.5 shrink-0" />

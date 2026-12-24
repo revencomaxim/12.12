@@ -276,8 +276,8 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                     <div className="flex items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
                       <span className="font-semibold text-[#38bdf8]">
                         {brief.referenceReel?.creatorHandle
-                          ? `Structure from @${brief.referenceReel.creatorHandle.replace(/^@+/, '')}`
-                          : 'Reference Blueprint'}
+                          ? t('studio:auto.structureFrom', { v1: brief.referenceReel.creatorHandle.replace(/^@+/, '') })
+                          : t('studio:auto.referenceBlueprint')}
                       </span>
                       <span className="font-mono tabular-nums text-[#7D939E]">
                         {brief.targetDurationSec}s
@@ -388,7 +388,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                     {t('studio:desktopInspector.productionFormat')}
                   </span>
                   <ObsidianSelect
-                    ariaLabel="Production Format"
+                    ariaLabel={t('studio:ariaLabels.productionFormat')}
                     data-testid="studio-format-select-desktop"
                     size="sm"
                     value={activeFormat}
@@ -409,7 +409,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                       {t('studio:desktopInspector.scriptStyle')}
                     </span>
                     <ObsidianSelect
-                      ariaLabel="Script Style"
+                      ariaLabel={t('studio:ariaLabels.scriptStyle')}
                       data-testid="studio-style-select"
                       size="sm"
                       value={activeStyle.id}
@@ -461,8 +461,8 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                       {paceReport.draggingCount > 0
                         ? `${paceReport.draggingCount} slow`
                         : paceReport.overallStatus === 'tight'
-                          ? 'Tight Pace'
-                          : 'Locked Pace'}
+                          ? t('studio:auto.tightPace')
+                          : t('studio:auto.lockedPace')}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[#8CA0AB] shrink-0">
@@ -581,8 +581,8 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                       {isGeneratingHooks
                         ? 'Generating...'
                         : script.textHooks && script.textHooks.length > 0
-                          ? 'Refresh'
-                          : '6 Hook Styles'}
+                          ? t('studio:briefInterview.refresh')
+                          : t('studio:auto.k6HookStyles')}
                     </span>
                   </button>
                 </div>
@@ -636,7 +636,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                           <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
                             <span className={isActive ? 'text-[#38bdf8] font-semibold' : 'text-[#2BB3C0]'}>
                               {hook.label}
-                              {isActive ? ' · Active in Beat 01' : ''}
+                              {isActive ? t('studio:auto.activeInBeat01') : ''}
                             </span>
                             <button
                               type="button"
@@ -665,7 +665,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                   <p className="text-xs text-[#7D939E]">
                     {t('studio:desktopInspector.activeBeat01Text')}{' '}
                     <span className="font-mono text-[#E2EBEE]">
-                      {script.timeline[0]?.onScreenText || 'Not set'}
+                      {script.timeline[0]?.onScreenText || t('studio:auto.notSet')}
                     </span>
                   </p>
                 )}

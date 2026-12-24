@@ -174,10 +174,10 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
             <div className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]">{t('visual:storyboardTimeline.live')}{formatSecondsCompact(currentSecond)}
             </div>
             <div className="text-xs font-semibold text-[#F1F5F6] line-clamp-2">
-              {activeFrame?.section || 'No beat at playhead'}
+              {activeFrame?.section || t('visual:auto.noBeatAtPlayhead')}
             </div>
             <div className="text-[11px] text-[#8CA0AB] line-clamp-3">
-              {activeCues[0]?.actionNote || activeFrame?.visualCue || 'Scrub ruler to inspect cues'}
+              {activeCues[0]?.actionNote || activeFrame?.visualCue || t('visual:auto.scrubRulerToInspectCues')}
             </div>
             {(activeCues[0]?.onScreenText || activeFrame?.onScreenText) && (
               <div className="text-[10px] font-mono text-[#38bdf8] truncate">{t('visual:storyboardTimeline.txt')}{activeCues[0]?.onScreenText || activeFrame?.onScreenText}
@@ -323,7 +323,7 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
               <div className="sm:col-span-2">
                 <label className="block text-[10px] font-mono text-[#7D939E] mb-1">{t('visual:storyboardTimeline.type')}</label>
                 <ObsidianSelect
-                  ariaLabel="Cue Type"
+                  ariaLabel={t('visual:ariaLabels.cueType')}
                   size="sm"
                   value={selectedCue.cueType}
                   onChange={(nextVal) => {

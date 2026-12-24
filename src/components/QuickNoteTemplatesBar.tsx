@@ -50,9 +50,9 @@ export const QuickNoteTemplatesBar: React.FC<QuickNoteTemplatesBarProps> = ({
         >
           {(
             [
-              { id: 'all' as const, label: `All (${builtInTemplates.length + customTemplates.length})` },
-              { id: 'builtin' as const, label: 'Proven' },
-              { id: 'custom' as const, label: `Saved (${customTemplates.length})` },
+              { id: 'all' as const, label: t('explore:auto.allCount', { v1: builtInTemplates.length + customTemplates.length }) },
+              { id: 'builtin' as const, label: t('explore:auto.provenTab') },
+              { id: 'custom' as const, label: t('explore:auto.savedCount', { v1: customTemplates.length }) },
             ] as const
           ).map((tab) => {
             const active = scope === tab.id;
@@ -98,7 +98,7 @@ export const QuickNoteTemplatesBar: React.FC<QuickNoteTemplatesBarProps> = ({
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="text-xs font-semibold text-[#F1F5F6] truncate">
-                      {tpl.name}
+                      {tpl.isCustom ? tpl.name : t(`explore:noteTemplates.${tpl.id}.name`)}
                     </span>
                     {tpl.isCustom && (
                       <Bookmark
@@ -107,17 +107,19 @@ export const QuickNoteTemplatesBar: React.FC<QuickNoteTemplatesBarProps> = ({
                       />
                     )}
                   </div>
-                  <p className="text-[11px] text-[#8C9AA6] truncate">{tpl.subtitle}</p>
+                  <p className="text-[11px] text-[#8C9AA6] truncate">
+                    {tpl.isCustom ? tpl.subtitle : t(`explore:noteTemplates.${tpl.id}.subtitle`)}
+                  </p>
                   <div className="text-[10px] font-mono text-[#6E7E8B] truncate pt-0.5">
-                    {IDEA_NOTE_CATEGORY_LABELS[tpl.category]}
-                    {isJustApplied ? ' · Applied' : ''}
+                    {t(`explore:noteCategories.${tpl.category}`)}
+                    {isJustApplied ? t('explore:auto.applied') : ''}
                   </div>
                 </button>
 
                 {tpl.isCustom && (
                   <button
                     type="button"
-                    aria-label={`Delete saved template ${tpl.name}`}
+                    aria-label={t('explore:auto.deleteSavedTemplate', { v1: tpl.name })}
                     data-testid={`note-template-delete-${tpl.id}`}
                     onClick={(e) => {
                       e.stopPropagation();

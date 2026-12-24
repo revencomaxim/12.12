@@ -174,8 +174,8 @@ export const AIDirectorView: React.FC<AIDirectorViewProps> = ({
             <p className="text-xs font-semibold text-[#F1F5F6]">{t('visual:aiDirector.allDirectorCoachingNowLives')}</p>
             <p className="text-[11px] text-[#8CA0AB] mt-0.5">
               {hasAuditableOpenScript && activeScript
-                ? `Active script loaded: "${activeScript.title}" (${activeScript.timeline.length} beats) — audit it or generate a recording recipe with full context.`
-                : 'Open a script in Script Studio or launch YouTuMax AI Agent for hooks, strategy, and filming recipes.'}
+                ? t('visual:auto.activeScriptLoadedBeatsAudit', { v1: activeScript.title, v2: activeScript.timeline.length })
+                : t('visual:auto.openAScriptInScript')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">

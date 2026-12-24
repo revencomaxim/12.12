@@ -154,7 +154,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
               <ObsidianSelect
                 size="sm"
                 data-testid="designer-slide-count-select"
-                ariaLabel="Exact deck slide count 1 to 15"
+                ariaLabel={t('visual:ariaLabels.exactDeckSlideCount1To')}
                 value={String(clampCarouselSlideCount(deck.slides.length, 7))}
                 onChange={(val) => onSetSlideCount(Number(val))}
                 options={Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => ({
@@ -190,9 +190,9 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
               <span>
                 {autoImageSyncEnabled
                   ? imageSyncSummary.totalReferenced === 0
-                    ? 'Sync Ready'
+                    ? t('visual:auto.syncReady')
                     : `${imageSyncSummary.syncedToCloud}/${imageSyncSummary.totalReferenced} Synced`
-                  : 'Local'}
+                  : t('visual:auto.local')}
               </span>
               {onSyncImagesNow &&
                 (imageSyncSummary.missingFromCloud > 0 || imageSyncSummary.missingLocally > 0) && (
@@ -212,7 +212,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
           <div className="w-36 shrink-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="Deck default transition effect"
+              ariaLabel={t('visual:ariaLabels.deckDefaultTransitionEffect')}
               value={deckTransition}
               onChange={(val) => {
                 if (isValidCarouselTransition(val)) {
@@ -229,7 +229,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
           <div className="w-36 shrink-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="Slide transition effect"
+              ariaLabel={t('visual:ariaLabels.slideTransitionEffect')}
               data-testid="active-slide-transition-select"
               value={activeSlide?.transition ?? 'inherit'}
               onChange={onChangeActiveSlideTransition}
@@ -260,7 +260,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
             }`}
           >
             {isPlayingPreview ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3 text-[#2BB3C0]" />}
-            {isPlayingPreview ? 'Stop' : 'Play'}
+            {isPlayingPreview ? t('visual:auto.stop') : t('visual:auto.play')}
           </button>
 
           {/* Panoramic Split Quick Action */}
@@ -430,7 +430,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   if (filmstripSuppressClickRef.current) return;
                   onSelectSlide(idx);
                 }}
-                aria-label={`Select Slide ${displaySlideNum}: ${slide.headline || slide.role}`}
+                aria-label={t('visual:auto.selectSlide', { v1: displaySlideNum, v2: slide.headline || slide.role })}
                 className="block w-full text-left cursor-pointer"
               >
                 <div
@@ -445,7 +445,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   {thumbUrl ? (
                     <img
                       src={thumbUrl}
-                      alt={`Slide ${displaySlideNum}`}
+                      alt={t('visual:auto.slide', { v1: displaySlideNum })}
                       draggable={false}
                       className="w-full h-full object-cover pointer-events-none"
                     />
@@ -494,7 +494,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   <button
                     type="button"
                     disabled={idx === 0}
-                    aria-label={`Move Slide ${displaySlideNum} left`}
+                    aria-label={t('visual:auto.moveSlideLeft', { v1: displaySlideNum })}
                     onClick={() => onMoveSlide(idx, -1)}
                     className="p-0.5 text-[#8CA0AB] hover:text-[#F1F5F6] disabled:opacity-25 cursor-pointer"
                   >
@@ -503,7 +503,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   <button
                     type="button"
                     disabled={idx === deck.slides.length - 1}
-                    aria-label={`Move Slide ${displaySlideNum} right`}
+                    aria-label={t('visual:auto.moveSlideRight', { v1: displaySlideNum })}
                     onClick={() => onMoveSlide(idx, 1)}
                     className="p-0.5 text-[#8CA0AB] hover:text-[#F1F5F6] disabled:opacity-25 cursor-pointer"
                   >
@@ -513,7 +513,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                 <div className="flex items-center gap-0.5">
                   <button
                     type="button"
-                    aria-label={`Replace photo on Slide ${displaySlideNum}`}
+                    aria-label={t('visual:auto.replacePhotoOnSlide', { v1: displaySlideNum })}
                     onClick={() => onRequestReplacePhoto(idx)}
                     className="p-0.5 text-[#2BB3C0] hover:text-[#66DCE8] cursor-pointer"
                     title={t('visual:carouselSlidesDock.uploadOrReplacePhoto')}
@@ -523,7 +523,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                   {deck.slides.length > MIN_CAROUSEL_SLIDES && (
                     <button
                       type="button"
-                      aria-label={`Remove Slide ${displaySlideNum}`}
+                      aria-label={t('visual:auto.removeSlide', { v1: displaySlideNum })}
                       onClick={() => onDeleteSlideAt(idx)}
                       className="p-0.5 text-[#7D939E] hover:text-[#F87171] cursor-pointer"
                       title={t('visual:carouselSlidesDock.removeSlide')}

@@ -504,7 +504,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
             <div className="md:col-span-3 space-y-1">
               <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">{t('workspace:strategyHome.contrastMechanism')}</div>
               <p className="text-[12px] leading-[1.45] text-[#D6DEE6]">
-                {p.contrast_mechanism || 'High-contrast opening proof before verbal context.'}
+                {p.contrast_mechanism || t('workspace:auto.highContrastOpeningProofBefore')}
               </p>
             </div>
           </div>
@@ -803,7 +803,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                     <div className="flex items-center justify-between -mt-1 -mb-1">
                       <button
                         type="button"
-                        aria-label={`Drag ${item.title}`}
+                        aria-label={t('workspace:auto.drag', { v1: item.title })}
                         onPointerDown={(e) => {
                           e.stopPropagation();
                           setDragState({
@@ -822,7 +822,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Remove ${item.title}`}
+                        aria-label={t('workspace:auto.remove', { v1: item.title })}
                         onClick={(e) => {
                           e.stopPropagation();
                           void handleDeleteCard(item.id);
@@ -856,7 +856,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                   <div className="flex justify-end -mb-2">
                     <button
                       type="button"
-                      aria-label={`Remove ${item.title}`}
+                      aria-label={t('workspace:auto.remove', { v1: item.title })}
                       onClick={(e) => {
                         e.stopPropagation();
                         void handleDeleteCard(item.id);

@@ -1,4 +1,387 @@
 {
+  "ariaLabels": {
+    "contentArchetype": "Arhetip conținut",
+    "directorTtsVoice": "Voce TTS regizor",
+    "editingStyle": "Stil editare",
+    "productionFormat": "Format producție",
+    "scriptStyle": "Stil scenariu",
+    "selectScriptBlueprintToDissect": "Selectează Blueprint scenariu pentru analiză",
+    "targetLength": "Durată vizată",
+    "videoFormat": "Format video"
+  },
+  "auto": {
+    "aacAudioencoderIsUnavailableOn": "Codificatorul audio AAC nu este disponibil în acest browser — export WebM (VP9 + Opus) local prin WebCodecs.",
+    "actionAndLightingFor": "Acțiune și iluminare pentru {{v1}}",
+    "actionAndLightingForShot": "Acțiune și iluminare pentru cadrul {{v1}}",
+    "active": "Activ",
+    "activeArchived": "{{v1}} active · {{v2}} arhivate",
+    "activeInBeat01": "· Activ în Beat 01",
+    "activeScript": "Script activ",
+    "adaptingScript": "Adaptare script...",
+    "addATrackOrSfx": "Adaugă o piesă sau SFX — volumul scade automat sub vocea ta.",
+    "addMusicSfx": "Adaugă Muzică / SFX",
+    "addOverallScriptNotesCta": "Adaugă notițe generale, ajustări CTA sau feedback de conformitate a brandului...",
+    "addRhythmLiveness": "Adaugă Ritm și Dinamism",
+    "addToFavorites": "Adaugă la Favorite",
+    "addToPipeline": "Adaugă în Pipeline",
+    "addingRhythm": "Se adaugă ritmul...",
+    "addsToBrief": "Adaugă la brief",
+    "adjustSwap": "Ajustează / Schimbă",
+    "adjustTargetDurationFor": "Ajustează durata țintă pentru {{v1}}",
+    "aiCutNotesAttached": "Note AI Cut atașate",
+    "aiCutNotesOutOf": "Note AI Cut nesincronizate",
+    "allFloors": "Toate nivelurile",
+    "allScriptsAreArchivedCreate": "Toate scripturile sunt arhivate! Creează o schiță nouă mai sus sau restaurează una din Arhivă.",
+    "ambientSfxCueFor": "Indiciu SFX ambiental pentru {{v1}}",
+    "analyzeVerifiedMetricsAndSave": "Analizează metricile verificate și salvează regulile dovedite în AI Memory",
+    "analyzingClipOf": "Se analizează clipul {{v1}} din {{v2}}: {{v3}}",
+    "analyzingTrainingAi": "Se analizează și se antrenează AI...",
+    "apply": "Aplică",
+    "applyFix": "Aplică remedierea",
+    "applyViralPolish": "Aplică finisaj viral",
+    "approveScript": "Aprobă scriptul",
+    "approved": "Aprobat",
+    "approvedForFilming": "Aprobat pentru filmare",
+    "archiveScript": "Arhivează scriptul {{v1}}",
+    "archiveScript2": "Arhivează scriptul",
+    "assembleTakesBRoll": "Asamblează duble și B-Roll",
+    "assemblingTakes": "Se asamblează dublele...",
+    "attachedVisualNote": "Notă vizuală atașată",
+    "bRollFramingAndMovement": "Încadrare și mișcare B-roll pentru {{v1}}",
+    "bRollFramingFor": "Încadrare B-roll pentru {{v1}}",
+    "batchFilmAllRoleA": "Filmează în serie toate replicile Rolului A, apoi schimbă recuzita pentru Rolul B...",
+    "beat": "Beat {{v1}}: {{v2}} ({{v3}})",
+    "beatLabel": "Etichetă beat {{v1}}",
+    "beatPacingProportions": "Proporții ritm beat {{v1}}",
+    "beatSectionName": "Nume secțiune beat {{v1}}",
+    "beatTitle": "Titlu beat {{v1}}",
+    "briefBlueprintsPlaybookPolish": "Brief, Blueprints, Playbook și Finisaj",
+    "briefShootCaptionEditResults": "Brief, Filmare, Captură, Editare și Rezultate",
+    "buildFromBeats": "Construiește din Beats",
+    "buildingCarousel": "Se construiește Caruselul...",
+    "buildingComparison": "Se construiește comparația...",
+    "buildingInterviewGuide": "Se construiește ghidul de interviu...",
+    "buildingListicle": "Se construiește articolul listă...",
+    "buildingPovPlan": "Se construiește planul POV...",
+    "buildingShotList": "Se construiește lista de cadre...",
+    "buildingSkitScript": "Se construiește scriptul pentru scenetă...",
+    "buildingStoryboard": "Se construiește storyboard-ul...",
+    "buildingTransformation": "Se construiește transformarea...",
+    "buildingTutorial": "Se construiește tutorialul...",
+    "bundlingZip": "Se arhivează .zip...",
+    "calibrateDnaForSharperHooks": "Calibrează DNA pentru cârlige mai atractive",
+    "cameraDeliveryCue": "Indiciu cameră și livrare",
+    "cameraShootStyle": "Stil cameră și filmare",
+    "cameraSpecsCutTrigger": "Specificații cameră și declanșator tăiere",
+    "captionBar26": "Bară subtitrare · 26%",
+    "captionsOff": "Subtitrări OPRITE",
+    "captionsOn": "Subtitrări PORNITE",
+    "change": "Schimbă",
+    "changesRequested": "Modificări solicitate",
+    "chestUpFramingKeyLight": "Încadrare de la piept în sus, lumină principală la 45° în afara axei, lampă caldă în fundal.",
+    "cinematicShotList": "Listă cadre cinematografice",
+    "classifyAsAFlop": "Clasifică drept Eșec",
+    "classifyAsAProvenBanger": "Clasifică drept Hit dovedit",
+    "classifyAsASolidPerformer": "Clasifică drept Performanță solidă",
+    "clearRetakeFlag": "Șterge marcajul de reluare",
+    "clickToDropAtPlayhead": "{{v1}} — dă clic pentru a plasa la cursor",
+    "clientCanWeTweakOne": "CLIENT: Putem modifica un detaliu mic? EDITOR: ...",
+    "clientReviewLinkCopied": "Linkul de revizuire client a fost copiat!",
+    "comment": "Comentariu",
+    "completeFilming": "Finalizează filmarea",
+    "confirmRemoveLocalScript": "Ești sigur că vrei să elimini definitiv „{{v1}}” din biblioteca locală?",
+    "copied": "Copiat!",
+    "copiedMarkdown": "Markdown copiat",
+    "copyMarkdown": "Copiază Markdown",
+    "copyShareableClientLink": "Copiază linkul partajabil pentru client",
+    "createScriptNow": "Creează scenariul acum",
+    "creatorAudio": "Audio creator",
+    "criticGateAutoRevisedScript": "Critic Gate a revizuit automat scenariul ({{v1}} → {{v2}}/100)",
+    "criticGateScore100": "Scor Critic Gate: {{v1}}/100",
+    "currentlyFeedingAiGenerationPrompts": "Se introduc prompturi pentru generarea AI — dă clic pentru pauză",
+    "custom": "Personalizat",
+    "custom2": "+ Personalizat",
+    "customRewriteFor": "Rescriere personalizată pentru „{{v1}}”{{v2}}...",
+    "cut": "Tăietură",
+    "cutOrAmbientSfxFor": "Tăietură sau SFX ambiental pentru {{v1}}",
+    "cutOrSfxCueFor": "Tăietură sau indicație SFX pentru {{v1}}",
+    "cutOrSfxForShot": "Tăietură sau SFX pentru cadrul {{v1}}",
+    "cutOrTimingCueFor": "Tăietură sau indicație de timing pentru {{v1}}",
+    "cutTimingFor": "Timing tăietură pentru {{v1}}",
+    "dayNumberTitle": "Ziua {{v1}}: {{v2}}",
+    "deleteLearning": "Șterge învățarea {{v1}}",
+    "deleteScript": "Șterge scenariul",
+    "deliveryNoteFor": "Notă de livrare pentru {{v1}}",
+    "describeTheSpecificMomentRealization": "Descrie momentul specific, realizarea sau greșeala...",
+    "dialogueCue": "Indicație dialog",
+    "dialogueScriptFor": "Scenariu dialog pentru {{v1}}",
+    "dictateSpokenLinesFor": "Dictează replicile pentru {{v1}}",
+    "directorEyeCamera": "Cameră Director Eye",
+    "directorEyeShotChecklist": "Director Eye și listă cadre",
+    "directorNoteFor": "Notă regizorală pentru {{v1}}",
+    "directorOrEditNoteFor": "Notă regizorală sau de editare pentru {{v1}}",
+    "directorOrGearNoteFor": "Notă regizorală sau echipament pentru {{v1}}",
+    "directorPolish": "Finisaj regizoral",
+    "dismiss": "Respinge {{v1}}",
+    "download": "Descarcă {{v1}}",
+    "downloadSfxPack": "Descarcă pachet SFX ({{v1}})",
+    "downloadSubripSrtCaptionsSynced": "Descarcă subtitrări SubRip .SRT sincronizate cu tăieturile păstrate",
+    "draftingScript": "Se redactează scenariul...",
+    "eGAdded25Lb": "ex. Am pus 11 kg în 8 săptămâni",
+    "eGWhyMostCreators": "ex. De ce majoritatea creatorilor pierd spectatori în primele 3 secunde (și singura soluție pe care o folosesc)",
+    "editAiGeneratedScriptBeats": "Editează momentele scenariului generat de AI, rulează o rescriere rapidă sau înregistrează rezultate verificate după publicare. Greșelile minore sunt ignorate — se salvează doar preferințele de creație.",
+    "editCaptionAt": "Editează subtitrarea la {{v1}}",
+    "editGuide": "Ghid de editare",
+    "editRequest": "Cerere de editare",
+    "editStructure": "Editează structura",
+    "editText": "Editează textul",
+    "enablesAnimatedWordByWord": "Activează subtitrări animate cuvânt cu cuvânt, zoom 112% și finisarea vocii pentru broadcast dintr-o singură atingere.",
+    "enterOrFetchRealNumeric": "Introdu sau preia mai întâi metrici numerice reale",
+    "export": "Exportă",
+    "exportMp4": "Exportă MP4",
+    "exportToGoogleDocs": "Exportă în Google Docs",
+    "exportWebm": "Exportă WebM",
+    "favoriteScript": "Scenariu favorit {{v1}}",
+    "favoriteScript2": "Scenariu favorit",
+    "fetchLiveReelResultsOr": "Preia rezultate live de pe Reel sau înregistrează metrici numerice pentru a debloca Learning Lab",
+    "filterByFormat": "Filtrează {{v1}} după format",
+    "finishShot": "Finalizează → Cadru",
+    "flagThisShotForA": "Marchează acest cadru pentru reluare",
+    "floor": "Podea {{v1}}",
+    "footageFileNameOnPc": "Nume fișier material brut (pe PC · Opțional)",
+    "framingAndMovementFor": "Încadrare și mișcare pentru {{v1}}",
+    "framingForShot": "Încadrare pentru cadrul {{v1}}",
+    "freeformCut": "Montaj liber",
+    "fullscreenMode": "Mod ecran complet",
+    "geminiDirector": "Gemini Director",
+    "generateAiCutNotes": "Generează notițe AI pentru montaj",
+    "generateOrAlignCaptionsIn": "Generează sau aliniază subtitrările în tab-ul Polish pentru a debloca descărcarea .SRT",
+    "generateScript": "Generează scenariu",
+    "generateScriptDraft": "Generează ciornă scenariu",
+    "generating": "Se generează…",
+    "googleDocSyncLink": "Sincronizare / Link Google Docs",
+    "gravityEditPrompt": "Prompt Gravity Edit",
+    "groundedIn": "Bazat pe {{v1}}",
+    "guestPausesMidLaughWarm": "Invitatul se oprește din râs; lumină caldă de după-amiază pe stradă...",
+    "handheldStreetTwoShotTight": "Cadru stradal din mână cu două persoane, microfon aproape...",
+    "hideCustom": "Ascunde personalizat",
+    "hideInspector": "Ascunde Inspector",
+    "hidePicker": "Ascunde Selector",
+    "hideProductionCues": "Ascunde indicații producție",
+    "hideReadThroughTimer": "Ascunde cronometru citire",
+    "hideReelsHud": "Ascunde HUD Reels",
+    "hideTimer": "Ascunde cronometru",
+    "holdMic2sLongerTo": "Ține microfonul cu 2s mai mult pentru a obține răspunsul real...",
+    "hoodieOnForEditorSunglasses": "Hanorac pentru Editor, ochelari de soare pentru Client; lumină de fundal de la lampa de birou...",
+    "hostBoldQuestionGuestHonest": "GAZDĂ: Întrebare îndrăzneață... INVITAT: Reacție sinceră...",
+    "hypothesizedStrengths": "Puncte forte ipotetice",
+    "icons18": "Pictograme · 18%",
+    "ideaCue": "Indiciu idee: {{v1}}",
+    "inPipeline": "În lucru · {{v1}}",
+    "inZipPack": "{{v1}} {{v2}} în pachet ZIP",
+    "insert": "Inserează {{v1}} ({{v2}})",
+    "jumpPlayheadTo": "Sari cu cursorul la {{v1}}",
+    "jumpToWarning": "Sari la avertisment: {{v1}}",
+    "k1ClickReelScript": "1-Click Reel → Scenariu",
+    "k1PickYourOpeningViral": "1. Alege unghiul viral pentru hook-ul de deschidere",
+    "k2PickYourOpeningViral": "2. Alege unghiul viral pentru hook-ul de deschidere",
+    "k4PublishedReelResultsCloses": "4. Rezultate Reel publicat (Închide bucla → Laborator AI)",
+    "k60SecondFirstScriptWin": "Primul scenariu câștigător în 60 de secunde",
+    "k6HookStyles": "6 stiluri de Hook",
+    "keyPoint": "Punct cheie {{v1}}",
+    "lines": "{{v1}} linii",
+    "linkScript": "Conectează scenariu",
+    "liveEditingGuide": "Ghid montaj live",
+    "liveMergedEditPlan": "Plan montaj combinat live",
+    "loadingSfxVault": "Se încarcă seiful SFX...",
+    "loadingSoundsLibrary": "Se încarcă biblioteca de sunete...",
+    "localAudioFile": "Fișier audio local",
+    "localVideo": "video local",
+    "lockedPace": "Ritm fixat",
+    "lockedTripodRoleALooking": "Trepied fix — Rolul A privește spre dreapta camerei, Rolul B spre stânga...",
+    "manageGoogleDocLink": "Gestionează link Google Docs",
+    "markAsBanger": "Marchează ca Banger",
+    "markAsSolid": "Marchează ca Solid",
+    "markBeatAsFilmed": "Marchează secvența {{v1}} ca filmată",
+    "markBeatBRollAs": "Marchează B-Roll secvența {{v1}} ca filmat",
+    "markResolved": "Marchează ca rezolvat",
+    "markShotAsFilmed": "Marchează cadrul {{v1}} ca filmat",
+    "markdownPlainTextPdfWord": "Markdown, Text simplu, PDF, Word și JSON",
+    "markedShot": "Cadru marcat ✓",
+    "matchReelAuto": "Potrivește Reel (Auto)",
+    "matchReelS": "Potrivește Reel (~{{v1}}s)",
+    "moveScriptToArchiveLibrary": "Mută scenariul în Arhivă",
+    "movedToYourArchiveLibrary": "Am mutat „{{v1}}” în Arhivă.",
+    "multiplyCampaign": "Multiplică campania",
+    "nailed": "· Reușit",
+    "newHooks": "Hook-uri noi",
+    "noActiveScriptsMatch": "Niciun scenariu activ nu se potrivește cu „{{v1}}”.",
+    "noArchivedScriptsMatchThis": "Niciun scenariu arhivat nu se potrivește cu acest filtru.",
+    "noFavoriteScriptsMatchThis": "Niciun scenariu favorit nu se potrivește cu acest filtru.",
+    "noFavoriteScriptsYetTap": "Nu ai încă scenarii favorite. Apasă pictograma stea pe orice scenariu care îți place pentru a-l fixa aici.",
+    "noHooksMatchYourCurrent": "Niciun hook nu se potrivește cu filtrul actual.",
+    "noLibraryTracksMatchedTry": "Nicio piesă din bibliotecă nu se potrivește — încearcă o altă căutare sau adaugă un fișier local .MP3/.WAV.",
+    "noRulesMatchThisFilter": "Nicio regulă nu se potrivește acestui filtru",
+    "noSavedOrCustomHooks": "Nu există cârlige salvate sau personalizate — treci la „Toate” pentru a răsfoi modele dovedite.",
+    "noScriptsYetCreateYour": "Nu există încă scenarii — creează primul tău scenariu sau adaptează unul din VideoRadar.",
+    "noSfxItemsMatched": "Niciun element SFX nu se potrivește.",
+    "noVoiceoverOnThisBeat": "Nu există încă un voiceover pe acest beat.",
+    "notSet": "Nesetat",
+    "note": "Notă",
+    "notesForShot": "Note pentru cadrul {{v1}}",
+    "off": "Oprit",
+    "onScreenTextFor": "Text pe ecran pentru {{v1}}",
+    "onScreenTextForShot": "Text pe ecran pentru cadrul {{v1}}",
+    "optionalTypeYourOwnDetail": "Opțional — introdu propriile detalii...",
+    "optionalVoiceoverFor": "Voiceover opțional pentru {{v1}}",
+    "overall": "General",
+    "pauseRoughCutPreview": "Pauză previzualizare montaj brut",
+    "pausedClickToReEnable": "Pauză — dă clic pentru a reactiva în prompturile AI",
+    "pendingClientReview": "În așteptarea revizuirii clientului",
+    "performanceCadenceFor": "Ritm de performanță pentru {{v1}}",
+    "pickAShelfOrAny": "Alege un raft sau oricare dintre cele 11 formate video",
+    "pinAsGoldenExample": "Fixează ca Exemplu de Aur",
+    "pinExemplar": "Fixează exemplarul",
+    "pinRule": "Fixează regula",
+    "pinRuleSoAiAlways": "Fixează regula pentru ca AI să o prioritizeze mereu",
+    "pinnedAsGoldenExample": "Fixat ca Exemplu de Aur",
+    "pinnedProtectedFromAutoPruning": "Fixat (protejat de ștergerea automată)",
+    "playRoughCutPreview": "Redă previzualizarea montajului brut",
+    "polishingScript": "Șlefuire scenariu...",
+    "prePublishRevisionChecklistNot": "Listă de verificare pre-publicare (Neintrodusă în memoria AI)",
+    "prePublishRisksTightenBefore": "Riscuri pre-publicare / Ajustează înainte de filmare",
+    "preview": "Previzualizează {{v1}}",
+    "previewBeat": "Previzualizează Beat {{v1}}: {{v2}} ({{v3}})",
+    "productionCues": "+ Indicații de producție ({{v1}})",
+    "productionCues2": "+ Indicații de producție",
+    "publishedReelResults": "Rezultate Reel publicat",
+    "quickRewriteOptionsFor": "Opțiuni de rescriere rapidă pentru {{v1}}",
+    "rankingHooks": "Ierarhizare cârlige...",
+    "raw": "Brut",
+    "reRankForCurrentAnswers": "Reierarhizează pentru răspunsurile curente",
+    "reSyncViralPolish": "Resincronizează finisajul viral",
+    "readThroughTimer": "Cronometru citire",
+    "ready": "· Gata",
+    "redoThisScript": "Refă acest scenariu",
+    "reelCampaign": "Campanie Reel",
+    "referenceBlueprint": "Blueprint de referință",
+    "referenceFrameForScene": "Cadru de referință pentru scena {{v1}}",
+    "referenceVideo": "Video de referință",
+    "refreshForUpdatedDna": "Reîmprospătează pentru DNA actualizat",
+    "refreshSparks": "Reîmprospătează Sparks",
+    "regenerateCuts": "Regenerează tăieturile",
+    "rehearsalTimer": "Cronometru repetiție",
+    "remove": "Elimină {{v1}}",
+    "removeBeat": "Elimină beat-ul {{v1}}",
+    "removeFavorite": "Elimină din favorite",
+    "removeFromFavorites": "Elimină din favorite",
+    "removeFromFavorites2": "Elimină {{v1}} din favorite",
+    "removeKeyPoint": "Elimină punctul cheie {{v1}}",
+    "removeLearnedRule": "Elimină regula învățată: {{v1}}",
+    "removeRule": "Elimină regula",
+    "renderHardwareAcceleratedVideo14": "Randare video accelerată hardware + masterizare voiceover -14 LUFS local prin WebCodecs",
+    "renderingVideo": "Randare video...",
+    "reopen": "Redeschide",
+    "replacesPoints": "Înlocuiește punctele",
+    "requiresActualNumericPerformanceInputs": "Necesită date numerice reale de performanță (vizualizări, aprecieri, salvări, distribuiri sau urmăritori > 0)",
+    "restoreFromArchive": "Restaurează din arhivă",
+    "restoreScriptToActive": "Restaurează scenariul la Activ",
+    "restoreScriptToActive2": "Restaurează scenariul {{v1}} la activ",
+    "restoredToActiveScripts": "Am restaurat „{{v1}}” la Scenarii Active.",
+    "retake": "Retake!",
+    "review": "Revizuire",
+    "rulesInjectedIntoFutureAi": "Reguli injectate în viitoarele scripturi AI (structură pe 6 timpi păstrată)",
+    "runningPrePublishCheck": "Rulez verificarea pre-publicare...",
+    "saveResultTrainPlaybook": "Salvează rezultatul și antrenează manualul",
+    "saved": "Salvat",
+    "savedEdl": "· EDL salvat",
+    "savedLocallySignInTo": "Salvat local · Conectează-te pentru a sincroniza Cloud Voice DNA",
+    "sayNextBeatTakeTwo": "Spune \"next beat\", \"take two\" sau \"check my frame\"",
+    "scriptLinkedCut": "Montaj legat de script",
+    "scroll": "Derulează",
+    "search": "Caută",
+    "searchActiveScripts": "Caută scripturi active...",
+    "searchArchivedScripts": "Caută scripturi arhivate...",
+    "searchFavoriteScripts": "Caută scripturi favorite...",
+    "searchRisersWhooshesHits": "Caută risers, whooshes, hits...",
+    "searchSoundsLibraryTracks": "Caută piese în biblioteca de sunete...",
+    "selectAnyHookToApply": "Selectează orice hook pentru a-l aplica în Q4 sau închide pentru a păstra alegerea actuală",
+    "selectProject": "Selectează proiectul",
+    "sfxOrCutCueFor": "SFX sau reper de montaj pentru {{v1}}",
+    "sharpeningBriefFrom": "Rafinez brief-ul {{v1}} de la @{{v2}}",
+    "sharpeningYourBrief": "Rafinez brief-ul tău {{v1}}",
+    "shootDayFilmingMode": "Mod filmare pentru ziua de producție: {{v1}}",
+    "shot": "Cadru ✓",
+    "shot2": "Cadru {{v1}}",
+    "shotChecklist": "Listă cadre ({{v1}}/{{v2}})",
+    "shotThumbnail": "Miniatură cadru",
+    "shotTitle": "Titlu cadru {{v1}}",
+    "showFewerIdeas": "Arată mai puține idei",
+    "showInspectorSettings": "Arată Inspector / Setări",
+    "showReelsHud": "Arată HUD pentru Reels",
+    "slow": "· Lent",
+    "sourceClipProjectFileOptional": "Clip sursă / Fișier proiect (Opțional)",
+    "speakIdea": "Rostește ideea",
+    "speech": "Vorbire",
+    "spokenLineFor": "Replica rostită pentru {{v1}}",
+    "spokenScriptFor": "Script rostit pentru {{v1}}",
+    "startRead": "Începe citirea",
+    "startRehearsal": "Începe repetiția",
+    "startRunThrough": "Începe simularea",
+    "stop": "Oprește {{v1}}",
+    "storyboardBeatTitle": "Titlu beat storyboard {{v1}}",
+    "streamingAudioTrackAnalyzingWaveform": "Redau piesa audio și analizez forma de undă...",
+    "structureFrom": "Structură de la @{{v1}}",
+    "suggestATighterLineOr": "Sugerează o replică mai concisă sau o schimbare de ritm pentru {{v1}}...",
+    "switch": "Comută",
+    "switchBackToAllTo": "Comută înapoi la Toate pentru a inspecta fiecare voce activă, structură și regulă de rezultat.",
+    "switchScript": "Schimbă scriptul",
+    "syncsLinkedScriptBeatsInto": "Sincronizează beat-urile scriptului {{v1}} în subtitrări animate, zoom punch-in 112% și voce broadcast.",
+    "tightPace": "Ritm alert",
+    "timeForShot": "Timp pentru cadrul {{v1}}",
+    "timeRangeFor": "Interval de timp pentru {{v1}}",
+    "timeSegmentFor": "Segment de timp pentru {{v1}}",
+    "timecodeFor": "Timecode pentru {{v1}}",
+    "timingFor": "Temporizare pentru {{v1}}",
+    "titleForShot": "Titlu pentru cadrul {{v1}}",
+    "toggleFilmedForShot": "Comută starea de filmare pentru cadrul {{v1}}",
+    "topUi14": "UI superior · 14%",
+    "trainingPlaybook": "Antrenez manualul...",
+    "turnIntoCarousel": "Transformă în carusel",
+    "typeYourOwnAnswer": "Scrie propriul răspuns...",
+    "unpinExemplar": "Detașează exemplul",
+    "unpinRule": "Detașează regula",
+    "untitled": "Fără titlu {{v1}}",
+    "untitledProject": "Proiect fără titlu",
+    "useCustomScriptReference": "Folosește script / referință personalizată",
+    "useFreeformModeOrAlign": "Folosește modul liber sau aliniază dublele la un script salvat",
+    "useSfx": "Folosește SFX",
+    "useThisIdea": "Folosește această idee",
+    "useThisIdeaAgain": "Folosește din nou această idee",
+    "useTrack": "Folosește piesa",
+    "videoEditorStoryboardInspectorExport": "Editor video, Storyboard, Inspector și Export",
+    "visual": "Vizual",
+    "visualCueFor": "Indiciu vizual pentru {{v1}}",
+    "visualNote": "Notă vizuală",
+    "visualNotesFor": "Note vizuale pentru {{v1}}",
+    "visualReference": "Referință vizuală",
+    "visualShotFor": "Cadru vizual pentru {{v1}}",
+    "vocalCadenceFor": "Cadență vocală pentru {{v1}}",
+    "voiceDnaPlaybookUpdated": "Voice DNA și Playbook actualizate",
+    "voiceOn": "Voce ACTIVATĂ",
+    "voiceTrack": "Pistă vocală",
+    "voiceTrackOn": "Pistă vocală ACTIVATĂ",
+    "voiceoverFor": "Voiceover pentru {{v1}}",
+    "voiceoverScriptFor": "Script voiceover pentru {{v1}}",
+    "whatCoreTopicStoryOr": "Ce subiect principal, poveste sau experiment vrei să filmezi?",
+    "whatDidnTWorkTighten": "Ce nu a funcționat / De îmbunătățit data viitoare",
+    "whatIsYourVideoAbout": "Despre ce este videoclipul tău?",
+    "whatWorked": "Ce a funcționat",
+    "winningPattern": "Model de succes",
+    "you": "Tu",
+    "yourAiPlaybookLearnsAutomatically": "AI Playbook-ul tău învață automat",
+    "yourArchiveLibraryIsEmpty": "Biblioteca ta de arhivă este goală. Arhivează scripturile folosite sau salvate pentru mai târziu fără a le șterge."
+  },
   "beatTimeline": {
     "dragRightEdgeToAdjustBeat": "Trage de marginea dreaptă pentru a ajusta durata beat-ului",
     "resizingTargetDuration": "Se redimensionează durata țintă:",
@@ -39,7 +422,7 @@
     "beat": "Beat",
     "beats": "beat-uri)",
     "beats2": "beat-uri",
-    "beats3": "Beats)",
+    "beats3": "Beat-uri)",
     "beats4": "beat-uri ·",
     "blueprint": "Blueprint",
     "brief": "Brief",
@@ -117,7 +500,7 @@
     "pitchingIdeas": "Generez idei...",
     "polishAndFootageControls": "Controale finisare și cadre",
     "polishFootageControls": "Finisare și controale cadre",
-    "preFlightBeatMap": "Pre-Flight Beat Map",
+    "preFlightBeatMap": "Hartă beat-uri pre-filmare",
     "preFlightBeatMapPreview": "Previzualizare Pre-Flight Beat Map",
     "previewViralFormula": "Previzualizează formula virală",
     "proofCue": "Indiciu dovadă",
@@ -140,7 +523,7 @@
     "scriptBeatOutline": "Structură Beat Script",
     "selectFormat": "Selectează format (",
     "selectedProvenViralScriptBlueprint": "Blueprint script viral dovedit selectat",
-    "setup": "Setup:",
+    "setup": "Configurare:",
     "structureOnly": "Doar structură",
     "structureOnlyYourVoice": "Doar structură — vocea ta",
     "suggested": "· Sugerat",
@@ -269,14 +652,14 @@
     "directorEditNote": "Notă regie / editare",
     "directorGearNote": "Notă regie / echipament",
     "doneFilmingCutDeadAirAdd": "Ai terminat filmarea? Taie pauzele inutile, adaugă subtitrări și exportă totul dintr-o singură atingere.",
-    "doneFilmingOpenInVideoEditor": "Ai terminat filmarea? Deschide în Video Editor",
+    "doneFilmingOpenInVideoEditor": "Ai terminat filmarea? Deschide în Editor video",
     "doneShootingDropYourClipsInto": "Ai terminat filmarea? Trage clipurile în editor pentru tăieturi sincronizate pe beat și export.",
-    "editClipsInVideoEditor": "Editează clipurile în Video Editor",
+    "editClipsInVideoEditor": "Editează clipurile în Editor video",
     "exactSpokenDialogue": "Dialogul rostit exact...",
     "eyelineFocus": "Focus pe privire",
     "filmed": "Filmat",
     "filmed2": "filmat",
-    "finishedRecordingVoBRollSync": "Ai terminat înregistrarea VO și B-roll? Sincronizează clipurile și subtitrările în Video Editor.",
+    "finishedRecordingVoBRollSync": "Ai terminat înregistrarea VO și B-Roll? Sincronizează clipurile și subtitrările în Editor video.",
     "fpsLensMicOrContinuityTip": "FPS, obiectiv, microfon sau notă de continuitate...",
     "fpsNdGear": "FPS, ND, echipament...",
     "fpsShutterSpeedNdFilterColor": "FPS, viteză obturator, filtru ND, notă color grading...",
@@ -317,7 +700,7 @@
     "sDialoguePace": "s ritm dialog",
     "sTarget": "s țintă",
     "scrollTableHorizontallyForCutText": "Derulează tabelul orizontal pentru Cut / Text / Note →",
-    "sfxCut": "SFX / Cut",
+    "sfxCut": "SFX / Tăiere",
     "shortBoldHookOrSceneLabel": "Hook scurt și îndrăzneț sau etichetă scenă...",
     "shotFraming": "Cadru și Încadrare",
     "shotListViewMode": "Mod vizualizare listă cadre",
@@ -379,7 +762,7 @@
     "productionFormat": "Format producție",
     "scriptInspector": "Inspector scenariu",
     "scriptSettings": "Setări scenariu",
-    "scriptStudioInspector": "Inspector Script Studio",
+    "scriptStudioInspector": "Inspector Studio scenarii",
     "scriptStyle": "Stil scenariu",
     "socialCaption": "Caption social",
     "socialCaption2": "Caption social",
@@ -439,7 +822,7 @@
     "autoScroll": "Auto-derulare",
     "awake": "Activ",
     "backToScript": "Înapoi la scenariu",
-    "beatCards": "Beat Cards",
+    "beatCards": "Carduri de beat-uri",
     "blueprintShootSequence": "Secvență de filmare blueprint",
     "camera": "Cameră",
     "camera2": "Cameră:",
@@ -495,6 +878,312 @@
     "visualShotFollowCameraFramingAnd": "(Cadru vizual — urmează încadrarea camerei și indicațiile de acțiune de mai jos.)",
     "vo": "VO: „",
     "wpm": "Cuvinte/min"
+  },
+  "genSteps": {
+    "brief_concepts": {
+      "headline": "Generare a 3 idei distincte de script",
+      "steps": {
+        "diverge_concepts": {
+          "detail": "Construim unghiuri contrastante pentru a putea alege cea mai puternică direcție.",
+          "label": "Divergența a 3 concepte distincte"
+        },
+        "dna_brief": {
+          "detail": "Alinierea tonului vocii, a duratei țintă și a nivelului de complexitate ales.",
+          "label": "Citire Creator DNA și Brief"
+        },
+        "polish_pitches": {
+          "detail": "Eliminarea frazelor generice și finalizarea structurii pe beat-uri.",
+          "label": "Filtrare clișee și rafinare cârlige",
+          "longWaitDetail": "Finalizare cârlige și verificare calitate..."
+        },
+        "viral_structure": {
+          "detail": "Analizarea ritmului pe beat-uri și a deschiderilor de 3 secunde pentru oprirea scroll-ului.",
+          "label": "Mapare structură virală și cârlige"
+        }
+      }
+    },
+    "express_adapt": {
+      "headline": "Adaptarea scriptului la vocea ta",
+      "steps": {
+        "extract_blueprint": {
+          "detail": "Extragerea structurii vorbite, a ritmului pe beat-uri și a formulei pentru cârligul de deschidere.",
+          "label": "Extragere blueprint"
+        },
+        "map_dna": {
+          "detail": "Traducerea structurii de succes în nișa, tonul și dovezile tale.",
+          "label": "Mapare Creator DNA"
+        },
+        "quality_pacing": {
+          "detail": "Verificarea impactului cârligului, a sincronizării beat-urilor și a eficienței subtitrărilor.",
+          "label": "Verificare calitate și ritm",
+          "longWaitDetail": "Rafinare beat-uri și verificare ritm..."
+        },
+        "write_beats": {
+          "detail": "Redactarea dialogului gata de filmare, a indiciilor vizuale și a cârligelor pentru oprirea scroll-ului.",
+          "label": "Scriere beat-uri și cârlige"
+        }
+      }
+    },
+    "express_adapt_before_after": {
+      "headline": "Construirea transformării tale Înainte / După",
+      "steps": {
+        "design_reveal_beats": {
+          "detail": "Structurarea deschiderii contrastante, a punctelor de cotitură, a declanșatorilor de tranziție și a dezvăluirii finale.",
+          "label": "Design ritm Înainte -> Proces -> După"
+        },
+        "inspect_contrast_arc": {
+          "detail": "Analizarea cârligului, a punctului de cotitură și a sincronizării tăieturilor din referință.",
+          "label": "Analiză cadență dezvăluire"
+        },
+        "lock_continuity_dna": {
+          "detail": "Maparea blocării expunerii, alinierii camerei și a tranzițiilor de la material brut la gradat pentru kitul tău.",
+          "label": "Blocare încadrare și continuitate"
+        },
+        "reveal_pacing_check": {
+          "detail": "Verificarea completitudinii transformării, clarității tăieturilor și a sincronizării dezvăluirii.",
+          "label": "Verificare ritm Înainte -> După",
+          "longWaitDetail": "Finalizarea dezvăluirii transformării și a verificării continuității..."
+        }
+      }
+    },
+    "express_adapt_listicle_tips": {
+      "headline": "Crearea fișei tale rapide de listă",
+      "steps": {
+        "build_numbered_resets": {
+          "detail": "Asocierea fiecărui punct numerotat cu unghiuri de cameră distincte și indicii clare de tăiere.",
+          "label": "Creare insigne și resetări tăieturi"
+        },
+        "inspect_list_cadence": {
+          "detail": "Analizarea structurii cârligului, a ritmului elementelor și a cadenței de întrerupere a tiparelor.",
+          "label": "Analiză ritm listă și resetări"
+        },
+        "listicle_integrity_check": {
+          "detail": "Verificarea numărului promis vs. livrat, a tranzițiilor fără umplutură și a ritmului percutant.",
+          "label": "Acuratețe număr și verificare conținut",
+          "longWaitDetail": "Finalizarea punctelor numerotate și a resetărilor vizuale..."
+        },
+        "order_list_items": {
+          "detail": "Blocarea numărului de elemente promise și păstrarea celui mai de impact sfat pentru final.",
+          "label": "Ordonare elemente cu escaladare"
+        }
+      }
+    },
+    "express_adapt_pov_day_in_life": {
+      "headline": "Crearea storyboard-ului tău POV",
+      "steps": {
+        "inspect_pov_flow": {
+          "detail": "Analizarea încadrării la persoana întâi, a progresiei scenei și a texturii sunetului ambiental.",
+          "label": "Analiză ritm scenă POV"
+        },
+        "layer_diegetic_audio": {
+          "detail": "Trecerea direct la acțiune cu indicii audio ambientale reale și fără introduceri clișeice.",
+          "label": "Stratificare cârlig și SFX diegetic"
+        },
+        "match_pov_gear": {
+          "detail": "Adaptarea configurațiilor la persoana întâi/trepied și a momentelor cronologice la ziua ta reală.",
+          "label": "Potrivire echipament și rutină POV"
+        },
+        "pov_ambient_check": {
+          "detail": "Verificarea deschiderii în plină acțiune, a firului cronologic și a ritmului ancorat al scenei.",
+          "label": "Verificare flux și autenticitate POV",
+          "longWaitDetail": "Finalizarea progresiei scenei POV și a texturii audio..."
+        }
+      }
+    },
+    "express_adapt_shot_list": {
+      "headline": "Crearea listei tale de cadre cinematografice",
+      "steps": {
+        "design_shot_list": {
+          "detail": "Maparea cadrelor numerotate, încadrării, iluminării practice, hiturilor SFX și a declanșatorilor de tăiere.",
+          "label": "Design listă cadre și tranziții"
+        },
+        "inspect_visual_cuts": {
+          "detail": "Analizarea dimensiunilor cadrelor, mișcării camerei, atmosferei luminoase și cadenței tăieturilor de referință.",
+          "label": "Analiză tăieturi și iluminare"
+        },
+        "match_gear_dna": {
+          "detail": "Adaptarea distanțelor focale, mișcărilor de stabilizare și a notelor NLE la kitul tău de producție.",
+          "label": "Potrivire DNA cameră și echipament"
+        },
+        "visual_shootability_check": {
+          "detail": "Verificarea forței cârligului vizual, varietății cadrelor, continuității luminii și clarității pe set.",
+          "label": "Verificare ritm și filmabilitate",
+          "longWaitDetail": "Finalizarea secvenței de cadre și a verificării filmabilității..."
+        }
+      }
+    },
+    "express_adapt_skit_character": {
+      "headline": "Crearea scenariului tău de sketch",
+      "steps": {
+        "draft_character_conflict": {
+          "detail": "Trecerea direct la tensiunea personajului cu întorsături comice escaladate.",
+          "label": "Scriere setup și escaladare conflict"
+        },
+        "inspect_skit_timing": {
+          "detail": "Analizarea ritmului de escaladare, a pauzelor deadpan și a momentelor de tăiere a poantelor.",
+          "label": "Analiză ritm comic și timing tăieturi"
+        },
+        "skit_punchline_check": {
+          "detail": "Verificarea etichetelor clare de vorbitor, a filmabilității solo și a sincronizării tăieturilor bruște.",
+          "label": "Separare roluri și verificare poante",
+          "longWaitDetail": "Finalizarea ritmului personajelor și a timing-ului comic..."
+        },
+        "stage_eyelines_and_roles": {
+          "detail": "Blocarea etichetelor distincte de personaj, a direcțiilor privirii pentru filmarea solo și a timing-ului.",
+          "label": "Staging priviri, recuzită și tăieturi"
+        }
+      }
+    },
+    "express_adapt_split_screen_comparison": {
+      "headline": "Crearea comparației tale split-screen",
+      "steps": {
+        "comparison_quality_check": {
+          "detail": "Verificarea contrastului instantaneu, a absenței reacțiilor de umplutură și a unei concluzii clare.",
+          "label": "Claritate contrast și verdict",
+          "longWaitDetail": "Finalizarea încadrării split-screen și a etichetelor..."
+        },
+        "inspect_comparison_frame": {
+          "detail": "Analizarea contrastului vizual, a sincronizării side-by-side și a ritmului de referință.",
+          "label": "Analiză geometrie și cârlig split-frame"
+        },
+        "map_ab_contrast": {
+          "detail": "Blocarea insignelor side-by-side, a layout-ului pentru green-screen și a unui arc clar de verdict.",
+          "label": "Mapare dovadă vizuală A-vs-B"
+        },
+        "sync_comparison_beats": {
+          "detail": "Asocierea încadrării clare stânga/dreapta cu comentarii concise sau dovezi silențioase.",
+          "label": "Sincronizare tăieturi și etichete"
+        }
+      }
+    },
+    "express_adapt_storytelling_minidoc": {
+      "headline": "Crearea storyboard-ului tău mini-doc",
+      "steps": {
+        "draft_minidoc_beats": {
+          "detail": "Asocierea narațiunii cu B-Roll de re-enactment, dovezi și inserții muzicale.",
+          "label": "Drafting arc in-medias-res și dovezi"
+        },
+        "inspect_story_arc": {
+          "detail": "Analizarea curbei de tensiune, a dovezilor vizuale și a schimbărilor audio din referință.",
+          "label": "Analiză ritm narativ"
+        },
+        "map_story_dna": {
+          "detail": "Alinierea punctului de cotitură, a DNA-ului vocii și a echipamentului real de filmare.",
+          "label": "Mapare mize poveste și kit cameră"
+        },
+        "minidoc_quality_check": {
+          "detail": "Verificarea cârligului de conflict, a întorsăturii finale și a bugetului natural de cuvinte.",
+          "label": "Verificare tensiune și ritm",
+          "longWaitDetail": "Finisarea arcului poveștii și sincronizarea dovezilor vizuale..."
+        }
+      }
+    },
+    "express_adapt_street_interview": {
+      "headline": "Crearea fișei tale de interviu",
+      "steps": {
+        "draft_host_guest_arc": {
+          "detail": "Crearea unui opener polarizant pentru Beat 1, răspunsuri naturale și întrebări de urmărire incisive.",
+          "label": "Structurarea dialogului HOST / GUEST"
+        },
+        "inspect_interview_rhythm": {
+          "detail": "Analizarea ritmului Q&A de referință, a trecerilor de microfon și a cadenței reacțiilor.",
+          "label": "Inspectarea ritmului și a hook-ului de deschidere"
+        },
+        "interview_realism_check": {
+          "detail": "Verificarea etichetelor distincte pentru HOST/GUEST și eliminarea clișeelor rigide de stradă.",
+          "label": "Verificare multi-vorbitor și anti-clișeu",
+          "longWaitDetail": "Finalizarea replicilor și a întrebărilor de urmărire..."
+        },
+        "stage_mic_and_cameras": {
+          "detail": "Asocierea fiecărui schimb de replici cu încadrare two-shot, tăieturi rapide și sfaturi pentru intervievator.",
+          "label": "Staging pentru microfon și reacții"
+        }
+      }
+    },
+    "express_adapt_tutorial_breakdown": {
+      "headline": "Construirea ghidului tău tutorial",
+      "steps": {
+        "inspect_tutorial_rhythm": {
+          "detail": "Analizarea hook-ului cu rezultat imediat, a cadrelor secundare și a ritmului pașilor pe ecran.",
+          "label": "Inspectarea încadrării și a ritmului"
+        },
+        "map_tutorial_steps": {
+          "detail": "Împărțirea fluxului de lucru în acțiuni vizuale clare și setări precise.",
+          "label": "Secvențierea pașilor replicabili"
+        },
+        "pair_demo_visuals": {
+          "detail": "Maparea cadrelor de tip overhead/screen, a etichetelor pe ecran și a sfaturilor de captură.",
+          "label": "Asocierea pașilor cu zoom și indicii vizuale"
+        },
+        "tutorial_clarity_check": {
+          "detail": "Verificarea hook-ului cu rezultat imediat, eliminarea introducerilor inutile și secvențierea precisă a pașilor.",
+          "label": "Claritatea pașilor și verificare rezultat",
+          "longWaitDetail": "Finalizarea pașilor tutorialului și a indiciilor vizuale..."
+        }
+      }
+    },
+    "express_adapt_voiceover_broll": {
+      "headline": "Construirea storyboard-ului VO + B-Roll",
+      "steps": {
+        "inspect_vo_broll": {
+          "detail": "Analizarea cadenței tăieturilor de referință, a atmosferei și a arcului emoțional.",
+          "label": "Inspectarea ritmului vizual"
+        },
+        "map_vo_dna": {
+          "detail": "Alinierea DNA-ului vocii cu activitatea ta de filmare și kitul de obiective.",
+          "label": "Potrivirea tonului VO și a echipamentului"
+        },
+        "pair_vo_broll": {
+          "detail": "Scrierea unei narațiuni ancorate în realitate, alături de cadre fizice continue și sunet ambiental.",
+          "label": "Asocierea VO cu B-roll de contrast"
+        },
+        "vo_counterpoint_check": {
+          "detail": "Verificarea bugetului de cuvinte, a frazării anti-clișeu și evitarea vorbirii directe către cameră.",
+          "label": "Verificare VO și ritm",
+          "longWaitDetail": "Finisarea sincronizării VO și B-roll..."
+        }
+      }
+    },
+    "full_script": {
+      "headline": "Scrierea scenariului complet de producție",
+      "steps": {
+        "lock_direction": {
+          "detail": "Ancorarea conceptului selectat, a arcului narativ și a nivelului de complexitate.",
+          "label": "Fixarea direcției și a hook-ului"
+        },
+        "quality_gate": {
+          "detail": "Verificarea bugetului de cuvinte, a impactului hook-ului și a eficienței subtitrărilor.",
+          "label": "Executarea controlului de calitate",
+          "longWaitDetail": "Finalizarea hook-urilor și verificarea calității..."
+        },
+        "visual_audio_cues": {
+          "detail": "Asocierea fiecărui moment cu note de încadrare, text pe ecran și ritm de tăiere.",
+          "label": "Adăugarea indiciilor vizuale, B-Roll și tăieturi"
+        },
+        "write_spoken": {
+          "detail": "Scrierea unui dialog natural, gata de filmare, adaptat duratei țintă.",
+          "label": "Redactarea replicilor pas cu pas"
+        }
+      }
+    },
+    "viral_hooks": {
+      "headline": "Crearea de hook-uri virale noi",
+      "steps": {
+        "draft_styles": {
+          "detail": "Scrierea variațiunilor de tip Curiozitate, Contrarian, Poveste și Dovadă.",
+          "label": "Redactarea stilurilor de hook pentru oprirea scroll-ului"
+        },
+        "rank_punch": {
+          "detail": "Optimizarea numărului de cuvinte pentru lizibilitate instantanee pe mobil.",
+          "label": "Ascuțirea retenției de 3 secunde",
+          "longWaitDetail": "Finalizarea hook-urilor și verificarea calității..."
+        },
+        "scan_script": {
+          "detail": "Analizarea contextului Beat 1, a tensiunii subiectului și a tonului creatorului.",
+          "label": "Scanarea unghiului și a DNA-ului scenariului"
+        }
+      }
+    }
   },
   "generationProgress": {
     "developing": "Se dezvoltă:",
@@ -561,7 +1250,7 @@
     "scanningAll": "Scanez toate",
     "searchHookPatternsPsychologyOrKeywords": "Caută modele de hook-uri, psihologie sau cuvinte cheie...",
     "selected": "Selectat",
-    "smartHookBank": "Smart Hook Bank",
+    "smartHookBank": "Bancă de hook-uri inteligente",
     "top": "Top",
     "useReferenceVideoHook": "Folosește Hook-ul video-ului de referință",
     "useThisHook": "Folosește acest Hook"
@@ -582,7 +1271,7 @@
   "learningAnalyzer": {
     "activeAiMemory": "Memorie AI activă",
     "activeInAi": "Activ în AI",
-    "activeVerifiedLearningsAutomaticallyGuideB": "Învățările verificate ghidează automat Brainstorm, Script Studio, Hook-uri și Director",
+    "activeVerifiedLearningsAutomaticallyGuideB": "Învățările verificate ghidează automat Brainstorm, Studio scenarii, Hooks și Director",
     "aiLearningMemoryBank": "Bancă de memorie AI (",
     "aiScriptPerformanceAnalyzerSelfLearning": "Analizator performanță script AI · Bază de date auto-învățată",
     "analyzeScriptSaveToAiMemory": "Analizează scriptul și salvează în memoria AI",
@@ -738,7 +1427,7 @@
       "numbered_steps_loop": "Pași numerotați (loop)",
       "paradox_manifesto": "Manifest paradoxal",
       "story_arc": "Arc narativ",
-      "talking_head": "Talking Head",
+      "talking_head": "Vorbit la cameră",
       "tutorial": "Tutorial"
     },
     "avgViews": "Vizualizări medii",
@@ -835,7 +1524,7 @@
     "whatWorkedOrFellFlat": "Ce a funcționat sau a eșuat?"
   },
   "preflight": {
-    "aiSlopLabel": "AI Slop",
+    "aiSlopLabel": "Conținut AI",
     "audioLabel": "Audio",
     "audioValue": "Muzică + SFX",
     "axes": {
@@ -1046,7 +1735,7 @@
   "scriptStudio": {
     "acceptAll": "Acceptă tot",
     "active": "Activ (",
-    "adaptAnyBreakoutReelIntoA": "Adaptează orice Reel într-un Script, Shot List, Storyboard sau Skit gata de filmare în 3 click-uri — sau alege un format pentru a scrie de la zero.",
+    "adaptAnyBreakoutReelIntoA": "Adaptează orice Reel de succes într-un Script, Listă de cadre, Storyboard sau Skit gata de filmare în 3 clicuri — sau alege un format pentru a scrie de la zero.",
     "ai": "AI",
     "aiPlaybook": "AI Playbook (",
     "aiScriptActions": "Acțiuni script AI",
@@ -1218,6 +1907,28 @@
     "rescan": "Rescanare",
     "sfxVault": "SFX Vault"
   },
+  "shelves": {
+    "dialogue_skits": {
+      "label": "Dialoguri și scenete",
+      "singular": "Scenariu de dialog",
+      "tagline": "Scenarii cu mai mulți vorbitori, linii vizuale opuse și filtre pentru filmări în serie"
+    },
+    "scripts": {
+      "label": "Scenarii",
+      "singular": "Scenariu",
+      "tagline": "Cârlige verbale, livrare directă la cameră și ritm pentru teleprompter"
+    },
+    "shot_lists": {
+      "label": "Liste de cadre",
+      "singular": "Listă de cadre",
+      "tagline": "Planuri vizuale, tabele de încadrare și iluminare, plus liste de verificare pe platou"
+    },
+    "storyboards": {
+      "label": "Storyboards",
+      "singular": "Storyboard",
+      "tagline": "Storyboards cu VO și B-Roll alăturate, cu cabină audio VO Booth"
+    }
+  },
   "taxonomyBar": {
     "archetype": "Arhetip",
     "auto": "Auto",
@@ -1237,11 +1948,11 @@
     "clear": "Șterge",
     "dropClipsCutDeadAirCaptions": "Trage clipuri, taie pauzele, adaugă subtitrări, -14 LUFS & export MP4",
     "freeformNoScript": "Freeform / Fără scenariu",
-    "linkAScriptToVideoEditor": "Conectează un scenariu la Video Editor",
+    "linkAScriptToVideoEditor": "Conectează un script la Editor video",
     "linkScriptOptional": "Conectează scenariu (Opțional)",
     "localRoughCutVoicePolishCaptions": "Rough cut local, finisare voce, subtitrări & export MP4",
     "noSavedScriptsYetFreeformMode": "Niciun scenariu salvat — modul Freeform are toate uneltele pregătite.",
-    "openLinkedScriptInScriptStudio": "Deschide scenariul conectat în Script Studio",
+    "openLinkedScriptInScriptStudio": "Deschide scriptul conectat în Studio scenarii",
     "optional": "Opțional",
     "savedScripts": "Scenarii salvate (",
     "script": "Scenariu",
@@ -1250,7 +1961,7 @@
     "toPreviewScriptSyncedCaptions": "pentru a previzualiza subtitrările sincronizate.",
     "tryDemoClip": "Încearcă clip demo",
     "unlinkScriptAndSwitchToFreeform": "Deconectează scenariul și treci la modul Freeform",
-    "videoEditor": "Video Editor"
+    "videoEditor": "Editor video"
   },
   "visualNotes": {
     "addImageNote": "Adaugă notă imagine",

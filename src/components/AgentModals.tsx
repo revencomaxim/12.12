@@ -202,7 +202,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold shrink-0"
               >
                 {copiedLink ? <Check size={13} /> : <Link2 size={13} />}
-                {copiedLink ? 'Copied' : 'Copy Public Link'}
+                {copiedLink ? tUi('board:auto.copied') : tUi('board:auto.copyPublicLink')}
               </button>
             </div>
           </div>
@@ -227,7 +227,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 <label className="block text-[11px] font-semibold text-slate-400 mb-1">{tUi('board:agentModals.category')}{' '}</label>
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Template Category"
+                  ariaLabel={tUi('board:ariaLabels.templateCategory')}
                   value={tplCategory}
                   onChange={(val) => setTplCategory(val as TemplateCategory)}
                   options={TEMPLATE_CATEGORIES.map((c) => ({
@@ -640,7 +640,7 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
                         type="button"
                         onClick={() => deleteApiKey(k.id)}
                         className="text-xs text-rose-400 hover:text-rose-300 p-1.5"
-                        aria-label={`Revoke ${k.name}`}
+                        aria-label={t('board:auto.revoke', { v1: k.name })}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -698,7 +698,7 @@ export const AgentDeveloperModal: React.FC<AgentDeveloperModalProps> = ({
                   onClick={runLiveApiTest}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 text-xs font-bold"
                 >
-                  <Play size={13} /> {testRunning ? 'Running…' : 'Run Live Test'}
+                  <Play size={13} /> {testRunning ? t('board:auto.running') : t('board:auto.runLiveTest')}
                 </button>
               </div>
 

@@ -541,7 +541,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                           {onRenameFolder && (
                             <button
                               type="button"
-                              aria-label={`Rename ${item.name}`}
+                              aria-label={t('board:auto.rename', { v1: item.name })}
                               title={t('board:foldersWheel.renameFolder')}
                               onClick={() => {
                                 setRenamingFolderId(item.id);
@@ -555,7 +555,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
                           {onDeleteFolder && (
                             <button
                               type="button"
-                              aria-label={`Delete ${item.name}`}
+                              aria-label={t('board:auto.delete', { v1: item.name })}
                               title={t('board:foldersWheel.deleteFolder')}
                               onClick={() => {
                                 if (selectedFolderId === item.id) onSelectFolder(null);
@@ -610,7 +610,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
             }`}
           >
             <span className="text-[11px] opacity-55 shrink-0 pr-1">
-              {activeFolderObj ? activeFolderObj.name : 'All Boards'}:
+              {activeFolderObj ? activeFolderObj.name : t('board:agentModals.allBoards')}:
             </span>
             {focusedFolderBoards.length === 0 ? (
               <span className="text-[11px] opacity-45 italic">{t('board:foldersWheel.noBoardsInThisFolderYet')}</span>
@@ -682,7 +682,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
             <Folder className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-[#38bdf8] transition-transform duration-150 group-hover:scale-110" />
           )}
           <span className="text-[11px] xl:text-xs font-semibold max-w-[76px] xl:max-w-[96px] truncate whitespace-nowrap">
-            {activeFolderObj ? activeFolderObj.name : 'Folders'}
+            {activeFolderObj ? activeFolderObj.name : t('board:sidebar.folders')}
           </span>
           <span className="text-[11px] font-mono tabular-nums opacity-65">
             {folders.length}

@@ -565,8 +565,32 @@ export const GENERATION_FLOWS: Record<GenerationFlowKind, GenerationFlowConfig> 
   },
 };
 
-export function getGenerationFlowConfig(kind: GenerationFlowKind): GenerationFlowConfig {
-  return GENERATION_FLOWS[kind];
+export type GenStepTranslator = (key: string) => string;
+
+function trGen(t: GenStepTranslator | undefined, key: string, fallback: string): string {
+  if (!t) return fallback;
+  const out = t(key);
+  return out && out !== key && out !== key.replace(/^studio:/, '') ? out : fallback;
+}
+
+export function getGenerationFlowConfig(
+  kind: GenerationFlowKind,
+  t?: GenStepTranslator
+): GenerationFlowConfig {
+  const base = GENERATION_FLOWS[kind];
+  if (!t) return base;
+  return {
+    ...base,
+    headline: trGen(t, `studio:genSteps.${kind}.headline`, base.headline),
+    steps: base.steps.map((s) => ({
+      ...s,
+      label: trGen(t, `studio:genSteps.${kind}.steps.${s.id}.label`, s.label),
+      detail: trGen(t, `studio:genSteps.${kind}.steps.${s.id}.detail`, s.detail),
+      ...(s.longWaitDetail
+        ? { longWaitDetail: trGen(t, `studio:genSteps.${kind}.steps.${s.id}.longWaitDetail`, s.longWaitDetail) }
+        : {}),
+    })),
+  };
 }
 
 /**

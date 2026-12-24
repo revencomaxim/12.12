@@ -831,7 +831,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <ObsidianSelect
                   id="quick-ig-source-select"
                   data-testid="quick-ig-source-select"
-                  ariaLabel="Pick Content to Repurpose"
+                  ariaLabel={tVis('visual:ariaLabels.pickContentToRepurpose')}
                   value={selectedSource?.id || 'paste'}
                   onChange={(val) => {
                     setSelectedSourceId(val);
@@ -918,7 +918,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <ObsidianSelect
                   id="story-studio-goal-select"
                   data-testid="story-studio-goal-select"
-                  ariaLabel="Sequence Goal"
+                  ariaLabel={tVis('visual:ariaLabels.sequenceGoal')}
                   value={selectedGoal}
                   onChange={(val) => {
                     const nextGoal = val as StorySequenceGoalId;
@@ -1019,7 +1019,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <ObsidianSelect
                   id="story-studio-tone-select"
                   data-testid="story-studio-tone-select"
-                  ariaLabel="Tone and Pacing"
+                  ariaLabel={tVis('visual:ariaLabels.toneAndPacing')}
                   value={selectedTone}
                   onChange={(val) => setSelectedTone(val as StoryTonePacingId)}
                   options={toneSelectOptions}
@@ -1034,7 +1034,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <ObsidianSelect
                   id="story-studio-cta-select"
                   data-testid="story-studio-cta-select"
-                  ariaLabel="CTA Mode"
+                  ariaLabel={tVis('visual:ariaLabels.ctaMode')}
                   value={selectedCtaMode}
                   onChange={(val) => setSelectedCtaMode(val as StoryCtaModeId)}
                   options={ctaSelectOptions}
@@ -1050,7 +1050,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   <ObsidianSelect
                     id="story-studio-pillar-select"
                     data-testid="story-studio-pillar-select"
-                    ariaLabel="Niche Pillar"
+                    ariaLabel={tVis('visual:ariaLabels.nichePillar')}
                     value={selectedPillarNiche}
                     onChange={(val) => setSelectedPillarNiche(val)}
                     options={pillarSelectOptions}
@@ -1067,8 +1067,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   className="block text-xs font-medium text-[#CBD5E1] mb-1"
                 >
                   {selectedCtaMode === 'dm_keyword'
-                    ? 'DM Trigger Keyword (Optional)'
-                    : 'Link Sticker Label (Optional)'}
+                    ? tVis('visual:auto.dmTriggerKeywordOptional')
+                    : tVis('visual:auto.linkStickerLabelOptional')}
                 </label>
                 <input
                   id="story-studio-cta-detail"
@@ -1079,8 +1079,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   onChange={(e) => setCtaKeywordOrLabel(e.target.value)}
                   placeholder={
                     selectedCtaMode === 'dm_keyword'
-                      ? 'e.g. PLAN, GUIDE, LIGHT (or leave blank to pull from Creator DNA)'
-                      : 'e.g. Grab the free setup map (grounded in your Creator DNA offer)'
+                      ? tVis('visual:auto.eGPlanGuideLight')
+                      : tVis('visual:auto.eGGrabTheFree')
                   }
                   className="w-full h-9 px-3 rounded-xl bg-[#0B0D10]/90 border border-white/[0.1] focus:border-[#38bdf8]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
                 />
@@ -1138,11 +1138,11 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               <span>
                 {isGenerating
                   ? activeTab === 'daily'
-                    ? 'Building Story Arc...'
-                    : 'Repurposing to Stories...'
+                    ? tVis('visual:auto.buildingStoryArc')
+                    : tVis('visual:auto.repurposingToStories')
                   : activeTab === 'daily'
-                    ? `Generate ${frameCount}-Frame Story Arc`
-                    : `Repurpose Into ${frameCount} Frames`}
+                    ? tVis('visual:auto.generateFrameStoryArc', { v1: frameCount })
+                    : tVis('visual:auto.repurposeIntoFrames', { v1: frameCount })}
               </span>
             </button>
           </div>

@@ -117,6 +117,7 @@ import {
 import {
   getVideoRadarFormatMeta,
   VIDEO_RADAR_FORMATS,
+  getLocalizedVideoRadarFormats,
   type VideoRadarFormatFilter,
 } from '../utils/videoRadarFormats';
 
@@ -7592,8 +7593,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#7c3aed] shrink-0" />
             <p className="font-body text-[12px] text-[#f7f8f8] truncate">
               {radarStatus?.radarStatus === 'seeding'
-                ? `VideoRadar is seeding ${activeTopicDisplay} — new Reels appearing automatically...`
-                : `Batching fresh high-view Reels for ${activeTopicDisplay}...`}
+                ? tUi('explore:auto.videoradarIsSeedingNewReels', { v1: activeTopicDisplay })
+                : tUi('explore:auto.batchingFreshHighViewReels', { v1: activeTopicDisplay })}
             </p>
           </div>
           <button
@@ -7717,12 +7718,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   const isMemoryActive =
                     tunedEnabled && (memoryBadgeCount > 0 || Boolean(personaShortLabel));
                   const pillLabel = !tunedEnabled
-                    ? 'Feed Memory · Off'
+                    ? tUi('explore:feedMemory.pillOff')
                     : memoryBadgeCount > 0
-                      ? `Feed Memory · ${memoryBadgeCount}`
+                      ? tUi('explore:feedMemory.pillCount', { count: memoryBadgeCount })
                       : personaShortLabel
-                        ? `Feed Memory · ${personaShortLabel}`
-                        : 'Feed Memory';
+                        ? tUi('explore:feedMemory.pillPersona', { persona: personaShortLabel })
+                        : tUi('explore:feedMemory.pillDefault');
 
                   return (
                     <div ref={tunedPopoverRef} className="relative z-30 inline-flex items-center">
@@ -7734,8 +7735,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         onClick={() => setShowTunedPopover((prev) => !prev)}
                         title={
                           tunedEnabled
-                            ? 'Inspect or edit your permanent VideoRadar Feed Memory (65% matched / 35% fresh discovery).'
-                            : 'Feed Memory is paused (100% broad discovery). Click to inspect or re-enable.'
+                            ? tUi('explore:auto.inspectOrEditYourPermanent')
+                            : tUi('explore:auto.feedMemoryIsPaused100')
                         }
                         className={`inline-flex items-center gap-2 min-h-[44px] sm:min-h-[34px] px-3.5 sm:px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                           isMemoryActive
@@ -7831,7 +7832,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           />
                         )}
                         <span className="relative z-10 inline-flex items-center gap-1.5 pointer-events-none">
-                          <span>{item.label}</span>
+                          <span>
+                            {item.id === 'my_niche'
+                              ? tUi('explore:auto.myNicheScope')
+                              : tUi('explore:auto.creativeInspoScope')}
+                          </span>
                         </span>
                       </button>
                     );
@@ -7945,7 +7950,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 type="button"
                 data-testid="videoradar-language-filter-badge"
                 onClick={() => setShowFiltersPanel(true)}
-                title={`Feed language: ${radarLanguagePillLabel} — click to switch language mix`}
+                title={tUi('explore:auto.feedLanguageClickToSwitch', { v1: radarLanguagePillLabel })}
                 className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] max-w-[185px] px-2.5 rounded-[8px] border border-white/[0.09] hover:border-white/[0.18] bg-[#111215] text-[11px] font-mono text-[#d0d6e0] hover:text-[#f7f8f8] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
@@ -7974,10 +7979,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <>
                     {isBatchingMore && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
                     <span className="hidden sm:inline">
-                      {isBatchingMore ? 'Pulling…' : 'Pull Fresh Videos'}
+                      {isBatchingMore ? tUi('explore:auto.pulling') : tUi('explore:reelsResearchFeed.pullFreshVideos')}
                     </span>
                     <span className="sm:hidden">
-                      {isBatchingMore ? 'Pulling…' : 'Pull Fresh'}
+                      {isBatchingMore ? tUi('explore:auto.pulling') : tUi('explore:reelsResearchFeed.pullFresh')}
                     </span>
                     {!isBatchingMore && (
                       <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/15 bg-black/10 text-[#08090a]/85 tabular-nums">
@@ -8114,7 +8119,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                   }`}
                 >{tUi('explore:reelsResearchFeed.allFormats')}{' '}</button>
-                {VIDEO_RADAR_FORMATS.map((fmt) => {
+                {getLocalizedVideoRadarFormats(tUi).map((fmt) => {
                   const isSelected = selectedFormat === fmt.id;
                   return (
                     <button
@@ -8316,7 +8321,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         {hasDistinctFullName ? `${c.full_name} · ` : ''}
                         {followerCount > 0
                           ? `${formatCompactMetric(followerCount)} followers`
-                          : 'Creator'}
+                          : tUi('explore:auto.creator')}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -8326,7 +8331,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         onClick={() => void handlePreviewCreatorReels(c.handle)}
                         className="min-h-[44px] md:min-h-[30px] px-3 md:px-2 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#38bdf8] text-[11px] font-medium text-[#F3F5F7] disabled:opacity-50 cursor-pointer"
                       >
-                        {isPreviewing ? 'Loading…' : 'Preview Reels'}
+                        {isPreviewing ? tUi('explore:auto.loading') : tUi('explore:auto.previewReels')}
                       </button>
                       <button
                         type="button"
@@ -8337,7 +8342,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             : 'bg-[#0B0E11] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
                         }`}
                       >
-                        {isTracked ? '✓ Tracked' : '+ Track'}
+                        {isTracked ? tUi('explore:auto.tracked') : tUi('explore:reelPlayerModal.track')}
                       </button>
                     </div>
                   </div>
@@ -8434,11 +8439,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8] shrink-0" />
               <span className="truncate">
                 {coldStartSeeding || radarStatus?.radarStatus === 'seeding'
-                  ? 'Building your DNA Radar — scouting similar creators & fresh breakout videos...'
+                  ? tUi('explore:auto.buildingYourDnaRadarScouting')
                   : (
                     <>{tUi('explore:reelsResearchFeed.adaptingVideoradarTo')}{' '}
                       <strong className="text-[#F8FAFC] font-semibold">
-                        {canonicalProfileNiche || activeTopicDisplay || 'your profile'}
+                        {canonicalProfileNiche || activeTopicDisplay || tUi('explore:auto.yourProfile')}
                       </strong>
                       ...
                     </>
@@ -8538,47 +8543,47 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             </div>
             <h3 className="mt-4 text-[15px] font-semibold text-[#F3F5F7]">
               {isBatchingMore || isAutoScoutingInitial || coldStartSeeding
-                ? 'Scouting fresh niche videos...'
+                ? tUi('explore:auto.scoutingFreshNicheVideos')
                 : isSearchActive && matchedCreators.length > 0
-                  ? `${matchedCreators.length} creator ${matchedCreators.length === 1 ? 'profile' : 'profiles'} matched above`
+                  ? tUi('explore:auto.creatorMatchedAbove', { v1: matchedCreators.length, v2: matchedCreators.length === 1 ? 'profile' : 'profiles' })
                   : isSearchActive
-                    ? `No matching Reels found for "${activeSearchQuery}"`
+                    ? tUi('explore:auto.noMatchingReelsFoundFor', { v1: activeSearchQuery ?? '' })
                     : universalQuery.trim()
-                      ? `No loaded Reels match "${universalQuery.trim()}"`
+                      ? tUi('explore:auto.noLoadedReelsMatch', { v1: universalQuery.trim() })
                       : activeTab === 'vault'
-                        ? 'Your Vault is empty'
+                        ? tUi('explore:auto.yourVaultIsEmpty')
                         : activeTab === 'tracked'
-                          ? 'No tracked channels yet'
+                          ? tUi('explore:auto.noTrackedChannelsYet')
                           : emptyReason === 'filters_too_strict' || hasActiveFilters
-                            ? 'No Reels match those filters'
+                            ? tUi('explore:auto.noReelsMatchThoseFilters')
                             : emptyReason === 'upstream_error'
-                              ? 'Live discovery temporarily unavailable'
+                              ? tUi('explore:auto.liveDiscoveryTemporarilyUnavailable')
                               : emptyReason === 'scout_exhausted'
-                                ? 'No unseen Reels available right now'
+                                ? tUi('explore:auto.noUnseenReelsAvailableRight')
                                 : filterEmptyReason
-                                  ? 'Scouting more matching Reels'
-                                  : 'Start building your Reels research feed'}
+                                  ? tUi('explore:auto.scoutingMoreMatchingReels')
+                                  : tUi('explore:auto.startBuildingYourReelsResearch')}
             </h3>
             <p className="mt-1.5 mx-auto max-w-md text-[13px] text-[#8D99A6]">
               {isBatchingMore || isAutoScoutingInitial || coldStartSeeding
-                ? 'Automatically pulling verified creators and high-performing reels in your niche...'
+                ? tUi('explore:auto.automaticallyPullingVerifiedCreatorsAnd')
                 : isSearchActive && matchedCreators.length > 0
-                  ? 'Click Preview Reels on any creator card above to load their Instagram Reels, or pull more live results.'
+                  ? tUi('explore:auto.clickPreviewReelsOnAny')
                   : isSearchActive
-                    ? 'Try pulling fresh results from Instagram, searching a broader keyword, or clearing search.'
+                    ? tUi('explore:auto.tryPullingFreshResultsFrom')
                     : universalQuery.trim()
-                      ? 'Press Enter or click Search Live Instagram below to search the full library and live creators.'
+                      ? tUi('explore:auto.pressEnterOrClickSearch')
                       : activeTab === 'vault'
-                        ? 'Save standout Reels from VideoRadar, paste an Instagram Reel link, or sync DMs from @youtumaxapp.'
+                        ? tUi('explore:auto.saveStandoutReelsFromVideoradar')
                         : activeTab === 'tracked'
-                          ? 'Track any public Instagram creator to automatically score every Reel against their channel median.'
+                          ? tUi('explore:auto.trackAnyPublicInstagramCreator')
                           : filterEmptyReason
                             ? filterEmptyReason
                             : emptyReason === 'filters_too_strict' || hasActiveFilters
-                              ? 'Your current Minimum Views, Format, or search filters are too narrow for the unseen pool. Reset filters or try Creative Inspo.'
+                              ? tUi('explore:auto.yourCurrentMinimumViewsFormat')
                               : emptyReason === 'upstream_error'
-                                ? 'Live search hit a temporary limit or error. Try loading again or switch to Creative Inspo.'
-                                : 'Click Load Fresh Videos, switch to Creative Inspo, or paste a single Reel URL.'}
+                                ? tUi('explore:auto.liveSearchHitATemporary')
+                                : tUi('explore:auto.clickLoadFreshVideosSwitch')}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               {universalQuery.trim() && !isSearchActive && (
@@ -8669,8 +8674,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       {isBatchingMore
                         ? 'Scouting...'
                         : emptyReason === 'upstream_error'
-                          ? 'Try Again'
-                          : 'Load Fresh Videos'}
+                          ? tUi('explore:auto.tryAgain')
+                          : tUi('explore:reelsResearchFeed.loadFreshVideos')}
                     </span>
                     {!isBatchingMore && (
                       <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
@@ -8849,8 +8854,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <Loader2 className="h-3 w-3 animate-spin text-[#7c3aed]" />
                   <span>
                     {activeMode === 'search' || loadingMoreStage === 'live'
-                      ? 'Loading next batch...'
-                      : 'Loading more...'}
+                      ? tUi('explore:auto.loadingNextBatch')
+                      : tUi('explore:auto.loadingMore')}
                   </span>
                 </div>
               ) : autoScrollGuard.isScoutingMore ? (
@@ -8885,7 +8890,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
                       <span>{tUi('explore:reelsResearchFeed.tryFreshPull')}</span>
                       <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
-                        {isRadarLockedForFree ? 'Starter+' : '3 cr'}
+                        {isRadarLockedForFree ? tUi('explore:reelsResearchFeed.starter') : '3 cr'}
                       </span>
                     </button>
                   )}
@@ -8896,11 +8901,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     {activeMode === 'search'
                       ? searchEmptyNeedsClick
-                        ? `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · No new matches in last filtered pass`
-                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Live Instagram waterfall active`
+                        ? tUi('explore:auto.showingNoNewMatchesIn', { v1: filteredReels.length, v2: filteredReels.length === 1 ? 'video' : 'videos' })
+                        : tUi('explore:auto.showingLiveInstagramWaterfallActive', { v1: filteredReels.length, v2: filteredReels.length === 1 ? 'video' : 'videos' })
                       : hasMoreLocal
-                        ? `Showing ${filteredReels.length} of ${totalMatching || reels.length} ${totalMatching === 1 || (totalMatching === 0 && reels.length === 1) ? 'video' : 'videos'}`
-                        : `Showing ${filteredReels.length} ${filteredReels.length === 1 ? 'video' : 'videos'} · Scroll or tap below to load next batch`}
+                        ? tUi('explore:auto.showingOf', { v1: filteredReels.length, v2: totalMatching || reels.length, v3: totalMatching === 1 || (totalMatching === 0 && reels.length === 1) ? 'video' : 'videos' })
+                        : tUi('explore:auto.showingScrollOrTapBelow', { v1: filteredReels.length, v2: filteredReels.length === 1 ? 'video' : 'videos' })}
                   </span>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
@@ -8918,8 +8923,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     >
                       <span>
                         {activeMode === 'search'
-                          ? 'Pull Next Batch from Instagram'
-                          : 'Load More (0 cr)'}
+                          ? tUi('explore:auto.pullNextBatchFromInstagram')
+                          : tUi('explore:auto.loadMore0Cr')}
                       </span>
                     </button>
                     {activeTab !== 'vault' && activeMode === 'feed' && (
@@ -8946,8 +8951,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             {isBatchingMore && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
                             <span>
                               {hasActiveFilters
-                                ? 'Pull Fresh for This Filter'
-                                : 'Pull Fresh Videos'}
+                                ? tUi('explore:auto.pullFreshForThisFilter')
+                                : tUi('explore:reelsResearchFeed.pullFreshVideos')}
                             </span>
                             {!isBatchingMore && (
                               <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
@@ -9016,8 +9021,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           {isBatchingMore && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
                           <span>
                             {hasActiveFilters
-                              ? 'Pull Fresh for This Filter'
-                              : 'Pull Fresh Videos'}
+                              ? tUi('explore:auto.pullFreshForThisFilter')
+                              : tUi('explore:reelsResearchFeed.pullFreshVideos')}
                           </span>
                           {!isBatchingMore && (
                             <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/[0.14] bg-white/[0.06] text-[#d0d6e0] tabular-nums">
@@ -9210,7 +9215,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="text"
                   value={channelHandleInput}
                   onChange={(e) => setChannelHandleInput(e.target.value)}
-                  placeholder="@handle or Instagram link"
+                  placeholder={tUi('explore:auto.handleOrInstagramLink')}
                   autoFocus
                   className="w-full min-h-[44px] md:min-h-[38px] rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-base md:text-[13px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#38bdf8] focus:outline-none"
                 />
@@ -9338,8 +9343,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             data-visible={floatingFiltersVisible ? 'true' : 'false'}
             aria-label={
               floatingFilterCount > 0
-                ? `Open Radar Filters (${floatingFilterCount} active)`
-                : 'Open Radar Filters'
+                ? tUi('explore:auto.openRadarFiltersActive', { v1: floatingFilterCount })
+                : tUi('explore:auto.openRadarFilters')
             }
             aria-expanded={showFiltersPanel}
             aria-haspopup="dialog"

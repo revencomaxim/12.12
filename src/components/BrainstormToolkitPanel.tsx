@@ -498,7 +498,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                {aiLoadingMode === 'banger-remix' ? 'Generating AI Remixes...' : 'Deepen 3 Angles with AI'}
+                {aiLoadingMode === 'banger-remix' ? t('workspace:auto.generatingAiRemixes') : t('workspace:auto.deepen3AnglesWithAi')}
               </button>
             </div>
 
@@ -509,7 +509,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   id="banger-remix-select"
                   size="sm"
                   data-testid="banger-remix-select"
-                  ariaLabel="Select Proven Banger or Vault Winner"
+                  ariaLabel={t('workspace:ariaLabels.selectProvenBangerOrVaultWinner')}
                   value={activeBanger?.id || ''}
                   onChange={setSelectedBangerId}
                   options={winnerCandidates.map((s) => ({
@@ -526,7 +526,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
               {activeBanger && (
                 <div className="lg:col-span-7 bg-[#090F13] border border-[#1E2E37] rounded-md p-4 space-y-1.5">
                   <div className="text-xs font-mono text-[#7D939E]">
-                    {isBangerScript(activeBanger) ? 'Auto-Vaulted Banger' : 'Vault Blueprint'}
+                    {isBangerScript(activeBanger) ? t('workspace:auto.autoVaultedBanger') : t('workspace:auto.vaultBlueprint')}
                     {activeBanger.performanceLog?.followersGained ? (
                       <span className="text-[#34D399] font-semibold">
                         {' '}
@@ -542,8 +542,8 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   <p className="text-sm font-medium text-[#F1F5F6]">{activeBanger.title}</p>
                   <p className="text-xs text-[#A2B3BC] leading-relaxed">
                     {activeBanger.performanceLog?.lesson
-                      ? `Winning lesson: ${activeBanger.performanceLog.lesson}`
-                      : `Opening hook: "${activeBanger.timeline?.[0]?.spokenScript || activeBanger.goal}"`}
+                      ? t('workspace:auto.winningLesson', { v1: activeBanger.performanceLog.lesson })
+                      : t('workspace:auto.openingHook', { v1: activeBanger.timeline?.[0]?.spokenScript || activeBanger.goal })}
                   </p>
                 </div>
               )}
@@ -605,7 +605,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
-                      {isDrafting ? 'Drafting...' : 'Draft Script'}
+                      {isDrafting ? 'Drafting...' : t('workspace:nav.topStrip.draftAction')}
                     </button>
                     <button
                       type="button"
@@ -734,7 +734,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   <ObsidianSelect
                     id="story-location-select"
                     size="sm"
-                    ariaLabel="Mapped Location"
+                    ariaLabel={t('workspace:ariaLabels.mappedLocation')}
                     value={activeLocation.id}
                     onChange={(nextId) => {
                       setSelectedLocationId(nextId);
@@ -753,7 +753,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     id="story-zone-select"
                     size="sm"
                     data-testid="story-zone-select"
-                    ariaLabel="Target Room or Auto-Match 3 Best Rooms"
+                    ariaLabel={t('workspace:ariaLabels.targetRoomOrAutoMatch3')}
                     value={preferredZoneId}
                     onChange={setPreferredZoneId}
                     options={[
@@ -774,7 +774,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   <ObsidianSelect
                     id="story-gear-select"
                     size="sm"
-                    ariaLabel="Solo Observer Camera Rig"
+                    ariaLabel={t('workspace:ariaLabels.soloObserverCameraRig')}
                     value={selectedGear}
                     onChange={setSelectedGear}
                     options={CAMERA_GEAR_PRESETS.map((gear) => ({
@@ -804,7 +804,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     ) : (
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
-                    {aiLoadingMode === 'location-story' ? 'Pairing...' : 'AI Documentary Pair'}
+                    {aiLoadingMode === 'location-story' ? 'Pairing...' : t('workspace:auto.aiDocumentaryPair')}
                   </button>
                 </div>
               </div>
@@ -814,7 +814,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           <div className="flex items-baseline justify-between text-xs font-mono text-[#7D939E]">
             <span>
               {storyLocationPairs.length}{' '}{t('workspace:brainstormToolkit.selfDocumentaryRoomBlueprints')}{' '}
-              {storyPairsSource === 'ai' ? 'AI paired' : 'Instant mapped room pairing'}
+              {storyPairsSource === 'ai' ? t('workspace:auto.aiPaired') : t('workspace:auto.instantMappedRoomPairing')}
             </span>
           </div>
 
@@ -906,7 +906,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-                      {isDrafting ? 'Drafting...' : 'Draft Doc Script'}
+                      {isDrafting ? 'Drafting...' : t('workspace:auto.draftDocScript')}
                     </button>
                     <button
                       type="button"
@@ -949,7 +949,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 ) : (
                   <Wrench className="w-3.5 h-3.5" />
                 )}
-                {aiLoadingMode === 'flop-rescue' ? 'Diagnosing with AI...' : 'Deep AI Diagnosis & Rescue'}
+                {aiLoadingMode === 'flop-rescue' ? t('workspace:auto.diagnosingWithAi') : t('workspace:auto.deepAiDiagnosisRescue')}
               </button>
             </div>
 
@@ -960,7 +960,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   id="flop-rescue-select"
                   size="sm"
                   data-testid="flop-rescue-select"
-                  ariaLabel="Select Script to Diagnose and Rescue"
+                  ariaLabel={t('workspace:ariaLabels.selectScriptToDiagnoseAndRescue')}
                   value={activeRescueScript?.id || ''}
                   onChange={setSelectedRescueId}
                   options={rescueCandidates.map((s) => ({
@@ -1055,7 +1055,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#8b5cf6] hover:bg-[#a78bfa] rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
-                      {isDrafting ? 'Drafting...' : 'Draft Rescued Script'}
+                      {isDrafting ? 'Drafting...' : t('workspace:auto.draftRescuedScript')}
                     </button>
                     <button
                       type="button"
@@ -1088,7 +1088,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
               </div>
               <VoiceDictationButton
                 compact
-                label="Dictate Voice Rant"
+                label={t('workspace:auto.dictateVoiceRant')}
                 onTranscript={(spoken) => setRawRantDump((prev) => mergeTranscriptText(prev, spoken))}
               />
             </div>
@@ -1121,7 +1121,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                       }
                       className="text-xs text-[#2BB3C0] hover:underline cursor-pointer"
                     >
-                      {selectedNoteIds.length === ideaNotes.length ? 'Clear all' : 'Select all'}
+                      {selectedNoteIds.length === ideaNotes.length ? t('workspace:adminSfxImporter.clearAll') : t('workspace:auto.selectAll')}
                     </button>
                   )}
                 </div>
@@ -1183,7 +1183,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     ) : (
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
-                    {aiLoadingMode === 'note-cluster' ? 'Clustering...' : 'Cluster with AI'}
+                    {aiLoadingMode === 'note-cluster' ? 'Clustering...' : t('workspace:auto.clusterWithAi')}
                   </button>
                 </div>
               </div>
@@ -1199,7 +1199,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
             <div className="space-y-5" data-testid="clustered-series-list">
               <div className="text-xs font-mono text-[#7D939E]">
                 {clusteredSeries.length}{' '}{t('workspace:brainstormToolkit.k3PartMiniSeriesBuilt')}{' '}
-                {clusterSource === 'ai' ? 'AI clustered' : 'Instant local clustering'}
+                {clusterSource === 'ai' ? t('workspace:auto.aiClustered') : t('workspace:auto.instantLocalClustering')}
               </div>
 
               {clusteredSeries.map((series) => (
@@ -1232,7 +1232,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <BookmarkPlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                        {savedSeriesFeedbackId === series.id ? 'Saved to Notes' : 'Save Series to Notes'}
+                        {savedSeriesFeedbackId === series.id ? t('workspace:auto.savedToNotes') : t('workspace:auto.saveSeriesToNotes')}
                       </button>
                     )}
                   </div>
@@ -1287,7 +1287,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                             ) : (
                               <ArrowRight className="w-3.5 h-3.5" />
                             )}
-                            {isDrafting ? 'Drafting...' : `Draft Part ${ep.dayIndex}`}
+                            {isDrafting ? 'Drafting...' : t('workspace:auto.draftPart', { v1: ep.dayIndex })}
                           </button>
                         </article>
                       );
@@ -1346,7 +1346,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   ) : (
                     <Swords className="w-3.5 h-3.5" />
                   )}
-                  {aiLoadingMode === 'hook-battle' ? 'Writing 5 AI Hooks...' : 'Generate 5 AI Hooks'}
+                  {aiLoadingMode === 'hook-battle' ? t('workspace:auto.writing5AiHooks') : t('workspace:auto.generate5AiHooks')}
                 </button>
                 {hookBattleSource === 'ai' && (
                   <button
@@ -1368,7 +1368,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#7D939E]">
             <span>{t('workspace:brainstormToolkit.aiRubricEstimate110')}{' '}
-              {hookBattleSource === 'ai' ? 'AI hooks' : 'Instant local draft'}
+              {hookBattleSource === 'ai' ? t('workspace:auto.aiHooks') : t('workspace:auto.instantLocalDraft')}
             </span>
             <span data-testid="hook-battle-rubric-disclaimer" className="text-[11px] text-[#8CA0AB]">{t('workspace:brainstormToolkit.heuristicRubricEstimateNotLive')}</span>
           </div>
@@ -1484,7 +1484,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                         ) : (
                           <ArrowRight className="w-3.5 h-3.5" />
                         )}
-                        {isDrafting ? 'Drafting...' : isWinner ? 'Lock Winner & Draft' : 'Draft This Hook'}
+                        {isDrafting ? 'Drafting...' : isWinner ? t('workspace:auto.lockWinnerDraft') : t('workspace:auto.draftThisHook')}
                       </button>
                       <button
                         type="button"
@@ -1545,7 +1545,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 <ObsidianSelect
                   id="ig-story-script-select"
                   size="sm"
-                  ariaLabel="Tie to a saved script"
+                  ariaLabel={t('workspace:ariaLabels.tieToASavedScript')}
                   value={igStoryScriptId}
                   onChange={setIgStoryScriptId}
                   placeholder={t('workspace:brainstormToolkit.noScriptAttachedUseTopic')}
@@ -1574,7 +1574,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                {aiLoadingMode === 'ig-stories' ? 'Building Story Sequences...' : 'Generate 3 Story Sequences'}
+                {aiLoadingMode === 'ig-stories' ? t('workspace:auto.buildingStorySequences') : t('workspace:auto.generate3StorySequences')}
               </button>
             </div>
           </div>

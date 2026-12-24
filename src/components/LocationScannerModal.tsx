@@ -217,7 +217,7 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
                 ) : (
                   <ImagePlus className="w-4 h-4" />
                 )}
-                <span>{isExtracting ? 'Extracting Frames...' : 'Choose Photos / Clip'}</span>
+                <span>{isExtracting ? t('visual:auto.extractingFrames') : t('visual:auto.choosePhotosClip')}</span>
                 <input
                   type="file"
                   accept="image/*,video/*"
@@ -309,7 +309,7 @@ export const LocationScannerModal: React.FC<LocationScannerModalProps> = ({
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                <span>{isScanning ? 'Mapping Space...' : 'Analyze & Map 3D Zones'}</span>
+                <span>{isScanning ? t('visual:auto.mappingSpace') : t('visual:auto.analyzeMap3dZones')}</span>
               </button>
             ) : (
               <button

@@ -123,8 +123,8 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
           <div className="min-w-0">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
               {productionSettings.seriesModeEnabled
-                ? `Series Mode ON (${productionSettings.seriesTotal}-Day Series)`
-                : 'Video Production Tracker'}
+                ? t('explore:auto.seriesModeOnDaySeries', { v1: productionSettings.seriesTotal })
+                : t('explore:auto.videoProductionTracker')}
             </div>
             <h2 className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#f7f8f8] leading-snug">{t('explore:productionCalendar.manualVideoGoalScriptRuntime')}{' '}</h2>
           </div>
@@ -258,9 +258,9 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
 
           <div className="text-[11px] font-mono tabular-nums text-[#8a8f98]">
             {goalProgress.remaining === 0
-              ? 'Target reached'
-              : `${goalProgress.remaining} left to make`}
-            {goalProgress.postedInAppCount > 0 ? ` · ${goalProgress.postedInAppCount} posted here` : ''}
+              ? t('explore:auto.targetReached')
+              : t('explore:auto.leftToMake', { v1: goalProgress.remaining })}
+            {goalProgress.postedInAppCount > 0 ? t('explore:auto.postedHere', { v1: goalProgress.postedInAppCount }) : ''}
           </div>
         </div>
 
@@ -384,7 +384,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                 >
                   <div className="min-w-0">
                     <div className="text-[11px] font-mono tabular-nums text-[#2BB3C0]">
-                      {productionSettings.seriesModeEnabled ? `Day ${item.dayNumber} · ` : ''}
+                      {productionSettings.seriesModeEnabled ? t('explore:auto.day', { v1: item.dayNumber }) : ''}
                       {stageLabel}
                     </div>
                     <div className="text-xs font-medium text-[#E2EBEE] truncate">

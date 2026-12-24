@@ -377,7 +377,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           ) : (
             <Wand2 className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#38bdf8]" aria-hidden="true" />
           )}
-          <span>{isThisRewriting ? 'Rewriting...' : 'Quick Rewrite'}</span>
+          <span>{isThisRewriting ? 'Rewriting...' : t('studio:playbook.ruleSource.quick_rewrite')}</span>
           {!isThisRewriting && (
             <span className="font-mono text-[10px] text-[#7D939E] tabular-nums">1 cr</span>
           )}
@@ -386,7 +386,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
         {isMenuOpen && (
           <div
             role="menu"
-            aria-label={`Quick rewrite options for ${beat.section}`}
+            aria-label={t('studio:auto.quickRewriteOptionsFor', { v1: beat.section })}
             className="absolute right-0 mt-1.5 z-30 w-48 max-w-[calc(100vw-2rem)] rounded-lg border border-white/[0.12] bg-[#0D1418] shadow-2xl p-1 space-y-0.5"
           >
             {BEAT_QUICK_REWRITE_PRESETS.map((preset) => (
@@ -429,7 +429,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 onApplyRewriteBeat(beat.id);
               }
             }}
-            placeholder={`Custom rewrite for "${beat.section}"${cameraGear ? ` (using ${cameraGear})` : ''}...`}
+            placeholder={t('studio:auto.customRewriteFor', { v1: beat.section, v2: cameraGear ? ` (using ${cameraGear})` : '' })}
             className="flex-1 min-w-[180px] px-3 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#64748B] bg-[#090F13] border border-white/[0.1] rounded-md focus:outline-none focus:border-[#2BB3C0]"
           />
           <button
@@ -443,7 +443,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             ) : (
               <Sparkles className="w-3 h-3" aria-hidden="true" />
             )}
-            <span>{isRewriting ? 'Rewriting...' : 'Apply'}</span>
+            <span>{isRewriting ? 'Rewriting...' : t('studio:auto.apply')}</span>
             {!isRewriting && (
               <span className="font-mono text-[10px] opacity-75 tabular-nums">1 cr</span>
             )}
@@ -513,7 +513,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
+                  <span>{showRehearsal ? t('studio:auto.hideTimer') : t('studio:auto.rehearsalTimer')}</span>
                 </button>
                 <button
                   type="button"
@@ -549,7 +549,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                   >
                     {timerRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                    <span>{timerRunning ? 'Pause' : 'Start Run-Through'}</span>
+                    <span>{timerRunning ? t('studio:filmingMode.pause') : t('studio:auto.startRunThrough')}</span>
                   </button>
                   <button
                     type="button"
@@ -581,7 +581,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                           {String(idx + 1).padStart(2, '0')}
                         </span>
                         <h3 className="text-sm sm:text-base font-semibold text-[#F4F6F8] truncate">
-                          {beat.section || `Shot ${String(idx + 1).padStart(2, '0')}`}
+                          {beat.section || t('studio:auto.shot2', { v1: String(idx + 1).padStart(2, '0') })}
                         </h3>
                       </div>
                       {beat.timeSegment && (
@@ -756,7 +756,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       type="button"
                       role="checkbox"
                       aria-checked={isFilmed}
-                      aria-label={`Mark Shot ${idx + 1} as filmed`}
+                      aria-label={t('studio:auto.markShotAsFilmed', { v1: idx + 1 })}
                       data-testid={`shot-filmed-checkbox-${idx}`}
                       onClick={() => toggleFilmedShot(beat.id)}
                       className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer shrink-0 ${
@@ -775,7 +775,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         isFilmed ? 'line-through text-[#6EE7B7]/80' : 'text-[#F1F5F6]'
                       }`}
                     >
-                      {beat.section || `Shot ${String(idx + 1).padStart(2, '0')}`}
+                      {beat.section || t('studio:auto.shot2', { v1: String(idx + 1).padStart(2, '0') })}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -813,7 +813,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`shot-shoot-framing-${beat.id}`}
                           rows={2}
-                          aria-label={`Framing and movement for ${beat.section}`}
+                          aria-label={t('studio:auto.framingAndMovementFor', { v1: beat.section })}
                           value={framingVal}
                           placeholder={t('studio:desktopCanvas.shotSizeLensFocalFeelCamera')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
@@ -830,7 +830,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`shot-shoot-action-${beat.id}`}
                           rows={2}
-                          aria-label={`Action and lighting for ${beat.section}`}
+                          aria-label={t('studio:auto.actionAndLightingFor', { v1: beat.section })}
                           value={beat.actionAndLighting || ''}
                           placeholder={t('studio:desktopCanvas.subjectMovementPracticalLightsColorMood')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
@@ -852,7 +852,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`shot-shoot-audio-${beat.id}`}
                           rows={2}
-                          aria-label={`Cut or SFX cue for ${beat.section}`}
+                          aria-label={t('studio:auto.cutOrSfxCueFor', { v1: beat.section })}
                           value={beat.audioOrCutCue || ''}
                           placeholder={t('studio:desktopCanvas.beatDropWhipPanAmbientSfx')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
@@ -869,7 +869,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`shot-shoot-text-${beat.id}`}
                           rows={2}
-                          aria-label={`On-screen text for ${beat.section}`}
+                          aria-label={t('studio:auto.onScreenTextFor', { v1: beat.section })}
                           value={beat.onScreenText || ''}
                           placeholder={t('studio:desktopCanvas.optionalMinimalCaption')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
@@ -887,7 +887,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       <AutoResizeTextarea
                         id={`shot-shoot-note-${beat.id}`}
                         rows={2}
-                        aria-label={`Director or gear note for ${beat.section}`}
+                        aria-label={t('studio:auto.directorOrGearNoteFor', { v1: beat.section })}
                         value={beat.notesOrDeliverable || ''}
                         placeholder={t('studio:desktopCanvas.fpsShutterSpeedNdFilterColor')}
                         onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
@@ -905,7 +905,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`shot-shoot-vo-${beat.id}`}
                           rows={2}
-                          aria-label={`Voiceover for ${beat.section}`}
+                          aria-label={t('studio:auto.voiceoverFor', { v1: beat.section })}
                           value={voVal}
                           onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
                           className="w-full px-3 py-2 text-base md:text-[13px] leading-relaxed text-[#F4F6F8] bg-[#0D1418] border border-[#7dd3fc]/30 rounded-lg focus:outline-none focus:border-[#38bdf8]/70"
@@ -1068,7 +1068,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <td className="py-2 px-2 w-[108px] min-w-[108px]">
                           <input
                             type="text"
-                            aria-label={`Time for shot ${idx + 1}`}
+                            aria-label={t('studio:auto.timeForShot', { v1: idx + 1 })}
                             value={beat.timeSegment}
                             onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
                             className="w-[96px] px-1.5 py-1 rounded bg-[#0D1418] border border-white/[0.07] focus:border-[#38bdf8]/70 font-mono text-[11px] tabular-nums text-[#7dd3fc] focus:outline-none"
@@ -1077,14 +1077,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <td className="py-2 px-2.5 space-y-1">
                           <input
                             type="text"
-                            aria-label={`Title for shot ${idx + 1}`}
+                            aria-label={t('studio:auto.titleForShot', { v1: idx + 1 })}
                             value={beat.section}
                             onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
                             className="w-full px-1.5 py-0.5 bg-transparent border-b border-transparent focus:border-[#2BB3C0] text-xs font-semibold text-[#F1F5F6] focus:outline-none"
                           />
                           <AutoResizeTextarea
                             rows={2}
-                            aria-label={`Framing for shot ${idx + 1}`}
+                            aria-label={t('studio:auto.framingForShot', { v1: idx + 1 })}
                             value={beat.cameraAndFraming || beat.visualCue || ''}
                             placeholder={t('studio:desktopCanvas.shotSizeLensMove')}
                             onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
@@ -1094,7 +1094,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <td className="py-2 px-2.5">
                           <AutoResizeTextarea
                             rows={3}
-                            aria-label={`Action and lighting for shot ${idx + 1}`}
+                            aria-label={t('studio:auto.actionAndLightingForShot', { v1: idx + 1 })}
                             value={beat.actionAndLighting || ''}
                             placeholder={t('studio:desktopCanvas.blockingLight')}
                             onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
@@ -1104,7 +1104,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <td className="py-2 px-2.5">
                           <AutoResizeTextarea
                             rows={3}
-                            aria-label={`Cut or SFX for shot ${idx + 1}`}
+                            aria-label={t('studio:auto.cutOrSfxForShot', { v1: idx + 1 })}
                             value={beat.audioOrCutCue || ''}
                             placeholder={t('studio:desktopCanvas.beatSfx')}
                             onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
@@ -1114,7 +1114,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <td className="py-2 px-2.5">
                           <AutoResizeTextarea
                             rows={3}
-                            aria-label={`On-screen text for shot ${idx + 1}`}
+                            aria-label={t('studio:auto.onScreenTextForShot', { v1: idx + 1 })}
                             value={beat.onScreenText || ''}
                             placeholder={t('studio:desktopCanvas.optionalText')}
                             onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
@@ -1124,7 +1124,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <td className="py-2 px-2.5">
                           <AutoResizeTextarea
                             rows={3}
-                            aria-label={`Notes for shot ${idx + 1}`}
+                            aria-label={t('studio:auto.notesForShot', { v1: idx + 1 })}
                             value={beat.notesOrDeliverable || ''}
                             placeholder={t('studio:desktopCanvas.fpsNdGear')}
                             onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
@@ -1135,7 +1135,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                           {script.timeline.length > 1 && (
                             <button
                               type="button"
-                              aria-label={`Remove ${beat.section}`}
+                              aria-label={t('studio:auto.remove', { v1: beat.section })}
                               onClick={() => onRemoveBeat(beat.id)}
                               className="inline-flex items-center justify-center p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded cursor-pointer"
                             >
@@ -1196,7 +1196,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       type="text"
                       size={1}
                       data-testid={`shot-section-input-${idx}`}
-                      aria-label={`Shot title ${idx + 1}`}
+                      aria-label={t('studio:auto.shotTitle', { v1: idx + 1 })}
                       value={beat.section}
                       onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
                       className="w-full min-w-0 flex-1 text-base md:text-xs font-semibold uppercase tracking-[0.06em] text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.15] focus:border-[#2BB3C0] focus:outline-none truncate"
@@ -1208,7 +1208,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       <input
                         type="text"
                         data-testid={`shot-timecode-input-${idx}`}
-                        aria-label={`Cut timing for ${beat.section}`}
+                        aria-label={t('studio:auto.cutTimingFor', { v1: beat.section })}
                         value={beat.timeSegment}
                         onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
                         className="min-w-[128px] w-[132px] md:min-w-[104px] md:w-[108px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#7dd3fc] bg-transparent focus:text-[#7dd3fc] focus:outline-none"
@@ -1218,7 +1218,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     {script.timeline.length > 1 && (
                       <button
                         type="button"
-                        aria-label={`Remove ${beat.section}`}
+                        aria-label={t('studio:auto.remove', { v1: beat.section })}
                         onClick={() => onRemoveBeat(beat.id)}
                         className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
                       >
@@ -1241,7 +1241,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`shot-framing-${beat.id}`}
                       rows={2}
                       data-testid={`shot-framing-textarea-${idx}`}
-                      aria-label={`Framing and movement for ${beat.section}`}
+                      aria-label={t('studio:auto.framingAndMovementFor', { v1: beat.section })}
                       value={framingVal}
                       placeholder={t('studio:desktopCanvas.wideLowAngleGimbalPushIn')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
@@ -1260,7 +1260,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`shot-action-${beat.id}`}
                       rows={2}
                       data-testid={`shot-action-textarea-${idx}`}
-                      aria-label={`Action and lighting for ${beat.section}`}
+                      aria-label={t('studio:auto.actionAndLightingFor', { v1: beat.section })}
                       value={beat.actionAndLighting || ''}
                       placeholder={t('studio:desktopCanvas.subjectActionInFrameGoldenHour')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
@@ -1297,7 +1297,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`shot-cut-sfx-${beat.id}`}
                       rows={2}
                       data-testid={`shot-audio-textarea-${idx}`}
-                      aria-label={`Cut or SFX cue for ${beat.section}`}
+                      aria-label={t('studio:auto.cutOrSfxCueFor', { v1: beat.section })}
                       value={beat.audioOrCutCue || ''}
                       placeholder={t('studio:desktopCanvas.hardCutOnSnareAmbientWind')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
@@ -1316,7 +1316,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`shot-onscreen-${beat.id}`}
                       rows={2}
                       data-testid={`shot-onscreen-textarea-${idx}`}
-                      aria-label={`On-screen text for ${beat.section}`}
+                      aria-label={t('studio:auto.onScreenTextFor', { v1: beat.section })}
                       value={beat.onScreenText || ''}
                       placeholder={t('studio:desktopCanvas.leaveEmptyForPureVisual')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
@@ -1335,7 +1335,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`shot-director-note-${beat.id}`}
                       rows={2}
                       data-testid={`shot-note-textarea-${idx}`}
-                      aria-label={`Director or edit note for ${beat.section}`}
+                      aria-label={t('studio:auto.directorOrEditNoteFor', { v1: beat.section })}
                       value={beat.notesOrDeliverable || ''}
                       placeholder={t('studio:desktopCanvas.n60fpsSlowMoRackFocusGrade')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
@@ -1376,7 +1376,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         id={`shot-vo-${beat.id}`}
                         rows={2}
                         data-testid={`shot-vo-textarea-${idx}`}
-                        aria-label={`Optional voiceover for ${beat.section}`}
+                        aria-label={t('studio:auto.optionalVoiceoverFor', { v1: beat.section })}
                         value={voVal}
                         placeholder={t('studio:desktopCanvas.sparsePoeticOrGroundedVoiceoverLine')}
                         onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
@@ -1473,7 +1473,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 }`}
               >
                 <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
+                <span>{showRehearsal ? t('studio:auto.hideTimer') : t('studio:auto.rehearsalTimer')}</span>
               </button>
               <button
                 type="button"
@@ -1509,7 +1509,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
                 >
                   {timerRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                  <span>{timerRunning ? 'Pause' : 'Start Rehearsal'}</span>
+                  <span>{timerRunning ? t('studio:filmingMode.pause') : t('studio:auto.startRehearsal')}</span>
                 </button>
                 <button
                   type="button"
@@ -1701,7 +1701,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       type="button"
                       role="checkbox"
                       aria-checked={isFilmed}
-                      aria-label={`Mark Beat ${idx + 1} B-roll as filmed`}
+                      aria-label={t('studio:auto.markBeatBRollAs', { v1: idx + 1 })}
                       data-testid={`hybrid-filmed-checkbox-${idx}`}
                       onClick={() => toggleFilmedShot(beat.id)}
                       className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer shrink-0 ${
@@ -1758,7 +1758,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`hybrid-shoot-framing-${beat.id}`}
                           rows={2}
-                          aria-label={`B-roll framing for ${beat.section}`}
+                          aria-label={t('studio:auto.bRollFramingFor', { v1: beat.section })}
                           value={framingVal}
                           placeholder={t('studio:desktopCanvas.shotSizeLensFeelCameraMovement')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
@@ -1775,7 +1775,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`hybrid-shoot-action-${beat.id}`}
                           rows={2}
-                          aria-label={`Action and lighting for ${beat.section}`}
+                          aria-label={t('studio:auto.actionAndLightingFor', { v1: beat.section })}
                           value={beat.actionAndLighting || ''}
                           placeholder={t('studio:desktopCanvas.physicalActionUnfoldingPracticalNaturalLig')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
@@ -1791,7 +1791,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         {t('studio:desktopCanvas.voiceoverSyncCue')}
                       </span>
                       <p className="text-sm md:text-[13px] leading-snug text-[#F4F6F8]">
-                        {voVal || 'No voiceover on this beat yet.'}
+                        {voVal || t('studio:auto.noVoiceoverOnThisBeat')}
                       </p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1805,7 +1805,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`hybrid-shoot-audio-${beat.id}`}
                           rows={2}
-                          aria-label={`Ambient SFX cue for ${beat.section}`}
+                          aria-label={t('studio:auto.ambientSfxCueFor', { v1: beat.section })}
                           value={beat.audioOrCutCue || ''}
                           placeholder={t('studio:desktopCanvas.roomToneFoleyJCut')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
@@ -1822,7 +1822,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         <AutoResizeTextarea
                           id={`hybrid-shoot-note-${beat.id}`}
                           rows={2}
-                          aria-label={`Director note for ${beat.section}`}
+                          aria-label={t('studio:auto.directorNoteFor', { v1: beat.section })}
                           value={beat.notesOrDeliverable || ''}
                           placeholder={t('studio:desktopCanvas.fpsLensMicOrContinuityTip')}
                           onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
@@ -1928,7 +1928,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     type="text"
                     size={1}
                     data-testid={`hybrid-section-input-${idx}`}
-                    aria-label={`Storyboard beat title ${idx + 1}`}
+                    aria-label={t('studio:auto.storyboardBeatTitle', { v1: idx + 1 })}
                     value={(beat.section || '').replace(/^\d+\s*[·.:—–-]\s*/, '')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
                     className="w-full min-w-0 flex-1 text-base md:text-xs font-semibold uppercase tracking-[0.06em] text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.15] focus:border-[#38bdf8] focus:outline-none truncate"
@@ -1940,7 +1940,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <input
                       type="text"
                       data-testid={`hybrid-timecode-input-${idx}`}
-                      aria-label={`Timing for ${beat.section}`}
+                      aria-label={t('studio:auto.timingFor', { v1: beat.section })}
                       value={beat.timeSegment}
                       onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
                       className="min-w-[118px] w-[124px] md:min-w-[96px] md:w-[100px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#7dd3fc] bg-transparent focus:text-[#7dd3fc] focus:outline-none"
@@ -1953,7 +1953,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   {script.timeline.length > 1 && (
                     <button
                       type="button"
-                      aria-label={`Remove ${beat.section}`}
+                      aria-label={t('studio:auto.remove', { v1: beat.section })}
                       onClick={() => onRemoveBeat(beat.id)}
                       className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
                     >
@@ -1976,7 +1976,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <VoiceDictationButton
                       compact
                       subtle
-                      label="Dictate"
+                      label={t('studio:dictation.defaultLabel')}
                       className="[&>button]:min-h-[44px] [&>button]:min-w-[44px] md:[&>button]:min-h-0 md:[&>button]:min-w-0"
                       onTranscript={(spoken) => {
                         const trimmed = spoken.trim();
@@ -1994,7 +1994,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     id={`hybrid-vo-${beat.id}`}
                     rows={3}
                     data-testid={`hybrid-vo-textarea-${idx}`}
-                    aria-label={`Voiceover script for ${beat.section}`}
+                    aria-label={t('studio:auto.voiceoverScriptFor', { v1: beat.section })}
                     value={voVal}
                     placeholder={t('studio:desktopCanvas.offCameraVoiceoverReflectionOrNarration')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
@@ -2004,7 +2004,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <div className="pt-1.5 border-t border-white/[0.06]">
                       <input
                         type="text"
-                        aria-label={`Vocal cadence for ${beat.section}`}
+                        aria-label={t('studio:auto.vocalCadenceFor', { v1: beat.section })}
                         value={beat.deliveryNote}
                         onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
                         placeholder={t('studio:desktopCanvas.vocalCadenceCue')}
@@ -2026,7 +2026,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`hybrid-framing-${beat.id}`}
                       rows={2}
                       data-testid={`hybrid-framing-textarea-${idx}`}
-                      aria-label={`B-roll framing and movement for ${beat.section}`}
+                      aria-label={t('studio:auto.bRollFramingAndMovement', { v1: beat.section })}
                       value={framingVal}
                       placeholder={t('studio:desktopCanvas.closeUpHandsDetailSlowHandheld')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
@@ -2045,7 +2045,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`hybrid-action-${beat.id}`}
                       rows={2}
                       data-testid={`hybrid-action-textarea-${idx}`}
-                      aria-label={`Action and lighting for ${beat.section}`}
+                      aria-label={t('studio:auto.actionAndLightingFor', { v1: beat.section })}
                       value={beat.actionAndLighting || ''}
                       placeholder={t('studio:desktopCanvas.physicalProcessUnfoldingInFramePractical')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
@@ -2083,7 +2083,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     id={`hybrid-audio-${beat.id}`}
                     rows={2}
                     data-testid={`hybrid-audio-textarea-${idx}`}
-                    aria-label={`Cut or ambient SFX for ${beat.section}`}
+                    aria-label={t('studio:auto.cutOrAmbientSfxFor', { v1: beat.section })}
                     value={beat.audioOrCutCue || ''}
                     placeholder={t('studio:desktopCanvas.kettleHum18dbUnderVoJ')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
@@ -2102,7 +2102,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     id={`hybrid-onscreen-${beat.id}`}
                     rows={2}
                     data-testid={`hybrid-onscreen-textarea-${idx}`}
-                    aria-label={`On-screen text for ${beat.section}`}
+                    aria-label={t('studio:auto.onScreenTextFor', { v1: beat.section })}
                     value={beat.onScreenText || ''}
                     placeholder={t('studio:desktopCanvas.minimal25WordAnchor')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
@@ -2121,7 +2121,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     id={`hybrid-note-${beat.id}`}
                     rows={2}
                     data-testid={`hybrid-note-textarea-${idx}`}
-                    aria-label={`Director or edit note for ${beat.section}`}
+                    aria-label={t('studio:auto.directorOrEditNoteFor', { v1: beat.section })}
                     value={beat.notesOrDeliverable || ''}
                     placeholder={t('studio:desktopCanvas.voMicDistance60fpsBRoll')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
@@ -2234,7 +2234,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 }`}
               >
                 <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
+                <span>{showRehearsal ? t('studio:auto.hideTimer') : t('studio:auto.rehearsalTimer')}</span>
               </button>
               <button
                 type="button"
@@ -2563,7 +2563,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       type="button"
                       role="checkbox"
                       aria-checked={isFilmed}
-                      aria-label={`Mark Beat ${idx + 1} as filmed`}
+                      aria-label={t('studio:auto.markBeatAsFilmed', { v1: idx + 1 })}
                       data-testid={`dual-role-filmed-checkbox-${idx}`}
                       onClick={() => toggleFilmedShot(beat.id)}
                       className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] rounded-md border transition-colors cursor-pointer shrink-0 ${
@@ -2627,7 +2627,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <div className="md:col-span-6 space-y-2.5 min-w-0">
                     <div className="rounded-lg bg-[#0D1418] border border-white/[0.08] px-3 py-2 space-y-1.5">
                       <span className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7dd3fc]">
-                        {normalizedRoleFilter === 'all' ? 'Dialogue Cue' : `${normalizedRoleFilter} Lines`}
+                        {normalizedRoleFilter === 'all' ? t('studio:auto.dialogueCue') : t('studio:auto.lines', { v1: normalizedRoleFilter })}
                       </span>
                       {turns.length > 0 ? (
                         <div className="space-y-1">
@@ -2806,7 +2806,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   </span>
                   <input
                     type="text"
-                    aria-label={`Beat ${idx + 1} title`}
+                    aria-label={t('studio:auto.beatTitle', { v1: idx + 1 })}
                     value={stripLeadingBeatNumberPrefix(beat.section)}
                     onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
                     className="flex-1 min-w-0 bg-transparent text-base md:text-xs font-semibold tracking-wide text-[#F1F5F6] focus:outline-none border-b border-transparent focus:border-[#2BB3C0]"
@@ -2816,7 +2816,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0D1418] border border-white/[0.08]">
                     <input
                       type="text"
-                      aria-label={`Time range for ${beat.section}`}
+                      aria-label={t('studio:auto.timeRangeFor', { v1: beat.section })}
                       value={beat.timeSegment}
                       onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
                       className="min-w-[100px] w-[108px] md:min-w-[96px] md:w-[100px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#7dd3fc] bg-transparent focus:text-[#7dd3fc] focus:outline-none"
@@ -2829,7 +2829,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   {script.timeline.length > 1 && (
                     <button
                       type="button"
-                      aria-label={`Remove ${beat.section}`}
+                      aria-label={t('studio:auto.remove', { v1: beat.section })}
                       onClick={() => onRemoveBeat(beat.id)}
                       className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
                     >
@@ -2866,7 +2866,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <VoiceDictationButton
                       compact
                       subtle
-                      label="Dictate"
+                      label={t('studio:dictation.defaultLabel')}
                       className="[&>button]:min-h-[44px] [&>button]:min-w-[44px] md:[&>button]:min-h-0 md:[&>button]:min-w-0"
                       onTranscript={(spoken) => {
                         const trimmed = spoken.trim();
@@ -2884,12 +2884,12 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     id={`dual-dialogue-${beat.id}`}
                     rows={3}
                     data-testid={`dual-role-dialogue-textarea-${idx}`}
-                    aria-label={`Dialogue script for ${beat.section}`}
+                    aria-label={t('studio:auto.dialogueScriptFor', { v1: beat.section })}
                     value={dialogueVal}
                     placeholder={
                       isInterviewFormat
-                        ? 'HOST: Bold question...\nGUEST: Honest reaction...'
-                        : 'CLIENT: Can we tweak one tiny thing?\nEDITOR: ...'
+                        ? t('studio:auto.hostBoldQuestionGuestHonest')
+                        : t('studio:auto.clientCanWeTweakOne')
                     }
                     onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
                     className="w-full flex-1 bg-transparent text-base md:text-[14px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none whitespace-pre-wrap"
@@ -2898,7 +2898,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <div className="pt-1.5 border-t border-white/[0.06]">
                       <input
                         type="text"
-                        aria-label={`Performance cadence for ${beat.section}`}
+                        aria-label={t('studio:auto.performanceCadenceFor', { v1: beat.section })}
                         value={beat.deliveryNote}
                         onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
                         placeholder={t('studio:desktopCanvas.deliveryActingCadence')}
@@ -2924,8 +2924,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       value={framingVal}
                       placeholder={
                         isInterviewFormat
-                          ? 'Handheld street two-shot, tight mic pass...'
-                          : 'Locked tripod — Role A looking camera-right, Role B camera-left...'
+                          ? t('studio:auto.handheldStreetTwoShotTight')
+                          : t('studio:auto.lockedTripodRoleALooking')
                       }
                       onChange={(e) => onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)}
                       className="w-full bg-transparent text-base md:text-[13px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none"
@@ -2947,8 +2947,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       value={beat.actionAndLighting || ''}
                       placeholder={
                         isInterviewFormat
-                          ? 'Guest pauses mid-laugh; warm afternoon street backlight...'
-                          : 'Hoodie on for Editor, sunglasses for Client; desk lamp key...'
+                          ? t('studio:auto.guestPausesMidLaughWarm')
+                          : t('studio:auto.hoodieOnForEditorSunglasses')
                       }
                       onChange={(e) => onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)}
                       className="w-full bg-transparent text-base md:text-[13px] leading-relaxed text-[#E2EBEE] placeholder:text-[#4B606B] focus:outline-none"
@@ -2970,7 +2970,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     id={`dual-audio-${beat.id}`}
                     rows={2}
                     data-testid={`dual-role-audio-textarea-${idx}`}
-                    aria-label={`Cut or timing cue for ${beat.section}`}
+                    aria-label={t('studio:auto.cutOrTimingCueFor', { v1: beat.section })}
                     value={beat.audioOrCutCue || ''}
                     placeholder={t('studio:desktopCanvas.n05sDeadpanPauseHardSnap')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
@@ -2989,7 +2989,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     id={`dual-onscreen-${beat.id}`}
                     rows={2}
                     data-testid={`dual-role-onscreen-textarea-${idx}`}
-                    aria-label={`On-screen text for ${beat.section}`}
+                    aria-label={t('studio:auto.onScreenTextFor', { v1: beat.section })}
                     value={beat.onScreenText || ''}
                     placeholder={t('studio:desktopCanvas.shortBoldHookOrSceneLabel')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
@@ -3012,8 +3012,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     value={beat.notesOrDeliverable || ''}
                     placeholder={
                       isInterviewFormat
-                        ? 'Hold mic 2s longer to pull out the real answer...'
-                        : 'Batch-film all Role A lines first, then swap prop for Role B...'
+                        ? t('studio:auto.holdMic2sLongerTo')
+                        : t('studio:auto.batchFilmAllRoleA')
                     }
                     onChange={(e) => onBeatFieldChange(beat.id, 'notesOrDeliverable', e.target.value)}
                     className="w-full bg-transparent text-base md:text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#4B606B] focus:outline-none"
@@ -3094,7 +3094,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               }`}
             >
               <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
+              <span>{showRehearsal ? t('studio:auto.hideTimer') : t('studio:auto.rehearsalTimer')}</span>
             </button>
             <button
               type="button"
@@ -3172,7 +3172,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer"
               >
                 {timerRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                <span>{timerRunning ? 'Pause' : 'Start Read'}</span>
+                <span>{timerRunning ? t('studio:filmingMode.pause') : t('studio:auto.startRead')}</span>
               </button>
               <button
                 type="button"
@@ -3316,7 +3316,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <input
                     type="text"
                     size={1}
-                    aria-label={`Beat label ${idx + 1}`}
+                    aria-label={t('studio:auto.beatLabel', { v1: idx + 1 })}
                     value={beat.section}
                     onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
                     className="w-full min-w-0 flex-1 text-xs font-semibold uppercase tracking-wider text-[#38bdf8] bg-transparent border-b border-transparent hover:border-white/[0.12] focus:border-[#38bdf8] focus:outline-none truncate"
@@ -3326,7 +3326,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <input
                     type="text"
                     data-testid={`shoot-timecode-input-${idx}`}
-                    aria-label={`Timecode for ${beat.section}`}
+                    aria-label={t('studio:auto.timecodeFor', { v1: beat.section })}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
                     className="font-mono text-xs md:text-[11px] tabular-nums whitespace-nowrap text-[#CBD5E1] bg-[#0D1418] border border-white/[0.1] rounded-md px-2.5 py-1.5 md:py-0.5 min-w-[148px] w-[152px] md:min-w-[116px] md:w-[118px] focus:outline-none focus:border-[#2BB3C0]"
@@ -3335,7 +3335,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   {script.timeline.length > 1 && (
                     <button
                       type="button"
-                      aria-label={`Remove ${beat.section}`}
+                      aria-label={t('studio:auto.remove', { v1: beat.section })}
                       onClick={() => onRemoveBeat(beat.id)}
                       className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] rounded-md cursor-pointer transition-colors"
                     >
@@ -3358,7 +3358,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <AutoResizeTextarea
                     id={`shot-spoken-${beat.id}`}
                     rows={3}
-                    aria-label={`Spoken line for ${beat.section}`}
+                    aria-label={t('studio:auto.spokenLineFor', { v1: beat.section })}
                     value={spokenVal}
                     placeholder={t('studio:desktopCanvas.exactSpokenDialogue')}
                     onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
@@ -3377,7 +3377,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`shot-visual-${beat.id}`}
                       rows={2}
                       data-testid={`shoot-visual-textarea-${idx}`}
-                      aria-label={`Visual shot for ${beat.section}`}
+                      aria-label={t('studio:auto.visualShotFor', { v1: beat.section })}
                       value={visualVal}
                       placeholder={t('studio:desktopCanvas.cameraFramingBRollShotOr')}
                       onChange={(e) => onBeatFieldChange(beat.id, 'visualCue', e.target.value)}
@@ -3395,7 +3395,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       id={`shot-delivery-${beat.id}`}
                       rows={2}
                       data-testid={`shoot-delivery-textarea-${idx}`}
-                      aria-label={`Delivery note for ${beat.section}`}
+                      aria-label={t('studio:auto.deliveryNoteFor', { v1: beat.section })}
                       value={beat.deliveryNote || ''}
                       onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
                       placeholder={t('studio:desktopCanvas.tonePacePauseOrEnergyCue')}
@@ -3414,7 +3414,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         id={`shot-sfx-${beat.id}`}
                         rows={2}
                         data-testid={`shoot-sfx-textarea-${idx}`}
-                        aria-label={`SFX or cut cue for ${beat.section}`}
+                        aria-label={t('studio:auto.sfxOrCutCueFor', { v1: beat.section })}
                         value={beat.audioOrCutCue || ''}
                         onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
                         placeholder={t('studio:desktopCanvas.whooshRiserOrHardCut')}
@@ -3432,7 +3432,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         id={`shot-onscreen-${beat.id}`}
                         rows={2}
                         data-testid={`shoot-onscreen-textarea-${idx}`}
-                        aria-label={`On-screen text for ${beat.section}`}
+                        aria-label={t('studio:auto.onScreenTextFor', { v1: beat.section })}
                         value={beat.onScreenText || ''}
                         onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
                         placeholder={t('studio:desktopCanvas.onScreenTextOverlay')}
@@ -3505,7 +3505,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   type="text"
                   size={1}
                   data-testid={`desktop-beat-section-input-${idx}`}
-                  aria-label={`Beat section name ${idx + 1}`}
+                  aria-label={t('studio:auto.beatSectionName', { v1: idx + 1 })}
                   value={beat.section}
                   onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
                   className="w-full min-w-0 flex-1 text-base md:text-xs font-semibold uppercase tracking-[0.07em] text-[#f7f8f8] bg-transparent border-b border-transparent hover:border-white/[0.16] focus:border-[#38bdf8] focus:outline-none truncate"
@@ -3520,7 +3520,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <input
                     type="text"
                     data-testid={`write-timecode-input-${idx}`}
-                    aria-label={`Time segment for ${beat.section}`}
+                    aria-label={t('studio:auto.timeSegmentFor', { v1: beat.section })}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
                     className="min-w-[136px] w-[144px] md:min-w-[106px] md:w-[108px] font-mono text-base md:text-[11px] tabular-nums whitespace-nowrap text-[#d0d6e0] bg-transparent focus:text-[#f7f8f8] focus:outline-none"
@@ -3534,7 +3534,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     }`}
                   >
                     {beatWords}w{beatPace ? ` · ~${beatPace.estimatedSeconds}s` : ''}
-                    {isDragging ? ' · Slow' : ''}
+                    {isDragging ? t('studio:auto.slow') : ''}
                   </span>
                 </span>
                 {spokenVal.trim() && (
@@ -3557,7 +3557,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                         : 'bg-[#191a1f] border-white/[0.1] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.2]'
                     }`}
                   >
-                    <span>{isEditingText ? 'Done' : 'Edit text'}</span>
+                    <span>{isEditingText ? t('studio:filmingMode.done') : t('studio:auto.editText')}</span>
                   </button>
                 )}
                 {canSplitDenseParagraph && (
@@ -3580,7 +3580,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 <VoiceDictationButton
                   iconOnly
                   subtle
-                  label={`Dictate spoken lines for ${beat.section}`}
+                  label={t('studio:auto.dictateSpokenLinesFor', { v1: beat.section })}
                   onTranscript={(spoken) => {
                     const next = spokenVal.trim() ? `${spokenVal.trim()}\n\n${spoken}` : spoken;
                     onBeatFieldChange(beat.id, 'spokenScript', next);
@@ -3589,7 +3589,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 {script.timeline.length > 1 && (
                   <button
                     type="button"
-                    aria-label={`Remove ${beat.section} beat`}
+                    aria-label={t('studio:auto.removeBeat', { v1: beat.section })}
                     onClick={() => onRemoveBeat(beat.id)}
                     className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#8a8f98] hover:text-[#fb7185] hover:bg-[#fb7185]/12 rounded-md cursor-pointer transition-colors"
                   >
@@ -3632,7 +3632,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   id={`desktop-spoken-beat-${beat.id}`}
                   rows={Math.max(3, Math.min(12, spokenSentenceLines.length * 2))}
                   data-testid={`desktop-beat-spoken-${idx}`}
-                  aria-label={`Spoken script for ${beat.section}`}
+                  aria-label={t('studio:auto.spokenScriptFor', { v1: beat.section })}
                   value={spokenVal}
                   placeholder={t('studio:desktopCanvas.writeYourVerbatimSpokenLinesHere')}
                   onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
@@ -3685,10 +3685,10 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 )}
                 <span>
                   {cuesExpanded
-                    ? 'Hide production cues'
+                    ? t('studio:auto.hideProductionCues')
                     : filledCuesCount > 0
-                      ? `+ Production cues (${filledCuesCount})`
-                      : '+ Production cues'}
+                      ? t('studio:auto.productionCues', { v1: filledCuesCount })
+                      : t('studio:auto.productionCues2')}
                 </span>
               </button>
 
@@ -3707,7 +3707,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <AutoResizeTextarea
                       id={`desktop-visual-${beat.id}`}
                       rows={2}
-                      aria-label={`Visual cue for ${beat.section}`}
+                      aria-label={t('studio:auto.visualCueFor', { v1: beat.section })}
                       value={beat.visualCue || beat.cameraAndFraming || ''}
                       onChange={(e) => onBeatFieldChange(beat.id, 'visualCue', e.target.value)}
                       placeholder={t('studio:desktopCanvas.cameraFramingOrBRollCue')}
@@ -3725,7 +3725,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <AutoResizeTextarea
                       id={`desktop-delivery-${beat.id}`}
                       rows={2}
-                      aria-label={`Delivery note for ${beat.section}`}
+                      aria-label={t('studio:auto.deliveryNoteFor', { v1: beat.section })}
                       value={beat.deliveryNote || ''}
                       onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
                       placeholder={t('studio:desktopCanvas.tonePauseOrEnergyCue')}
@@ -3743,7 +3743,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <AutoResizeTextarea
                       id={`desktop-sfx-${beat.id}`}
                       rows={2}
-                      aria-label={`SFX or cut cue for ${beat.section}`}
+                      aria-label={t('studio:auto.sfxOrCutCueFor', { v1: beat.section })}
                       value={beat.audioOrCutCue || ''}
                       onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
                       placeholder={t('studio:desktopCanvas.whooshRiserOrHardCut')}
@@ -3761,7 +3761,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     <AutoResizeTextarea
                       id={`desktop-onscreen-${beat.id}`}
                       rows={2}
-                      aria-label={`On-screen text for ${beat.section}`}
+                      aria-label={t('studio:auto.onScreenTextFor', { v1: beat.section })}
                       value={beat.onScreenText || ''}
                       onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
                       placeholder={t('studio:desktopCanvas.optionalTextOverlay')}

@@ -108,7 +108,7 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-[#070B0E] border border-[#1E2E37] rounded-md p-1 w-full sm:w-auto">
             <div className="flex-1 sm:flex-initial min-w-0 sm:w-[210px]">
               <ObsidianSelect
-                ariaLabel="Choose script to generate storyboard from"
+                ariaLabel={t('visual:ariaLabels.chooseScriptToGenerateStoryboardFrom')}
                 size="sm"
                 value={scriptPickerId}
                 onChange={(nextVal) => onChangeScriptPickerId(nextVal)}
@@ -194,7 +194,7 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
                 </button>
                 <button
                   type="button"
-                  aria-label={`Delete board ${board.title}`}
+                  aria-label={t('visual:auto.deleteBoard', { v1: board.title })}
                   onClick={() => onDeleteBoard(board)}
                   className="p-1 text-[#6D828D] hover:text-[#F87171] rounded cursor-pointer shrink-0"
                 >
@@ -372,7 +372,7 @@ export const StoryboardDrawDockPanel: React.FC<StoryboardDrawDockPanelProps> = (
               <button
                 key={hex}
                 type="button"
-                aria-label={`Select ink color ${hex}`}
+                aria-label={t('visual:auto.selectInkColor', { v1: hex })}
                 onClick={() => onChangeStrokeColor(hex)}
                 className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
                   strokeColor.toUpperCase() === hex.toUpperCase()
@@ -454,7 +454,7 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
         ) : (
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
         )}
-        <span>{isOrganizingAi ? 'Organizing...' : 'AI Auto-Organize'}</span>
+        <span>{isOrganizingAi ? 'Organizing...' : t('visual:freeformCanvas.aiAutoOrganize')}</span>
       </button>
 
       <button
@@ -468,7 +468,7 @@ export const StoryboardLayoutDockPanel: React.FC<StoryboardLayoutDockPanelProps>
             : 'bg-[#0D1418] text-[#A2B3BC] border-[#24353F] hover:text-[#F1F5F6]'
         }`}
       >
-        <Grid className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.snap')}{snapToGrid ? 'On' : 'Off'}
+        <Grid className="w-3.5 h-3.5" aria-hidden="true" />{t('visual:storyboardDock.snap')}{snapToGrid ? 'On' : t('visual:auto.off')}
       </button>
 
       <div className="flex items-center gap-1 px-1.5 py-1 bg-[#070B0E] border border-[#1E2E37] rounded-md">
@@ -609,8 +609,8 @@ export const StoryboardBeatsDockPanel: React.FC<StoryboardBeatsDockPanelProps> =
 
       <p className="text-[11px] font-mono text-[#7D939E]">
         {beatFilter === 'all'
-          ? 'Showing all story beats on the board. Select a beat to isolate cards and auto-tag new additions.'
-          : `Highlighting ${visibleBeatMatchCount} matching cards · New cards auto-tag to "${beatFilter}".`}
+          ? t('visual:auto.showingAllStoryBeatsOn')
+          : t('visual:auto.highlightingMatchingCardsNewCards', { v1: visibleBeatMatchCount, v2: beatFilter })}
       </p>
     </div>
   );
@@ -658,7 +658,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           type="button"
           data-testid="canvas-theme-toggle-btn"
           aria-pressed={isWhite}
-          aria-label={`Switch storyboard to ${isWhite ? 'Black' : 'White'} mode`}
+          aria-label={t('visual:auto.switchStoryboardToMode', { v1: isWhite ? 'Black' : 'White' })}
           onClick={onToggleBoardTheme}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#F1F5F6] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#7dd3fc]/60 rounded-md cursor-pointer whitespace-nowrap"
         >
@@ -667,7 +667,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           ) : (
             <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
           )}
-          <span>{isWhite ? 'Dark Board' : 'White Board'}</span>
+          <span>{isWhite ? t('visual:auto.darkBoard') : t('visual:auto.whiteBoard')}</span>
         </button>
 
         <button
@@ -676,7 +676,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#38bdf8]/60 rounded-md cursor-pointer whitespace-nowrap"
         >
           <Focus className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-          <span>{focusMode ? 'Exit Focus (F)' : 'Focus Mode (F)'}</span>
+          <span>{focusMode ? t('visual:storyboardStudio.exitFocusF') : t('visual:auto.focusModeF')}</span>
         </button>
 
         <button
@@ -689,7 +689,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           ) : (
             <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
           )}
-          <span>{isNativeFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+          <span>{isNativeFullscreen ? t('visual:auto.exitFullscreen') : t('visual:auto.fullscreen')}</span>
         </button>
 
         {onCopyShotList && (
@@ -733,7 +733,7 @@ export const StoryboardViewDockPanel: React.FC<StoryboardViewDockPanelProps> = (
           ) : (
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
           )}
-          <span>{exportSuccess ? 'Shoot Sheet Saved' : 'Export PNG'}</span>
+          <span>{exportSuccess ? t('visual:auto.shootSheetSaved') : t('visual:storyStudio.exportPng')}</span>
         </button>
       </div>
 

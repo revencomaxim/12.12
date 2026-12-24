@@ -421,7 +421,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     >
                       <input
                         type="text"
-                        aria-label={`Badge text for ${badge.kind}`}
+                        aria-label={t('visual:auto.badgeTextFor', { v1: badge.kind })}
                         value={badge.label}
                         disabled={badge.kind === 'progress-dots'}
                         onChange={(e) => onUpdateBadge(badge.id, { label: e.target.value })}
@@ -447,7 +447,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       </div>
                       <button
                         type="button"
-                        aria-label={`Remove ${badge.kind} badge`}
+                        aria-label={t('visual:auto.removeBadge', { v1: badge.kind })}
                         onClick={() => onRemoveBadge(badge.id)}
                         className="p-0.5 text-[#7D939E] hover:text-[#F87171] cursor-pointer"
                       >
@@ -555,7 +555,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       key={pt.id}
                       type="button"
                       title={pt.label}
-                      aria-label={`Snap to ${pt.label}`}
+                      aria-label={t('visual:auto.snapTo', { v1: pt.label })}
                       onClick={() =>
                         onUpdateActiveLayer({
                           x: pt.x,
@@ -690,8 +690,8 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             onChange={(e) => onChangeTopicBrief(e.target.value)}
             placeholder={
               copyMode === 'from-photos'
-                ? 'Optional topic/vibe (e.g. client transformation & niche myth breakdown)...'
-                : 'Optional visual mood note for existing deck copy...'
+                ? t('visual:auto.optionalTopicVibeEG')
+                : t('visual:auto.optionalVisualMoodNoteFor')
             }
             className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
           />
@@ -699,7 +699,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
           <div className="w-40 shrink-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="Font reference preset"
+              ariaLabel={t('visual:ariaLabels.fontReferencePreset')}
               value={selectedFontRefId}
               onChange={onChangeSelectedFontRefId}
               options={[
@@ -715,7 +715,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
           <div className="w-40 shrink-0">
             <ObsidianSelect
               size="sm"
-              ariaLabel="Visual style reference preset"
+              ariaLabel={t('visual:ariaLabels.visualStyleReferencePreset')}
               value={selectedVisualRefId}
               onChange={onChangeSelectedVisualRefId}
               options={[
@@ -741,7 +741,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             ) : (
               <Sparkles className="w-3.5 h-3.5" />
             )}
-            {isDesigningAi ? 'Analyzing Photos...' : 'AI Auto-Design Slides'}
+            {isDesigningAi ? t('visual:auto.analyzingPhotos') : t('visual:auto.aiAutoDesignSlides')}
           </button>
 
           <button
@@ -840,7 +840,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                         : 'bg-[#2C1417] text-[#FCA5A5] border-[#F87171]/50'
                     }`}
                   >
-                    S{String(s.slideNumber).padStart(2, '0')} · {isClean ? 'Clean' : 'Issue'}
+                    S{String(s.slideNumber).padStart(2, '0')} · {isClean ? t('visual:photoCarousel.clean') : t('visual:auto.issue')}
                   </button>
                 );
               })}
@@ -925,7 +925,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             }`}
           >
             {snapshotSavedPulse ? <Check className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5 text-[#2BB3C0]" />}
-            {snapshotSavedPulse ? 'Snapshot Saved' : 'Save Snapshot'}
+            {snapshotSavedPulse ? t('visual:auto.snapshotSaved') : t('visual:carouselSnapshots.saveSnapshot')}
           </button>
 
           <button
@@ -966,7 +966,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
               <div className="w-24 shrink-0">
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Reel video transition"
+                  ariaLabel={t('visual:ariaLabels.reelVideoTransition')}
                   value={reelTransition}
                   onChange={(val) =>
                     setReelTransition(val as 'crossfade' | 'slide' | 'zoom')
@@ -991,8 +991,8 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                   <Film className="w-3.5 h-3.5" />
                 )}
                 {isExportingReelVideo
-                  ? `Rendering Reel ${reelExportProgress}%`
-                  : 'Export 9:16 Reel (.webm)'}
+                  ? t('visual:auto.renderingReel', { v1: reelExportProgress })
+                  : t('visual:auto.export916ReelWebm')}
               </button>
             </div>
           )}

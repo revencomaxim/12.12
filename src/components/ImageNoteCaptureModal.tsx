@@ -706,7 +706,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     }`}
                   >
                     <Camera className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    <span>{cameraOpen ? 'Stop Camera' : 'Use Camera'}</span>
+                    <span>{cameraOpen ? t('explore:auto.stopCamera') : t('explore:auto.useCamera')}</span>
                   </button>
                 </div>
 
@@ -759,7 +759,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                     </div>
                     <div className="px-3 py-2.5 bg-[#10161F] border-t border-white/[0.08] flex items-center justify-between gap-2">
                       <span className="text-[11px] text-[#9BAAB8] truncate">
-                        {selectedFile?.name || 'Captured image'} (
+                        {selectedFile?.name || t('explore:auto.capturedImage')} (
                         {selectedFile ? `${Math.max(1, Math.round(selectedFile.size / 1024))} KB` : ''})
                       </span>
                       <button
@@ -920,7 +920,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                           <option value="">{t('explore:imageNoteCapture.chooseAScript')}</option>
                           {scripts.map((s) => (
                             <option key={s.id} value={s.id}>
-                              {s.title || 'Untitled Script'}
+                              {s.title || t('explore:auto.untitledScript')}
                             </option>
                           ))}
                         </select>
@@ -947,7 +947,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                           <option value="">{t('explore:imageNoteCapture.chooseAStoryboard')}</option>
                           {storyboards.map((b) => (
                             <option key={b.id} value={b.id}>
-                              {b.title || 'Untitled Storyboard'}
+                              {b.title || t('explore:auto.untitledStoryboard')}
                             </option>
                           ))}
                         </select>
@@ -1068,8 +1068,8 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-[#E2E8F0]">
                       {notes.length === 0
-                        ? 'No visual notes saved for this profile yet'
-                        : 'No notes match this filter'}
+                        ? t('explore:auto.noVisualNotesSavedFor')
+                        : t('explore:auto.noNotesMatchThisFilter')}
                     </p>
                     <p className="text-xs text-[#7E90A0]">{t('explore:imageNoteCapture.dropAnImagePasteAScreenshot')}{' '}</p>
                   </div>
@@ -1089,7 +1089,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                           {thumbUrl ? (
                             <img
                               src={thumbUrl}
-                              alt={note.note_text || 'Saved visual note'}
+                              alt={note.note_text || t('explore:auto.savedVisualNote')}
                               className="w-full h-full object-cover"
                             />
                           ) : (
@@ -1157,7 +1157,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                     <option value="">{t('explore:imageNoteCapture.chooseScript')}</option>
                                     {scripts.map((s) => (
                                       <option key={s.id} value={s.id}>
-                                        {s.title || 'Untitled Script'}
+                                        {s.title || t('explore:auto.untitledScript')}
                                       </option>
                                     ))}
                                   </select>
@@ -1173,7 +1173,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                     <option value="">{t('explore:imageNoteCapture.chooseStoryboard')}</option>
                                     {storyboards.map((b) => (
                                       <option key={b.id} value={b.id}>
-                                        {b.title || 'Untitled Storyboard'}
+                                        {b.title || t('explore:auto.untitledStoryboard')}
                                       </option>
                                     ))}
                                   </select>
@@ -1305,7 +1305,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
           </button>
           <img
             src={blobUrlMap[lightboxNote.id]}
-            alt={lightboxNote.note_text || 'Full visual note preview'}
+            alt={lightboxNote.note_text || t('explore:auto.fullVisualNotePreview')}
             onClick={(e) => e.stopPropagation()}
             className="max-w-[85vw] max-h-[75vh] object-contain rounded-xl border border-white/15 shadow-2xl"
           />

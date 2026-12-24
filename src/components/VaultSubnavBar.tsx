@@ -47,12 +47,17 @@ export const VaultSubnavBar: React.FC<VaultSubnavBarProps> = ({
             <ObsidianSelect
               size="sm"
               data-testid="vault-subnav-category-filter"
-              ariaLabel="Quick-filter by category tag"
+              ariaLabel={t('explore:auto.quickFilterByCategoryTag')}
               value={categoryFilter}
               onChange={onChangeCategoryFilter}
               options={categoryOptions.map((opt) => ({
                 value: opt.value,
-                label: opt.label,
+                label:
+                  opt.value === 'All'
+                    ? typeof opt.count === 'number' && opt.count > 0
+                      ? t('explore:auto.allCategoriesCount', { v1: opt.count })
+                      : t('explore:auto.allCategoriesPlain')
+                    : opt.label,
               }))}
             />
           </div>

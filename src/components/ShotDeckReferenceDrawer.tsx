@@ -180,7 +180,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <ObsidianSelect
                     id="insp-card-kind"
                     size="sm"
-                    ariaLabel="Card Type"
+                    ariaLabel={tVis('visual:ariaLabels.cardType')}
                     value={selectedCard.kind}
                     onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
@@ -208,7 +208,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <ObsidianSelect
                     id="insp-card-lane"
                     size="sm"
-                    ariaLabel="Story Beat"
+                    ariaLabel={tVis('visual:ariaLabels.storyBeat')}
                     value={selectedCard.lane || 'unsorted'}
                     onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
@@ -232,7 +232,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <ObsidianSelect
                     id="insp-shot-size"
                     size="sm"
-                    ariaLabel="Shot Size"
+                    ariaLabel={tVis('visual:ariaLabels.shotSize')}
                     value={selectedCard.shotSize || ''}
                     onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
@@ -251,7 +251,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <ObsidianSelect
                     id="insp-lens-mm"
                     size="sm"
-                    ariaLabel="Lens"
+                    ariaLabel={tVis('visual:ariaLabels.lens')}
                     value={selectedCard.lensMm || ''}
                     onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
@@ -292,7 +292,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <ObsidianSelect
                     id="insp-camera-move"
                     size="sm"
-                    ariaLabel="Camera Move"
+                    ariaLabel={tVis('visual:ariaLabels.cameraMove')}
                     value={selectedCard.cameraMove || ''}
                     onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
@@ -311,7 +311,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <ObsidianSelect
                     id="insp-lighting-mood"
                     size="sm"
-                    ariaLabel="Lighting Mood"
+                    ariaLabel={tVis('visual:ariaLabels.lightingMood')}
                     value={selectedCard.lightingMood || ''}
                     onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
@@ -406,7 +406,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                     <button
                       key={hex}
                       type="button"
-                      aria-label={`Set card accent ${hex}`}
+                      aria-label={tVis('visual:auto.setCardAccent', { v1: hex })}
                       onClick={() => onUpdateCard(selectedCard.id, { accentColor: hex })}
                       className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
                         selectedCard.accentColor === hex
@@ -443,7 +443,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                     <input
                       type="checkbox"
                       checked={task.done}
-                      aria-label={`Toggle task ${task.text}`}
+                      aria-label={tVis('visual:auto.toggleTask', { v1: task.text })}
                       onChange={(e) =>
                         onUpdateCard(selectedCard.id, {
                           checklistItems: (selectedCard.checklistItems || []).map((t) =>
@@ -462,7 +462,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                     </span>
                     <button
                       type="button"
-                      aria-label={`Remove task ${task.text}`}
+                      aria-label={tVis('visual:auto.removeTask', { v1: task.text })}
                       onClick={() =>
                         onUpdateCard(selectedCard.id, {
                           checklistItems: (selectedCard.checklistItems || []).filter(
@@ -581,7 +581,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 <ObsidianSelect
                   id="shotdeck-mood-filter"
                   size="sm"
-                  ariaLabel="Filter by Lighting Mood"
+                  ariaLabel={tVis('visual:ariaLabels.filterByLightingMood')}
                   value={moodFilter}
                   onChange={(val) => setMoodFilter(val as ShotDeckMoodCategory | 'ALL')}
                   options={[
@@ -595,7 +595,7 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 <ObsidianSelect
                   id="shotdeck-lens-filter"
                   size="sm"
-                  ariaLabel="Filter by Lens"
+                  ariaLabel={tVis('visual:ariaLabels.filterByLens')}
                   value={lensFilter}
                   onChange={(val) =>
                     setLensFilter(val as '24mm' | '35mm' | '50mm' | '85mm' | 'ALL')

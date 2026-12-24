@@ -342,7 +342,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
             className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-[12px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>{loading ? 'Testing...' : 'Run Health Check'}</span>
+            <span>{loading ? 'Testing...' : t('workspace:auto.runHealthCheck')}</span>
           </button>
         </div>
       </header>
@@ -390,7 +390,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#ef4444]/40 bg-[#ef4444]/10 text-[#fecaca] hover:bg-[#ef4444] hover:text-[#08090a] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       <Trash2 className={`w-3 h-3 ${pruningKeys ? 'animate-pulse' : ''}`} />
-                      <span>{pruningKeys ? 'Pruning...' : 'Prune Dead Keys'}</span>
+                      <span>{pruningKeys ? 'Pruning...' : t('workspace:auto.pruneDeadKeys')}</span>
                     </button>
                   )}
 
@@ -404,7 +404,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       <RefreshCw className={`w-3 h-3 ${syncingKeys ? 'animate-spin' : ''}`} />
-                      <span>{syncingKeys ? 'Syncing...' : 'Sync Keys'}</span>
+                      <span>{syncingKeys ? 'Syncing...' : t('workspace:auto.syncKeys')}</span>
                     </button>
                   )}
 
@@ -517,7 +517,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                     <span>{t('workspace:systemStatus.vars')}{' '}
                       {pool.matchedEnvVarNames && pool.matchedEnvVarNames.length > 0
                         ? pool.matchedEnvVarNames.join(', ')
-                        : 'none detected'}
+                        : t('workspace:auto.noneDetected')}
                     </span>
                     {pool.dopplerSync && (
                       <span
@@ -543,10 +543,10 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                                 : ''
                             }`
                           : pool.dopplerSync.attempted
-                            ? `Doppler failed: ${pool.dopplerSync.reason || 'Error'}`
+                            ? t('workspace:auto.dopplerFailed', { v1: pool.dopplerSync.reason || 'Error' })
                             : pool.dopplerSync.reason
                               ? `Doppler: ${pool.dopplerSync.reason}`
-                              : 'Doppler: Pending'}
+                              : t('workspace:auto.dopplerPending')}
                       </span>
                     )}
                   </div>
@@ -560,7 +560,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       {pool.recentlyPrunedKeys.slice(0, 6).map((item) => (
                         <span
                           key={`${item.varName}-${item.maskedKey}-${item.prunedAt}`}
-                          title={`${item.varName} (${item.maskedKey})\nReason: ${item.reason}\nDoppler: ${item.dopplerNote || (item.dopplerDeleted ? 'Deleted' : 'Not deleted')}`}
+                          title={t('workspace:auto.reasonDoppler', { v1: item.varName, v2: item.maskedKey, v3: item.reason, v4: item.dopplerNote || (item.dopplerDeleted ? 'Deleted' : 'Not deleted') })}
                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border ${
                             item.dopplerDeleted
                               ? 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98]'
@@ -570,7 +570,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                           <span>{formatCompactKeyLabel(item.varName)}</span>
                           <span>·</span>
                           <span>{item.maskedKey}</span>
-                          <span>[{item.dopplerDeleted ? 'Pruned' : 'Evicted'}]</span>
+                          <span>[{item.dopplerDeleted ? t('workspace:auto.pruned') : t('workspace:auto.evicted')}]</span>
                         </span>
                       ))}
                     </div>

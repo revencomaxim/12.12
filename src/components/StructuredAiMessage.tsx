@@ -307,6 +307,7 @@ const SectionCard: React.FC<{
 
 export const StructuredAiMessage: React.FC<StructuredAiMessageProps> = ({ text }) => {
   useRequireNamespace('board');
+  const { t } = useLanguage();
   const parsed = useMemo(() => parseStructuredAiReply(text), [text]);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
 
@@ -348,7 +349,7 @@ export const StructuredAiMessage: React.FC<StructuredAiMessageProps> = ({ text }
             onClick={toggleAllSections}
             className="text-[10.5px] font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
           >
-            {allCollapsed ? 'Expand all' : 'Collapse all'}
+            {allCollapsed ? t('board:auto.expandAll') : t('board:auto.collapseAll')}
           </button>
         </div>
       )}

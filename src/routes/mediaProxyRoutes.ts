@@ -2,6 +2,11 @@ import express from 'express';
 import { Readable } from 'node:stream';
 import { Type } from '@google/genai';
 import {
+  buildAiLanguageDirective,
+  buildAiLanguageFinalReminder,
+  getRequestUiLanguage,
+} from '../../server/requestLanguage.ts';
+import {
   DEFAULT_MAX_HTML_BYTES,
   DEFAULT_MAX_IMAGE_BYTES,
   SsrfGuardError,
@@ -144,7 +149,13 @@ export function createMediaProxyRouter(deps: MediaProxyRouterDeps): express.Rout
           ? brandName.trim().slice(0, 60)
           : 'YouTuMax';
 
-      const summaryPrompt = `Analyze this scraped public webpage for ${safeBrand}'s Agent Board.
+      const uiLanguage = getRequestUiLanguage(req);
+      const langDirective = buildAiLanguageDirective({ uiLanguage, scope: 'all_fields' });
+      const finalReminder = buildAiLanguageFinalReminder({ uiLanguage, scope: 'all_fields' });
+
+      const summaryPrompt = `${langDirective}
+
+Analyze this scraped public webpage for ${safeBrand}'s Agent Board.
 DOMAIN: ${safeUrl.hostname}
 PAGE TITLE: ${pageTitle}
 META DESCRIPTION: ${pageDesc || 'None'}
@@ -154,7 +165,7 @@ ${strippedText || 'Minimal public HTML returned.'}
 Return JSON with:
 - title: Crisp card title (<= 80 chars)
 - summary: 2-3 punchy sentences describing the brand's positioning, core offer, and audience promise.
-- highlights: Exactly 4 sharp strategic bullets (hook angle, main offer, proof, CTA).`;
+- highlights: Exactly 4 sharp strategic bullets (hook angle, main offer, proof, CTA).${finalReminder ? `\n\n${finalReminder}` : ''}`;
 
       const parsed = (await deps.generateStructuredJson({
         prompt: summaryPrompt,

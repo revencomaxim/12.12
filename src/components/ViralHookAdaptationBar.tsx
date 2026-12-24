@@ -136,7 +136,7 @@ export const ViralHookAdaptationBar: React.FC<ViralHookAdaptationBarProps> = ({
               ) : (
                 <RefreshCw className="w-3 h-3 text-[#38bdf8]" />
               )}
-              <span>{isGeneratingHooks ? 'Generating…' : 'New Hooks'}</span>
+              <span>{isGeneratingHooks ? t('studio:auto.generating') : t('studio:auto.newHooks')}</span>
             </button>
           )}
           {onStartFilmingMode && (

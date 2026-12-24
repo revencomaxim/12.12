@@ -155,7 +155,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
             </span>
             <ObsidianSelect
               size="sm"
-              ariaLabel="Video Format"
+              ariaLabel={t('studio:ariaLabels.videoFormat')}
               data-testid={`${testIdPrefix}-format`}
               value={value.videoFormat}
               onChange={(next) =>
@@ -176,7 +176,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
             </span>
             <ObsidianSelect
               size="sm"
-              ariaLabel="Editing Style"
+              ariaLabel={t('studio:ariaLabels.editingStyle')}
               data-testid={`${testIdPrefix}-style`}
               value={value.editingStyle}
               onChange={(next) =>
@@ -197,7 +197,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
             </span>
             <ObsidianSelect
               size="sm"
-              ariaLabel="Content Archetype"
+              ariaLabel={t('studio:ariaLabels.contentArchetype')}
               data-testid={`${testIdPrefix}-archetype`}
               value={value.contentArchetype}
               onChange={(next) =>
@@ -263,7 +263,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
           <label className="block text-[11px] font-medium text-[#8CA0AB]">{t('studio:taxonomyBar.videoFormat')}</label>
           <ObsidianSelect
             size="sm"
-            ariaLabel="Video Format"
+            ariaLabel={t('studio:ariaLabels.videoFormat')}
             data-testid={`${testIdPrefix}-format`}
             value={value.videoFormat}
             onChange={(next) =>
@@ -277,7 +277,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
           <label className="block text-[11px] font-medium text-[#8CA0AB]">{t('studio:taxonomyBar.editingStyle')}</label>
           <ObsidianSelect
             size="sm"
-            ariaLabel="Editing Style"
+            ariaLabel={t('studio:ariaLabels.editingStyle')}
             data-testid={`${testIdPrefix}-style`}
             value={value.editingStyle}
             onChange={(next) =>
@@ -291,7 +291,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
           <label className="block text-[11px] font-medium text-[#8CA0AB]">{t('studio:taxonomyBar.contentArchetype')}</label>
           <ObsidianSelect
             size="sm"
-            ariaLabel="Content Archetype"
+            ariaLabel={t('studio:ariaLabels.contentArchetype')}
             data-testid={`${testIdPrefix}-archetype`}
             value={value.contentArchetype}
             onChange={(next) =>

@@ -535,7 +535,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-semibold text-[#F1F5F6] truncate">
-                                {script.title || 'Untitled Script'}
+                                {script.title || t('explore:auto.untitledScript')}
                               </span>
                               {script.productionStage && (
                                 <span
@@ -618,7 +618,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="inline-flex items-center gap-2 text-[#7DE3ED] font-medium">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        {videoStageLabel || 'Analyzing video...'}
+                        {videoStageLabel || t('explore:auto.analyzingVideo')}
                       </span>
                       <span className="font-mono text-[11px] text-[#8CA0AB] tabular-nums">
                         {videoProgress}%
@@ -720,7 +720,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
                 ) : (
                   <Film className="w-3.5 h-3.5" />
                 )}
-                <span>{isAnalyzingVideo ? 'Analyzing Reel...' : 'Analyze Video & Dissect'}</span>
+                <span>{isAnalyzingVideo ? t('explore:auto.analyzingReel') : t('explore:auto.analyzeVideoDissect')}</span>
                 {!isAnalyzingVideo && <ArrowRight className="w-3.5 h-3.5" />}
               </button>
             )}

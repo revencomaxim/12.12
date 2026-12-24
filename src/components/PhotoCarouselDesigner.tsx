@@ -2854,7 +2854,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               <input
                 type="text"
                 aria-label={tVis('visual:photoCarousel.carouselDeckTitle')}
-                title={deck.title || 'Untitled Carousel'}
+                title={deck.title || tVis('visual:auto.untitledCarousel')}
                 value={deck.title}
                 autoFocus={isEditingDeckTitle}
                 onBlur={() => setIsEditingDeckTitle(false)}
@@ -2872,12 +2872,12 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             ) : (
               <div
                 className="min-w-[200px] md:max-w-[260px] xl:max-w-[340px]"
-                title={deck.title || 'Untitled Carousel'}
+                title={deck.title || tVis('visual:auto.untitledCarousel')}
               >
                 <ObsidianSelect
                   size="sm"
-                  ariaLabel="Switch saved carousel deck"
-                  title={deck.title || 'Untitled Carousel'}
+                  ariaLabel={tVis('visual:ariaLabels.switchSavedCarouselDeck')}
+                  title={deck.title || tVis('visual:auto.untitledCarousel')}
                   value={deck.id}
                   onChange={(nextId) => {
                     onSelectDeck(nextId);
@@ -2894,8 +2894,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             {onSelectDeck && allDecks.length > 1 && (
               <button
                 type="button"
-                aria-label={isEditingDeckTitle ? 'Done renaming deck' : 'Rename current carousel deck'}
-                title={isEditingDeckTitle ? 'Done renaming' : 'Rename deck'}
+                aria-label={isEditingDeckTitle ? tVis('visual:auto.doneRenamingDeck') : tVis('visual:auto.renameCurrentCarouselDeck')}
+                title={isEditingDeckTitle ? tVis('visual:auto.doneRenaming') : tVis('visual:auto.renameDeck')}
                 onClick={() => setIsEditingDeckTitle((v) => !v)}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                   isEditingDeckTitle
@@ -2925,8 +2925,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             type="button"
             data-testid="carousel-desktop-favorite-toggle"
             aria-pressed={Boolean(deck.isFavorite)}
-            aria-label={deck.isFavorite ? `Unfavorite carousel ${deck.title}` : `Favorite carousel ${deck.title}`}
-            title={deck.isFavorite ? 'Remove deck from favorites' : 'Star favorite carousel deck'}
+            aria-label={deck.isFavorite ? tVis('visual:auto.unfavoriteCarousel', { v1: deck.title }) : tVis('visual:auto.favoriteCarousel', { v1: deck.title })}
+            title={deck.isFavorite ? tVis('visual:auto.removeDeckFromFavorites') : tVis('visual:auto.starFavoriteCarouselDeck')}
             onClick={() => onSaveDeck(toggleDeckFavorite(deck))}
             className={`p-1.5 rounded-xl border transition-colors cursor-pointer shrink-0 ${
               deck.isFavorite
@@ -3076,7 +3076,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             }`}
           >
             {snapshotSavedPulse ? <Check className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5 text-[#38bdf8]" />}
-            <span>{snapshotSavedPulse ? 'Saved' : 'Snapshot'}</span>
+            <span>{snapshotSavedPulse ? tVis('visual:auto.saved') : tVis('visual:auto.snapshot')}</span>
           </button>
 
           <button
@@ -3107,8 +3107,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               ) : (
                 <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span className="hidden xl:inline">{isPolishingDeck ? 'Polishing...' : 'Director Polish'}</span>
-              <span className="xl:hidden">{isPolishingDeck ? '...' : 'Polish'}</span>
+              <span className="hidden xl:inline">{isPolishingDeck ? 'Polishing...' : tVis('visual:carouselStudio.directorPolish')}</span>
+              <span className="xl:hidden">{isPolishingDeck ? '...' : tVis('visual:auto.polish')}</span>
             </button>
           )}
 
@@ -3119,8 +3119,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               aria-pressed={deckInPipeline}
               title={
                 deckInPipeline
-                  ? `Currently in Shoot Board (${deckPipelineStageLabel})`
-                  : 'Add carousel deck to Shoot Board Pipeline'
+                  ? tVis('visual:auto.currentlyInShootBoard', { v1: deckPipelineStageLabel })
+                  : tVis('visual:auto.addCarouselDeckToShoot')
               }
               onClick={() => onAddToPipeline(deck)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -3135,9 +3135,9 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 <Clapperboard className="w-3.5 h-3.5 shrink-0" />
               )}
               <span className="hidden xl:inline">
-                {deckInPipeline ? 'In Pipeline ✓' : 'Add to Pipeline'}
+                {deckInPipeline ? tVis('visual:auto.inPipeline') : tVis('visual:auto.addToPipeline')}
               </span>
-              <span className="xl:hidden">{deckInPipeline ? 'In Pipeline ✓' : 'Pipeline'}</span>
+              <span className="xl:hidden">{deckInPipeline ? tVis('visual:auto.inPipeline') : tVis('visual:auto.pipeline')}</span>
             </button>
           )}
 
@@ -3376,7 +3376,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             }`}
           >
             {snapshotSavedPulse ? <Check className="w-3 h-3" /> : <Camera className="w-3 h-3 text-[#2BB3C0]" />}
-            <span>{snapshotSavedPulse ? 'Saved' : 'Snapshot'}</span>
+            <span>{snapshotSavedPulse ? tVis('visual:auto.saved') : tVis('visual:auto.snapshot')}</span>
           </button>
 
           <button
@@ -3576,7 +3576,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       <img
                         data-testid="carousel-canvas-photo"
                         src={activePhotoUrl}
-                        alt={activeDesign.photoName || `Slide ${safeSlideIdx + 1} panoramic photo`}
+                        alt={activeDesign.photoName || tVis('visual:auto.slidePanoramicPhoto', { v1: safeSlideIdx + 1 })}
                         draggable={false}
                         className="w-full h-full object-cover"
                         style={{
@@ -3592,7 +3592,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   <img
                     data-testid="carousel-canvas-photo"
                     src={activePhotoUrl}
-                    alt={activeDesign.photoName || `Slide ${safeSlideIdx + 1} photo`}
+                    alt={activeDesign.photoName || tVis('visual:auto.slidePhoto', { v1: safeSlideIdx + 1 })}
                     draggable={false}
                     className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                     style={{
@@ -3731,8 +3731,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     }`}
                   >
                     {hasSafeMarginBreach
-                      ? `Safe Margin Breach (${CAROUSEL_SAFE_MARGIN_PCT.top}% frame)`
-                      : `Safe Margin (${CAROUSEL_SAFE_MARGIN_PCT.top}%)`}
+                      ? tVis('visual:auto.safeMarginBreachFrame', { v1: CAROUSEL_SAFE_MARGIN_PCT.top })
+                      : tVis('visual:auto.safeMargin', { v1: CAROUSEL_SAFE_MARGIN_PCT.top })}
                   </span>
                 </div>
               )}

@@ -73,7 +73,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
         type="button"
         data-testid={`storyboard-ref-thumb-${referenceContext}-${beatIndex}`}
         onClick={onOpenLightbox}
-        aria-label={`Open reference frame for ${beatLabel}`}
+        aria-label={t('visual:auto.openReferenceFrameFor', { v1: beatLabel })}
         className={`group relative shrink-0 overflow-hidden rounded-lg border border-white/[0.14] hover:border-[#2BB3C0]/70 bg-[#070B0E] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#2BB3C0]/60 ${
           isCompact
             ? 'w-[50px] h-[88px] min-h-[44px] min-w-[44px]'
@@ -82,7 +82,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
       >
         <img
           src={safeUrl}
-          alt={`Reference frame for ${beatLabel}`}
+          alt={t('visual:auto.referenceFrameFor', { v1: beatLabel })}
           loading="lazy"
           className="w-full h-full object-cover"
         />
@@ -105,7 +105,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
       return (
         <div
           data-testid={`shot-table-frame-loading-${beatIndex}`}
-          aria-label={`Generating reference frame for ${beatLabel}`}
+          aria-label={t('visual:auto.generatingReferenceFrameFor', { v1: beatLabel })}
           className="w-[54px] h-[96px] mx-auto rounded-md border border-[#2BB3C0]/35 bg-[#0D1418] overflow-hidden relative flex flex-col items-center justify-center gap-1"
         >
           <div className="absolute inset-0 bg-gradient-to-b from-[#2BB3C0]/10 via-white/[0.06] to-transparent animate-pulse" />
@@ -121,22 +121,20 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
           type="button"
           data-testid={`shot-table-frame-thumb-${beatIndex}`}
           onClick={onOpenLightbox}
-          title={`View reference frame for ${beatLabel}`}
-          aria-label={`View reference frame for ${beatLabel}`}
+          title={t('visual:auto.viewReferenceFrameFor', { v1: beatLabel })}
+          aria-label={t('visual:auto.viewReferenceFrameFor', { v1: beatLabel })}
           className="group relative block w-[54px] h-[96px] mx-auto overflow-hidden rounded-md border border-white/[0.14] hover:border-[#2BB3C0]/80 bg-[#070B0E] cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-[#2BB3C0]/60"
         >
           <img
             src={safeUrl}
-            alt={`Reference frame for ${beatLabel}`}
+            alt={t('visual:auto.referenceFrameFor', { v1: beatLabel })}
             loading="lazy"
             className="w-full h-full object-cover"
           />
           <span
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 py-0.5 bg-[#070B0E]/80 text-[9px] font-mono text-[#E2EBEE] text-center opacity-0 group-hover:opacity-100 transition-opacity"
-          >
-            Expand
-          </span>
+          > {t('visual:storyboardSlot.expand')} </span>
         </button>
       );
     }
@@ -150,8 +148,8 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
           onClick={() => onGenerate?.(stylePreset)}
           title={
             canGenerate
-              ? `Generate 9:16 reference frame (${creditCost} cr)`
-              : 'Add framing or action notes first'
+              ? t('visual:auto.generate916ReferenceFrame', { v1: creditCost })
+              : t('visual:auto.addFramingOrActionNotes')
           }
           className="w-[62px] h-[72px] rounded-md border border-dashed border-white/[0.16] hover:border-[#2BB3C0]/65 bg-[#0D1418]/75 hover:bg-[#0F1B22] disabled:opacity-45 disabled:cursor-not-allowed flex flex-col items-center justify-center gap-1 px-1 transition-colors cursor-pointer"
         >
@@ -162,9 +160,9 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
         {error && (
           <span
             className="text-[9px] leading-tight text-center text-rose-300 max-w-[70px] truncate"
-            title={error.refunded ? `${error.message} (No credits were charged)` : error.message}
+            title={error.refunded ? t('visual:auto.noCreditsWereCharged', { v1: error.message }) : error.message}
           >
-            {error.refunded ? 'Refunded' : 'Error'}
+            {error.refunded ? t('visual:auto.refunded') : t('visual:auto.error')}
           </span>
         )}
       </div>
@@ -177,7 +175,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
   const renderStyleToggle = (compact = false) => (
     <div
       role="group"
-      aria-label={`Reference frame style for ${beatLabel}`}
+      aria-label={t('visual:auto.referenceFrameStyleFor', { v1: beatLabel })}
       data-testid={`storyboard-style-toggle-${beatIndex}`}
       className="inline-flex flex-wrap items-center rounded-md bg-[#090F13] border border-white/[0.09] p-0.5 gap-0.5 max-w-full"
     >
@@ -271,7 +269,7 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
             <span className="font-mono text-[9.5px] text-[#7DE3ED] relative z-10">9:16</span>
           </div>
           <div className="space-y-1 min-w-0">
-            <p className="text-xs font-medium text-[#E2EBEE]">{t('visual:storyboardSlot.generating')}{stylePreset === 'director_sketch' ? 'Storyboard Sketch' : 'Camera Still'}...
+            <p className="text-xs font-medium text-[#E2EBEE]">{t('visual:storyboardSlot.generating')}{stylePreset === 'director_sketch' ? t('visual:storyboardLightbox.storyboardSketch') : t('visual:storyboardLightbox.cameraStill')}...
             </p>
             <p className="text-[11px] text-[#7D939E] leading-relaxed">{t('visual:storyboardSlot.composingACleanVerticalReference')}</p>
           </div>
@@ -282,13 +280,13 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
             type="button"
             data-testid={`storyboard-frame-thumb-btn-${beatIndex}`}
             onClick={onOpenLightbox}
-            aria-label={`Expand reference frame for ${beatLabel}`}
+            aria-label={t('visual:auto.expandReferenceFrameFor', { v1: beatLabel })}
             className="group relative w-[78px] sm:w-[88px] aspect-[9/16] shrink-0 overflow-hidden rounded-lg border border-white/[0.14] hover:border-[#2BB3C0]/75 bg-[#070B0E] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#2BB3C0]/60"
           >
             <img
               src={safeUrl}
               data-testid={`storyboard-frame-img-${beatIndex}`}
-              alt={`Reference frame for ${beatLabel}`}
+              alt={t('visual:auto.referenceFrameFor', { v1: beatLabel })}
               loading="lazy"
               className="w-full h-full object-cover"
             />
@@ -350,8 +348,8 @@ export const StoryboardFrameSlot: React.FC<StoryboardFrameSlotProps> = ({
             </div>
             <p className="text-xs text-[#8CA0AB] leading-snug min-w-0">
               {canGenerate
-                ? 'Generate an optional vertical camera reference frame from this shot’s framing & lighting.'
-                : 'Add framing or action notes above to generate a reference frame.'}
+                ? t('visual:auto.generateAnOptionalVerticalCamera')
+                : t('visual:auto.addFramingOrActionNotes2')}
             </p>
           </div>
 

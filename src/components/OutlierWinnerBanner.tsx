@@ -133,7 +133,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
             onClick={onPlayVideo}
             data-testid="pulse-outlier-play-btn"
             title={t('explore:outlierWinnerBanner.playReelInYoutumaxHdPlayer')}
-            aria-label={`Play Reel: ${insight.displayTitle}`}
+            aria-label={t('explore:auto.playReel', { v1: insight.displayTitle })}
             className="shrink-0 focus:outline-none focus:ring-2 focus:ring-[#34D399]/60 rounded-lg cursor-pointer"
           >
             {thumbnailContent}
@@ -145,7 +145,7 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
             rel="noopener noreferrer"
             data-testid="pulse-outlier-thumb-link"
             title={t('explore:outlierWinnerBanner.openReelOnInstagram')}
-            aria-label={`Open Reel: ${insight.displayTitle}`}
+            aria-label={t('explore:auto.openReel', { v1: insight.displayTitle })}
             className="shrink-0 focus:outline-none focus:ring-2 focus:ring-[#34D399]/60 rounded-lg"
           >
             {thumbnailContent}

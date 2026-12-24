@@ -1,4 +1,55 @@
 {
+  "auto": {
+    "aiStudio": "AI Studio",
+    "missingGoogleCloudProjectLowercase": "[MANCANTE] GOOGLE_CLOUD_PROJECT (ID Progetto in minuscolo, o project_id all'interno di GOOGLE_VERTEX_CREDENTIALS_JSON)",
+    "missingGoogleVertexCredentialsJson": "[MANCANTE] GOOGLE_VERTEX_CREDENTIALS_JSON o Cloud Run ADC",
+    "okAuth": "[OK] Autenticazione ({{v1}})",
+    "vertexAi": "Vertex AI ({{v1}})"
+  },
+  "dnaChecks": {
+    "audienceOffer": {
+      "hint": "Definisci chi ti guarda e a quale offerta o lead magnet puntano i tuoi Reels.",
+      "label": "Pubblico e Offerta"
+    },
+    "brandNiche": {
+      "hint": "Imposta la tua Nicchia principale e il Posizionamento in una frase per mantenere i ganci efficaci.",
+      "label": "Nicchia e Posizionamento"
+    },
+    "channelsRhythm": {
+      "hint": "Scegli il tuo obiettivo di pubblicazione settimanale e i giorni preferiti per le riprese.",
+      "label": "Cadenza e Riprese"
+    },
+    "ctaGuardrails": {
+      "hint": "Aggiungi almeno una CTA salvata e le parole da escludere dagli script generati.",
+      "label": "CTA e Parole vietate"
+    },
+    "gearFormat": {
+      "hint": "Scegli il tuo stile di illuminazione o il kit camera per indicazioni realistiche del Scene Director.",
+      "label": "Attrezzatura e Luci"
+    },
+    "igHandle": {
+      "hint": "Collega il tuo @handle affinché Channel Pulse e il monitoraggio dei trend siano mirati su di te.",
+      "label": "Handle Instagram"
+    },
+    "studioReadyHint": "Il DNA del creator è pronto per lo studio: ogni script, storyboard e brief di Pulse rispecchierà la tua voce.",
+    "visualKit": {
+      "hint": "Imposta il Vibe visivo o l'handle del watermark per caroselli e frame coerenti.",
+      "label": "Vibe e Kit visivo"
+    },
+    "voiceTone": {
+      "hint": "Descrivi il tuo tono di voce o calibra il DNA della voce dagli script passati.",
+      "label": "Voce e Tono"
+    }
+  },
+  "legacySettings": {
+    "settingsProfileTourTitle": "Profilo AI Creator e Anteprima Interattiva",
+    "settingsRecalibrateBtn": "Ricalibra Profilo AI",
+    "settingsReplayTourBtn": "Avvia Anteprima Interattiva (3 min)",
+    "settingsTitle": "Impostazioni Studio",
+    "settingsVideoGoalDesc": "Tieni traccia manualmente dei video completati e del tuo obiettivo totale: nessun conto alla rovescia giornaliero forzato.",
+    "settingsVideoGoalTitle": "Tracker Obiettivi Video",
+    "settingsVideosDone": "Video completati"
+  },
   "mastery": {
     "archetypes": {
       "complete_beginner": {
@@ -22,8 +73,8 @@
       "personal_brand_multipillar": {
         "description": "Unire lifestyle, competenze e formazione attraverso un punto di vista netto, senza confusione tra i pilastri.",
         "label": "Personal Brand / Multi-Pillar",
-        "shortLabel": "Multi-Pillar",
-        "stageBadge": "Story-Led"
+        "shortLabel": "Multi-Pilastro",
+        "stageBadge": "Basato su Story"
       },
       "plateaued_intermediate": {
         "description": "Superare il blocco delle visualizzazioni affinando gli hook nel Frame-1, i bridge di 3–7s e la portata.",
@@ -78,7 +129,7 @@
     },
     "aiWorkspace": {
       "advancedStudiosOffDesc": "Core Loop attivo: la navigazione e l'AI Agent restano focalizzati su Discover, Vault, Script Studio, On-Set Filming e Pipeline. Puoi attivare l'opzione in qualsiasi momento senza perdere dati.",
-      "advancedStudiosOnDesc": "Tutti i 21 studi sono visibili nella navigazione e negli strumenti dell'AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
+      "advancedStudiosOnDesc": "Tutti i 21 studi sono visibili nella navigazione e negli strumenti AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
       "advancedStudiosTitle": "Studi Avanzati",
       "autoReferencePulseBtn": "Auto-riferimento ai vincitori di My Channel Pulse nei brief e nelle bozze AI",
       "coachingStyleLabel": "Stile di Coaching AI",
@@ -139,8 +190,8 @@
         "discover": "01 Scopri · VideoRadar",
         "pipeline": "04 Pipeline",
         "pulse": "Pulse Canale",
-        "script-studio": "03 Studio · Script Studio",
-        "studio": "03 Studio · AI Agent"
+        "script-studio": "03 Studio · Progetti",
+        "studio": "03 Studio · Agente AI"
       },
       "subtitle": "Passa dal loop principale Scopri-a-Gira agli Advanced Studio e regola le impostazioni predefinite dell'AI.",
       "title": "Comportamento AI, Modalità Workspace & Automazioni",
@@ -324,7 +375,7 @@
       "subtitle": "Gestisce i cue di ripresa, il ritmo di lettura in tempo reale, i template NLE e le preferenze audio.",
       "title": "Attrezzatura, Ritmo e Formati"
     },
-    "headerSubtitle": "Ogni blocco salvato qui adatta Script Studio, Hook Bank, Caroselli, Sounds, Repurpose, AI Helper e Instagram DM Auto-Pilot.",
+    "headerSubtitle": "Ogni blocco salvato qui adatta Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper e Instagram DM Auto-Pilot.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# dislike} other {# dislike}} · {{taboo}} taboo",
       "dislikedArchetypesTitle": "Archetipi non graditi",
@@ -407,6 +458,7 @@
       "emptyState": "Nessuna parola tabù aggiunta — inserisci cliché o scrivi le tue.",
       "inputPlaceholder": "Aggiungi parola o frase da evitare...",
       "quickBansLabel": "Blocco rapido cliché",
+      "quickBansList": "game-changer|sblocca|spacca tutto|trucco segreto|approfondisci|incredibile|alle stelle",
       "removeAria": "Rimuovi {{word}}",
       "subtitle": "Filtro applicato a Script AI, Hook Bank, Repurpose e DM Auto-Pilot.",
       "title": "Parole Tabù / Lista nera"
@@ -555,7 +607,7 @@
       "dbCacheHits": "Hit Cache DB",
       "deepReasoningDesc": "Passa da una modalità veloce a basso ragionamento a una profondità media/alta per compiti multimodali e strategici complessi. Disattivato di default per risparmiare quota e velocità.",
       "deepReasoningSrToggle": "Attiva Deep Reasoning",
-      "deepReasoningTitle": "Deep Reasoning",
+      "deepReasoningTitle": "Ragionamento Profondo",
       "hide": "Nascondi",
       "inputTokens": "Token in Input",
       "lastModelUsed": "Ultimo Modello Usato",
@@ -740,7 +792,7 @@
         "flop_feedback": "Recupero Flop",
         "settings": "Sincronizzazione Workspace"
       },
-      "title": "Creator Memory",
+      "title": "Memoria Creator",
       "unpinRuleTooltip": "Rimuovi fissaggio",
       "wordsCap": "{{count}} / {{max}} parole"
     },

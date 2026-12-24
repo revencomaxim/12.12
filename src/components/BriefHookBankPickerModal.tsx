@@ -433,7 +433,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                     aria-hidden="true"
                   />
                   <span>
-                    {isRanking ? 'Ranking Hooks...' : 'Re-rank for Current Answers'}
+                    {isRanking ? t('studio:auto.rankingHooks') : t('studio:auto.reRankForCurrentAnswers')}
                   </span>
                 </button>
               </div>
@@ -513,7 +513,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                               </span>
                               {isBookmarked && (
                                 <span className="text-[10px] text-[#38bdf8] font-medium">
-                                  · {hook.isCustom ? 'Custom' : 'Saved'}
+                                  · {hook.isCustom ? t('studio:auto.custom') : t('studio:auto.saved')}
                                 </span>
                               )}
                             </div>
@@ -647,8 +647,8 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                 <div className="py-10 text-center space-y-1.5">
                   <p className="text-xs font-medium text-[#A2B3BC]">
                     {activeTab === 'saved' && savedAndCustomCount === 0
-                      ? 'No saved or custom hooks yet — switch to "All" to browse proven patterns.'
-                      : 'No hooks match your current filter.'}
+                      ? t('studio:auto.noSavedOrCustomHooks')
+                      : t('studio:auto.noHooksMatchYourCurrent')}
                   </p>
                   {activeTab === 'saved' && savedAndCustomCount === 0 && (
                     <button
@@ -698,7 +698,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
                             <span>·</span>
                             <span className="inline-flex items-center gap-1 text-[#38bdf8] font-medium">
                               <Sparkles className="w-2.5 h-2.5" />
-                              {hook.isCustom ? 'Custom' : 'Saved'}
+                              {hook.isCustom ? t('studio:auto.custom') : t('studio:auto.saved')}
                             </span>
                           </>
                         )}
@@ -715,7 +715,7 @@ export const BriefHookBankPickerModal: React.FC<BriefHookBankPickerModalProps> =
             <span>
               {customHooks.length > 0
                 ? t('studio:plurals.customHooksLoaded', { count: customHooks.length })
-                : 'Select any hook to apply into Q4, or close to keep your current hook choice'}
+                : t('studio:auto.selectAnyHookToApply')}
             </span>
             <button
               type="button"

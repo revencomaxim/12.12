@@ -680,8 +680,8 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
           <span>{t('explore:vaultHookBank.showing')}{' '}<strong className="font-mono text-zinc-100">{visibleHooks.length}</strong>{' '}{t('explore:vaultHookBank.of')}{' '}
             <strong className="font-mono text-zinc-200">{filteredHooks.length}</strong>{' '}
             {filteredHooks.length === allHooks.length
-              ? 'hook structures'
-              : `matching hook structures (${allHooks.length} total)`}
+              ? t('explore:auto.hookStructures')
+              : t('explore:auto.matchingHookStructuresTotal', { v1: allHooks.length })}
           </span>
           {(selectedCategory !== 'All' ||
             selectedFormat !== 'All' ||
@@ -769,7 +769,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleToggleSaveHook(hook.id)}
-                        title={isSaved ? 'Remove from Saved Hooks' : 'Save hook to bookmarks'}
+                        title={isSaved ? t('explore:auto.removeFromSavedHooks') : t('explore:auto.saveHookToBookmarks')}
                         className={`rounded-lg p-1.5 transition ${
                           isSaved
                             ? 'text-[#38bdf8] hover:bg-white/[0.06]'
@@ -838,7 +838,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                       ) : (
                         <Copy className="h-3 w-3 text-zinc-400" />
                       )}
-                      {isCopied ? 'Copied' : 'Copy'}
+                      {isCopied ? t('explore:referenceVault.copied') : t('explore:auto.copy')}
                     </button>
 
                     <button
@@ -930,7 +930,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                     <label className="block text-xs font-medium text-zinc-300">{t('explore:vaultHookBank.category')}</label>
                     <ObsidianSelect
                       size="sm"
-                      ariaLabel="Hook category"
+                      ariaLabel={t('explore:ariaLabels.hookCategory')}
                       className="mt-1.5"
                       value={newHookCategory}
                       onChange={(val) => setNewHookCategory(val as VaultHookCategory)}
@@ -1277,7 +1277,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                                     ) : (
                                       <Copy className="h-3 w-3 text-zinc-400" />
                                     )}
-                                    {isCopied ? 'Copied' : 'Copy'}
+                                    {isCopied ? t('explore:referenceVault.copied') : t('explore:auto.copy')}
                                   </button>
 
                                   <button

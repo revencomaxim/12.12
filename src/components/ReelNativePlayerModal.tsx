@@ -1313,8 +1313,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                 onClick={() => void onTrainBrain(activeReel)}
                 title={
                   isTrainedInBrain
-                    ? 'Active in your personal Creator Brain — click to refresh'
-                    : 'Dissect and save this Reel into your personal Creator Brain'
+                    ? t('explore:auto.activeInYourPersonalCreator')
+                    : t('explore:auto.dissectAndSaveThisReel')
                 }
                 className={`inline-flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-[6px] border font-mono text-[11px] font-medium transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
                   isTrainedInBrain
@@ -1331,8 +1331,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   {isTrainingBrain
                     ? 'Matching...'
                     : isTrainedInBrain
-                      ? 'Matched ✓'
-                      : 'Match Style'}
+                      ? t('explore:auto.matched')
+                      : t('explore:auto.matchStyle')}
                 </span>
               </button>
             )}
@@ -1696,7 +1696,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     }`}
                   >
                     <ThumbsUp className={`w-3 h-3 ${isMoreLikeThis ? 'fill-current' : ''}`} />
-                    <span>{isMoreLikeThis ? 'More like this ✓' : 'More like this'}</span>
+                    <span>{isMoreLikeThis ? t('explore:auto.moreLikeThis') : t('explore:feedMemoryDrawer.moreLikeThis')}</span>
                   </button>
                 )}
                 <button
@@ -1716,7 +1716,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   ) : (
                     <Bookmark className="w-3 h-3" />
                   )}
-                  <span>{activeReel.vault_saved ? 'Saved in Vault' : 'Save to Vault'}</span>
+                  <span>{activeReel.vault_saved ? t('explore:auto.savedInVault') : t('explore:vaultHookBank.saveToVault')}</span>
                 </button>
               </div>
             </div>
@@ -1758,7 +1758,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                                 : 'bg-[#13181E] border-[#222B35] hover:border-[#38bdf8] text-[#F3F5F7]'
                             }`}
                           >
-                            {hookSavedToBank ? '✓ Saved to Hook Vault' : 'Save to Hook Vault'}
+                            {hookSavedToBank ? t('explore:auto.savedToHookVault') : t('explore:auto.saveToHookVault')}
                           </button>
                         </div>
                         <p className="font-body text-[14px] leading-[21px] text-[#F3F5F7]">
@@ -1772,14 +1772,14 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-baseline pt-2 border-t border-[#222B35]">
                           <span className="sm:col-span-4 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.storyFraming')}{' '}</span>
                           <span className="sm:col-span-8 font-body text-[13px] leading-[19px] text-[#8D99A6]">
-                            {savedBreakdown.storyStructure || 'Contrast-led opening arc.'}
+                            {savedBreakdown.storyStructure || t('explore:auto.contrastLedOpeningArc')}
                           </span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-baseline pt-2 border-t border-[#222B35]">
                           <span className="sm:col-span-4 font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#38bdf8]">{t('explore:reelPlayerModal.visualEditingEdge')}{' '}</span>
                           <span className="sm:col-span-8 font-body text-[13px] leading-[19px] text-[#F3F5F7]">
                             {savedBreakdown.visualLightingEditingStyle ||
-                              'Immediate visual pattern interrupt in frame one.'}
+                              t('explore:auto.immediateVisualPatternInterruptIn')}
                           </span>
                         </div>
                       </div>
@@ -1883,8 +1883,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                     <div className="bg-[#0B0E11] border border-dashed border-[#222B35] rounded-[10px] p-6 text-center flex flex-col items-center">
                       <p className="text-[13px] text-[#8D99A6]">
                         {hasVisualFramesBreakdown
-                          ? 'No visual beat sheet extracted yet for this Reel.'
-                          : 'No beat sheet extracted yet for this Reel.'}
+                          ? t('explore:auto.noVisualBeatSheetExtracted')
+                          : t('explore:auto.noBeatSheetExtractedYet')}
                       </p>
                       <button
                         type="button"
@@ -1894,10 +1894,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       >
                         <span>
                           {isAnalyzingVideo
-                            ? 'Analyzing…'
+                            ? t('explore:reelPlayerModal.analyzing')
                             : hasVisualFramesBreakdown
-                              ? 'Generate Visual Beat Sheet'
-                              : 'Generate Beat Sheet'}
+                              ? t('explore:auto.generateVisualBeatSheet')
+                              : t('explore:auto.generateBeatSheet')}
                         </span>
                         {!isAnalyzingVideo && (
                           <span className="rounded px-1 py-0.5 font-mono text-[10px] font-semibold bg-black/15 text-[#0B0E11]/80 tabular-nums">
@@ -1923,7 +1923,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                             disabled={isFetchingTranscript}
                             className="px-2.5 py-1 rounded-[6px] bg-[#123138] border border-[#1D4D57] text-[11px] font-medium text-[#F3F5F7] hover:border-[#38bdf8] cursor-pointer disabled:opacity-50"
                           >
-                            {isFetchingTranscript ? 'Transcribing…' : 'Extract Transcript'}
+                            {isFetchingTranscript ? t('explore:auto.transcribing') : t('explore:auto.extractTranscript')}
                           </button>
                         )}
                         <button
@@ -1936,20 +1936,20 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                           ) : (
                             <Copy className="w-3 h-3" />
                           )}
-                          <span>{copiedPrompt ? 'Copied' : 'Copy Prompt'}</span>
+                          <span>{copiedPrompt ? t('explore:referenceVault.copied') : t('explore:auto.copyPrompt')}</span>
                         </button>
                       </div>
                     </div>
                     <p className="font-body text-[13px] leading-[20px] text-[#F3F5F7] whitespace-pre-wrap">
                       {activeReel.transcript?.trim() ||
-                        'Transcript not extracted yet. Click "Extract Transcript" or "Adapt Script" to extract automatically.'}
+                        t('explore:auto.transcriptNotExtractedYetClick')}
                     </p>
                   </div>
 
                   <div className="bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-4 space-y-2">
                     <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">{t('explore:reelPlayerModal.instagramCaption')}{' '}</span>
                     <p className="font-body text-[13px] leading-[20px] text-[#8D99A6] whitespace-pre-wrap">
-                      {activeReel.caption?.trim() || 'No caption provided on this Reel.'}
+                      {activeReel.caption?.trim() || t('explore:auto.noCaptionProvidedOnThis')}
                     </p>
                   </div>
                 </div>
@@ -2015,7 +2015,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                       }}
                       className="w-full flex items-center justify-between gap-2 min-h-[44px] sm:min-h-[36px] px-3 rounded-[7px] text-left text-[12px] font-medium text-[#CBD5E1] hover:text-[#F3F5F7] hover:bg-white/[0.06] transition-colors cursor-pointer"
                     >
-                      <span>{copiedPrompt ? 'Copied Prompt' : 'Copy Prompt Summary'}</span>
+                      <span>{copiedPrompt ? t('explore:auto.copiedPrompt') : t('explore:auto.copyPromptSummary')}</span>
                       {copiedPrompt ? (
                         <Check className="w-3.5 h-3.5 shrink-0 text-[#38B27A]" />
                       ) : (

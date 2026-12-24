@@ -258,7 +258,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
           {videoError && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-[#08090a]/90 p-3 text-center">
               <span className="text-[11px] font-medium text-[#d0d6e0]">
-                {compact ? 'Unavailable' : 'Stream unavailable'}
+                {compact ? t('explore:auto.unavailable') : t('explore:auto.streamUnavailable')}
               </span>
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <button
@@ -308,7 +308,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
                   e.stopPropagation();
                   onToggleMute();
                 }}
-                aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                aria-label={isMuted ? t('explore:auto.unmuteVideo') : t('explore:auto.muteVideo')}
                 className="pointer-events-auto inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[32px] px-2.5 rounded-full bg-[#08090a]/80 border border-white/[0.2] text-[11px] font-medium text-[#ffffff] hover:bg-[#08090a] cursor-pointer"
               >
                 {isMuted ? (
@@ -316,7 +316,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
                 ) : (
                   <Volume2 className="w-3.5 h-3.5 text-[#22c55e] shrink-0" aria-hidden="true" />
                 )}
-                {!compact && <span>{isMuted ? 'Muted' : 'Sound'}</span>}
+                {!compact && <span>{isMuted ? t('explore:auto.muted') : t('explore:auto.sound')}</span>}
               </button>
             </div>
           )}
@@ -326,7 +326,7 @@ const TrackedReelMediaFrame: React.FC<TrackedReelMediaFrameProps> = ({
           role="button"
           tabIndex={0}
           data-testid={`${testIdPrefix}-play-btn-${reel.shortcode}`}
-          aria-label={`Play @${handle} reel inline`}
+          aria-label={t('explore:auto.playReelInline', { v1: handle })}
           onClick={onStartPlay}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -739,7 +739,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                 aria-hidden="true"
               />
               {autoSyncStatus === 'syncing'
-                ? 'Updating in background…'
+                ? tUi('explore:auto.updatingInBackground')
                 : tUi('explore:trackedChannels.autoUpdatedAt', {
                     when: formatRelativeUpdated(
                       lastUpdatedAt,
@@ -959,7 +959,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                         className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-2 -my-2 md:my-0 text-[11px] font-medium text-[#38bdf8] hover:text-[#7dd3fc] cursor-pointer"
                       >
                         <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{isSelected ? 'Hide X-Ray' : 'Channel X-Ray'}</span>
+                        <span>{isSelected ? tUi('explore:auto.hideXRay') : tUi('explore:auto.channelXRay')}</span>
                       </button>
 
                       <button
@@ -967,7 +967,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                         disabled={removingHandle === card.handle}
                         data-testid={`tracked-creator-untrack-${card.handle}`}
                         onClick={() => void handleUntrackCreator(card.handle)}
-                        aria-label={`Untrack @${card.handle}`}
+                        aria-label={tUi('explore:auto.untrack', { v1: card.handle })}
                         className="inline-flex items-center gap-1 min-h-[44px] md:min-h-[28px] px-2 -my-2 md:my-0 rounded-md text-[11px] text-[#8a8f98] hover:text-[#fb7185] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -983,7 +983,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
           {/* 3. 1-Screen Channel X-Ray Audit Panel (opens when clicking any tracked creator) */}
           {activeAudit && (
             <section
-              aria-label={`Channel X-Ray Audit for @${activeAudit.handle}`}
+              aria-label={tUi('explore:auto.channelXRayAuditFor', { v1: activeAudit.handle })}
               data-testid="tracked-channel-xray-audit"
               className="rounded-2xl border border-[#38bdf8]/35 bg-[#111215] p-4 sm:p-5 space-y-4"
             >
@@ -1004,7 +1004,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                             tUi('explore:trackedChannels.live')
                           ),
                         })
-                      : 'Queued for background sync'}
+                      : tUi('explore:auto.queuedForBackgroundSync')}
                   </p>
                 </div>
                 <button
@@ -1039,7 +1039,8 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                   <div className="mt-1 text-sm font-semibold text-[#38bdf8] truncate">
                     {(() => {
                       const cleanWinningFormat = formatVideoFormatBadgeLabel(
-                        activeAudit.audit.winningFormat
+                        activeAudit.audit.winningFormat,
+                        tUi
                       );
                       return cleanWinningFormat
                         ? `${cleanWinningFormat}${
@@ -1082,7 +1083,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {activeAudit.audit.topBreakoutReels.map((item) => {
                       const xrayPlayKey = `xray:${item.reel.shortcode}`;
-                      const cleanFormatLabel = formatVideoFormatBadgeLabel(item.reel.video_format);
+                      const cleanFormatLabel = formatVideoFormatBadgeLabel(item.reel.video_format, tUi);
                       return (
                         <div
                           key={item.reel.shortcode}
@@ -1118,7 +1119,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                                 )}
                               </div>
                               <p className="text-xs text-[#d0d6e0] line-clamp-3 leading-relaxed">
-                                {item.reel.title || item.reel.caption || `Reel ${item.reel.shortcode}`}
+                                {item.reel.title || item.reel.caption || tUi('explore:auto.reel2', { v1: item.reel.shortcode })}
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -1135,7 +1136,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                                   href={item.reel.permalink}
                                   target="_blank"
                                   rel="noreferrer"
-                                  aria-label={`Open reel ${item.reel.shortcode} on Instagram`}
+                                  aria-label={tUi('explore:auto.openReelOnInstagram', { v1: item.reel.shortcode })}
                                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22]"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1202,7 +1203,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                 {watchlistFeedReels.slice(0, 24).map(({ reel, multiplier }) => {
                   const handle = normalizeInstagramHandle(reel.creator_handle);
                   const playKey = `watchlist:${reel.shortcode}`;
-                  const cleanFormatLabel = formatVideoFormatBadgeLabel(reel.video_format);
+                  const cleanFormatLabel = formatVideoFormatBadgeLabel(reel.video_format, tUi);
                   return (
                     <article
                       key={reel.shortcode}
@@ -1236,7 +1237,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                             )}
                           </div>
                           <p className="text-xs text-[#d0d6e0] line-clamp-2 leading-relaxed">
-                            {reel.title || reel.caption || 'Tracked creator breakout Reel'}
+                            {reel.title || reel.caption || tUi('explore:auto.trackedCreatorBreakoutReel')}
                           </p>
                         </div>
                       </div>
@@ -1255,7 +1256,7 @@ export const TrackedChannelsIntelligenceView: React.FC<TrackedChannelsIntelligen
                             href={reel.permalink}
                             target="_blank"
                             rel="noreferrer"
-                            aria-label={`Open @${handle} reel on Instagram`}
+                            aria-label={tUi('explore:auto.openReelOnInstagram2', { v1: handle })}
                             className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[34px] md:min-h-[34px] rounded-lg border border-white/[0.1] bg-[#191a1f] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.22]"
                           >
                             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

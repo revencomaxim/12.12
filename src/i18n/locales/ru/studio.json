@@ -1,4 +1,387 @@
 {
+  "ariaLabels": {
+    "contentArchetype": "Архетип контента",
+    "directorTtsVoice": "Голос диктора AI",
+    "editingStyle": "Стиль монтажа",
+    "productionFormat": "Формат производства",
+    "scriptStyle": "Стиль сценария",
+    "selectScriptBlueprintToDissect": "Выберите шаблон сценария для разбора",
+    "targetLength": "Целевая длительность",
+    "videoFormat": "Формат видео"
+  },
+  "auto": {
+    "aacAudioencoderIsUnavailableOn": "AAC AudioEncoder недоступен в этом браузере — экспортирую WebM (VP9 + Opus) локально через WebCodecs.",
+    "actionAndLightingFor": "Действие и освещение для {{v1}}",
+    "actionAndLightingForShot": "Действие и освещение для кадра {{v1}}",
+    "active": "Активно",
+    "activeArchived": "{{v1}} активных · {{v2}} в архиве",
+    "activeInBeat01": "· Активно в такте 01",
+    "activeScript": "Активный сценарий",
+    "adaptingScript": "Адаптация сценария...",
+    "addATrackOrSfx": "Добавьте трек или SFX — громкость будет автоматически снижаться под ваш голос.",
+    "addMusicSfx": "Добавить музыку / SFX",
+    "addOverallScriptNotesCta": "Добавьте общие заметки к сценарию, правки CTA или отзывы по брендингу...",
+    "addRhythmLiveness": "Добавить ритм и динамику",
+    "addToFavorites": "В избранное",
+    "addToPipeline": "В очередь",
+    "addingRhythm": "Добавление ритма...",
+    "addsToBrief": "Добавляет в бриф",
+    "adjustSwap": "Настроить / Заменить",
+    "adjustTargetDurationFor": "Настроить целевую длительность для {{v1}}",
+    "aiCutNotesAttached": "Заметки AI по монтажу прикреплены",
+    "aiCutNotesOutOf": "Заметки AI по монтажу рассинхронизированы",
+    "allFloors": "Все уровни",
+    "allScriptsAreArchivedCreate": "Все сценарии в архиве! Создайте новый черновик выше или восстановите из архива.",
+    "ambientSfxCueFor": "Подсказка для фоновых SFX для {{v1}}",
+    "analyzeVerifiedMetricsAndSave": "Анализируйте проверенные метрики и сохраняйте успешные правила в AI Memory",
+    "analyzingClipOf": "Анализ клипа {{v1}} из {{v2}}: {{v3}}",
+    "analyzingTrainingAi": "Анализ и обучение AI...",
+    "apply": "Применить",
+    "applyFix": "Исправить",
+    "applyViralPolish": "Добавить виральности",
+    "approveScript": "Утвердить сценарий",
+    "approved": "Утверждено",
+    "approvedForFilming": "Утверждено к съемке",
+    "archiveScript": "Архивировать сценарий {{v1}}",
+    "archiveScript2": "Архивировать сценарий",
+    "assembleTakesBRoll": "Сборка дублей и B-Roll",
+    "assemblingTakes": "Сборка дублей...",
+    "attachedVisualNote": "Прикрепленная визуальная заметка",
+    "bRollFramingAndMovement": "Кадрирование и движение B-Roll для {{v1}}",
+    "bRollFramingFor": "Кадрирование B-Roll для {{v1}}",
+    "batchFilmAllRoleA": "Сначала снимите все дубли для Роли А, затем поменяйте реквизит для Роли Б...",
+    "beat": "Такт {{v1}}: {{v2}} ({{v3}})",
+    "beatLabel": "Метка такта {{v1}}",
+    "beatPacingProportions": "Пропорции темпа такта {{v1}}",
+    "beatSectionName": "Название секции такта {{v1}}",
+    "beatTitle": "Название такта {{v1}}",
+    "briefBlueprintsPlaybookPolish": "Бриф, Blueprints, Playbook и полировка",
+    "briefShootCaptionEditResults": "Бриф, съемка, подпись, монтаж и результаты",
+    "buildFromBeats": "Создать из тактов",
+    "buildingCarousel": "Создание карусели...",
+    "buildingComparison": "Создание сравнения...",
+    "buildingInterviewGuide": "Создание плана интервью...",
+    "buildingListicle": "Создание списка...",
+    "buildingPovPlan": "Создание плана POV...",
+    "buildingShotList": "Создание списка кадров...",
+    "buildingSkitScript": "Создание сценария скетча...",
+    "buildingStoryboard": "Создание раскадровки...",
+    "buildingTransformation": "Создание трансформации...",
+    "buildingTutorial": "Создание туториала...",
+    "bundlingZip": "Упаковка в .zip...",
+    "calibrateDnaForSharperHooks": "Калибровка DNA для более цепляющих хуков",
+    "cameraDeliveryCue": "Подсказка по камере и подаче",
+    "cameraShootStyle": "Стиль камеры и съемки",
+    "cameraSpecsCutTrigger": "Характеристики камеры и триггер склейки",
+    "captionBar26": "Панель субтитров · 26%",
+    "captionsOff": "Субтитры ВЫКЛ",
+    "captionsOn": "Субтитры ВКЛ",
+    "change": "Изменить",
+    "changesRequested": "Запрошены правки",
+    "chestUpFramingKeyLight": "Кадр по грудь, основной свет под углом 45°, теплая лампа на фоне.",
+    "cinematicShotList": "Кинематографичный список кадров",
+    "classifyAsAFlop": "Отметить как провал",
+    "classifyAsAProvenBanger": "Отметить как хит",
+    "classifyAsASolidPerformer": "Отметить как крепкий результат",
+    "clearRetakeFlag": "Снять отметку «Пересъемка»",
+    "clickToDropAtPlayhead": "{{v1}} — нажмите, чтобы вставить на позиции воспроизведения",
+    "clientCanWeTweakOne": "КЛИЕНТ: Можно внести одну крошечную правку? МОНТАЖЕР: ...",
+    "clientReviewLinkCopied": "Ссылка для клиента скопирована!",
+    "comment": "Комментарий",
+    "completeFilming": "Завершить съемку",
+    "confirmRemoveLocalScript": "Вы уверены, что хотите навсегда удалить «{{v1}}» из локальной библиотеки?",
+    "copied": "Скопировано!",
+    "copiedMarkdown": "Markdown скопирован",
+    "copyMarkdown": "Копировать Markdown",
+    "copyShareableClientLink": "Копировать ссылку для клиента",
+    "createScriptNow": "Создать сценарий",
+    "creatorAudio": "Аудио автора",
+    "criticGateAutoRevisedScript": "Critic Gate: авто-правка сценария ({{v1}} → {{v2}}/100)",
+    "criticGateScore100": "Оценка Critic Gate: {{v1}}/100",
+    "currentlyFeedingAiGenerationPrompts": "Идет генерация промптов AI — нажмите, чтобы приостановить",
+    "custom": "Свой вариант",
+    "custom2": "+ Свой вариант",
+    "customRewriteFor": "Своя переработка для «{{v1}}»{{v2}}...",
+    "cut": "Склейка",
+    "cutOrAmbientSfxFor": "Склейка или фоновый SFX для {{v1}}",
+    "cutOrSfxCueFor": "Склейка или метка SFX для {{v1}}",
+    "cutOrSfxForShot": "Склейка или SFX для кадра {{v1}}",
+    "cutOrTimingCueFor": "Склейка или метка тайминга для {{v1}}",
+    "cutTimingFor": "Тайминг склейки для {{v1}}",
+    "dayNumberTitle": "День {{v1}}: {{v2}}",
+    "deleteLearning": "Удалить урок {{v1}}",
+    "deleteScript": "Удалить сценарий",
+    "deliveryNoteFor": "Заметка по сдаче для {{v1}}",
+    "describeTheSpecificMomentRealization": "Опишите конкретный момент, осознание или ошибку...",
+    "dialogueCue": "Метка диалога",
+    "dialogueScriptFor": "Сценарий диалога для {{v1}}",
+    "dictateSpokenLinesFor": "Надиктовать реплики для {{v1}}",
+    "directorEyeCamera": "Камера Director Eye",
+    "directorEyeShotChecklist": "Director Eye и чек-лист кадров",
+    "directorNoteFor": "Заметка режиссера для {{v1}}",
+    "directorOrEditNoteFor": "Заметка режиссера или монтажера для {{v1}}",
+    "directorOrGearNoteFor": "Заметка режиссера или по оборудованию для {{v1}}",
+    "directorPolish": "Режиссерская правка",
+    "dismiss": "Закрыть {{v1}}",
+    "download": "Скачать {{v1}}",
+    "downloadSfxPack": "Скачать пакет SFX ({{v1}})",
+    "downloadSubripSrtCaptionsSynced": "Скачать субтитры SubRip .SRT, синхронизированные с вашими склейками",
+    "draftingScript": "Создание черновика...",
+    "eGAdded25Lb": "напр. Набрал 11 кг за 8 недель",
+    "eGWhyMostCreators": "напр. Почему большинство авторов теряют зрителей в первые 3 секунды (и 1 способ это исправить)",
+    "editAiGeneratedScriptBeats": "Редактируйте блоки AI-сценария, запускайте быструю переработку или вносите результаты после публикации. Мелкие опечатки игнорируются — сохраняются только важные правки.",
+    "editCaptionAt": "Редактировать субтитр на {{v1}}",
+    "editGuide": "Руководство по монтажу",
+    "editRequest": "Запрос на правки",
+    "editStructure": "Редактировать структуру",
+    "editText": "Редактировать текст",
+    "enablesAnimatedWordByWord": "Включает анимированные субтитры по словам, зум 112% и профессиональную обработку голоса в один клик.",
+    "enterOrFetchRealNumeric": "Сначала введите или получите реальные числовые показатели",
+    "export": "Экспорт",
+    "exportMp4": "Экспорт MP4",
+    "exportToGoogleDocs": "Экспорт в Google Docs",
+    "exportWebm": "Экспорт WebM",
+    "favoriteScript": "Добавить сценарий {{v1}} в избранное",
+    "favoriteScript2": "В избранное",
+    "fetchLiveReelResultsOr": "Получите актуальные результаты Reels или введите показатели вручную, чтобы открыть Learning Lab",
+    "filterByFormat": "Фильтр {{v1}} по формату",
+    "finishShot": "Завершить → Кадр",
+    "flagThisShotForA": "Отметить этот кадр для пересъемки",
+    "floor": "Нижний порог {{v1}}",
+    "footageFileNameOnPc": "Имя файла исходника (на ПК · Необязательно)",
+    "framingAndMovementFor": "Компоновка и движение для {{v1}}",
+    "framingForShot": "Кадрирование для плана {{v1}}",
+    "freeformCut": "Свободная нарезка",
+    "fullscreenMode": "Полноэкранный режим",
+    "geminiDirector": "Gemini Director",
+    "generateAiCutNotes": "Создать заметки к монтажу AI",
+    "generateOrAlignCaptionsIn": "Создайте или выровняйте субтитры во вкладке Polish, чтобы разблокировать скачивание .SRT",
+    "generateScript": "Создать сценарий",
+    "generateScriptDraft": "Создать черновик сценария",
+    "generating": "Создание…",
+    "googleDocSyncLink": "Синхронизация / ссылка Google Docs",
+    "gravityEditPrompt": "Промпт Gravity Edit",
+    "groundedIn": "Основано на {{v1}}",
+    "guestPausesMidLaughWarm": "Гость замирает посреди смеха; теплый дневной свет с улицы...",
+    "handheldStreetTwoShotTight": "Съемка с рук на улице, два человека в кадре, плотный звук микрофона...",
+    "hideCustom": "Скрыть пользовательские",
+    "hideInspector": "Скрыть инспектор",
+    "hidePicker": "Скрыть выбор",
+    "hideProductionCues": "Скрыть производственные подсказки",
+    "hideReadThroughTimer": "Скрыть таймер чтения",
+    "hideReelsHud": "Скрыть интерфейс Reels",
+    "hideTimer": "Скрыть таймер",
+    "holdMic2sLongerTo": "Подержите микрофон на 2 сек дольше, чтобы получить настоящий ответ...",
+    "hoodieOnForEditorSunglasses": "Худи на редакторе, солнцезащитные очки на клиенте; настольная лампа как основной свет...",
+    "hostBoldQuestionGuestHonest": "ВЕДУЩИЙ: Смелый вопрос... ГОСТЬ: Честная реакция...",
+    "hypothesizedStrengths": "Предполагаемые сильные стороны",
+    "icons18": "Иконки · 18%",
+    "ideaCue": "Подсказка идеи: {{v1}}",
+    "inPipeline": "В работе · {{v1}}",
+    "inZipPack": "{{v1}} {{v2}} в ZIP-архиве",
+    "insert": "Вставить {{v1}} ({{v2}})",
+    "jumpPlayheadTo": "Перейти к {{v1}}",
+    "jumpToWarning": "Перейти к предупреждению: {{v1}}",
+    "k1ClickReelScript": "Reel в 1 клик → Сценарий",
+    "k1PickYourOpeningViral": "1. Выберите виральный хук для начала",
+    "k2PickYourOpeningViral": "2. Выберите виральный хук для начала",
+    "k4PublishedReelResultsCloses": "4. Результаты опубликованного Reel (Замыкание цикла → Лаборатория обучения AI)",
+    "k60SecondFirstScriptWin": "Победа: первый сценарий за 60 секунд",
+    "k6HookStyles": "6 стилей хуков",
+    "keyPoint": "Ключевой момент {{v1}}",
+    "lines": "Строк: {{v1}}",
+    "linkScript": "Привязать сценарий",
+    "liveEditingGuide": "Руководство по монтажу в реальном времени",
+    "liveMergedEditPlan": "Объединенный план монтажа",
+    "loadingSfxVault": "Загрузка хранилища SFX...",
+    "loadingSoundsLibrary": "Загрузка библиотеки звуков...",
+    "localAudioFile": "Локальный аудиофайл",
+    "localVideo": "локальное видео",
+    "lockedPace": "Фиксированный темп",
+    "lockedTripodRoleALooking": "Штатив — Роль А смотрит вправо, Роль Б влево...",
+    "manageGoogleDocLink": "Управление ссылкой Google Docs",
+    "markAsBanger": "Отметить как хит",
+    "markAsSolid": "Отметить как хороший",
+    "markBeatAsFilmed": "Отметить бит {{v1}} как снятый",
+    "markBeatBRollAs": "Отметить B-Roll бита {{v1}} как снятый",
+    "markResolved": "Отметить как решенное",
+    "markShotAsFilmed": "Отметить план {{v1}} как снятый",
+    "markdownPlainTextPdfWord": "Markdown, обычный текст, PDF, Word и JSON",
+    "markedShot": "План отмечен ✓",
+    "matchReelAuto": "Подогнать Reel (Авто)",
+    "matchReelS": "Подогнать Reel (~{{v1}} сек)",
+    "moveScriptToArchiveLibrary": "Переместить сценарий в архив",
+    "movedToYourArchiveLibrary": "Сценарий «{{v1}}» перемещен в архив.",
+    "multiplyCampaign": "Масштабировать кампанию",
+    "nailed": "· Готово",
+    "newHooks": "Новые хуки",
+    "noActiveScriptsMatch": "Нет активных сценариев по запросу «{{v1}}».",
+    "noArchivedScriptsMatchThis": "Нет архивных сценариев, соответствующих фильтру.",
+    "noFavoriteScriptsMatchThis": "Нет избранных сценариев, соответствующих фильтру.",
+    "noFavoriteScriptsYetTap": "Пока нет избранных сценариев. Нажмите на иконку звезды, чтобы закрепить их здесь.",
+    "noHooksMatchYourCurrent": "Нет хуков, соответствующих текущему фильтру.",
+    "noLibraryTracksMatchedTry": "Треков в библиотеке не найдено — попробуйте другой запрос или добавьте свой файл .MP3/.WAV.",
+    "noRulesMatchThisFilter": "Нет правил, соответствующих фильтру",
+    "noSavedOrCustomHooks": "Пока нет сохраненных или своих хуков — переключитесь на «Все», чтобы просмотреть проверенные шаблоны.",
+    "noScriptsYetCreateYour": "Сценариев пока нет — создайте первый или адаптируйте готовый из VideoRadar.",
+    "noSfxItemsMatched": "SFX не найдены.",
+    "noVoiceoverOnThisBeat": "Для этого бита пока нет озвучки.",
+    "notSet": "Не задано",
+    "note": "Заметка",
+    "notesForShot": "Заметки для кадра {{v1}}",
+    "off": "Выкл.",
+    "onScreenTextFor": "Текст на экране для {{v1}}",
+    "onScreenTextForShot": "Текст на экране для кадра {{v1}}",
+    "optionalTypeYourOwnDetail": "Опционально — введите свои детали...",
+    "optionalVoiceoverFor": "Опциональная озвучка для {{v1}}",
+    "overall": "Общее",
+    "pauseRoughCutPreview": "Приостановить черновой монтаж",
+    "pausedClickToReEnable": "Приостановлено — нажмите, чтобы включить в AI-промптах",
+    "pendingClientReview": "Ожидает проверки клиентом",
+    "performanceCadenceFor": "Темп эффективности для {{v1}}",
+    "pickAShelfOrAny": "Выберите полку или любой из 11 форматов видео",
+    "pinAsGoldenExample": "Закрепить как эталон",
+    "pinExemplar": "Закрепить эталон",
+    "pinRule": "Закрепить правило",
+    "pinRuleSoAiAlways": "Закрепите правило, чтобы AI всегда отдавал ему приоритет",
+    "pinnedAsGoldenExample": "Закреплено как эталон",
+    "pinnedProtectedFromAutoPruning": "Закреплено (защищено от автоудаления)",
+    "playRoughCutPreview": "Воспроизвести черновой монтаж",
+    "polishingScript": "Полировка сценария...",
+    "prePublishRevisionChecklistNot": "Чек-лист перед публикацией (не вносится в память AI)",
+    "prePublishRisksTightenBefore": "Риски перед публикацией / Улучшить до съемки",
+    "preview": "Предпросмотр {{v1}}",
+    "previewBeat": "Предпросмотр бита {{v1}}: {{v2}} ({{v3}})",
+    "productionCues": "+ Производственные пометки ({{v1}})",
+    "productionCues2": "+ Производственные пометки",
+    "publishedReelResults": "Результаты опубликованных Reels",
+    "quickRewriteOptionsFor": "Опции быстрой переработки для {{v1}}",
+    "rankingHooks": "Ранжирование хуков...",
+    "raw": "Исходник",
+    "reRankForCurrentAnswers": "Переранжировать по текущим ответам",
+    "reSyncViralPolish": "Пересинхронизировать виральную полировку",
+    "readThroughTimer": "Таймер чтения",
+    "ready": "· Готово",
+    "redoThisScript": "Переделать сценарий",
+    "reelCampaign": "Кампания Reels",
+    "referenceBlueprint": "Эталонный шаблон",
+    "referenceFrameForScene": "Опорный кадр для сцены {{v1}}",
+    "referenceVideo": "Референсное видео",
+    "refreshForUpdatedDna": "Обновить для актуальной DNA",
+    "refreshSparks": "Обновить идеи",
+    "regenerateCuts": "Перегенерировать склейки",
+    "rehearsalTimer": "Таймер репетиции",
+    "remove": "Удалить {{v1}}",
+    "removeBeat": "Удалить бит {{v1}}",
+    "removeFavorite": "Удалить из избранного",
+    "removeFromFavorites": "Удалить из избранного",
+    "removeFromFavorites2": "Удалить {{v1}} из избранного",
+    "removeKeyPoint": "Удалить ключевой момент {{v1}}",
+    "removeLearnedRule": "Удалить выученное правило: {{v1}}",
+    "removeRule": "Удалить правило",
+    "renderHardwareAcceleratedVideo14": "Аппаратный рендер видео + мастеринг голоса -14 LUFS через WebCodecs",
+    "renderingVideo": "Рендеринг видео...",
+    "reopen": "Открыть заново",
+    "replacesPoints": "Заменяет пункты",
+    "requiresActualNumericPerformanceInputs": "Требуются числовые данные эффективности (просмотры, лайки, сохранения, репосты или подписчики > 0)",
+    "restoreFromArchive": "Восстановить из архива",
+    "restoreScriptToActive": "Вернуть сценарий в активные",
+    "restoreScriptToActive2": "Вернуть сценарий {{v1}} в активные",
+    "restoredToActiveScripts": "Сценарий «{{v1}}» возвращен в активные.",
+    "retake": "Переснять!",
+    "review": "Проверка",
+    "rulesInjectedIntoFutureAi": "Правила внедрены в будущие AI-сценарии (сохранена 6-тактовая структура)",
+    "runningPrePublishCheck": "Выполняется проверка перед публикацией...",
+    "saveResultTrainPlaybook": "Сохранить результат и обучить Playbook",
+    "saved": "Сохранено",
+    "savedEdl": "· EDL сохранен",
+    "savedLocallySignInTo": "Сохранено локально · Войдите, чтобы синхронизировать Cloud Voice DNA",
+    "sayNextBeatTakeTwo": "Скажите \"next beat\", \"take two\" или \"check my frame\"",
+    "scriptLinkedCut": "Монтаж по сценарию",
+    "scroll": "Прокрутка",
+    "search": "Поиск",
+    "searchActiveScripts": "Поиск по активным сценариям...",
+    "searchArchivedScripts": "Поиск по архиву сценариев...",
+    "searchFavoriteScripts": "Поиск по избранным сценариям...",
+    "searchRisersWhooshesHits": "Поиск по райзерам, вушам, хитам...",
+    "searchSoundsLibraryTracks": "Поиск по трекам библиотеки звуков...",
+    "selectAnyHookToApply": "Выберите хук для применения к Q4 или закройте, чтобы оставить текущий выбор",
+    "selectProject": "Выбрать проект",
+    "sfxOrCutCueFor": "SFX или метка монтажа для {{v1}}",
+    "sharpeningBriefFrom": "Уточнение брифа {{v1}} от @{{v2}}",
+    "sharpeningYourBrief": "Уточнение вашего брифа {{v1}}",
+    "shootDayFilmingMode": "Режим съемки: {{v1}}",
+    "shot": "Снято ✓",
+    "shot2": "Кадр {{v1}}",
+    "shotChecklist": "Чек-лист кадров ({{v1}}/{{v2}})",
+    "shotThumbnail": "Миниатюра кадра",
+    "shotTitle": "Название кадра {{v1}}",
+    "showFewerIdeas": "Показать меньше идей",
+    "showInspectorSettings": "Инспектор / Настройки",
+    "showReelsHud": "Показать HUD для Reels",
+    "slow": "· Медленно",
+    "sourceClipProjectFileOptional": "Исходный клип / Файл проекта (необязательно)",
+    "speakIdea": "Произнести идею",
+    "speech": "Речь",
+    "spokenLineFor": "Произнесенная фраза для {{v1}}",
+    "spokenScriptFor": "Озвученный сценарий для {{v1}}",
+    "startRead": "Начать чтение",
+    "startRehearsal": "Начать репетицию",
+    "startRunThrough": "Начать прогон",
+    "stop": "Остановить {{v1}}",
+    "storyboardBeatTitle": "Название такта раскадровки {{v1}}",
+    "streamingAudioTrackAnalyzingWaveform": "Потоковая передача аудио и анализ формы волны...",
+    "structureFrom": "Структура от @{{v1}}",
+    "suggestATighterLineOr": "Предложить более лаконичную фразу или изменить темп для {{v1}}...",
+    "switch": "Переключить",
+    "switchBackToAllTo": "Вернитесь к «Все», чтобы проверить все активные голоса, структуру и правила результатов.",
+    "switchScript": "Сменить сценарий",
+    "syncsLinkedScriptBeatsInto": "Синхронизирует такты сценария {{v1}} с анимированными субтитрами, зумом 112% и закадровым голосом.",
+    "tightPace": "Динамичный темп",
+    "timeForShot": "Время для кадра {{v1}}",
+    "timeRangeFor": "Временной диапазон для {{v1}}",
+    "timeSegmentFor": "Временной сегмент для {{v1}}",
+    "timecodeFor": "Таймкод для {{v1}}",
+    "timingFor": "Тайминг для {{v1}}",
+    "titleForShot": "Заголовок для кадра {{v1}}",
+    "toggleFilmedForShot": "Отметить кадр {{v1}} как снятый",
+    "topUi14": "Верхний UI · 14%",
+    "trainingPlaybook": "Обучение Playbook...",
+    "turnIntoCarousel": "Превратить в карусель",
+    "typeYourOwnAnswer": "Введите свой ответ...",
+    "unpinExemplar": "Открепить пример",
+    "unpinRule": "Открепить правило",
+    "untitled": "Без названия {{v1}}",
+    "untitledProject": "Проект без названия",
+    "useCustomScriptReference": "Использовать свой сценарий / референс",
+    "useFreeformModeOrAlign": "Используйте свободный режим или привяжите дубли к сохраненному сценарию",
+    "useSfx": "Использовать SFX",
+    "useThisIdea": "Использовать эту идею",
+    "useThisIdeaAgain": "Использовать эту идею снова",
+    "useTrack": "Использовать трек",
+    "videoEditorStoryboardInspectorExport": "Видеоредактор, раскадровка, инспектор и экспорт",
+    "visual": "Визуал",
+    "visualCueFor": "Визуальная подсказка для {{v1}}",
+    "visualNote": "Визуальная заметка",
+    "visualNotesFor": "Визуальные заметки для {{v1}}",
+    "visualReference": "Визуальный референс",
+    "visualShotFor": "Визуальный кадр для {{v1}}",
+    "vocalCadenceFor": "Вокальный ритм для {{v1}}",
+    "voiceDnaPlaybookUpdated": "Voice DNA и Playbook обновлены",
+    "voiceOn": "Голос ВКЛ",
+    "voiceTrack": "Голосовая дорожка",
+    "voiceTrackOn": "Голосовая дорожка ВКЛ",
+    "voiceoverFor": "Закадровый голос для {{v1}}",
+    "voiceoverScriptFor": "Сценарий закадрового голоса для {{v1}}",
+    "whatCoreTopicStoryOr": "Какую основную тему, историю или эксперимент вы хотите снять?",
+    "whatDidnTWorkTighten": "Что не сработало / Улучшить в следующий раз",
+    "whatIsYourVideoAbout": "О чем ваше видео?",
+    "whatWorked": "Что сработало",
+    "winningPattern": "Победный паттерн",
+    "you": "Вы",
+    "yourAiPlaybookLearnsAutomatically": "Ваш AI Playbook обучается автоматически",
+    "yourArchiveLibraryIsEmpty": "Ваш архив пуст. Сохраняйте использованные или отложенные сценарии здесь, не удаляя их."
+  },
   "beatTimeline": {
     "dragRightEdgeToAdjustBeat": "Потяните за правый край, чтобы изменить длительность бита",
     "resizingTargetDuration": "Изменение целевой длительности:",
@@ -83,7 +466,7 @@
     "idea": "Идея",
     "ideaSetup": "Идея и сетап",
     "ideaSparks": "Искры идей",
-    "ldquo": "&ldquo;",
+    "ldquo": "«",
     "length": "Длительность",
     "lockedToYourTab1Idea": "Привязано к идее из вкладки 1",
     "mustIncludeLineOrDetail": "Обязательная фраза или деталь",
@@ -123,7 +506,7 @@
     "proofCue": "Подсказка для пруфа",
     "provenBlueprint": "Проверенный шаблон",
     "quickSetupOptions": "Быстрые настройки",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "referenceBeatContext": "Контекст опорного бита",
     "referenceBeatContext2": "Контекст опорного бита",
     "referenceHookRule": "Правило опорного хука:",
@@ -192,13 +575,13 @@
     "eGAlexBrandLead": "напр. Алекс (бренд-лид)",
     "feedbackActivity": "Активность по отзывам (",
     "goal": "Цель:",
-    "ldquo": "&ldquo;",
+    "ldquo": "«",
     "leaveScriptFeedback": "Оставить отзыв о сценарии",
     "noCommentsYetSelectAnyBeat": "Комментариев пока нет. Выберите любой бит слева или оставьте общий комментарий к сценарию выше.",
     "onScreenText": "Текст на экране",
     "overallScript": "Общий сценарий",
     "postFeedback": "Отправить отзыв",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "requestChanges": "Запросить правки",
     "scriptBlueprint": "Черновик сценария",
     "tapAnyBeatToLeaveTime": "Нажмите на любой бит, чтобы оставить комментарий с таймкодом",
@@ -379,7 +762,7 @@
     "productionFormat": "Формат продакшена",
     "scriptInspector": "Инспектор скрипта",
     "scriptSettings": "Настройки скрипта",
-    "scriptStudioInspector": "Инспектор Script Studio",
+    "scriptStudioInspector": "Инспектор Студия сценариев",
     "scriptStyle": "Стиль скрипта",
     "socialCaption": "Подпись для соцсетей",
     "socialCaption2": "Подпись для соцсетей",
@@ -495,6 +878,312 @@
     "visualShotFollowCameraFramingAnd": "(Визуальный кадр — следуйте кадрированию и действиям ниже.)",
     "vo": "ГЗК: “",
     "wpm": "СЛМ"
+  },
+  "genSteps": {
+    "brief_concepts": {
+      "headline": "Создание 3 уникальных идей сценария",
+      "steps": {
+        "diverge_concepts": {
+          "detail": "Создаем контрастные углы подачи, чтобы вы могли выбрать лучшее направление.",
+          "label": "Разработка 3 концепций"
+        },
+        "dna_brief": {
+          "detail": "Настраиваем тональность голоса, целевую длительность и уровень сложности.",
+          "label": "Анализ Creator DNA и брифа"
+        },
+        "polish_pitches": {
+          "detail": "Убираем общие фразы и дорабатываем структуру ключевых моментов.",
+          "label": "Фильтр клише и хуки",
+          "longWaitDetail": "Финальная доработка хуков и проверка качества..."
+        },
+        "viral_structure": {
+          "detail": "Анализируем ритм и 3-секундные вступления, останавливающие скроллинг.",
+          "label": "Структура и хуки"
+        }
+      }
+    },
+    "express_adapt": {
+      "headline": "Адаптация сценария под ваш голос",
+      "steps": {
+        "extract_blueprint": {
+          "detail": "Извлекаем структуру речи, ритмические акценты и формулу открывающего хука.",
+          "label": "Извлечение Blueprint"
+        },
+        "map_dna": {
+          "detail": "Переносим выигрышную структуру в вашу нишу, с учетом вашего тона и доказательств.",
+          "label": "Применение Creator DNA"
+        },
+        "quality_pacing": {
+          "detail": "Проверяем силу хука, тайминг и попадание текста в субтитры.",
+          "label": "Проверка качества и темпа",
+          "longWaitDetail": "Полировка ритма и проверка темпа..."
+        },
+        "write_beats": {
+          "detail": "Пишем готовый к съемке диалог, визуальные подсказки и хуки.",
+          "label": "Написание битов и хуков"
+        }
+      }
+    },
+    "express_adapt_before_after": {
+      "headline": "Создание трансформации «До / После»",
+      "steps": {
+        "design_reveal_beats": {
+          "detail": "Проектируем контрастное начало, поворотные моменты и момент раскрытия результата.",
+          "label": "Дизайн битов «До -> Процесс -> После»"
+        },
+        "inspect_contrast_arc": {
+          "detail": "Анализируем интригу, поворотный момент и тайминг склейки из референса.",
+          "label": "Анализ ритма раскрытия"
+        },
+        "lock_continuity_dna": {
+          "detail": "Настраиваем фиксацию экспозиции, ракурсы и переходы под ваше оборудование.",
+          "label": "Фиксация кадра и оборудования"
+        },
+        "reveal_pacing_check": {
+          "detail": "Проверяем полноту трансформации, четкость склеек и тайминг раскрытия.",
+          "label": "Проверка темпа «До -> После»",
+          "longWaitDetail": "Финальная проверка трансформации и непрерывности..."
+        }
+      }
+    },
+    "express_adapt_listicle_tips": {
+      "headline": "Создание динамичного списка советов",
+      "steps": {
+        "build_numbered_resets": {
+          "detail": "Сочетаем каждый пункт с разными ракурсами и четкими визуальными акцентами.",
+          "label": "Нумерация и визуальные сбросы"
+        },
+        "inspect_list_cadence": {
+          "detail": "Анализируем структуру хука, темп подачи пунктов и ритм перебивок.",
+          "label": "Анализ ритма списка"
+        },
+        "listicle_integrity_check": {
+          "detail": "Проверяем соответствие количества пунктов, отсутствие «воды» и динамику.",
+          "label": "Точность и проверка на «воду»",
+          "longWaitDetail": "Финальная проверка пунктов и визуальных сбросов..."
+        },
+        "order_list_items": {
+          "detail": "Фиксируем количество пунктов и оставляем самый сильный совет на финал.",
+          "label": "Сортировка по возрастанию важности"
+        }
+      }
+    },
+    "express_adapt_pov_day_in_life": {
+      "headline": "Создание раскадровки POV",
+      "steps": {
+        "inspect_pov_flow": {
+          "detail": "Анализируем съемку от первого лица, развитие сцены и атмосферный звук.",
+          "label": "Анализ ритма POV-сцены"
+        },
+        "layer_diegetic_audio": {
+          "detail": "Погружение в действие с помощью реальных фоновых звуков без клишированных вступлений.",
+          "label": "Наложение хука и диегетических SFX"
+        },
+        "match_pov_gear": {
+          "detail": "Адаптация съемок от первого лица/со штатива и хронологических моментов под ваш реальный день.",
+          "label": "Настройка POV-оборудования и ритма"
+        },
+        "pov_ambient_check": {
+          "detail": "Проверка динамичного начала, хронологической последовательности и естественного темпа сцен.",
+          "label": "Проверка POV-атмосферы и аутентичности",
+          "longWaitDetail": "Завершение проработки POV-сцен и аудиотекстур..."
+        }
+      }
+    },
+    "express_adapt_shot_list": {
+      "headline": "Создание вашего кинематографичного списка кадров",
+      "steps": {
+        "design_shot_list": {
+          "detail": "Разметка нумерованных кадров, композиции, освещения, SFX-акцентов и точек склейки.",
+          "label": "Проектирование списка кадров и переходов"
+        },
+        "inspect_visual_cuts": {
+          "detail": "Анализ крупности планов, движения камеры, настроения освещения и ритма монтажа.",
+          "label": "Проверка визуальных склеек и света"
+        },
+        "match_gear_dna": {
+          "detail": "Подбор фокусных расстояний, движений стабилизатора и заметок для монтажа под ваш комплект оборудования.",
+          "label": "Согласование с DNA вашей камеры"
+        },
+        "visual_shootability_check": {
+          "detail": "Проверка силы визуального хука, разнообразия кадров, целостности освещения и ясности на площадке.",
+          "label": "Проверка визуального темпа и съемки",
+          "longWaitDetail": "Завершение последовательности кадров и проверки съемки..."
+        }
+      }
+    },
+    "express_adapt_skit_character": {
+      "headline": "Создание вашего сценария скетча",
+      "steps": {
+        "draft_character_conflict": {
+          "detail": "Прямое погружение в конфликт персонажей с нарастающим комедийным напряжением.",
+          "label": "Написание завязки и эскалации конфликта"
+        },
+        "inspect_skit_timing": {
+          "detail": "Анализ ритма эскалации, пауз и моментов для панчлайнов.",
+          "label": "Проверка комедийного ритма и тайминга"
+        },
+        "skit_punchline_check": {
+          "detail": "Проверка четкости реплик, удобства съемки соло и тайминга резких отсечек.",
+          "label": "Разделение ролей и проверка панчлайнов",
+          "longWaitDetail": "Завершение проработки персонажей и комедийного тайминга..."
+        },
+        "stage_eyelines_and_roles": {
+          "detail": "Фиксация ролей, направлений взгляда для съемки соло и тайминга переходов.",
+          "label": "Постановка взгляда, реквизит и склейки"
+        }
+      }
+    },
+    "express_adapt_split_screen_comparison": {
+      "headline": "Создание сравнения на разделенном экране",
+      "steps": {
+        "comparison_quality_check": {
+          "detail": "Проверка контраста в первом такте, отсутствие лишних реакций и четкий вывод.",
+          "label": "Четкость контраста и проверка вывода",
+          "longWaitDetail": "Завершение компоновки разделенного экрана и подписей..."
+        },
+        "inspect_comparison_frame": {
+          "detail": "Анализ визуального контраста, тайминга сравнения и ритма.",
+          "label": "Проверка геометрии кадра и хука"
+        },
+        "map_ab_contrast": {
+          "detail": "Фиксация меток сравнения, макета для хромакея и четкой логики вывода.",
+          "label": "Создание визуального доказательства A-vs-B"
+        },
+        "sync_comparison_beats": {
+          "detail": "Сочетание четкого кадрирования слева/справа с кратким комментарием или молчаливым доказательством.",
+          "label": "Синхронизация склеек и меток сравнения"
+        }
+      }
+    },
+    "express_adapt_storytelling_minidoc": {
+      "headline": "Создание раскадровки мини-дока",
+      "steps": {
+        "draft_minidoc_beats": {
+          "detail": "Сочетание закадрового голоса с B-Roll, доказательствами и музыкальными акцентами.",
+          "label": "Набросок арки и визуальных доказательств"
+        },
+        "inspect_story_arc": {
+          "detail": "Анализ кривой напряжения, визуальных доказательств и аудиопереходов.",
+          "label": "Проверка ритма повествования"
+        },
+        "map_story_dna": {
+          "detail": "Согласование поворотного момента, DNA голоса и реального оборудования для съемки.",
+          "label": "Определение ставок истории и набора камер"
+        },
+        "minidoc_quality_check": {
+          "detail": "Проверка хука в первом такте, развязки и естественного объема текста.",
+          "label": "Проверка напряжения и темпа истории",
+          "longWaitDetail": "Полировка арки истории и синхронизация визуальных доказательств..."
+        }
+      }
+    },
+    "express_adapt_street_interview": {
+      "headline": "Создание листа интервью",
+      "steps": {
+        "draft_host_guest_arc": {
+          "detail": "Создание поляризующего вступления, естественных ответов и острых уточняющих вопросов.",
+          "label": "Структурирование диалога ВЕДУЩИЙ / ГОСТЬ"
+        },
+        "inspect_interview_rhythm": {
+          "detail": "Анализ ритма вопросов и ответов, передачи микрофона и реакций.",
+          "label": "Проверка ритма интервью и хука"
+        },
+        "interview_realism_check": {
+          "detail": "Проверка четких меток спикеров и отсутствие клишированных уличных вступлений.",
+          "label": "Проверка спикеров и анти-клише",
+          "longWaitDetail": "Завершение диалоговых поворотов и уточняющих вопросов..."
+        },
+        "stage_mic_and_cameras": {
+          "detail": "Сочетание каждого обмена репликами с общим планом, быстрыми склейками и советами для интервьюера.",
+          "label": "Постановка микрофона и кадрирование реакций"
+        }
+      }
+    },
+    "express_adapt_tutorial_breakdown": {
+      "headline": "Создание пошагового туториала",
+      "steps": {
+        "inspect_tutorial_rhythm": {
+          "detail": "Анализ хука с результатом, перебивок и темпа шагов на экране.",
+          "label": "Проверка кадрирования и темпа подсказок"
+        },
+        "map_tutorial_steps": {
+          "detail": "Разбивка рабочего процесса на понятные визуальные действия и точные настройки.",
+          "label": "Последовательность воспроизводимых шагов"
+        },
+        "pair_demo_visuals": {
+          "detail": "Привязка крупных планов/кропов экрана, подписей и советов по записи.",
+          "label": "Сочетание шагов с зумом и подсказками"
+        },
+        "tutorial_clarity_check": {
+          "detail": "Проверка хука с результатом, отсутствие лишних вступлений и плотная последовательность шагов.",
+          "label": "Проверка ясности и результата",
+          "longWaitDetail": "Завершение шагов туториала и визуальных подсказок..."
+        }
+      }
+    },
+    "express_adapt_voiceover_broll": {
+      "headline": "Создание раскадровки VO + B-Roll",
+      "steps": {
+        "inspect_vo_broll": {
+          "detail": "Анализ ритма склеек, настроения кадра и эмоциональной арки.",
+          "label": "Проверка визуального темпа и ритма"
+        },
+        "map_vo_dna": {
+          "detail": "Синхронизация ДНК голоса с реальными съемками и набором оптики.",
+          "label": "Подбор тона VO и техники"
+        },
+        "pair_vo_broll": {
+          "detail": "Написание закадрового текста в сочетании с динамичным B-Roll и фоновыми звуками.",
+          "label": "Синхронизация VO и B-Roll"
+        },
+        "vo_counterpoint_check": {
+          "detail": "Проверка объема текста, отсутствие клише и уход от монотонного обращения в камеру.",
+          "label": "Проверка темпа и VO",
+          "longWaitDetail": "Полировка VO и синхронизация B-Roll..."
+        }
+      }
+    },
+    "full_script": {
+      "headline": "Написание полного сценария",
+      "steps": {
+        "lock_direction": {
+          "detail": "Фиксация выбранной концепции, сюжетной арки и уровня сложности.",
+          "label": "Закрепление идеи и хука"
+        },
+        "quality_gate": {
+          "detail": "Проверка хронометража, силы хука и эффективности субтитров.",
+          "label": "Контроль качества режиссером",
+          "longWaitDetail": "Финальная проверка хуков и качества..."
+        },
+        "visual_audio_cues": {
+          "detail": "Добавление пометок по кадрированию, тексту на экране и ритму монтажа.",
+          "label": "Визуальные и аудио-метки"
+        },
+        "write_spoken": {
+          "detail": "Написание естественных диалогов с учетом целевого хронометража.",
+          "label": "Написание реплик по сценам"
+        }
+      }
+    },
+    "viral_hooks": {
+      "headline": "Создание виральных хуков",
+      "steps": {
+        "draft_styles": {
+          "detail": "Создание вариантов: «любопытство», «контра», «история» и «доказательства».",
+          "label": "Создание хуков для удержания"
+        },
+        "rank_punch": {
+          "detail": "Сокращение текста для мгновенного восприятия на мобильных устройствах.",
+          "label": "Усиление удержания (3 сек)",
+          "longWaitDetail": "Финальная проверка хуков и качества..."
+        },
+        "scan_script": {
+          "detail": "Анализ контекста первой сцены, темы и тональности автора.",
+          "label": "Анализ угла подачи и ДНК"
+        }
+      }
+    }
   },
   "generationProgress": {
     "developing": "Разработка:",
@@ -954,7 +1643,7 @@
     "clip": "Клип",
     "copiedCutSheet": "Монтажный лист скопирован",
     "copyCutSheet": "Копировать монтажный лист",
-    "creatorDna": "Creator DNA:",
+    "creatorDna": "ДНК автора:",
     "creatorDnaAutoCaptions": "Авто-субтитры Creator DNA (",
     "cutRetakes": "Вырезать дубли",
     "cutSilences": "Вырезать тишину",
@@ -1218,6 +1907,28 @@
     "rescan": "Пересканировать",
     "sfxVault": "Хранилище SFX"
   },
+  "shelves": {
+    "dialogue_skits": {
+      "label": "Диалоги и скетчи",
+      "singular": "Сценарий диалога",
+      "tagline": "Сценарии для нескольких спикеров с перекрестным взглядом и фильтрами ролей"
+    },
+    "scripts": {
+      "label": "Сценарии",
+      "singular": "Сценарий",
+      "tagline": "Хуки, съемка в камеру и темп телесуфлера"
+    },
+    "shot_lists": {
+      "label": "Список кадров",
+      "singular": "Список кадров",
+      "tagline": "Визуальные планы съемок, таблицы кадрирования и света, чек-листы"
+    },
+    "storyboards": {
+      "label": "Раскадровки",
+      "singular": "Раскадровка",
+      "tagline": "Раскадровки VO + B-Roll с аудио-студией VO Booth"
+    }
+  },
   "taxonomyBar": {
     "archetype": "Архетип",
     "auto": "Авто",
@@ -1241,7 +1952,7 @@
     "linkScriptOptional": "Привязать сценарий (опционально)",
     "localRoughCutVoicePolishCaptions": "Черновой монтаж, обработка голоса, субтитры и экспорт MP4",
     "noSavedScriptsYetFreeformMode": "Нет сценариев — доступен режим свободного монтажа.",
-    "openLinkedScriptInScriptStudio": "Открыть сценарий в Script Studio",
+    "openLinkedScriptInScriptStudio": "Открыть сценарий в Студия сценариев",
     "optional": "Опционально",
     "savedScripts": "Сценарии (",
     "script": "Сценарий",

@@ -584,12 +584,10 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                 }`}
               />
               {userPairedStatus?.paired
-                ? `Account Paired${
-                    userPairedStatus.igUsernameHint ? ` (@${userPairedStatus.igUsernameHint})` : ''
-                  }`
+                ? t('workspace:auto.accountPaired', { v1: userPairedStatus.igUsernameHint ? ` (@${userPairedStatus.igUsernameHint})` : '' })
                 : showAdminCredentials && maskedMeta?.isReadyForWebhook
-                  ? `Bot Ready (@${botHandle})`
-                  : `Send to @${botHandle}`}
+                  ? t('workspace:auto.botReady', { v1: botHandle })
+                  : t('workspace:auto.sendTo', { v1: botHandle })}
             </span>
           </div>
           <h3 className="text-sm font-semibold text-zinc-100">{t('workspace:dmBotSettings.ldquoSendTo')}{botHandle}{t('workspace:dmBotSettings.rdquoOfficialInstagramMessagingApi')}</h3>
@@ -1727,7 +1725,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#121417] hover:bg-white/[0.06] border border-white/[0.08] text-xs text-zinc-200 cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5 text-[#38bdf8]" />
-                  {uploadedVideoName ? 'Change Clip' : 'Upload .mp4 / .mov'}
+                  {uploadedVideoName ? t('workspace:auto.changeClip') : t('workspace:auto.uploadMp4Mov')}
                 </button>
                 {uploadedVideoName && (
                   <button
@@ -1799,7 +1797,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
               ) : (
                 <Play className="w-3.5 h-3.5" />
               )}
-              {isSimulating ? 'Analyzing & Synthesizing…' : 'Simulate Reel DM'}
+              {isSimulating ? t('workspace:auto.analyzingSynthesizing') : t('workspace:auto.simulateReelDm')}
             </button>
           </div>
         </div>

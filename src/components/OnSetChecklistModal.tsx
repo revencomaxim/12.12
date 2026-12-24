@@ -99,7 +99,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                   : 'border border-zinc-800 text-zinc-300 hover:border-zinc-600'
               }`}
             >
-              {f === 'all' ? 'All Floors' : `Floor ${f}`}
+              {f === 'all' ? t('studio:auto.allFloors') : t('studio:auto.floor', { v1: f })}
             </button>
           ))}
           <button
@@ -147,7 +147,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                           ? 'bg-white border-white text-black'
                           : 'border-zinc-500 text-transparent hover:border-white'
                       }`}
-                      aria-label={`Toggle filmed for shot ${shot.shotCode}`}
+                      aria-label={t('studio:auto.toggleFilmedForShot', { v1: shot.shotCode })}
                     >
                       <Check className="w-5 h-5" />
                     </button>
@@ -178,7 +178,7 @@ export const OnSetChecklistModal: React.FC<OnSetChecklistModalProps> = ({
                       </div>
 
                       <div className="mt-1 text-xs text-zinc-400">
-                        {zone?.name || `Floor ${shot.floor}`} · {shot.exerciseOrBeat}
+                        {zone?.name || t('studio:auto.floor', { v1: shot.floor })} · {shot.exerciseOrBeat}
                       </div>
 
                       <p className="mt-2.5 text-sm text-zinc-100 leading-relaxed">

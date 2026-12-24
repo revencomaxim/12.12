@@ -267,9 +267,9 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
             )}
           </h3>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            {activePanel === 'discover' && 'YouTube, Instagram, TikTok & LinkedIn only · Verified links'}
-            {activePanel === 'vault' && '1-click drop saved hooks, videos, groups & scripts onto canvas'}
-            {activePanel === 'meta-ads' && 'Break down & save winning Facebook & Instagram ads'}
+            {activePanel === 'discover' && tUi('board:auto.youtubeInstagramTiktokLinkedinOnly')}
+            {activePanel === 'vault' && tUi('board:auto.k1ClickDropSavedHooks')}
+            {activePanel === 'meta-ads' && tUi('board:auto.breakDownSaveWinningFacebook')}
           </p>
         </div>
 
@@ -278,7 +278,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
             <button
               type="button"
               onClick={() => setAdsExpanded((e) => !e)}
-              title={adsExpanded ? 'Dock side panel' : 'Open as modal'}
+              title={adsExpanded ? tUi('board:auto.dockSidePanel') : tUi('board:auto.openAsModal')}
               aria-label={tUi('board:discoveryPanels.toggleModalSize')}
               className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800/30 cursor-pointer"
             >
@@ -355,7 +355,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                 onClick={() => void runCreatorSearch()}
                 className="px-3 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
               >
-                {discLoading ? '...' : 'Search'}
+                {discLoading ? '...' : tUi('board:auto.search')}
               </button>
             </div>
 
@@ -379,7 +379,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                           : 'border-[#1E2C36] text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    {mv === 'all' ? 'All Views' : mv}
+                    {mv === 'all' ? tUi('board:auto.allViews') : mv}
                   </button>
                 ))}
               </div>
@@ -444,13 +444,19 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                 <Search size={18} className="mx-auto text-violet-400" />
                 <div className="text-xs font-semibold text-slate-200">
                   {hasSearchedCreators && discQuery.trim()
-                    ? `No verified ${discPlatform === 'all' ? 'YouTube, Instagram, TikTok, or LinkedIn' : discPlatform.charAt(0).toUpperCase() + discPlatform.slice(1)} results for "${discQuery.trim()}"`
-                    : 'Search live creators in your niche'}
+                    ? tUi('board:auto.noVerifiedPlatformResults', {
+                        v1:
+                          discPlatform === 'all'
+                            ? 'YouTube, Instagram, TikTok, LinkedIn'
+                            : discPlatform.charAt(0).toUpperCase() + discPlatform.slice(1),
+                        v2: discQuery.trim(),
+                      })
+                    : tUi('board:auto.searchLiveCreatorsInYour')}
                 </div>
                 <p className="text-[11px] leading-relaxed">
                   {hasSearchedCreators && discQuery.trim()
-                    ? 'Only verified YouTube, Instagram, TikTok, and LinkedIn links matching your selected platform and creator are shown. Try switching to All or checking the exact @handle.'
-                    : 'Enter a creator @handle, name, or niche above to pull verified results strictly from YouTube, Instagram, TikTok, and LinkedIn.'}
+                    ? tUi('board:auto.onlyVerifiedYoutubeInstagramTiktok')
+                    : tUi('board:auto.enterACreatorHandleName')}
                 </p>
               </div>
             ) : null}
@@ -507,7 +513,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                         }`}
                       >
                         {isSaved ? <Check size={12} /> : <BookmarkPlus size={12} />}
-                        <span>{isSaved ? 'Saved' : 'Save to Vault'}</span>
+                        <span>{isSaved ? tUi('board:copilotDrawer.saved') : tUi('board:chatNode.saveToVault')}</span>
                       </button>
                     )}
                     <button
@@ -636,8 +642,8 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                   }}
                   placeholder={
                     adSearchMode === 'facebook-page'
-                      ? 'Paste Facebook Page URL or @handle...'
-                      : 'Search ads by keyword or brand...'
+                      ? tUi('board:auto.pasteFacebookPageUrlOr')
+                      : tUi('board:auto.searchAdsByKeywordOr')
                   }
                   className={`w-full pl-8 pr-2.5 py-1.5 rounded-lg border text-xs focus:outline-none ${
                     isLight
@@ -651,7 +657,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                 onClick={() => void runMetaAdsSearch()}
                 className="px-3 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
               >
-                {adsLoading ? '...' : 'Search'}
+                {adsLoading ? '...' : tUi('board:auto.search')}
               </button>
             </div>
           </div>
@@ -695,7 +701,7 @@ export const AgentDiscoveryPanels: React.FC<AgentDiscoveryPanelsProps> = ({
                           }`}
                         >
                           {isSaved ? <Check size={11} /> : <BookmarkPlus size={11} />}
-                          <span>{isSaved ? 'Saved' : 'Save'}</span>
+                          <span>{isSaved ? tUi('board:copilotDrawer.saved') : tUi('board:copilotDrawer.save')}</span>
                         </button>
                       )}
                       <button

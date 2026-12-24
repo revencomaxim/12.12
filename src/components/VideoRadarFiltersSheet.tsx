@@ -30,6 +30,7 @@ import {
 import {
   getVideoRadarFormatMeta,
   VIDEO_RADAR_FORMATS,
+  getLocalizedVideoRadarFormats,
   type VideoRadarFormatFilter,
 } from '../utils/videoRadarFormats';
 import type { VideoRadarMode } from '../utils/videoRadarStateUtils';
@@ -504,14 +505,14 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     >
                       {t('radar.language.selectorTitle') !== 'radar.language.selectorTitle'
                         ? t('radar.language.selectorTitle')
-                        : 'Feed Language Mix'}
+                        : t('explore:auto.feedLanguageMix')}
                     </span>
                   </div>
                   <span className="font-mono text-[10px] text-[#8a8f98] shrink-0">
                     {languageMode === 'smart_mix'
-                      ? `${resolvedNativeLabel} + Global · ${mixPercent}%`
+                      ? t('explore:auto.global', { v1: resolvedNativeLabel, v2: mixPercent })
                       : languageMode === 'all'
-                        ? 'All Languages'
+                        ? t('explore:videoRadarFilters.allLanguages')
                         : effectiveTargetLanguage}
                   </span>
                 </div>
@@ -637,7 +638,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                   }`}
                 >{t('explore:videoRadarFilters.allFormats')}{' '}</button>
-                {VIDEO_RADAR_FORMATS.map((fmt) => {
+                {getLocalizedVideoRadarFormats(t).map((fmt) => {
                   const isSelected = draft.selectedFormat === fmt.id;
                   return (
                     <button
@@ -684,7 +685,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     ) : (
                       <RotateCcw className="w-3 h-3" />
                     )}
-                    <span>{isResettingTaste ? 'Clearing...' : 'Clear Memory'}</span>
+                    <span>{isResettingTaste ? 'Clearing...' : t('explore:auto.clearMemory')}</span>
                   </button>
                 </div>
 
@@ -970,7 +971,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
               <div>
                 <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8a8f98] mb-1.5">{t('explore:videoRadarFilters.postedWithin')}{' '}</label>
                 <ObsidianSelect
-                  ariaLabel="Posted Within"
+                  ariaLabel={t('explore:ariaLabels.postedWithin')}
                   size="sm"
                   className="min-h-[44px] md:min-h-[34px]"
                   value={draft.postedWithinDays === '' ? '' : String(draft.postedWithinDays)}
@@ -1009,7 +1010,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, maxOutlier: e.target.value }))
                     }
-                    placeholder="Max"
+                    placeholder={t('explore:auto.maxPlaceholder')}
                     className="w-full min-h-[44px] md:min-h-[38px] rounded-[7px] border border-white/[0.1] bg-[#191a1f] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
                   />
                 </div>
@@ -1077,7 +1078,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                           <button
                             type="button"
                             onClick={(e) => void onUntrackChannel(e, c.handle)}
-                            aria-label={`Untrack @${c.handle}`}
+                            aria-label={t('explore:auto.untrack', { v1: c.handle })}
                             className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 cursor-pointer ${
                               selected ? 'text-[#08090a]/70 hover:text-[#ef4444]' : 'text-[#8a8f98] hover:text-[#ef4444]'
                             }`}

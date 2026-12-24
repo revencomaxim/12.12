@@ -263,7 +263,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                 ) : (
                   <Copy className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
                 )}
-                <span className="hidden sm:inline">{copiedList ? 'Copied' : 'Copy List'}</span>
+                <span className="hidden sm:inline">{copiedList ? t('visual:carouselStudio.copied') : t('visual:sceneDirectorDock.copyList')}</span>
               </button>
             )}
 
@@ -401,7 +401,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       </span>
                       <input
                         type="text"
-                        aria-label={`Beat ${idx + 1} section title`}
+                        aria-label={t('visual:auto.beatSectionTitle', { v1: idx + 1 })}
                         value={frame.section}
                         onChange={(e) => updateFrame(frame.id, { section: e.target.value })}
                         className="min-w-0 flex-1 text-base sm:text-sm font-semibold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none truncate"
@@ -411,7 +411,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                     <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                       <button
                         type="button"
-                        aria-label={`Move beat ${idx + 1} up`}
+                        aria-label={t('visual:auto.moveBeatUp', { v1: idx + 1 })}
                         disabled={idx === 0}
                         onClick={() => handleMoveBeat(idx, -1)}
                         className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#F1F5F6] hover:bg-[#132028] disabled:opacity-30 cursor-pointer"
@@ -420,7 +420,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Move beat ${idx + 1} down`}
+                        aria-label={t('visual:auto.moveBeatDown', { v1: idx + 1 })}
                         disabled={idx === frames.length - 1}
                         onClick={() => handleMoveBeat(idx, 1)}
                         className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#F1F5F6] hover:bg-[#132028] disabled:opacity-30 cursor-pointer"
@@ -430,7 +430,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       <button
                         type="button"
                         data-testid={`shot-duplicate-btn-${idx}`}
-                        aria-label={`Duplicate beat ${idx + 1}`}
+                        aria-label={t('visual:auto.duplicateBeat', { v1: idx + 1 })}
                         title={t('visual:storyboardGrid.duplicateBeatAutoReflowTiming')}
                         onClick={() => handleDuplicateBeat(frame.id)}
                         className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#2BB3C0] hover:bg-[#132028] cursor-pointer"
@@ -439,7 +439,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Delete beat ${idx + 1}`}
+                        aria-label={t('visual:auto.deleteBeat', { v1: idx + 1 })}
                         onClick={() => handleDeleteBeat(frame.id)}
                         className="min-w-[30px] min-h-[30px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded text-[#7D939E] hover:text-[#F87171] hover:bg-[#1F1215] cursor-pointer"
                       >

@@ -113,7 +113,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
             <img
               src={safeUrl}
               data-testid="storyboard-lightbox-img"
-              alt={`Reference frame for ${beatLabel}`}
+              alt={t('visual:auto.referenceFrameFor', { v1: beatLabel })}
               className={`w-full h-full object-cover transition-opacity ${
                 isGenerating ? 'opacity-45' : 'opacity-100'
               }`}
@@ -270,7 +270,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
             ) : (
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            <span>{isGenerating ? 'Generating...' : 'Regenerate'}</span>
+            <span>{isGenerating ? 'Generating...' : t('visual:storyFrameCard.regenerate')}</span>
             <span className="font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded bg-[#070B0E]/20 text-[#070B0E]">
               {creditCost}{t('visual:storyboardLightbox.cr')}</span>
           </button>
@@ -298,7 +298,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
         open={open}
         onClose={onClose}
         title={beatLabel}
-        subtitle="Reference Frame · 9:16"
+        subtitle={t('visual:storyboardSlot.referenceFrame916')}
         overlayId="storyboard-frame-lightbox"
         tier="MODAL_DIALOG"
         heightMode="tall"
@@ -326,7 +326,7 @@ export const StoryboardFrameLightbox: React.FC<StoryboardFrameLightboxProps> = (
         <section
           role="dialog"
           aria-modal="true"
-          aria-label={`Reference frame for ${beatLabel}`}
+          aria-label={t('visual:auto.referenceFrameFor', { v1: beatLabel })}
           data-testid="storyboard-frame-lightbox-desktop"
           onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-[#0F151B] border border-white/[0.12] shadow-[0_24px_80px_rgba(0,0,0,0.78)] overflow-hidden text-[#F3F5F7]"

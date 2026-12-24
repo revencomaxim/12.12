@@ -188,7 +188,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
           data-testid="generate-scenes-for-location-btn"
           disabled={isGeneratingPlan}
           onClick={() => onGenerateScenePlan()}
-          aria-label={`Generate Scenes for ${activeLocation.name} (${panelName})`}
+          aria-label={t('visual:auto.generateScenesFor', { v1: activeLocation.name, v2: panelName })}
           className="min-h-[36px] sm:min-h-0 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] px-3.5 py-2 text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
         >
           {isGeneratingPlan ? (
@@ -197,7 +197,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             <Sparkles className="w-3.5 h-3.5" />
           )}
           <span>
-            {isGeneratingPlan ? 'Generating...' : `Generate Scenes for ${activeLocation.name}`}
+            {isGeneratingPlan ? 'Generating...' : t('visual:auto.generateScenesFor2', { v1: activeLocation.name })}
           </span>
         </button>
       </div>
@@ -275,7 +275,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                       : 'text-[#7D939E] hover:text-white border border-transparent'
                   }`}
                 >
-                  {fl === 'all' ? 'All F' : `F${fl}`}
+                  {fl === 'all' ? t('visual:auto.allF') : `F${fl}`}
                 </button>
               ))}
             </div>
@@ -308,7 +308,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                           e.stopPropagation();
                           onToggleShotFilmed(shot.id);
                         }}
-                        aria-label={`Toggle filmed for shot ${shot.shotCode}`}
+                        aria-label={t('visual:auto.toggleFilmedForShot', { v1: shot.shotCode })}
                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                           shot.filmed
                             ? 'bg-[#2BB3C0] border-[#2BB3C0] text-[#070B0E]'
@@ -335,7 +335,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                           e.stopPropagation();
                           onDeleteShot(shot.id);
                         }}
-                        aria-label={`Delete shot ${shot.shotCode}`}
+                        aria-label={t('visual:auto.deleteShot', { v1: shot.shotCode })}
                         className="p-0.5 text-[#647A86] hover:text-[#F87171] cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -349,7 +349,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
 
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#17232B] text-[10px] font-mono text-[#7D939E]">
                     <span className="truncate">
-                      F{shot.floor} · {zone?.name.split('&')[0].trim() || 'Zone'}
+                      F{shot.floor} · {zone?.name.split('&')[0].trim() || t('visual:auto.zone')}
                     </span>
                     <button
                       type="button"
@@ -387,7 +387,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 onClick={onToggleShowAiStill}
                 className="flex-1 rounded border border-[#24353F] bg-[#0D1418] py-1 text-[10px] font-medium text-[#D7E2E7] hover:text-white cursor-pointer"
               >
-                {showAiStill ? 'Diagram' : 'AI Still'}
+                {showAiStill ? t('visual:auto.diagram') : t('visual:auto.aiStill')}
               </button>
             )}
             <button
@@ -401,8 +401,8 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               disabled={generatingStillShotId === selectedShot.id}
               title={
                 selectedShot.aiConceptImageDataUrl
-                  ? 'Re-run fresh AI concept still (bypass cache)'
-                  : 'Generate AI concept still'
+                  ? t('visual:auto.reRunFreshAiConcept')
+                  : t('visual:auto.generateAiConceptStill')
               }
               className="flex-1 inline-flex items-center justify-center gap-1 rounded bg-[#2BB3C0] py-1 px-2 text-[10px] font-semibold text-[#070B0E] hover:bg-[#3CC8D6] disabled:opacity-50 cursor-pointer"
             >
@@ -415,8 +415,8 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 {generatingStillShotId === selectedShot.id
                   ? 'Rendering...'
                   : selectedShot.aiConceptImageDataUrl
-                    ? 'Regen'
-                    : 'AI Still'}
+                    ? t('visual:auto.regen')
+                    : t('visual:auto.aiStill')}
               </span>
             </button>
           </div>
@@ -490,7 +490,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 }`}
               >
                 <Check className="w-3 h-3" />
-                <span>{selectedShot.filmed ? 'Filmed' : 'Mark Filmed'}</span>
+                <span>{selectedShot.filmed ? t('visual:auto.filmed') : t('visual:auto.markFilmed')}</span>
               </button>
             </div>
           </div>
@@ -573,7 +573,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                   <button
                     type="button"
                     onClick={() => onDeletePlan(p.id)}
-                    aria-label={`Delete ${p.title}`}
+                    aria-label={t('visual:auto.delete2', { v1: p.title })}
                     className="pr-1.5 text-[#6D838F] hover:text-[#F87171] cursor-pointer"
                   >
                     <X className="w-3 h-3" />
@@ -660,7 +660,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 type="button"
                 onClick={() => onRemoveExercise(ex)}
                 className="text-[#7D939E] hover:text-white cursor-pointer"
-                aria-label={`Remove ${ex}`}
+                aria-label={t('visual:auto.remove', { v1: ex })}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -725,7 +725,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
               <Sparkles className="w-3.5 h-3.5" />
             )}
             <span>
-              {isGeneratingPlan ? 'Directing Shots...' : 'Generate A-to-Z Scene Plan'}
+              {isGeneratingPlan ? t('visual:auto.directingShots') : t('visual:auto.generateAToZScene')}
             </span>
           </button>
           {activePlan && (
@@ -756,7 +756,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
             <div className="w-48 min-w-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Select filmed location in dock"
+                ariaLabel={t('visual:ariaLabels.selectFilmedLocationInDock')}
                 value={activeLocation.id}
                 onChange={onSelectLocationId}
                 options={locations.map((loc) => ({
@@ -842,7 +842,7 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
                 <button
                   type="button"
                   onClick={() => onAddShotInZone(z)}
-                  title={`Pin new shot in ${z.name}`}
+                  title={t('visual:auto.pinNewShotIn', { v1: z.name })}
                   className="inline-flex items-center gap-0.5 rounded bg-[#162730] hover:bg-[#2BB3C0] hover:text-[#070B0E] px-1.5 py-0.5 text-[10px] font-semibold text-[#7DE3ED] transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />{t('visual:sceneDirectorDock.pin')}</button>

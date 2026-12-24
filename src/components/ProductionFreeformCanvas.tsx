@@ -1865,8 +1865,8 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             <button
               type="button"
               data-testid="rail-load-beats-btn"
-              title={`Load ${framesCount} script beats onto canvas`}
-              aria-label={`Load ${framesCount} script beats onto canvas`}
+              title={tVis('visual:auto.loadScriptBeatsOntoCanvas', { v1: framesCount })}
+              aria-label={tVis('visual:auto.loadScriptBeatsOntoCanvas', { v1: framesCount })}
               onClick={onLoadScriptBeats}
               className={`w-8 h-8 flex items-center justify-center rounded cursor-pointer shrink-0 ${
                 isWhite ? 'text-[#0E7490] hover:bg-[#E0F2FE]' : 'text-[#7DE3ED] hover:bg-[#0D1E24]'
@@ -2319,7 +2319,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       <button
                         key={port}
                         type="button"
-                        aria-label={`Connect from ${port} port of ${item.title}`}
+                        aria-label={tVis('visual:auto.connectFromPortOf', { v1: port, v2: item.title })}
                         data-testid={`card-port-${item.id}-${port}`}
                         onPointerDown={(e) => {
                           if (e.button === 2) return;
@@ -2399,12 +2399,12 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                       }`}
                     >
                       {item.kind === 'cue-card'
-                        ? 'Shot Cue'
+                        ? tVis('visual:auto.shotCue')
                         : item.kind === 'checklist'
-                          ? 'Checklist'
+                          ? tVis('visual:auto.checklist')
                           : item.kind === 'image'
-                            ? 'ShotDeck Ref'
-                            : 'Memo'}
+                            ? tVis('visual:auto.shotdeckRef')
+                            : tVis('visual:auto.memo')}
                       {item.lane && item.lane !== 'unsorted' ? ` · ${item.lane}` : ''}
                     </span>
                   </div>
@@ -2424,7 +2424,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                     )}
                     <button
                       type="button"
-                      aria-label={`Delete board card ${item.title}`}
+                      aria-label={tVis('visual:auto.deleteBoardCard', { v1: item.title })}
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => {
                         const nextItems = items.filter((it) => it.id !== item.id);
@@ -2600,7 +2600,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 {mode === 'select' && (
                   <button
                     type="button"
-                    aria-label={`Resize card ${item.title}`}
+                    aria-label={tVis('visual:auto.resizeCard', { v1: item.title })}
                     data-testid={`card-resize-handle-${item.id}`}
                     onPointerDown={(e) => {
                       if (e.button === 2) return;
@@ -2769,7 +2769,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
             <div className="w-28 shrink-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Connector routing style"
+                ariaLabel={tVis('visual:ariaLabels.connectorRoutingStyle')}
                 value={selectedConnector.lineStyle || 'curved'}
                 onChange={(val) =>
                   updateConnector(selectedConnector.id, {
@@ -2889,7 +2889,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
           return (
             <div
               role="menu"
-              aria-label={targetCard ? 'Card options menu' : 'Board tools menu'}
+              aria-label={targetCard ? tVis('visual:auto.cardOptionsMenu') : tVis('visual:auto.boardToolsMenu')}
               data-testid="canvas-context-menu"
               onPointerDown={(e) => e.stopPropagation()}
               onContextMenu={(e) => e.preventDefault()}
@@ -3268,7 +3268,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                           ) : (
                             <Sun className="w-3.5 h-3.5 text-[#7dd3fc]" aria-hidden="true" />
                           )}
-                          <span>{isWhite ? 'Black Board' : 'White Board'}</span>
+                          <span>{isWhite ? tVis('visual:auto.blackBoard') : tVis('visual:auto.whiteBoard')}</span>
                         </button>
                       )}
                       <button
@@ -3280,7 +3280,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                         className={menuBtnClass}
                       >
                         <Tag className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                        <span>{showBeatFilters ? 'Hide Beats' : 'Show Beats'}</span>
+                        <span>{showBeatFilters ? tVis('visual:auto.hideBeats') : tVis('visual:auto.showBeats')}</span>
                       </button>
                     </div>
                   </div>
@@ -3344,16 +3344,16 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                 <div className="text-[11px] font-semibold whitespace-nowrap">
                   {isSelectReady
                     ? touchHoldVisual.targetCardId
-                      ? 'Selected · Drag to move'
-                      : 'Select ready · Drag box'
-                    : 'Hold 1s to select…'}
+                      ? tVis('visual:auto.selectedDragToMove')
+                      : tVis('visual:auto.selectReadyDragBox')
+                    : tVis('visual:auto.hold1sToSelect')}
                 </div>
                 <div
                   className={`text-[10px] font-mono whitespace-nowrap ${
                     isWhite ? 'text-[#475569]' : 'text-[#8CA0AB]'
                   }`}
                 >
-                  {isSelectReady ? 'Keep holding (3s) for tools' : 'Move now to pan board'}
+                  {isSelectReady ? tVis('visual:auto.keepHolding3sForTools') : tVis('visual:auto.moveNowToPanBoard')}
                 </div>
               </div>
             </div>

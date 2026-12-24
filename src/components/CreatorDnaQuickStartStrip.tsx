@@ -299,7 +299,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
                       </>
                     ) : (
                       <span>
-                        {applyMode === 'fill-missing' ? 'Fill Missing Fields' : 'Apply Archetype'}
+                        {applyMode === 'fill-missing' ? t('workspace:auto.fillMissingFields') : t('workspace:auto.applyArchetype')}
                       </span>
                     )}
                   </button>

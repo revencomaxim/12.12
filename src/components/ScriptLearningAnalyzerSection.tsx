@@ -442,7 +442,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               <ObsidianSelect
                 id="learning-script-select"
                 size="sm"
-                ariaLabel="Select Script Blueprint to Dissect"
+                ariaLabel={t('studio:ariaLabels.selectScriptBlueprintToDissect')}
                 value={selectedScript?.id || ''}
                 onChange={handleSelectSavedScript}
                 options={scripts.map((s) => ({
@@ -530,8 +530,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   aria-disabled={!hasNumericMetrics}
                   title={
                     hasNumericMetrics
-                      ? 'Classify as a proven Banger'
-                      : 'Requires actual numeric performance inputs (views, likes, saves, shares, or followers > 0)'
+                      ? t('studio:auto.classifyAsAProvenBanger')
+                      : t('studio:auto.requiresActualNumericPerformanceInputs')
                   }
                   className={`inline-flex items-center justify-center gap-1 py-2 px-2 text-xs font-semibold rounded-md border transition-colors ${
                     !hasNumericMetrics
@@ -552,8 +552,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   aria-disabled={!hasNumericMetrics}
                   title={
                     hasNumericMetrics
-                      ? 'Classify as a Solid performer'
-                      : 'Requires actual numeric performance inputs (views, likes, saves, shares, or followers > 0)'
+                      ? t('studio:auto.classifyAsASolidPerformer')
+                      : t('studio:auto.requiresActualNumericPerformanceInputs')
                   }
                   className={`inline-flex items-center justify-center gap-1 py-2 px-2 text-xs font-semibold rounded-md border transition-colors ${
                     !hasNumericMetrics
@@ -574,8 +574,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                   aria-disabled={!hasNumericMetrics}
                   title={
                     hasNumericMetrics
-                      ? 'Classify as a Flop'
-                      : 'Requires actual numeric performance inputs (views, likes, saves, shares, or followers > 0)'
+                      ? t('studio:auto.classifyAsAFlop')
+                      : t('studio:auto.requiresActualNumericPerformanceInputs')
                   }
                   className={`inline-flex items-center justify-center gap-1 py-2 px-2 text-xs font-semibold rounded-md border transition-colors ${
                     !hasNumericMetrics
@@ -749,7 +749,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               {isAnalyzing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  {isHypothesisMode ? 'Running Pre-Publish Check...' : 'Analyzing & Training AI...'}
+                  {isHypothesisMode ? t('studio:auto.runningPrePublishCheck') : t('studio:auto.analyzingTrainingAi')}
                 </>
               ) : isHypothesisMode ? (
                 <>
@@ -896,8 +896,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                           }`}
                           title={
                             isActive
-                              ? 'Currently feeding AI generation prompts — click to pause'
-                              : 'Paused — click to re-enable in AI prompts'
+                              ? t('studio:auto.currentlyFeedingAiGenerationPrompts')
+                              : t('studio:auto.pausedClickToReEnable')
                           }
                         >
                           {isActive ? (
@@ -917,7 +917,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                       <button
                         type="button"
                         onClick={() => onDeleteLearning(item.id)}
-                        aria-label={`Delete learning ${item.title}`}
+                        aria-label={t('studio:auto.deleteLearning', { v1: item.title })}
                         className="p-1.5 text-[#7C919C] hover:text-[#FCA5A5] bg-[#090F13] border border-[#1E2E37] hover:border-[#EF4444]/40 rounded-md transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -937,7 +937,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                     <div className="bg-[#090F13] border border-[#173029] rounded-md p-3.5 space-y-2">
                       <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#34D399]">
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        {isUntestedItem ? 'Hypothesized Strengths' : 'What Worked'}
+                        {isUntestedItem ? t('studio:auto.hypothesizedStrengths') : t('studio:auto.whatWorked')}
                       </div>
                       <ul className="space-y-1.5 text-xs text-[#D6E1E7]">
                         {item.whatWorked.map((point, idx) => (
@@ -953,8 +953,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                       <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#FCA5A5]">
                         <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                         {isUntestedItem
-                          ? 'Pre-Publish Risks / Tighten Before Filming'
-                          : "What Didn't Work / Tighten Next Time"}
+                          ? t('studio:auto.prePublishRisksTightenBefore')
+                          : t('studio:auto.whatDidnTWorkTighten')}
                       </div>
                       <ul className="space-y-1.5 text-xs text-[#D6E1E7]">
                         {item.whatDidNotWork.map((point, idx) => (
@@ -988,8 +988,8 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
                     <div className="bg-[#081217] border border-[#1F3A45] rounded-md p-3.5 space-y-2">
                       <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
                         {isUntestedItem
-                          ? 'Pre-Publish Revision Checklist (Not Injected Into Winning AI Memory)'
-                          : 'Rules Injected Into Future AI Scripts (6-Beat Structure Preserved)'}
+                          ? t('studio:auto.prePublishRevisionChecklistNot')
+                          : t('studio:auto.rulesInjectedIntoFutureAi')}
                       </div>
                       <ul className="space-y-1 text-xs text-[#E6EEF2]">
                         {item.reusableRulesForAI.map((rule, idx) => (

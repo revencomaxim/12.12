@@ -231,7 +231,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                   className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--ab-accent)] text-[var(--ab-accent)] hover:bg-[var(--ab-accent-soft)] cursor-pointer disabled:opacity-45 whitespace-nowrap"
                 >
                   {isRemixing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  {isRemixing ? 'Remixing...' : 'AI Upgrade Prompt'}
+                  {isRemixing ? 'Remixing...' : t('board:auto.aiUpgradePrompt')}
                 </button>
               </div>
               {remixError && (
@@ -264,7 +264,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
               <div>
                 <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{t('board:prompts.category')}{' '}</label>
                 <ObsidianSelect
-                  ariaLabel="Prompt Category"
+                  ariaLabel={t('board:ariaLabels.promptCategory')}
                   value={promptCategory}
                   onChange={setPromptCategory}
                   options={PROMPT_CATEGORIES.filter((c) => c !== 'All' && c !== 'Pinned').map(
@@ -278,7 +278,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
               <div>
                 <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">{t('board:prompts.defaultToolMode')}{' '}</label>
                 <ObsidianSelect
-                  ariaLabel="Default Tool Mode"
+                  ariaLabel={t('board:ariaLabels.defaultToolMode')}
                   value={toolMode}
                   onChange={(val) => setToolMode(val as BoardChatToolMode)}
                   options={[
@@ -406,7 +406,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                     />
                     <button
                       type="button"
-                      aria-label={item.pinned ? `Unpin ${item.label}` : `Pin ${item.label}`}
+                      aria-label={item.pinned ? t('board:auto.unpin', { v1: item.label }) : t('board:auto.pin', { v1: item.label })}
                       onClick={() => onTogglePinPrompt(item.id)}
                       className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg cursor-pointer ${
                         item.pinned
@@ -419,7 +419,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                     {item.isCustom && (
                       <button
                         type="button"
-                        aria-label={`Delete prompt ${item.label}`}
+                        aria-label={t('board:auto.deletePrompt', { v1: item.label })}
                         onClick={() => onDeleteCustomPrompt(item.id)}
                         className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
                       >
@@ -456,7 +456,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
                   )}
-                  {copiedId === item.id ? 'Copied' : 'Copy'}
+                  {copiedId === item.id ? t('board:auto.copied') : t('board:agentModals.copy')}
                 </button>
               </div>
             </article>

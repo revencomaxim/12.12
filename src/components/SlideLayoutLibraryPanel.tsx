@@ -216,7 +216,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
                 <button
                   type="button"
                   onClick={() => onApplyLayout(layout, 'current', preserveCopy)}
-                  aria-label={`Apply ${layout.name} layout to Slide ${activeSlideNumber}`}
+                  aria-label={t('visual:auto.applyLayoutToSlide', { v1: layout.name, v2: activeSlideNumber })}
                   className="w-12 h-14 shrink-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#2BB3C0] rounded-sm"
                 >
                   <LayoutWireframeThumbnail kind={layout.previewKind} accentHex={layout.accentHex} />
@@ -276,7 +276,7 @@ export const SlideLayoutLibraryPanel: React.FC<SlideLayoutLibraryPanelProps> = (
                     data-testid={`apply-layout-all-${layout.id}`}
                     onClick={() => onApplyLayout(layout, 'all', preserveCopy)}
                     className="px-2 py-1 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer"
-                    title={`Apply ${layout.name} layout across all ${totalSlides} slides`}
+                    title={t('visual:auto.applyLayoutAcrossAllSlides', { v1: layout.name, v2: totalSlides })}
                   >{t('visual:slideLayout.all')}</button>
                 )}
               </div>

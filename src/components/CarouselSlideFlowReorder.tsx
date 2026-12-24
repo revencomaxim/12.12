@@ -237,7 +237,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                   }
                 }}
                 aria-current={isActive ? 'step' : undefined}
-                aria-label={`Select Slide ${idx + 1}: ${slide.headline || slide.role}`}
+                aria-label={t('visual:auto.selectSlide', { v1: idx + 1, v2: slide.headline || slide.role })}
                 className="flex-1 min-w-0 text-left flex items-center gap-2 cursor-pointer"
               >
                 <span
@@ -251,10 +251,10 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[#8CA0AB] truncate">
-                    {slide.role || `Slide ${idx + 1}`}
+                    {slide.role || t('visual:auto.slide', { v1: idx + 1 })}
                   </div>
                   <div className="text-xs font-medium text-[#F1F5F6] truncate">
-                    {slide.headline || 'Untitled Slide'}
+                    {slide.headline || t('visual:auto.untitledSlide')}
                   </div>
                 </div>
               </button>
@@ -267,7 +267,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                   <button
                     type="button"
                     disabled={idx === 0}
-                    aria-label={`Move Slide ${idx + 1} earlier`}
+                    aria-label={t('visual:auto.moveSlideEarlier', { v1: idx + 1 })}
                     onClick={() => onReorderSlides(idx, idx - 1)}
                     className="p-1 text-[#7D939E] hover:text-[#F1F5F6] disabled:opacity-25 cursor-pointer"
                     title={t('visual:carouselSlideFlow.moveEarlier')}
@@ -277,7 +277,7 @@ export const CarouselSlideFlowReorder: React.FC<CarouselSlideFlowReorderProps> =
                   <button
                     type="button"
                     disabled={idx === slides.length - 1}
-                    aria-label={`Move Slide ${idx + 1} later`}
+                    aria-label={t('visual:auto.moveSlideLater', { v1: idx + 1 })}
                     onClick={() => onReorderSlides(idx, idx + 1)}
                     className="p-1 text-[#7D939E] hover:text-[#F1F5F6] disabled:opacity-25 cursor-pointer"
                     title={t('visual:carouselSlideFlow.moveLater')}

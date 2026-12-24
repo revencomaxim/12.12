@@ -233,8 +233,13 @@ export const ALL_LOCALIZED_FILES: readonly string[] = [
   ...SPRINT5_LOCALIZED_FILES,
 ];
 
-const TARGET_ATTRS = new Set(['placeholder', 'title', 'aria-label', 'alt']);
+const TARGET_ATTRS = new Set(['placeholder', 'title', 'aria-label', 'ariaLabel', 'alt']);
 const IGNORED_TAGS = new Set(['code', 'pre', 'style', 'script']);
+
+export const NON_UI_INFRA_TSX_FILES = new Set([
+  'src/main.tsx',
+  'src/i18n/LanguageContext.tsx',
+]);
 
 /**
  * Proper nouns, product names, platform names, and non-translatable UI tokens
@@ -483,9 +488,105 @@ export function scanFileSourceForI18nLeaks(
   return findings;
 }
 
+export function discoverAllUiTsxFiles(rootDir: string): string[] {
+  const srcDir = path.resolve(rootDir, 'src');
+  const results: string[] = [];
+  const walk = (dir: string): void => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.name.endsWith('.tsx') && !entry.name.endsWith('.test.tsx')) {
+        const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+        if (!NON_UI_INFRA_TSX_FILES.has(rel)) {
+          results.push(rel);
+        }
+      }
+    }
+  };
+  walk(srcDir);
+  return results.sort();
+}
+
+export interface MissingTranslationKeyFinding {
+  file: string;
+  key: string;
+}
+
+function flattenJsonDict(
+  obj: Record<string, unknown>,
+  prefix = '',
+  out: Record<string, string> = {}
+): Record<string, string> {
+  for (const [k, v] of Object.entries(obj)) {
+    const next = prefix ? `${prefix}.${k}` : k;
+    if (typeof v === 'string') {
+      out[next] = v;
+    } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+      flattenJsonDict(v as Record<string, unknown>, next, out);
+    }
+  }
+  return out;
+}
+
+export function scanMissingTranslationKeys(rootDir: string): MissingTranslationKeyFinding[] {
+  const enRoot = path.resolve(rootDir, 'src/i18n/locales/en');
+  const namespaces = ['common', 'public', 'workspace', 'settings', 'studio', 'explore', 'board', 'visual'] as const;
+  const dicts = new Map<string, Record<string, string>>();
+  for (const ns of namespaces) {
+    const fp = path.join(enRoot, `${ns}.json`);
+    if (fs.existsSync(fp)) {
+      dicts.set(ns, flattenJsonDict(JSON.parse(fs.readFileSync(fp, 'utf8'))));
+    }
+  }
+
+  const srcDir = path.resolve(rootDir, 'src');
+  const files: string[] = [];
+  const walk = (dir: string): void => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (
+        (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) &&
+        !entry.name.endsWith('.test.ts') &&
+        !entry.name.endsWith('.test.tsx')
+      ) {
+        files.push(path.relative(rootDir, full).replace(/\\/g, '/'));
+      }
+    }
+  };
+  walk(srcDir);
+
+  const missing: MissingTranslationKeyFinding[] = [];
+  const seen = new Set<string>();
+  // Match explicit namespaced translation calls: t('ns:key'), tUi('ns:key'), appT('ns:key'), tVis('ns:key'), translateFromActiveLanguage('ns:key')
+  const callRe =
+    /\b(?:t|tUi|appT|tVis|tNav|translateFromActiveLanguage)\(\s*['"](common|public|workspace|settings|studio|explore|board|visual):([a-zA-Z0-9_.-]+)['"]/g;
+  for (const rel of files) {
+    const src = fs.readFileSync(path.resolve(rootDir, rel), 'utf8');
+    let m: RegExpExecArray | null;
+    while ((m = callRe.exec(src)) !== null) {
+      const ns = m[1];
+      const key = m[2];
+      const flat = dicts.get(ns);
+      if (!flat || !Object.prototype.hasOwnProperty.call(flat, key)) {
+        const sig = `${rel}::${ns}:${key}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          missing.push({ file: rel, key: `${ns}:${key}` });
+        }
+      }
+    }
+  }
+  return missing;
+}
+
 export function scanFilesForI18nLeaks(
   rootDir: string,
-  files: readonly string[] = ALL_LOCALIZED_FILES
+  files: readonly string[] = discoverAllUiTsxFiles(rootDir)
 ): I18nLeakFinding[] {
   const allFindings: I18nLeakFinding[] = [];
   for (const relPath of files) {
@@ -506,22 +607,33 @@ const isDirectEntry =
 if (isDirectEntry) {
   const rootDir = process.cwd();
   const extraFiles = process.argv.slice(2).filter((arg) => !arg.startsWith('-'));
-  const targetFiles = extraFiles.length > 0 ? extraFiles : ALL_LOCALIZED_FILES;
+  const targetFiles = extraFiles.length > 0 ? extraFiles : discoverAllUiTsxFiles(rootDir);
   const leaks = scanFilesForI18nLeaks(rootDir, targetFiles);
+  const missingKeys = extraFiles.length > 0 ? [] : scanMissingTranslationKeys(rootDir);
 
-  if (leaks.length === 0) {
+  if (leaks.length === 0 && missingKeys.length === 0) {
     console.log(
-      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings found across ${targetFiles.length} localized TSX files.`
+      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings across ${targetFiles.length} auto-discovered UI TSX files & 0 missing static t() keys across all 8 namespaces.`
     );
     process.exit(0);
   } else {
-    console.error(
-      `[check-i18n-leaks] FAIL: Found ${leaks.length} hardcoded string(s) across ${targetFiles.length} files:`
-    );
-    for (const leak of leaks) {
-      const loc = `${leak.file}:${leak.line}:${leak.column}`;
-      const label = leak.kind === 'jsx-attr' ? `attr ${leak.attrName}` : 'jsx-text';
-      console.error(`  - ${loc} [${label}] "${leak.text}"`);
+    if (leaks.length > 0) {
+      console.error(
+        `[check-i18n-leaks] FAIL: Found ${leaks.length} hardcoded string(s) across ${targetFiles.length} files:`
+      );
+      for (const leak of leaks) {
+        const loc = `${leak.file}:${leak.line}:${leak.column}`;
+        const label = leak.kind === 'jsx-attr' ? `attr ${leak.attrName}` : 'jsx-text';
+        console.error(`  - ${loc} [${label}] "${leak.text}"`);
+      }
+    }
+    if (missingKeys.length > 0) {
+      console.error(
+        `[check-i18n-leaks] FAIL: Found ${missingKeys.length} missing static t() key(s) not present in src/i18n/locales/en/*.json:`
+      );
+      for (const mk of missingKeys.slice(0, 30)) {
+        console.error(`  - ${mk.file} -> ${mk.key}`);
+      }
     }
     process.exit(1);
   }

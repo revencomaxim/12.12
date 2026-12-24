@@ -27,6 +27,25 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
     () => summarizeVisualSlideState(slide, aspectRatio),
     [slide, aspectRatio]
   );
+  const scrimPct = Math.round(slide.grade.readabilityScrim);
+  const localizedPhotoStatus =
+    summary.slotFilledCount === 0
+      ? t('visual:stageComposition.noPhotoFramesOpen', { count: summary.slotRequiredCount })
+      : summary.slotFilledCount < summary.slotRequiredCount
+        ? t('visual:stageComposition.photosLoaded', {
+            filled: summary.slotFilledCount,
+            total: summary.slotRequiredCount,
+          })
+        : t('visual:stageComposition.photosReady', {
+            filled: summary.slotFilledCount,
+            total: summary.slotRequiredCount,
+          });
+  const localizedScrimStatus =
+    scrimPct >= 45
+      ? t('visual:stageComposition.scrimHighContrast', { pct: scrimPct })
+      : scrimPct >= 20
+        ? t('visual:stageComposition.scrimBalanced', { pct: scrimPct })
+        : t('visual:stageComposition.scrimRaw', { pct: scrimPct });
 
   return (
     <div
@@ -40,11 +59,11 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
           <span aria-hidden="true" className="text-[#475569]">
             ·
           </span>
-          <span>{summary.photoStatusLabel}</span>
+          <span>{localizedPhotoStatus}</span>
           <span aria-hidden="true" className="text-[#475569]">
             ·
           </span>
-          <span>{summary.scrimStatusLabel}</span>
+          <span>{localizedScrimStatus}</span>
         </div>
         <span className="hidden sm:inline text-[11px] text-[#64748B]">{t('visual:stageComposition.k1TapFramingPresetsKeep')}</span>
       </div>
@@ -63,7 +82,7 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
               type="button"
               data-testid={`vs-preset-${preset.id}`}
               aria-pressed={isActive}
-              title={preset.hint}
+              title={t(`visual:presets.${preset.id}.hint`)}
               onClick={() => onApplyPreset(preset.id)}
               className={`min-h-[44px] md:min-h-[36px] px-2.5 py-1.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-1.5 min-w-0 overflow-hidden ${
                 isActive
@@ -76,7 +95,7 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
                   isActive ? 'text-[#38bdf8]' : 'text-[#8a8f98]'
                 }`}
               />
-              <span className="text-xs font-medium truncate">{preset.label}</span>
+              <span className="text-xs font-medium truncate">{t(`visual:presets.${preset.id}.label`)}</span>
             </button>
           );
         })}

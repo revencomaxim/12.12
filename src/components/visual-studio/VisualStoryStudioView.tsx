@@ -1233,7 +1233,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                     : 'text-[#8a8f98] hover:text-[#d0d6e0] border border-transparent'
                 }`}
               >
-                {ratio === '9:16' ? '9:16 Story' : '4:5 Post'}
+                {ratio === '9:16' ? tVis('visual:auto.k916Story') : tVis('visual:auto.k45Post')}
               </button>
             ))}
           </div>
@@ -1631,7 +1631,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                     {project.slides.length > 1 && (
                       <button
                         type="button"
-                        aria-label={`Delete slide ${idx + 1}`}
+                        aria-label={tVis('visual:auto.deleteSlide', { v1: idx + 1 })}
                         onClick={() => handleDeleteSlide(idx)}
                         className="opacity-55 hover:opacity-100 hover:text-red-300 cursor-pointer shrink-0 p-0.5"
                       >
@@ -1828,7 +1828,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                           {thumb ? (
                             <img
                               src={thumb}
-                              alt={note.note_text || 'Image note'}
+                              alt={note.note_text || tVis('visual:auto.imageNote')}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                             />
                           ) : (
@@ -1837,7 +1837,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                         </div>
                         <div className="p-2">
                           <p className="text-[11px] text-[#DCE4EC] line-clamp-2">
-                            {note.note_text || 'Visual Reference'}
+                            {note.note_text || tVis('visual:auto.visualReference')}
                           </p>
                         </div>
                       </button>
@@ -1992,7 +1992,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               }`}
             >
               <Shield className="w-4 h-4" />
-              <span>{showSafeZones ? 'Hide Safe Zones' : 'Safe Zones'}</span>
+              <span>{showSafeZones ? tVis('visual:auto.hideSafeZones') : tVis('visual:storyStudio.safeZones')}</span>
             </button>
             <button
               type="button"

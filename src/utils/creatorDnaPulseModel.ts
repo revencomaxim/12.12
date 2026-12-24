@@ -10,6 +10,7 @@ import type {
   SpeakingPaceWpm,
   WeekdayCode,
 } from '../types/creatorPersonalization';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 import type { InstagramPulseAnalysis } from './instagramPulseUtils';
 import { getPulsePostDisplayTitle, type ComputedPulseAnalytics } from './pulseAnalytics';
 
@@ -435,59 +436,59 @@ export function computeCreatorDnaReadiness(
   const checks: CreatorDnaReadinessCheck[] = [
     {
       id: 'brand-niche',
-      label: 'Niche & Positioning',
+      label: translateFromActiveLanguage('settings:dnaChecks.brandNiche.label', undefined, 'Niche & Positioning'),
       tab: 'identity-voice',
       completed: hasBrandNiche,
-      hint: 'Set your Primary Niche and 1-sentence Positioning so hooks stay sharp.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.brandNiche.hint', undefined, 'Set your Primary Niche and 1-sentence Positioning so hooks stay sharp.'),
     },
     {
       id: 'audience-offer',
-      label: 'Audience & Offer',
+      label: translateFromActiveLanguage('settings:dnaChecks.audienceOffer.label', undefined, 'Audience & Offer'),
       tab: 'identity-voice',
       completed: hasAudienceOffer,
-      hint: 'Define who watches and what offer/lead magnet Reels point toward.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.audienceOffer.hint', undefined, 'Define who watches and what offer/lead magnet Reels point toward.'),
     },
     {
       id: 'voice-tone',
-      label: 'Voice & Tone',
+      label: translateFromActiveLanguage('settings:dnaChecks.voiceTone.label', undefined, 'Voice & Tone'),
       tab: 'identity-voice',
       completed: hasVoiceTone,
-      hint: 'Describe your speaking tone or calibrate Voice DNA from past scripts.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.voiceTone.hint', undefined, 'Describe your speaking tone or calibrate Voice DNA from past scripts.'),
     },
     {
       id: 'cta-guardrails',
-      label: 'CTAs & Taboo Words',
+      label: translateFromActiveLanguage('settings:dnaChecks.ctaGuardrails.label', undefined, 'CTAs & Taboo Words'),
       tab: 'identity-voice',
       completed: hasCtaGuardrails,
-      hint: 'Add at least one Saved CTA and words to ban from generated scripts.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.ctaGuardrails.hint', undefined, 'Add at least one Saved CTA and words to ban from generated scripts.'),
     },
     {
       id: 'ig-handle',
-      label: 'Instagram Handle',
+      label: translateFromActiveLanguage('settings:dnaChecks.igHandle.label', undefined, 'Instagram Handle'),
       tab: 'identity-voice',
       completed: hasRealHandle,
-      hint: 'Link your @handle so Channel Pulse and outlier tracking stay scoped to you.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.igHandle.hint', undefined, 'Link your @handle so Channel Pulse and outlier tracking stay scoped to you.'),
     },
     {
       id: 'gear-format',
-      label: 'Gear & Lighting',
+      label: translateFromActiveLanguage('settings:dnaChecks.gearFormat.label', undefined, 'Gear & Lighting'),
       tab: 'gear-format',
       completed: hasGearSpec,
-      hint: 'Pick your lighting style or camera kit for realistic Scene Director cues.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.gearFormat.hint', undefined, 'Pick your lighting style or camera kit for realistic Scene Director cues.'),
     },
     {
       id: 'visual-kit',
-      label: 'Visual Vibe & Kit',
+      label: translateFromActiveLanguage('settings:dnaChecks.visualKit.label', undefined, 'Visual Vibe & Kit'),
       tab: 'visual-kit',
       completed: hasVisualIdentity,
-      hint: 'Set Visual Vibe or watermark handle for consistent carousels and frames.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.visualKit.hint', undefined, 'Set Visual Vibe or watermark handle for consistent carousels and frames.'),
     },
     {
       id: 'channels-rhythm',
-      label: 'Cadence & Filming Days',
+      label: translateFromActiveLanguage('settings:dnaChecks.channelsRhythm.label', undefined, 'Cadence & Filming Days'),
       tab: 'channels-rhythm',
       completed: hasRhythm,
-      hint: 'Choose your weekly posting goal and preferred filming days.',
+      hint: translateFromActiveLanguage('settings:dnaChecks.channelsRhythm.hint', undefined, 'Choose your weekly posting goal and preferred filming days.'),
     },
   ];
 
@@ -508,7 +509,11 @@ export function computeCreatorDnaReadiness(
   const nextActionHint =
     missingChecks.length > 0
       ? missingChecks[0].hint
-      : 'Creator DNA is studio-ready — every script, storyboard, and Pulse brief will match your voice.';
+      : translateFromActiveLanguage(
+          'settings:dnaChecks.studioReadyHint',
+          undefined,
+          'Creator DNA is studio-ready — every script, storyboard, and Pulse brief will match your voice.'
+        );
 
   return {
     score,

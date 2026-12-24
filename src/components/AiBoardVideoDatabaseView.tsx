@@ -361,7 +361,7 @@ const VideoCardEmbeddedStage: React.FC<{
                   <button
                     type="button"
                     data-testid={`ref-video-play-inline-${video.id}`}
-                    aria-label={`Play ${video.platform} ${video.title}`}
+                    aria-label={t('board:auto.play', { v1: video.platform, v2: video.title })}
                     onClick={(e) => {
                       e.stopPropagation();
                       setIsPlayingInline(true);
@@ -410,7 +410,7 @@ const VideoCardEmbeddedStage: React.FC<{
                 {remoteThumb ? (
                   <img
                     src={remoteThumb}
-                    alt={`${video.title} Instagram Reel cover`}
+                    alt={t('board:auto.instagramReelCover', { v1: video.title })}
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     onError={handleRefreshExpiredMedia}
@@ -432,7 +432,7 @@ const VideoCardEmbeddedStage: React.FC<{
                     <button
                       type="button"
                       data-testid={`ref-video-play-inline-${video.id}`}
-                      aria-label={`Play Instagram Reel ${video.title} inline`}
+                      aria-label={t('board:auto.playInstagramReelInline', { v1: video.title })}
                       onClick={(e) => {
                         e.stopPropagation();
                         setIsPlayingInline(true);
@@ -447,7 +447,7 @@ const VideoCardEmbeddedStage: React.FC<{
                       target="_blank"
                       rel="noreferrer"
                       data-testid={`ref-video-open-native-${video.id}`}
-                      aria-label={`Watch ${video.title} on Instagram`}
+                      aria-label={t('board:auto.watchOnInstagram', { v1: video.title })}
                       onClick={(e) => e.stopPropagation()}
                       className="w-12 h-12 rounded-full flex items-center justify-center text-white shadow-xl border border-white/35 transition-transform hover:scale-105 bg-gradient-to-tr from-[#38bdf8] via-[#DD2A7B] to-[#8134AF] my-auto"
                     >
@@ -500,12 +500,12 @@ const VideoCardEmbeddedStage: React.FC<{
         <span className="truncate">
           {socialMeta?.durationLabel || video.durationLabel || (isVerticalVideo ? '0:35' : 'Video')} ·{' '}
           {video.platform === 'instagram'
-            ? 'instagram.com · 9:16'
+            ? t('board:auto.instagramCom916')
             : video.platform === 'tiktok'
-              ? 'tiktok.com · 9:16'
+              ? t('board:auto.tiktokCom916')
               : isVerticalVideo
-                ? 'youtube.com/shorts · 9:16'
-                : 'youtube.com · 16:9'}
+                ? t('board:auto.youtubeComShorts916')
+                : t('board:auto.youtubeCom169')}
         </span>
         <button
           type="button"
@@ -1591,7 +1591,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             <div className="grid grid-cols-2 md:contents gap-2">
               <div className="md:col-span-2 min-w-0">
                 <ObsidianSelect
-                  ariaLabel="Scout video length or platform"
+                  ariaLabel={tUi('board:ariaLabels.scoutVideoLengthOrPlatform')}
                   data-testid="video-scout-platform-select"
                   value={scoutPlatform}
                   onChange={handleChangeScoutPlatform}
@@ -1613,7 +1613,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
 
               <div className="md:col-span-2 min-w-0">
                 <ObsidianSelect
-                  ariaLabel="Preferred video format"
+                  ariaLabel={tUi('board:ariaLabels.preferredVideoFormat')}
                   value={scoutFormat}
                   onChange={setScoutFormat}
                   options={REFERENCE_VIDEO_FORMATS.map((f) => ({
@@ -1638,13 +1638,13 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                 ) : (
                   <Radio className="w-3.5 h-3.5 text-[var(--ab-accent)] shrink-0" />
                 )}
-                <span className="truncate">{isLoadingLiveFeed ? 'Searching...' : 'Search Live'}</span>
+                <span className="truncate">{isLoadingLiveFeed ? 'Searching...' : tUi('board:videoDatabase.searchLive')}</span>
               </button>
               <button
                 type="button"
                 data-testid="video-radar-refresh-btn"
                 disabled={isLoadingLiveFeed || isScouting}
-                title={`Refresh with next discovery angle (current: ${activeDiscoveryAngle})`}
+                title={tUi('board:auto.refreshWithNextDiscoveryAngle', { v1: activeDiscoveryAngle })}
                 aria-label={tUi('board:videoDatabase.refreshFreshUnseenVideos')}
                 onClick={() => void handleFetchLiveVideos(undefined, true)}
                 className="min-h-[42px] px-2.5 py-2 rounded-xl border border-white/[0.10] bg-[#121417] hover:border-white/[0.22] text-xs font-medium text-zinc-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
@@ -1702,7 +1702,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
               ) : (
                 <Plus className="w-3.5 h-3.5" />
               )}
-              <span>{isIngestingLink ? 'Adding Link...' : 'Add from Link'}</span>
+              <span>{isIngestingLink ? tUi('board:auto.addingLink') : tUi('board:auto.addFromLink')}</span>
             </button>
           </form>
 
@@ -1753,7 +1753,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     <span className="font-semibold text-[var(--ab-text)] mr-1.5">{tUi('board:videoDatabase.aiSearchCoPilot')}{' '}</span>
                     <span className="text-[var(--ab-muted)]">
                       {isAnalyzingQuery && !liveSuggestions?.understoodIntent
-                        ? `Analyzing "${nicheQuery.trim()}" for angles & video ideas...`
+                        ? tUi('board:auto.analyzingForAnglesVideoIdeas', { v1: nicheQuery.trim() })
                         : liveSuggestions?.understoodIntent}
                     </span>
                   </div>
@@ -1765,7 +1765,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                     onClick={() => setShowIdeaCards((p) => !p)}
                     className="shrink-0 text-[11px] font-medium text-[var(--ab-accent)] inline-flex items-center gap-1 cursor-pointer"
                   >
-                    {showIdeaCards ? 'Hide Ideas' : `Show ${liveSuggestions.videoIdeas.length} Ideas`}
+                    {showIdeaCards ? tUi('board:auto.hideIdeas') : tUi('board:auto.showIdeas', { v1: liveSuggestions.videoIdeas.length })}
                     {showIdeaCards ? (
                       <ChevronUp className="w-3 h-3" />
                     ) : (
@@ -1938,7 +1938,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                 ) : (
                   <RefreshCw className="w-3.5 h-3.5" />
                 )}
-                {isSyncingIgViews ? 'Syncing IG Views...' : 'Sync IG Views'}
+                {isSyncingIgViews ? tUi('board:auto.syncingIgViews') : tUi('board:auto.syncIgViews')}
               </button>
             )}
 
@@ -1966,7 +1966,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             <div className="w-44 shrink-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Filter by platform"
+                ariaLabel={tUi('board:ariaLabels.filterByPlatform')}
                 data-testid="video-library-platform-filter"
                 value={platformFilter}
                 onChange={(val) =>
@@ -1988,7 +1988,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             <div className="w-40 shrink-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Filter by format"
+                ariaLabel={tUi('board:ariaLabels.filterByFormat')}
                 value={formatFilter}
                 onChange={setFormatFilter}
                 options={REFERENCE_VIDEO_FORMATS.map((f) => ({
@@ -2001,7 +2001,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             <div className="w-36 shrink-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Filter by views"
+                ariaLabel={tUi('board:ariaLabels.filterByViews')}
                 data-testid="video-library-min-views-filter"
                 value={viewRangeFilter}
                 onChange={(val) =>
@@ -2033,7 +2033,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             <div className="w-40 shrink-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Sort videos"
+                ariaLabel={tUi('board:ariaLabels.sortVideos')}
                 data-testid="video-library-sort-filter"
                 value={sortBy}
                 onChange={(val) => setSortBy(val as 'default' | 'views-desc' | 'views-asc')}
@@ -2048,7 +2048,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             <div className="w-44 shrink-0">
               <ObsidianSelect
                 size="sm"
-                ariaLabel="Discovery angle"
+                ariaLabel={tUi('board:ariaLabels.discoveryAngle')}
                 data-testid="video-radar-angle-select"
                 value={radarSortMode}
                 onChange={(val) => {
@@ -2084,8 +2084,8 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
             <Loader2 className="w-4 h-4 animate-spin text-[var(--ab-accent)]" />
             <span>
               {isLoadingLiveFeed
-                ? `Loading live playable videos for "${nicheQuery || 'trending topics'}"...`
-                : `Scouting live videos & generating ${activeBrand.name} breakdowns...`}
+                ? tUi('board:auto.loadingLivePlayableVideosFor', { v1: nicheQuery || 'trending topics' })
+                : tUi('board:auto.scoutingLiveVideosGeneratingBreakdowns', { v1: activeBrand.name })}
             </span>
           </div>
         )}
@@ -2154,12 +2154,12 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                               }`}
                             >
                               {vid.platform === 'instagram'
-                                ? 'Instagram Reel'
+                                ? tUi('board:auto.instagramReel')
                                 : vid.platform === 'tiktok'
                                   ? 'TikTok'
                                   : (vid.previewVideoUrl || vid.sourceUrl || '').includes('/shorts/') ||
                                       vid.tags?.some((t) => /short|vertical|9:16/i.test(t))
-                                    ? 'YouTube Short'
+                                    ? tUi('board:auto.youtubeShort')
                                     : 'YouTube'}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -2217,7 +2217,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                               href={vid.sourceUrl}
                               target="_blank"
                               rel="noreferrer"
-                              aria-label={`Open external link for ${vid.title}`}
+                              aria-label={tUi('board:auto.openExternalLinkFor', { v1: vid.title })}
                               className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-accent)]"
                             >
                               <ExternalLink className="w-4 h-4" />
@@ -2226,7 +2226,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           {isSaved && savedVaultId && onDeleteSavedVideo ? (
                             <button
                               type="button"
-                              aria-label={`Remove ${vid.title} from saved database`}
+                              aria-label={tUi('board:auto.removeFromSavedDatabase', { v1: vid.title })}
                               onClick={() => onDeleteSavedVideo(savedVaultId)}
                               className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
                             >
@@ -2235,7 +2235,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                           ) : (
                             <button
                               type="button"
-                              aria-label={isSaved ? 'Saved in database' : `Save ${vid.title} to database`}
+                              aria-label={isSaved ? tUi('board:auto.savedInDatabase') : tUi('board:auto.saveToDatabase', { v1: vid.title })}
                               onClick={() =>
                                 onSaveVideoToVault(convertReferenceVideoToVaultItem(vid, activeBrand.id))
                               }
@@ -2313,8 +2313,8 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                         data-testid={`ref-video-save-btn-${vid.id}`}
                         title={
                           isSaved
-                            ? 'Saved permanently in your Vault & Saved Videos tab (click to remove)'
-                            : 'Save this video permanently so it never gets lost'
+                            ? tUi('board:auto.savedPermanentlyInYourVault')
+                            : tUi('board:auto.saveThisVideoPermanentlySo')
                         }
                         onClick={(e) => {
                           e.stopPropagation();
@@ -2337,7 +2337,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                         ) : (
                           <Bookmark className="w-3.5 h-3.5" />
                         )}
-                        {isSaved ? 'Saved' : 'Save Video'}
+                        {isSaved ? tUi('board:copilotDrawer.saved') : tUi('board:auto.saveVideo')}
                       </button>
                       <button
                         type="button"
@@ -2352,7 +2352,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                         style={{ backgroundColor: 'var(--ab-accent)' }}
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        {isDropped ? 'Sent to Inspiration' : 'Send to Inspiration'}
+                        {isDropped ? tUi('board:auto.sentToInspiration') : tUi('board:videoDatabase.sendToInspiration')}
                       </button>
                       <button
                         type="button"
@@ -2417,7 +2417,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Visual preview for ${visualizingVideo.title}`}
+          aria-label={tUi('board:auto.visualPreviewFor', { v1: visualizingVideo.title })}
           data-testid="video-visualizer-modal"
           className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto`}
           onClick={() => setVisualizingVideo(null)}
@@ -2490,10 +2490,10 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                   >
                     <Tv className="w-3.5 h-3.5" />
                     {activeModalInstagramVideoUrl
-                      ? 'Inline Reel Player'
+                      ? tUi('board:auto.inlineReelPlayer')
                       : activeModalEmbed?.isEmbeddable
-                        ? 'Embedded Player'
-                        : 'No Direct Embed'}
+                        ? tUi('board:auto.embeddedPlayer')
+                        : tUi('board:auto.noDirectEmbed')}
                   </button>
                   <button
                     type="button"
@@ -2609,7 +2609,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                             ) : (
                               <Play className="w-3.5 h-3.5 fill-current" />
                             )}
-                            {isAutoPlayingFrames ? 'Pause' : 'Play'}
+                            {isAutoPlayingFrames ? tUi('board:auto.pause') : tUi('board:canvas.play')}
                           </button>
                           <button
                             type="button"
@@ -2721,7 +2721,7 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
                         ) : (
                           <Bookmark className="w-3.5 h-3.5" />
                         )}
-                        {modalIsSaved ? 'Saved' : 'Save Video'}
+                        {modalIsSaved ? tUi('board:copilotDrawer.saved') : tUi('board:auto.saveVideo')}
                       </button>
                     );
                   })()}
