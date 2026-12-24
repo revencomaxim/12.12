@@ -12,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BoardChatToolMode, BrandProfile, SlashPromptItem } from '../types/aiBoard';
-import { SLASH_PROMPTS } from '../data/aiBoardTemplates';
+import { getLocalizedSlashPrompts } from '../data/aiBoardTemplates';
 import { aiFetch } from '../utils/aiClientUtils';
 import { ObsidianSelect } from './ObsidianSelect';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
@@ -71,7 +71,7 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
   const pinnedSet = useMemo(() => new Set(pinnedPromptIds), [pinnedPromptIds]);
 
   const allPrompts = useMemo(() => {
-    const builtIn: SlashPromptItem[] = SLASH_PROMPTS.map((p) => ({
+    const builtIn: SlashPromptItem[] = getLocalizedSlashPrompts().map((p) => ({
       ...p,
       category:
         p.category ||

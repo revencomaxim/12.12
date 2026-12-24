@@ -68,7 +68,8 @@ import {
   detectProductionFormat,
 } from '../utils/productionFormatUtils';
 import { computeAutoResizeHeight } from '../utils/autoResizeUtils';
-import { SLASH_PROMPTS } from '../data/aiBoardTemplates';
+import { getLocalizedSlashPrompts, SLASH_PROMPTS } from '../data/aiBoardTemplates';
+import { AutoResizeTextarea } from './AutoResizeTextarea';
 import {
   applyInlineTriggerSelection,
   detectInlineTrigger,
@@ -509,7 +510,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
 
   const mergedSlashPrompts = useMemo(() => {
     const pinnedSet = new Set(pinnedPromptIds);
-    return [...customPrompts, ...SLASH_PROMPTS].sort(
+    return [...customPrompts, ...getLocalizedSlashPrompts()].sort(
       (a, b) => Number(pinnedSet.has(b.id)) - Number(pinnedSet.has(a.id))
     );
   }, [customPrompts, pinnedPromptIds]);
@@ -1321,13 +1322,13 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               options={[
                 ...FOCUS_OPTIONS.map<ObsidianSelectOption>((opt) => ({
                   value: opt.id,
-                  label: opt.label,
-                  group: 'Core AI Focus Modes',
+                  label: tUi(`board:focusOptions.${opt.id}`),
+                  group: tUi('board:focusOptions.groupCore'),
                 })),
                 ...customSkills.map<ObsidianSelectOption>((sk) => ({
                   value: `skill:${sk.id}`,
-                  label: `★ ${sk.name} (${sk.scope === 'today' ? 'Today' : 'Expert'})`,
-                  group: 'Researched Specialist Skills',
+                  label: `★ ${sk.name} (${sk.scope === 'today' ? tUi('board:focusOptions.scopeToday') : tUi('board:focusOptions.scopeExpert')})`,
+                  group: tUi('board:focusOptions.groupSkills'),
                 })),
                 {
                   value: '__add_skill__',
@@ -2484,7 +2485,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                   }
                 >
                   <Icon className="w-3 h-3 pointer-events-none" />
-                  {chip.label}
+                  {tUi(`board:chatNode.tools.${chip.id}`)}
                 </button>
               );
             })}
@@ -2648,10 +2649,12 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             {isRecordingVoice ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
           </button>
 
-          <textarea
+          <AutoResizeTextarea
             ref={textareaRef}
             data-testid="ai-board-chat-input"
-            rows={mobileFullScreen ? 1 : 2}
+            rows={2}
+            minHeight={52}
+            maxHeight={160}
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);

@@ -689,7 +689,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             setQuestions(buildDefaultBriefQuestions(mode, activeRefReel));
           }
           setQuestionsError({
-            message: `Request timed out after ${Math.round(BRIEF_QUESTIONS_TIMEOUT_MS / 1000)}s.`,
+            message: t('studio:briefModal.requestTimedOutSec', { seconds: Math.round(BRIEF_QUESTIONS_TIMEOUT_MS / 1000) }),
             wasRefresh: isRefresh,
           });
           return;
@@ -1072,10 +1072,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         lastSlotSuggestionsKeyRef.current = '';
         setSlotSuggestionsError(
           didTimeout
-            ? 'Slot suggestions took too long. Click Refresh to retry or type your own.'
+            ? t('studio:briefModal.slotSuggestionsTimedOut')
             : err instanceof Error && err.message.trim()
               ? err.message.trim().slice(0, 160)
-              : 'Could not load slot suggestions right now.'
+              : t('studio:briefModal.slotSuggestionsLoadFailed')
         );
       } finally {
         window.clearTimeout(timeoutId);
@@ -3066,7 +3066,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     if (copilotToastTimerRef.current !== null) {
       window.clearTimeout(copilotToastTimerRef.current);
     }
-    setCopilotAppliedToast({ text: 'Idea filled into Brief', messageId });
+    setCopilotAppliedToast({ text: t('studio:briefModal.ideaFilledIntoBrief'), messageId });
     copilotToastTimerRef.current = window.setTimeout(() => {
       setCopilotAppliedToast(null);
       copilotToastTimerRef.current = null;
@@ -3213,7 +3213,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     if (copilotToastTimerRef.current !== null) {
       window.clearTimeout(copilotToastTimerRef.current);
     }
-    setCopilotAppliedToast({ text: 'Applied to Brief', messageId });
+    setCopilotAppliedToast({ text: t('studio:briefModal.appliedToBrief'), messageId });
     copilotToastTimerRef.current = window.setTimeout(() => {
       setCopilotAppliedToast(null);
       copilotToastTimerRef.current = null;
@@ -6835,7 +6835,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       : 'bg-white/[0.1] text-[#d0d6e0]'
                   }`}
                 >
-                  {expressBreakdownCreditEligible ? '3 cr' : '5 cr'}
+                  {t('studio:briefInterview.creditsCount', { count: expressBreakdownCreditEligible ? 3 : 5 })}
                 </span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </>
@@ -6911,7 +6911,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               <>
                 <span>{t('studio:briefInterview.developFullScript')}</span>
                 <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-black/10 text-[#08090a]/85 group-disabled:bg-white/[0.1] group-disabled:text-[#d0d6e0] tabular-nums">
-                  5 cr
+                  {t('studio:briefInterview.creditsCount', { count: 5 })}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </>
@@ -7033,7 +7033,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   <MessageSquare className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" aria-hidden="true" />
                   <span>{t('studio:briefInterview.askAi')}</span>
                   <span className="rounded px-1 py-0.5 font-mono text-[9.5px] bg-[#22c55e]/15 text-[#22c55e] tabular-nums">
-                    0 cr
+                    {t('studio:briefInterview.creditsCount', { count: 0 })}
                   </span>
                 </button>
               </div>

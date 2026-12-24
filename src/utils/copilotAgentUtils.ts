@@ -1,3 +1,4 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 import type {
   ScriptBlueprint,
   VideoAnalysisResult,
@@ -718,23 +719,57 @@ export function buildBlueprintNextMoveChips(
   return [
     {
       id: 'chip-bp-remix',
-      label: 'Remix to My Concept',
-      description: `Adapt all ${sceneCount} scene cuts & camera setups to your own topic`,
+      label: translateFromActiveLanguage('workspace:nextMoveChips.bpRemixLabel', undefined, 'Remix to My Concept'),
+      description: translateFromActiveLanguage(
+        'workspace:nextMoveChips.bpRemixDesc',
+        { count: sceneCount },
+        `Adapt all ${sceneCount} scene cuts & camera setups to your own topic`
+      ),
       actionKind: 'remix-blueprint',
     },
     {
       id: 'chip-bp-voice-script',
-      label: 'Write Beat-Timed Script in Voice DNA',
-      description: `Draft a ${Math.round(totalSec)}s script matching these ${sceneCount} cuts in your Voice DNA`,
+      label: translateFromActiveLanguage(
+        'workspace:nextMoveChips.bpVoiceScriptLabel',
+        undefined,
+        'Write Beat-Timed Script in Voice DNA'
+      ),
+      description: translateFromActiveLanguage(
+        'workspace:nextMoveChips.bpVoiceScriptDesc',
+        { seconds: Math.round(totalSec), count: sceneCount },
+        `Draft a ${Math.round(totalSec)}s script matching these ${sceneCount} cuts in your Voice DNA`
+      ),
       actionKind: 'write-beat-script',
-      prompt: `Write a ${Math.round(totalSec)}-second script matching these ${sceneCount} Visual Blueprint cuts in my Voice DNA and send the shots to Filming Mode.`,
+      prompt: translateFromActiveLanguage(
+        'workspace:nextMoveChips.bpVoiceScriptPrompt',
+        { seconds: Math.round(totalSec), count: sceneCount },
+        `Write a ${Math.round(totalSec)}-second script matching these ${sceneCount} Visual Blueprint cuts in my Voice DNA and send the shots to Filming Mode.`
+      ),
     },
     {
       id: 'chip-bp-markers-filming',
-      label: isResolveUser ? 'Export Resolve Markers + Open Filming Mode' : 'Open Filming Mode',
+      label: isResolveUser
+        ? translateFromActiveLanguage(
+            'workspace:nextMoveChips.bpExportResolveFilmingLabel',
+            undefined,
+            'Export Resolve Markers + Open Filming Mode'
+          )
+        : translateFromActiveLanguage(
+            'workspace:nextMoveChips.bpOpenFilmingLabel',
+            undefined,
+            'Open Filming Mode'
+          ),
       description: isResolveUser
-        ? 'Download .EDL cut markers and load shots into Filming Mode'
-        : 'Load this scene breakdown directly into Filming Mode',
+        ? translateFromActiveLanguage(
+            'workspace:nextMoveChips.bpExportResolveFilmingDesc',
+            undefined,
+            'Download .EDL cut markers and load shots into Filming Mode'
+          )
+        : translateFromActiveLanguage(
+            'workspace:nextMoveChips.bpOpenFilmingDesc',
+            undefined,
+            'Load this scene breakdown directly into Filming Mode'
+          ),
       actionKind: 'export-markers-filming',
     },
   ];
@@ -752,23 +787,39 @@ export function buildScriptNextMoveChips(
   return [
     {
       id: 'chip-script-carousel',
-      label: 'Build 7-Slide Carousel',
-      description: `Turn "${script.title}" into a 7-slide swipeable Instagram Carousel`,
+      label: translateFromActiveLanguage('workspace:nextMoveChips.buildCarouselLabel', undefined, 'Build 7-Slide Carousel'),
+      description: translateFromActiveLanguage(
+        'workspace:nextMoveChips.buildCarouselDesc',
+        { title: script.title },
+        `Turn "${script.title}" into a 7-slide swipeable Instagram Carousel`
+      ),
       actionKind: 'build-carousel',
       targetId: script.id,
     },
     {
       id: 'chip-script-stories',
-      label: 'Draft 3 Launch Stories',
-      description: 'Generate a 3-frame Instagram Story teaser sequence with poll/slider stickers',
+      label: translateFromActiveLanguage('workspace:nextMoveChips.draftStoriesLabel', undefined, 'Draft 3 Launch Stories'),
+      description: translateFromActiveLanguage(
+        'workspace:nextMoveChips.draftStoriesDesc',
+        undefined,
+        'Generate a 3-frame Instagram Story teaser sequence with poll/slider stickers'
+      ),
       actionKind: 'draft-launch-stories',
       targetId: script.id,
-      prompt: `Draft a 3-frame Instagram Story launch sequence for my open script "${script.title}" with interactive sticker cues in my Voice DNA.`,
+      prompt: translateFromActiveLanguage(
+        'workspace:nextMoveChips.draftStoriesPrompt',
+        { title: script.title },
+        `Draft a 3-frame Instagram Story launch sequence for my open script "${script.title}" with interactive sticker cues in my Voice DNA.`
+      ),
     },
     {
       id: 'chip-script-director-polish',
-      label: 'Run Director Polish',
-      description: 'Run 2nd-pass Director Quality Gate for sharper hooks & spoken rhythm',
+      label: translateFromActiveLanguage('workspace:nextMoveChips.directorPolishLabel', undefined, 'Run Director Polish'),
+      description: translateFromActiveLanguage(
+        'workspace:nextMoveChips.directorPolishDesc',
+        undefined,
+        'Run 2nd-pass Director Quality Gate for sharper hooks & spoken rhythm'
+      ),
       actionKind: 'run-director-polish',
       targetId: script.id,
     },
@@ -855,7 +906,7 @@ export function detectPulseOutlierInsight(
       context,
       chip: {
         id: `chip-outlier-winner-${top.post.shortcode}`,
-        label: 'Dissect Winner into New Script',
+        label: translateFromActiveLanguage('workspace:nextMoveChips.dissectWinnerLabel', undefined, 'Dissect Winner into New Script'),
         actionKind: 'dissect-winner-script',
         targetId: top.post.shortcode,
         prompt: groundedPrompt,
@@ -901,7 +952,7 @@ export function detectPulseOutlierInsight(
       context,
       chip: {
         id: `chip-outlier-flop-${bottom.post.shortcode}`,
-        label: 'Run Flop Rescue',
+        label: translateFromActiveLanguage('workspace:nextMoveChips.runFlopRescueLabel', undefined, 'Run Flop Rescue'),
         actionKind: 'run-flop-rescue',
         targetId: bottom.post.shortcode,
         prompt: groundedPrompt,
@@ -940,24 +991,36 @@ export function buildCopilotTurnNextMoveChips(params: {
     if (!sentToFilming) {
       chips.push({
         id: 'copilot-next-filming',
-        label: 'Send Shots to Filming Mode',
+        label: translateFromActiveLanguage('workspace:nextMoveChips.sendShotsFilmingLabel', undefined, 'Send Shots to Filming Mode'),
         actionKind: 'copilot-prompt',
-        prompt: 'Send the shots from this script directly to Filming Mode grouped by camera setup.',
+        prompt: translateFromActiveLanguage(
+          'workspace:nextMoveChips.sendShotsFilmingPrompt',
+          undefined,
+          'Send the shots from this script directly to Filming Mode grouped by camera setup.'
+        ),
       });
     }
     if (!createdCarousel) {
       chips.push({
         id: 'copilot-next-carousel',
-        label: 'Build 7-Slide Carousel',
+        label: translateFromActiveLanguage('workspace:nextMoveChips.buildCarouselLabel', undefined, 'Build 7-Slide Carousel'),
         actionKind: 'copilot-prompt',
-        prompt: 'Turn this script into a 7-slide Instagram Carousel draft in my Voice DNA.',
+        prompt: translateFromActiveLanguage(
+          'workspace:nextMoveChips.copilotTurnCarouselPrompt',
+          undefined,
+          'Turn this script into a 7-slide Instagram Carousel draft in my Voice DNA.'
+        ),
       });
     }
     chips.push({
       id: 'copilot-next-stories',
-      label: 'Draft 3 Launch Stories',
+      label: translateFromActiveLanguage('workspace:nextMoveChips.draftStoriesLabel', undefined, 'Draft 3 Launch Stories'),
       actionKind: 'copilot-prompt',
-      prompt: 'Draft a 3-frame Instagram Story launch sequence with interactive stickers for this script.',
+      prompt: translateFromActiveLanguage(
+        'workspace:nextMoveChips.copilotTurnStoriesPrompt',
+        undefined,
+        'Draft a 3-frame Instagram Story launch sequence with interactive stickers for this script.'
+      ),
     });
     return chips.slice(0, 3);
   }
@@ -1015,21 +1078,33 @@ export function buildCopilotTurnNextMoveChips(params: {
     return [
       {
         id: 'copilot-ctx-carousel',
-        label: 'Build 7-Slide Carousel',
+        label: translateFromActiveLanguage('workspace:nextMoveChips.buildCarouselLabel', undefined, 'Build 7-Slide Carousel'),
         actionKind: 'copilot-prompt',
-        prompt: `Turn my open script "${activeViewContext.activeScript.title}" into a 7-slide Carousel draft.`,
+        prompt: translateFromActiveLanguage(
+          'workspace:nextMoveChips.ctxCarouselPrompt',
+          { title: activeViewContext.activeScript.title },
+          `Turn my open script "${activeViewContext.activeScript.title}" into a 7-slide Carousel draft.`
+        ),
       },
       {
         id: 'copilot-ctx-stories',
-        label: 'Draft 3 Launch Stories',
+        label: translateFromActiveLanguage('workspace:nextMoveChips.draftStoriesLabel', undefined, 'Draft 3 Launch Stories'),
         actionKind: 'copilot-prompt',
-        prompt: `Draft 3 launch Instagram Stories for my open script "${activeViewContext.activeScript.title}".`,
+        prompt: translateFromActiveLanguage(
+          'workspace:nextMoveChips.ctxStoriesPrompt',
+          { title: activeViewContext.activeScript.title },
+          `Draft 3 launch Instagram Stories for my open script "${activeViewContext.activeScript.title}".`
+        ),
       },
       {
         id: 'copilot-ctx-filming',
-        label: 'Send Shots to Filming Mode',
+        label: translateFromActiveLanguage('workspace:nextMoveChips.sendShotsFilmingLabel', undefined, 'Send Shots to Filming Mode'),
         actionKind: 'copilot-prompt',
-        prompt: `Send the shots from "${activeViewContext.activeScript.title}" to Filming Mode.`,
+        prompt: translateFromActiveLanguage(
+          'workspace:nextMoveChips.ctxFilmingPrompt',
+          { title: activeViewContext.activeScript.title },
+          `Send the shots from "${activeViewContext.activeScript.title}" to Filming Mode.`
+        ),
       },
     ];
   }
@@ -1037,15 +1112,23 @@ export function buildCopilotTurnNextMoveChips(params: {
   return [
     {
       id: 'copilot-default-script',
-      label: 'Draft 30s Voice-DNA Script',
+      label: translateFromActiveLanguage('workspace:nextMoveChips.defaultScriptLabel', undefined, 'Draft 30s Voice-DNA Script'),
       actionKind: 'copilot-prompt',
-      prompt: 'Write a 30-second high-retention Reel script in my Voice DNA based on my proven patterns.',
+      prompt: translateFromActiveLanguage(
+        'workspace:nextMoveChips.defaultScriptPrompt',
+        undefined,
+        'Write a 30-second high-retention Reel script in my Voice DNA based on my proven patterns.'
+      ),
     },
     {
       id: 'copilot-default-carousel',
-      label: 'Generate 7-Slide Carousel',
+      label: translateFromActiveLanguage('workspace:nextMoveChips.defaultCarouselLabel', undefined, 'Generate 7-Slide Carousel'),
       actionKind: 'copilot-prompt',
-      prompt: 'Generate a 7-slide authority Carousel draft for my primary content pillar.',
+      prompt: translateFromActiveLanguage(
+        'workspace:nextMoveChips.defaultCarouselPrompt',
+        undefined,
+        'Generate a 7-slide authority Carousel draft for my primary content pillar.'
+      ),
     },
   ];
 }

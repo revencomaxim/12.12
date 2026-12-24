@@ -300,8 +300,8 @@
         },
         "diff": {
           "clichesFlagged": "3 clichés IA signalés",
-          "compareAria": "Comparer un brouillon ChatGPT avec YouTuMax Creator DNA",
-          "youtumaxDna": "YouTuMax DNA"
+          "compareAria": "Comparer un brouillon ChatGPT avec YouTuMax Creator ADN",
+          "youtumaxDna": "YouTuMax ADN"
         },
         "heroPreview": {
           "brollHeading": "B-ROLL ET TEXTE",
@@ -361,7 +361,7 @@
         "s1Title": "1. Responsable du Traitement",
         "s2Item1Body": "Adresse e-mail, nom affiché, fournisseur d'authentification (E-mail/Mot de passe ou Google OAuth) et jetons de session afin de fournir votre compte studio (Art. 6(1)(b) RGPD).",
         "s2Item1Title": "Données de Compte et d'Authentification :",
-        "s2Item2Body": "Scripts, listes de plans, storyboards, préférences Creator DNA, Reels enregistrés, notes et visuels optionnels créés dans votre studio (Art. 6(1)(b) RGPD).",
+        "s2Item2Body": "Scripts, listes de plans, storyboards, préférences Creator ADN, Reels enregistrés, notes et visuels optionnels créés dans votre studio (Art. 6(1)(b) RGPD).",
         "s2Item2Title": "Données de l'Espace Créatif :",
         "s2Item3Body": "Les clips importés dans l'Éditeur Vidéo Local sont traités localement dans votre navigateur via WebCodecs/Canvas et ne sont jamais envoyés sur nos serveurs sauf action IA explicite de votre part.",
         "s2Item3Title": "Médias de l'Éditeur Vidéo Local :",
@@ -406,7 +406,7 @@
           },
           "supabase": {
             "basis": "Art. 6(1)(b) RGPD (exécution du contrat)",
-            "purpose": "Authentification des comptes (E-mail/Mot de passe et Google OAuth) et base PostgreSQL pour les comptes, scripts, profils Creator DNA et crédits."
+            "purpose": "Authentification des comptes (E-mail/Mot de passe et Google OAuth) et base PostgreSQL pour les comptes, scripts, profils Creator ADN et crédits."
           },
           "vertex": {
             "basis": "Art. 6(1)(b) RGPD",
@@ -438,7 +438,7 @@
         "s4Item2Body": "Si une génération IA, un storyboard ou une analyse échoue suite à une erreur système ou fournisseur, {{brand}} recrédite automatiquement le montant exact sur le solde mensuel ou top-up utilisé.",
         "s4Item2Title": "Remboursement Automatique en cas d'Erreur :",
         "s4Title": "4. Remise Analyse et Protection de Remboursement Automatique",
-        "s5Body": "Vous conservez l'entière propriété des scripts, listes de plans, storyboards, notes Creator DNA, légendes et vidéos créés dans {{brand}}. Vous êtes responsable du respect des droits d'auteur et des règles des plateformes. Le scraping abusif, le partage de comptes ou le contournement des quotas sont interdits.",
+        "s5Body": "Vous conservez l'entière propriété des scripts, listes de plans, storyboards, notes Creator ADN, légendes et vidéos créés dans {{brand}}. Vous êtes responsable du respect des droits d'auteur et des règles des plateformes. Le scraping abusif, le partage de comptes ou le contournement des quotas sont interdits.",
         "s5Title": "5. Propriété des Créations et Usage Acceptable",
         "s6Body": "En tant que consommateur résidant dans l'Union européenne, vous bénéficiez en principe d'un droit légal de rétractation de 14 jours. Pour les abonnements numériques et packs de crédits fournis immédiatement à votre demande avant l'expiration du délai, le droit de rétractation prend fin dès le début de l'exécution avec votre accord exprès (§ 356 Abs. 5 BGB).",
         "s6Title": "6. Droit de Rétractation UE pour Contenu Numérique",
@@ -524,7 +524,7 @@
         "confidenceLow": "faible",
         "confidenceMedium": "moyenne",
         "confirmAccurateBtn": "Oui, c'est exact",
-        "confirmFooterNote": "Confirmer enregistre votre Creator DNA et lance l'analyse de 30 vidéos en arrière-plan.",
+        "confirmFooterNote": "Confirmer enregistre votre Creator ADN et lance l'analyse de 30 vidéos en arrière-plan.",
         "contentLangLabel": "Langue du contenu",
         "contentOutputLangLabel": "Langue de sortie du contenu (filtre VideoRadar)",
         "creatorCalibration": "Calibrage Créateur",
@@ -535,7 +535,7 @@
         "errors": {
           "enterHandleOrNote": "Indiquez votre compte, site web ou une description en 1 ligne — ou cliquez sur « Je pars de zéro ».",
           "enterPrimaryNiche": "Veuillez saisir votre Niche Principale avant d'enregistrer.",
-          "saveFailed": "Impossible d'enregistrer votre Creator DNA. Veuillez réessayer."
+          "saveFailed": "Impossible d'enregistrer votre Creator ADN. Veuillez réessayer."
         },
         "extraDetailsSub": "Tout ci-dessous est facultatif — lancez directement ou ajoutez du contexte pour affiner Projets et votre veille de niche.",
         "extraDetailsTitle": "Ajouter quelques précisions avant d'entraîner votre IA ?",
@@ -556,12 +556,12 @@
         "handlePlaceholderTt": "https://tiktok.com/@votrecompte",
         "handlePlaceholderWeb": "https://votremarque.fr",
         "handlePlaceholderYt": "https://youtube.com/@votrechaine",
-        "headline": "Verrouillez votre Creator DNA et adaptez votre premier Reel viral en 60 secondes",
+        "headline": "Verrouillez votre Creator ADN et adaptez votre premier Reel viral en 60 secondes",
         "launchAsIsBtn": "Ouvrir l'espace & entraîner l'IA",
         "launchStarterWorkspace": "Ouvrir l'Espace de Départ",
         "launching": "Lancement...",
         "learningSplitLabel": "Répartition Veille (30 Vidéos)",
-        "manualStepEyebrow": "Étape 2 · Personnaliser votre Creator DNA",
+        "manualStepEyebrow": "Étape 2 · Personnaliser votre Creator ADN",
         "manualSub": "Chaque champ calibre directement votre veille 30 vidéos, le filtre linguistique VideoRadar et le ton de Projets.",
         "manualTitleEdit": "Modifier votre marque et votre niche",
         "manualTitleFresh": "Configurer votre marque manuellement",
@@ -644,7 +644,7 @@
         "analyzeLinkBtn": "Analyser le lien",
         "analyzeSelectedBtn": "Analyser la sélection ({{count}})",
         "analyzeUploadBtn": "Analyser la vidéo",
-        "analyzedTrayTitle": "Succès Analysés ({{count}} / {{max}} enregistrés dans Creator DNA)",
+        "analyzedTrayTitle": "Succès Analysés ({{count}} / {{max}} enregistrés dans Creator ADN)",
         "analyzingSelected": "Analyse des Reels sélectionnés...",
         "analyzingUpload": "Analyse de la vidéo importée...",
         "analyzingUploadBtn": "Analyse en cours...",
@@ -811,7 +811,7 @@
         "footer": {
           "enterDirect": "Ouvrir l'espace directement",
           "enterWorkspace": "Entrer dans YouTuMax",
-          "savingDna": "Enregistrement de votre Creator DNA...",
+          "savingDna": "Enregistrement de votre Creator ADN...",
           "savingShort": "Enregistrement...",
           "skipCalibration": "Passer le calibrage",
           "startTour": "Lancer la Visite Guidée (3 min)",
@@ -857,7 +857,7 @@
           "strategicSynthesis": "Synthèse Stratégique",
           "title": "Votre espace {{niche}} est prêt",
           "visualLabel": "Visuel : {{idea}}",
-          "voiceDna": "Voice DNA"
+          "voiceDna": "Voice ADN"
         },
         "stepAria": "Étape {{index}} : {{label}}",
         "stepProgress": "Étape {{current}} sur {{total}} · {{label}}",

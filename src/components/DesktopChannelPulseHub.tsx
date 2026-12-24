@@ -118,11 +118,19 @@ function formatLastSyncedLabel(syncedAt?: string | null, dateKey?: string | null
       if (diffMins < 1) return 'Synced just now';
       if (diffMins < 60) return `Synced ${diffMins}m ago`;
       const diffHrs = Math.round(diffMins / 60);
-      if (diffHrs < 24) return `Synced ${diffHrs}h ago`;
+      if (diffHrs < 24) {
+        return translateFromActiveLanguage(
+          'workspace:desktopPulseHub.syncedHoursAgo',
+          { hours: diffHrs },
+          `Synced ${diffHrs}h ago`
+        );
+      }
       return translateFromActiveLanguage('workspace:desktopPulseHub.syncedOnDate', { date: new Date(ms).toLocaleDateString(getIntlLocale(getActiveUiLanguage()), { month: 'short', day: 'numeric' }) });
     }
   }
-  return dateKey ? `Synced ${dateKey}` : 'Not synced yet';
+  return dateKey
+    ? translateFromActiveLanguage('workspace:desktopPulseHub.syncedOnDate', { date: dateKey }, `Synced ${dateKey}`)
+    : translateFromActiveLanguage('workspace:desktopPulseHub.notSyncedYet', undefined, 'Not synced yet');
 }
 
 const DESKTOP_RANGE_OPTIONS: Array<{ id: PulseTimelineWindow; label: string }> = [
@@ -739,7 +747,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                       : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                   }`}
                 >
-                  {opt.label}
+                  {t(`workspace:desktopPulseHub.range.${opt.id}`)}
                 </button>
               );
             })}
@@ -1501,7 +1509,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                         : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
                     }`}
                   >
-                    {opt.label}
+                    {t(`workspace:desktopPulseHub.sort.${opt.id}`)}
                   </button>
                 );
               })}

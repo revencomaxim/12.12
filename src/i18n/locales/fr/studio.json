@@ -328,7 +328,7 @@
         "2": "POV / Marche et parole",
         "3": "Face caméra brut"
       },
-      "displayLabel": "Talking Head",
+      "displayLabel": "Face caméra",
       "primaryField": {
         "label": "Quel est le sujet de votre vidéo ?",
         "placeholder": "ex. Pourquoi prendre 1 seul objectif vaut mieux que 3 en voyage solo..."
@@ -338,7 +338,7 @@
         "placeholder": "ex. Mon tournage de 12 jours à Kyoto avec un seul 35mm..."
       },
       "settingsFormatSummary": "Face caméra + B-Roll",
-      "shortLabel": "Talking Head"
+      "shortLabel": "Face caméra"
     },
     "tutorial_breakdown": {
       "ctaVerb": "Créer tutoriel",
@@ -388,7 +388,7 @@
         "2": "Détails bureau / artisanat + VO",
         "3": "Images nocturnes atmosphériques + VO"
       },
-      "displayLabel": "Voiceover + B-Roll",
+      "displayLabel": "VO + B-Roll",
       "modeSelector": {
         "label": "Ton de la voix off",
         "options": {
@@ -418,7 +418,7 @@
         "placeholder": "ex. Préparer un café, lacer ses chaussures, marcher dans le noir avant le travail"
       },
       "settingsFormatSummary": "Storyboard VO + B-Roll",
-      "shortLabel": "Voiceover + B-Roll"
+      "shortLabel": "VO + B-Roll"
     }
   },
   "ariaLabels": {
@@ -689,7 +689,7 @@
     "referenceBlueprint": "Blueprint de référence",
     "referenceFrameForScene": "Image de référence pour la scène {{v1}}",
     "referenceVideo": "Vidéo de référence",
-    "refreshForUpdatedDna": "Actualiser pour le DNA mis à jour",
+    "refreshForUpdatedDna": "Actualiser pour le ADN mis à jour",
     "refreshSparks": "Actualiser les Sparks",
     "regenerateCuts": "Régénérer les coupes",
     "rehearsalTimer": "Chronomètre de répétition",
@@ -717,7 +717,7 @@
     "saveResultTrainPlaybook": "Enregistrer le résultat et entraîner le Playbook",
     "saved": "Enregistré",
     "savedEdl": "· EDL enregistré",
-    "savedLocallySignInTo": "Enregistré localement · Connectez-vous pour synchroniser votre DNA vocal Cloud",
+    "savedLocallySignInTo": "Enregistré localement · Connectez-vous pour synchroniser votre ADN vocal Cloud",
     "sayNextBeatTakeTwo": "Dites \"next beat\", \"take two\" ou \"check my frame\"",
     "scriptLinkedCut": "Coupe liée au script",
     "scroll": "Défiler",
@@ -789,7 +789,7 @@
     "visualReference": "Référence visuelle",
     "visualShotFor": "Plan visuel pour {{v1}}",
     "vocalCadenceFor": "Cadence vocale pour {{v1}}",
-    "voiceDnaPlaybookUpdated": "DNA vocal et Playbook mis à jour",
+    "voiceDnaPlaybookUpdated": "ADN vocal et Playbook mis à jour",
     "voiceOn": "Voix activée",
     "voiceTrack": "Piste vocale",
     "voiceTrackOn": "Piste vocale activée",
@@ -817,6 +817,8 @@
     "brainstormNicheSpecificIdeasBreakDown": "Brainstormez des idées par niche, analysez pourquoi ce Reel a fonctionné et envoyez les meilleurs angles directement dans votre brief — gratuitement avant d'utiliser vos crédits de script.",
     "closeAskAiPanel": "Fermer le panneau IA",
     "directBeforeYouGenerate": "Dirigez avant de générer",
+    "modeAdvanced": "Avancé",
+    "modeExpress": "Express",
     "proofCue": "Indice de preuve",
     "quickStarters": "Démarrages rapides",
     "retry": "Réessayer",
@@ -824,8 +826,14 @@
     "sendMessageToAskAi": "Envoyer le message à l'IA",
     "sourceBrain": "Cerveau",
     "sourceChannelPulse": "Channel Pulse",
-    "sourceDna": "DNA",
-    "sourceDnaWithNiche": "DNA ({{niche}})",
+    "sourceDna": "ADN",
+    "sourceDnaWithNiche": "ADN ({{niche}})",
+    "starters": {
+      "honestCritique": "Critique honnête : pourquoi ça pourrait échouer ?",
+      "ideas5": "Donne-moi 5 idées dans ma niche pour ce format",
+      "realProof": "Aide-moi à rédiger une preuve concrète",
+      "viralBreakdown": "Analyse pourquoi ce Reel est devenu viral"
+    },
     "thinkingLikeADirector": "Je réfléchis comme un réalisateur…",
     "undo": "Annuler",
     "used": "Utilisé"
@@ -974,7 +982,15 @@
     "writingScript": "Rédaction du script...",
     "yourInput": "Votre saisie :",
     "yourRealProofOrStoryDetail": "Votre preuve concrète ou détail d'histoire",
-    "yourVideoIdea": "Votre idée de vidéo"
+    "yourVideoIdea": "Votre idée de vidéo",
+    "creditsCount": "{{count}} cr"
+  },
+  "briefModal": {
+    "appliedToBrief": "Appliqué au Brief",
+    "ideaFilledIntoBrief": "Idée ajoutée au Brief",
+    "requestTimedOutSec": "Délai de requête dépassé après {{seconds}}s.",
+    "slotSuggestionsLoadFailed": "Impossible de charger les suggestions pour le moment.",
+    "slotSuggestionsTimedOut": "Les suggestions ont pris trop de temps. Cliquez sur Actualiser ou saisissez la vôtre."
   },
   "briefOptions": {
     "angles": {
@@ -1087,14 +1103,14 @@
     "fieldIdea": "Idée",
     "fieldTargetLength": "Durée cible",
     "fieldVideoGoal": "Objectif de la vidéo",
+    "listAnd": " et ",
     "subjectHelper": "Requis — donne au script votre point de vue exact plutôt que du remplissage générique.",
     "subjectLabel": "Votre sujet / Message clé",
     "subjectOpt0": "La plus grosse erreur de débutant à arrêter",
     "subjectOpt1": "Workflow en 3 étapes que j'utilise quotidiennement",
     "subjectOpt2": "Preuve avant-après avec une seule modification",
-    "subjectPlaceholder": "ex: Pourquoi surexposer les lumières principales aplatit le teint en Talking Head",
-    "subjectPrompt": "Quel moment, prise de conscience ou erreur transformons-nous en histoire aujourd'hui ?",
-    "listAnd": " et "
+    "subjectPlaceholder": "ex: Pourquoi surexposer les lumières écrase le teint en face caméra",
+    "subjectPrompt": "Quel moment, prise de conscience ou erreur transformons-nous en histoire aujourd'hui ?"
   },
   "desktopCanvas": {
     "action": "& Action",
@@ -1261,7 +1277,7 @@
     "productionFormat": "Format de production",
     "scriptInspector": "Inspecteur de script",
     "scriptSettings": "Paramètres du script",
-    "scriptStudioInspector": "Inspecteur Script Studio",
+    "scriptStudioInspector": "Inspecteur Projets",
     "scriptStyle": "Style de script",
     "socialCaption": "Légende réseaux sociaux",
     "socialCaption2": "Légende réseaux sociaux",
@@ -1373,6 +1389,11 @@
     "buildingScript": "Création du script...",
     "closeReelToScriptExpress": "Fermer Reel to Script Express",
     "fullBrief": "Brief complet",
+    "genSteps": {
+      "step1": "Extraction du hook viral et de l'arc de rétention",
+      "step2": "Adaptation de l'angle à votre ADN de créateur",
+      "step3": "Rédaction des beats de tournage et 3 hooks viraux"
+    },
     "ldquo": "&ldquo;",
     "length": "Durée",
     "livePerformanceLoopActiveAutoApplied": "Boucle de performance active · Appliquée au prochain script",
@@ -1382,6 +1403,11 @@
     "rdquo": "&rdquo;",
     "scriptVideoEditor": "Script → Éditeur vidéo",
     "shootFormat": "Format de tournage",
+    "shootStyles": {
+      "hybrid": "Hybride",
+      "talking_head": "Face caméra",
+      "voiceover_broll": "VO + B-Roll"
+    },
     "swappableAnytimeInStudio": "Modifiable à tout moment dans Studio",
     "turnThisViralStructureIntoYour": "Transformez cette structure virale en script prêt à tourner",
     "viralHookAngles": "Angles de hook viraux",
@@ -1611,7 +1637,7 @@
         },
         "dna_brief": {
           "detail": "Alignement du ton, de la durée et du niveau de complexité.",
-          "label": "Lecture du DNA et du Brief"
+          "label": "Lecture du ADN et du Brief"
         },
         "polish_pitches": {
           "detail": "Élimination des phrases génériques et finalisation des beats.",
@@ -1633,7 +1659,7 @@
         },
         "map_dna": {
           "detail": "Traduction de la structure gagnante selon votre niche et votre ton.",
-          "label": "Application du DNA"
+          "label": "Application du ADN"
         },
         "quality_pacing": {
           "detail": "Vérification de l'impact du hook, du timing et des sous-titres.",
@@ -1725,7 +1751,7 @@
         },
         "match_gear_dna": {
           "detail": "Adaptation des focales, stabilisateurs et notes de montage à votre kit.",
-          "label": "Correspondance de votre DNA matériel"
+          "label": "Correspondance de votre ADN matériel"
         },
         "visual_shootability_check": {
           "detail": "Vérification de la force de l'accroche, variété des plans et clarté sur le plateau.",
@@ -1790,7 +1816,7 @@
           "label": "Inspection du rythme narratif"
         },
         "map_story_dna": {
-          "detail": "Alignement de votre point de bascule, DNA vocal et matériel de tournage.",
+          "detail": "Alignement de votre point de bascule, ADN vocal et matériel de tournage.",
           "label": "Cartographie des enjeux et kit caméra"
         },
         "minidoc_quality_check": {
@@ -1993,7 +2019,7 @@
   "learningAnalyzer": {
     "activeAiMemory": "Mémoire IA active",
     "activeInAi": "Actif dans l'IA",
-    "activeVerifiedLearningsAutomaticallyGuideB": "Les apprentissages vérifiés guident automatiquement Brainstorm, Script Studio, Hooks & Director",
+    "activeVerifiedLearningsAutomaticallyGuideB": "Les apprentissages vérifiés guident automatiquement Brainstorm, Projets, Hooks & Director",
     "aiLearningMemoryBank": "Banque de mémoire IA (",
     "aiScriptPerformanceAnalyzerSelfLearning": "Analyseur de performance de script IA · Base d'auto-apprentissage",
     "analyzeScriptSaveToAiMemory": "Analyser le script & enregistrer en mémoire IA",
@@ -2237,6 +2263,20 @@
     "n10SecondPostPublishCheckIn": "Check-in post-publication de 10s",
     "newFollowers": "Nouveaux abonnés",
     "optional": "(optionnel)",
+    "outcomes": {
+      "banger": {
+        "hint": "Dépassez vos vues ou enregistrements habituels",
+        "label": "Percée"
+      },
+      "flop": {
+        "hint": "Le hook ou le rythme a chuté trop tôt",
+        "label": "Sous-performant"
+      },
+      "solid": {
+        "hint": "Atteint votre portée de base habituelle",
+        "label": "Solide"
+      }
+    },
     "postPublish10SecondCheckIn": "Check-in de 10 secondes après publication",
     "rdquo": "&rdquo;",
     "saves": "Enregistrements",
@@ -2321,6 +2361,12 @@
     "showing": "Affichage de",
     "tryClearingYourSearchOrSwitching": "Essayez d'effacer votre recherche ou de revenir à Tous les objectifs et formats."
   },
+  "quickRewrite": {
+    "custom": "Personnalisé...",
+    "punchier": "Plus percutant",
+    "raw": "Plus brut / Honnête",
+    "shorter": "Plus court"
+  },
   "reviewShare": {
     "appendNoteToBeatDeliveryCue": "Ajouter une note au repère de livraison",
     "by": "par",
@@ -2346,7 +2392,7 @@
     "audioWaveformWithCutZonesAnd": "Forme d'onde audio avec zones de coupe et curseur",
     "autoDuckUnderVoice": "Auto-Duck sous la voix (",
     "autoPlaceCutSfx": "Placement auto des effets",
-    "autoPunchIn": "Auto Punch-In",
+    "autoPunchIn": "Zoom auto",
     "bRoll": "B-ROLL ·",
     "bRollCutaways": "Coupes B-Roll :",
     "beat": "Temps",
@@ -2386,7 +2432,7 @@
     "exportReady": "Export prêt",
     "exportResolution": "Résolution d'export",
     "exportSrt": "Exporter .SRT",
-    "fps": "fps",
+    "fps": "FPS",
     "framingGuides": "Cadrage & Guides",
     "freeformModeNoScriptRequired": "Mode libre · Aucun script requis",
     "generateFromTakes": "Générer depuis les prises",
@@ -2443,7 +2489,7 @@
     "tighter": "% plus serré (",
     "timelineFrameRate": "Fréquence d'images",
     "timelineSegments": "Segments timeline (",
-    "toPopulateTimedCreatorDnaCaptions": "pour générer les sous-titres Creator DNA.",
+    "toPopulateTimedCreatorDnaCaptions": "pour générer les sous-titres Creator ADN.",
     "trackStartOffset": "Décalage début piste",
     "tryDemoClip": "Essayer clip démo",
     "tune": "Ajuster",
@@ -2453,6 +2499,28 @@
     "voicePolish": "Polissage voix",
     "waveformCuts": "Forme d'onde & coupes",
     "zoomCutCadenceMode": "Mode cadence zoom"
+  },
+  "scriptRedo": {
+    "freshAngle": {
+      "instruction": "Gardez le sujet principal mais abordez-le sous un angle totalement nouveau et contradictoire avec de nouvelles preuves en B-Roll.",
+      "label": "Nouvel angle"
+    },
+    "moreSpecific": {
+      "instruction": "Ajoutez des chiffres concrets, des mécanismes réels, des cadres de travail ou des preuves étape par étape dans les beats.",
+      "label": "Plus précis"
+    },
+    "sharperHook": {
+      "instruction": "Rendez les 4 premières secondes beaucoup plus audacieuses et percutantes avec une rupture visuelle plus forte.",
+      "label": "Accroche plus forte"
+    },
+    "simplerLanguage": {
+      "instruction": "Réécrivez dans un langage courant plus simple et percutant, sans perdre en autorité sur le sujet.",
+      "label": "Langage simple"
+    },
+    "tighterPacing": {
+      "instruction": "Supprimez tous les mots de remplissage et resserrez chaque beat pour un rythme plus rapide et une meilleure rétention.",
+      "label": "Rythme serré"
+    }
   },
   "scriptStudio": {
     "acceptAll": "Tout accepter",
@@ -2674,7 +2742,7 @@
       "tabs": {
         "spoken": {
           "label": "Shot List",
-          "title": "Shot List (cartes et tableau)"
+          "title": "Shot List (Cartes et tableau)"
         },
         "teleprompter": {
           "label": "Fiche repères",
@@ -2846,7 +2914,7 @@
     "linkScriptOptional": "Lier un script (Optionnel)",
     "localRoughCutVoicePolishCaptions": "Montage, traitement vocal, sous-titres & export MP4",
     "noSavedScriptsYetFreeformMode": "Aucun script — le mode Libre est prêt.",
-    "openLinkedScriptInScriptStudio": "Ouvrir le script lié dans Script Studio",
+    "openLinkedScriptInScriptStudio": "Ouvrir le script lié dans Projets",
     "optional": "Optionnel",
     "savedScripts": "Scripts enregistrés (",
     "script": "Script",

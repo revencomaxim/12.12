@@ -129,8 +129,8 @@
     "doneRenamingDeck": "Cambio de nombre de mazo finalizado",
     "draftScript": "Borrador de guion",
     "duplicateBeat": "Duplicar ritmo {{v1}}",
-    "eGGrabTheFree": "p. ej. Obtén el mapa de configuración gratuito (basado en tu oferta de Creator DNA)",
-    "eGPlanGuideLight": "p. ej. PLAN, GUÍA, LUZ (o déjalo en blanco para extraerlo de Creator DNA)",
+    "eGGrabTheFree": "p. ej. Obtén el mapa de configuración gratuito (basado en tu oferta de Creator ADN)",
+    "eGPlanGuideLight": "p. ej. PLAN, GUÍA, LUZ (o déjalo en blanco para extraerlo de Creator ADN)",
     "edit": "Editar",
     "editFrame": "Editar fotograma {{v1}}",
     "enterFullscreenVideoAnalyzer": "Entrar en analizador de video a pantalla completa",
@@ -216,7 +216,7 @@
     "noDecksYetGenerateA": "Aún no hay mazos. Genera un concepto de carrusel arriba o haz clic en Mazo en blanco.",
     "noFavoriteDecksYetStar": "Aún no hay mazos favoritos. Marca cualquier mazo con una estrella para mantenerlo fijado aquí.",
     "off": "Apagado",
-    "openAScriptInScript": "Abre un guion en Script Studio o inicia el agente de YouTuMax AI para obtener ganchos, estrategia y recetas de grabación.",
+    "openAScriptInScript": "Abre un guion en Proyectos o inicia el agente AI de YouTuMax para obtener hooks, estrategia y recetas de grabación.",
     "openReferenceFrameFor": "Abrir fotograma de referencia para {{v1}}",
     "optionalTopicVibeEG": "Tema/vibe opcional (ej. transformación del cliente y desglose de mitos del nicho)...",
     "optionalVisualMoodNoteFor": "Nota de estilo visual opcional para el texto del mazo existente...",
@@ -232,7 +232,7 @@
     "playSceneCut": "Reproducir corte de escena {{v1}}",
     "polish": "Pulir",
     "preview": "Previsualizar \"{{v1}}\"",
-    "previewInMyDna": "Previsualizar en My DNA",
+    "previewInMyDna": "Previsualizar en My ADN",
     "reRunFreshAiConcept": "Volver a ejecutar concepto AI (omitir caché)",
     "reelTranscript": "+ Reel / Transcripción",
     "referenceFrameFor": "Fotograma de referencia para {{v1}}",
@@ -290,7 +290,7 @@
     "snapshotSaved": "Instantánea guardada",
     "speakBlocker": "Bloqueador de voz",
     "spokenScriptLine": "Línea de guion hablado",
-    "spokenScriptYourDna": "Guion hablado (tu DNA)",
+    "spokenScriptYourDna": "Guion hablado (tu ADN)",
     "stagedReferenceVideo": "Video de referencia preparado",
     "star": "Destacar",
     "star2": "Destacar {{v1}}",
@@ -332,7 +332,7 @@
     "whiteBoard": "Pizarra",
     "windowed": "En ventana",
     "yes": "Sí",
-    "yourDnaPreview": "Tu vista previa de DNA",
+    "yourDnaPreview": "Tu vista previa de ADN",
     "zone": "Zona"
   },
   "blueprintModal": {
@@ -702,7 +702,7 @@
     "allSlides": "Todas las diapositivas",
     "contrast": "Contraste",
     "exportCubeLut": "Exportar .cube LUT",
-    "filmStockAmpColorDna": "Film Stock y Color DNA → .cube LUT",
+    "filmStockAmpColorDna": "Film Stock y Color ADN → .cube LUT",
     "grain": "% · Grano",
     "halo": "% · Halo",
     "sampleFilmStill": "Muestra de fotograma",
@@ -994,7 +994,7 @@
     "color": "Color",
     "colorToneAmpFilmEngine": "Color, Tono y Motor Film",
     "copy": "Copiar",
-    "creatorDnaKit": "Kit Creator DNA",
+    "creatorDnaKit": "Kit Creator ADN",
     "customizeSelected": "Personalizar",
     "deleteOverlay": "Eliminar capa",
     "deleteTextLayer": "Eliminar texto",
@@ -1547,7 +1547,7 @@
     "inspector": "Inspector",
     "linkedScript": "Guion vinculado",
     "links": "enlaces",
-    "openLinkedScriptInScript": "Abrir guion vinculado en Script Studio",
+    "openLinkedScriptInScript": "Abrir guion vinculado en Proyectos",
     "planYourVisualStoryboardOn": "Planifica tu storyboard visual en un tablero limpio",
     "productionBoardTitle": "Título del tablero de producción",
     "rdquo": "&rdquo;",
@@ -1621,7 +1621,7 @@
       },
       "colors": {
         "label": "Colores",
-        "subtitle": "Combinaciones, DNA de estilo y efectos de texto"
+        "subtitle": "Combinaciones, ADN de estilo y efectos de texto"
       },
       "export": {
         "label": "Exportar",
@@ -1705,7 +1705,7 @@
       },
       "colors": {
         "label": "Colores",
-        "subtitle": "Combinaciones, DNA de estilo y efectos de texto"
+        "subtitle": "Combinaciones, ADN de estilo y efectos de texto"
       },
       "director": {
         "label": "Plan",
@@ -1830,7 +1830,7 @@
   "tastePacks": {
     "brand-kit": {
       "name": "Mi kit de marca",
-      "tagline": "Sincronizado directamente desde tu Creator DNA Visual Kit"
+      "tagline": "Sincronizado directamente desde tu Creator ADN Visual Kit"
     },
     "clean-tech": {
       "name": "Tecnología limpia / Fundador",

@@ -129,8 +129,8 @@
     "doneRenamingDeck": "Переименование колоды завершено",
     "draftScript": "Черновик сценария",
     "duplicateBeat": "Дублировать бит {{v1}}",
-    "eGGrabTheFree": "например: Заберите бесплатную карту настройки (на основе вашего предложения в Creator DNA)",
-    "eGPlanGuideLight": "например: ПЛАН, ГИД, СВЕТ (или оставьте пустым для использования Creator DNA)",
+    "eGGrabTheFree": "например: Заберите бесплатную карту настройки (на основе вашего предложения в Creator ДНК)",
+    "eGPlanGuideLight": "например: ПЛАН, ГИД, СВЕТ (или оставьте пустым для использования Creator ДНК)",
     "edit": "Редактировать",
     "editFrame": "Редактировать кадр {{v1}}",
     "enterFullscreenVideoAnalyzer": "Открыть полноэкранный видеоанализатор",
@@ -232,7 +232,7 @@
     "playSceneCut": "Воспроизвести склейку сцены {{v1}}",
     "polish": "Улучшить",
     "preview": "Предпросмотр «{{v1}}»",
-    "previewInMyDna": "Предпросмотр в My DNA",
+    "previewInMyDna": "Предпросмотр в My ДНК",
     "reRunFreshAiConcept": "Перезапустить свежий AI-концепт (без кэша)",
     "reelTranscript": "+ Reel / Транскрипт",
     "referenceFrameFor": "Опорный кадр для {{v1}}",
@@ -290,7 +290,7 @@
     "snapshotSaved": "Снимок сохранен",
     "speakBlocker": "Блокировщик речи",
     "spokenScriptLine": "Строка озвучки",
-    "spokenScriptYourDna": "Озвучка (ваш DNA)",
+    "spokenScriptYourDna": "Озвучка (ваш ДНК)",
     "stagedReferenceVideo": "Подготовленное референсное видео",
     "star": "Избранное",
     "star2": "Избранное {{v1}}",
@@ -332,7 +332,7 @@
     "whiteBoard": "Светлая доска",
     "windowed": "В окне",
     "yes": "Да",
-    "yourDnaPreview": "Ваш превью DNA",
+    "yourDnaPreview": "Ваш превью ДНК",
     "zone": "Зона"
   },
   "blueprintModal": {
@@ -343,10 +343,10 @@
     "blueprintViewLayout": "Макет просмотра шаблона",
     "closeBlueprintInteractiveLab": "Закрыть интерактивную лабораторию шаблонов",
     "closeInlineClipPreview": "Закрыть предпросмотр клипа",
-    "dnaTopicConcept": "Концепция темы DNA:",
+    "dnaTopicConcept": "Концепция темы ДНК:",
     "fullOverview": "Полный обзор",
     "hydratesLengthFormatAngleAmp": "Задает длительность, формат, угол &amp;",
-    "instantDnaCache": "Мгновенный кэш DNA",
+    "instantDnaCache": "Мгновенный кэш ДНК",
     "ldquo": "«",
     "nextBeat": "Следующий бит",
     "of": "из",
@@ -361,7 +361,7 @@
     "sfxCutCue": "SFX / Метка склейки",
     "shot": "Кадр:",
     "target": "Цель",
-    "translatingBeatsIntoYourCreator": "Адаптация битов под ваш Creator DNA, оборудование и нишу...",
+    "translatingBeatsIntoYourCreator": "Адаптация битов под ваш Creator ДНК, оборудование и нишу...",
     "visualCameraDirection": "Визуал / Направление камеры",
     "watchRealReferenceClip": "Смотреть референс",
     "whyItHolds": "Почему это удерживает:",
@@ -655,7 +655,7 @@
     "dropShadowStrength": "Интенсивность тени",
     "duplicateActiveTextLayer": "Дублировать активный слой текста",
     "duplicateLayer": "Дублировать слой",
-    "em": "em",
+    "em": "эм",
     "favFonts": "Избранные шрифты:",
     "favs": "Избранное (",
     "fontSize": "Размер шрифта",
@@ -679,7 +679,7 @@
     "size": "Размер",
     "slide": "Слайд",
     "strength": "Интенсивность",
-    "styleDna": "Style DNA ·",
+    "styleDna": "ДНК стиля ·",
     "styleVault": "+ Хранилище стилей (",
     "syncPlanner": "Синхронизировать планировщик",
     "syncToAll": "Применить ко всем",
@@ -702,7 +702,7 @@
     "allSlides": "Все слайды",
     "contrast": "Контраст",
     "exportCubeLut": "Экспорт .cube LUT",
-    "filmStockAmpColorDna": "Кинопленка &amp; Color DNA → .cube LUT",
+    "filmStockAmpColorDna": "Кинопленка &amp; Color ДНК → .cube LUT",
     "grain": "% · Зернистость",
     "halo": "% · Ореол",
     "sampleFilmStill": "Пример кадра",
@@ -994,7 +994,7 @@
     "color": "Цвет",
     "colorToneAmpFilmEngine": "Цвет, тон и фильтры",
     "copy": "Копировать",
-    "creatorDnaKit": "Набор Creator DNA",
+    "creatorDnaKit": "Набор Creator ДНК",
     "customizeSelected": "Настроить выбранное",
     "deleteOverlay": "Удалить оверлей",
     "deleteTextLayer": "Удалить текст",
@@ -1201,7 +1201,7 @@
     "pickContentToRepurpose": "Выберите контент для адаптации",
     "postingCadence": "Частота постинга:",
     "poweredByCreatorBrainGear": "На базе Creator Brain · Gear & правила контента",
-    "pullingFromYourCreatorDna": "CTA на основе вашего Creator DNA:",
+    "pullingFromYourCreatorDna": "CTA на основе вашего Creator ДНК:",
     "purposes": {
       "break-down-lesson": "Разбор урока",
       "dm-conversion": "Конверсия через DM",
@@ -1212,7 +1212,7 @@
     "regenerateAll": "Перегенерировать всё",
     "repurposeToStories": "Адаптировать в сторис",
     "saveToNotes": "Сохранить в заметки",
-    "savedCreatorDnaCta": "Сохраненный CTA (Creator DNA):",
+    "savedCreatorDnaCta": "Сохраненный CTA (Creator ДНК):",
     "savedStoryDrafts": "Черновики сторис (",
     "savedToNotes": "Сохранено в заметки",
     "scheduleToday": "Запланировать на сегодня",
@@ -1227,7 +1227,7 @@
     "toneAmpPacing": "Тон и темп",
     "visualMix": "Визуальный микс",
     "visualMix2": "визуальный микс",
-    "whatAreYouSharingToday": "О чем вы сегодня рассказываете? (оставьте пустым для создания сюжета на основе вашего DNA)"
+    "whatAreYouSharingToday": "О чем вы сегодня рассказываете? (оставьте пустым для создания сюжета на основе вашего ДНК)"
   },
   "sceneDirector": {
     "aiShoot": "AI-съемка",
@@ -1423,7 +1423,7 @@
     "undo": "Отменить",
     "undoCmdCtrlZ": "Отменить (Cmd/Ctrl+Z)",
     "uploadPhoto": "Загрузить фото",
-    "visualStudio": "Visual Studio"
+    "visualStudio": "Визуальная студия"
   },
   "storyboardDock": {
     "allBeats": "Все биты (",
@@ -1621,7 +1621,7 @@
       },
       "colors": {
         "label": "Цвета",
-        "subtitle": "Палитры, Style DNA и эффекты"
+        "subtitle": "Палитры, Style ДНК и эффекты"
       },
       "export": {
         "label": "Экспорт",
@@ -1705,7 +1705,7 @@
       },
       "colors": {
         "label": "Цвета",
-        "subtitle": "Цветовые сочетания, Style DNA и текстовые эффекты"
+        "subtitle": "Цветовые сочетания, Style ДНК и текстовые эффекты"
       },
       "director": {
         "label": "План",
@@ -1830,7 +1830,7 @@
   "tastePacks": {
     "brand-kit": {
       "name": "Мой бренд-кит",
-      "tagline": "Синхронизировано с вашим Creator DNA Visual Kit"
+      "tagline": "Синхронизировано с вашим Creator ДНК Visual Kit"
     },
     "clean-tech": {
       "name": "Clean Tech / Основатель",
@@ -1947,7 +1947,7 @@
     "noSavedVideoBreakdownsYet": "Пока нет сохраненных разборов. Загрузите клип или вставьте ссылку на Reel.",
     "optionalTopicForClonedCadence": "Тема для клонированного темпа (напр. 3 ошибки новичков)...",
     "pitch": "Тональность",
-    "rdquo": "&rdquo;.",
+    "rdquo": "».",
     "resolveFcpxml": "Разобрать .fcpxml",
     "retentionTriggersDetected": "Триггеры удержания",
     "sAvgCut": "с ср. склейка ·",

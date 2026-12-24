@@ -42,8 +42,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
   }> = [
     {
       id: 'quick-note',
-      label: 'Quick Note',
-      subtitle: 'Save an idea, hook, or reminder',
+      label: t('workspace:mobileQuickCreate.quickNoteLabel'),
+      subtitle: t('workspace:mobileQuickCreate.quickNoteSub'),
       icon: StickyNote,
       onClick: onOpenQuickNote,
     },
@@ -51,8 +51,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'image-note',
-            label: 'Photo / Image Note',
-            subtitle: 'Snap or upload visual inspiration',
+            label: t('workspace:mobileQuickCreate.imageNoteLabel'),
+            subtitle: t('workspace:mobileQuickCreate.imageNoteSub'),
             icon: Camera,
             onClick: onOpenImageNoteCapture,
           },
@@ -62,8 +62,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'ig-stories',
-            label: 'Quick IG Stories',
-            subtitle: 'Draft a daily story sequence',
+            label: t('workspace:mobileQuickCreate.igStoriesLabel'),
+            subtitle: t('workspace:mobileQuickCreate.igStoriesSub'),
             icon: Sparkles,
             onClick: onOpenQuickIgStories,
           },
@@ -73,8 +73,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'guided-script',
-            label: 'New Guided Script',
-            subtitle: 'Write a beat-by-beat video script',
+            label: t('workspace:mobileQuickCreate.guidedScriptLabel'),
+            subtitle: t('workspace:mobileQuickCreate.guidedScriptSub'),
             icon: FileText,
             onClick: onOpenGuidedScript,
           },
@@ -84,8 +84,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'video-editor',
-            label: 'Edit Video / Rough Cut',
-            subtitle: 'Cut silence, add captions & export MP4',
+            label: t('workspace:mobileQuickCreate.videoEditorLabel'),
+            subtitle: t('workspace:mobileQuickCreate.videoEditorSub'),
             icon: Scissors,
             onClick: onOpenVideoEditor,
           },
@@ -95,8 +95,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'new-board',
-            label: 'New Strategy Board',
-            subtitle: 'Start a fresh visual campaign canvas',
+            label: t('workspace:mobileQuickCreate.newBoardLabel'),
+            subtitle: t('workspace:mobileQuickCreate.newBoardSub'),
             icon: LayoutGrid,
             onClick: onCreateNewBoard,
           },

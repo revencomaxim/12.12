@@ -324,7 +324,7 @@
       "ctaVerb": "Adaptar Roteiro",
       "deliveryPresets": {
         "0": "Falando para câmera + B-Roll",
-        "1": "Voiceover + B-Roll",
+        "1": "VO + B-Roll",
         "2": "POV / Caminhada e Conversa",
         "3": "Take Único para a Câmera"
       },
@@ -388,7 +388,7 @@
         "2": "Detalhes de mesa/artesanato + VO",
         "3": "Filmagem noturna atmosférica + VO"
       },
-      "displayLabel": "Voiceover + B-Roll",
+      "displayLabel": "VO + B-Roll",
       "modeSelector": {
         "label": "Tom do voiceover",
         "options": {
@@ -418,7 +418,7 @@
         "placeholder": "ex: Passando café, amarrando os tênis, caminhando no escuro antes do trabalho"
       },
       "settingsFormatSummary": "Storyboard de VO + B-Roll",
-      "shortLabel": "Voiceover + B-Roll"
+      "shortLabel": "VO + B-Roll"
     }
   },
   "ariaLabels": {
@@ -817,6 +817,8 @@
     "brainstormNicheSpecificIdeasBreakDown": "Faça brainstorm de ideias específicas para o seu nicho, entenda por que este Reel funcionou e envie os melhores ângulos direto para o seu brief — grátis antes de gastar créditos de roteiro.",
     "closeAskAiPanel": "Fechar painel Ask AI",
     "directBeforeYouGenerate": "Direcione antes de gerar",
+    "modeAdvanced": "Avançado",
+    "modeExpress": "Express",
     "proofCue": "Revisar dica",
     "quickStarters": "Sugestões rápidas",
     "retry": "Tentar novamente",
@@ -826,6 +828,12 @@
     "sourceChannelPulse": "Channel Pulse",
     "sourceDna": "DNA",
     "sourceDnaWithNiche": "DNA ({{niche}})",
+    "starters": {
+      "honestCritique": "Critique honestamente — por que isso pode falhar?",
+      "ideas5": "Dê-me 5 ideias no meu nicho para este formato",
+      "realProof": "Ajude-me a escrever um detalhe de prova real",
+      "viralBreakdown": "Analise por que este Reel viralizou"
+    },
     "thinkingLikeADirector": "Pensando como um diretor...",
     "undo": "Desfazer",
     "used": "Usado"
@@ -974,7 +982,15 @@
     "writingScript": "Escrevendo roteiro...",
     "yourInput": "Sua entrada:",
     "yourRealProofOrStoryDetail": "Sua prova real ou detalhe da história",
-    "yourVideoIdea": "Sua ideia de vídeo"
+    "yourVideoIdea": "Sua ideia de vídeo",
+    "creditsCount": "{{count}} cr"
+  },
+  "briefModal": {
+    "appliedToBrief": "Aplicado ao Brief",
+    "ideaFilledIntoBrief": "Ideia preenchida no Brief",
+    "requestTimedOutSec": "A solicitação expirou após {{seconds}}s.",
+    "slotSuggestionsLoadFailed": "Não foi possível carregar sugestões agora.",
+    "slotSuggestionsTimedOut": "As sugestões demoraram muito. Clique em Atualizar ou digite a sua."
   },
   "briefOptions": {
     "angles": {
@@ -1087,14 +1103,14 @@
     "fieldIdea": "Ideia",
     "fieldTargetLength": "Duração Alvo",
     "fieldVideoGoal": "Objetivo do Vídeo",
+    "listAnd": " e ",
     "subjectHelper": "Obrigatório — dá ao roteiro seu ponto de vista exato em vez de preenchimento genérico.",
     "subjectLabel": "Seu Assunto / Conclusão Principal",
     "subjectOpt0": "O maior erro de iniciante para parar de cometer",
     "subjectOpt1": "Fluxo de trabalho de 3 passos que uso diariamente",
     "subjectOpt2": "Prova de antes e depois com um ajuste",
-    "subjectPlaceholder": "ex: Por que superexpor luzes principais achata os tons de pele em Talking Head",
-    "subjectPrompt": "Qual momento, percepção ou erro específico estamos transformando em uma história hoje?",
-    "listAnd": " e "
+    "subjectPlaceholder": "ex: Por que superexpor luzes principais achata tons de pele em Talking Head",
+    "subjectPrompt": "Qual momento, percepção ou erro específico estamos transformando em uma história hoje?"
   },
   "desktopCanvas": {
     "action": "& Ação",
@@ -1261,7 +1277,7 @@
     "productionFormat": "Formato de Produção",
     "scriptInspector": "Inspetor de Roteiro",
     "scriptSettings": "Configurações de Roteiro",
-    "scriptStudioInspector": "Inspetor do Script Studio",
+    "scriptStudioInspector": "Inspetor do Projetos",
     "scriptStyle": "Estilo de Roteiro",
     "socialCaption": "Legenda para Redes Sociais",
     "socialCaption2": "Legenda social",
@@ -1373,6 +1389,11 @@
     "buildingScript": "Criando Roteiro...",
     "closeReelToScriptExpress": "Fechar Reel to Script Express",
     "fullBrief": "Brief Completo",
+    "genSteps": {
+      "step1": "Extraindo hook viral e arco de retenção",
+      "step2": "Adaptando o ângulo ao seu DNA de criador",
+      "step3": "Escrevendo beats prontos para gravar e 3 hooks virais"
+    },
     "ldquo": "&ldquo;",
     "length": "Duração",
     "livePerformanceLoopActiveAutoApplied": "Loop de Performance ao Vivo Ativo · Aplicado automaticamente ao próximo roteiro",
@@ -1382,6 +1403,11 @@
     "rdquo": "&rdquo;",
     "scriptVideoEditor": "Roteiro → Editor de Vídeo",
     "shootFormat": "Formato de Gravação",
+    "shootStyles": {
+      "hybrid": "Híbrido",
+      "talking_head": "Falando para a câmera",
+      "voiceover_broll": "VO + B-Roll"
+    },
     "swappableAnytimeInStudio": "Alterável a qualquer momento no Studio",
     "turnThisViralStructureIntoYour": "Transforme esta estrutura viral no seu roteiro pronto para filmar",
     "viralHookAngles": "Ângulos de hook viral",
@@ -2237,6 +2263,20 @@
     "n10SecondPostPublishCheckIn": "Check-in de 10 segundos pós-publicação",
     "newFollowers": "Novos Seguidores",
     "optional": "(opcional)",
+    "outcomes": {
+      "banger": {
+        "hint": "Supere suas visualizações ou salvamentos habituais",
+        "label": "Sucesso"
+      },
+      "flop": {
+        "hint": "Hook ou ritmo caíram cedo",
+        "label": "Abaixo do esperado"
+      },
+      "solid": {
+        "hint": "Alcance dentro da média normal",
+        "label": "Sólido"
+      }
+    },
     "postPublish10SecondCheckIn": "Check-in de 10 segundos pós-publicação",
     "rdquo": "&rdquo;",
     "saves": "Salvamentos",
@@ -2321,6 +2361,12 @@
     "showing": "Exibindo",
     "tryClearingYourSearchOrSwitching": "Tente limpar sua busca ou voltar para Todos os objetivos e formatos."
   },
+  "quickRewrite": {
+    "custom": "Personalizado...",
+    "punchier": "Mais impactante",
+    "raw": "Mais autêntico / Sincero",
+    "shorter": "Mais curto"
+  },
   "reviewShare": {
     "appendNoteToBeatDeliveryCue": "Adicionar nota ao cue de entrega de beat",
     "by": "por",
@@ -2346,7 +2392,7 @@
     "audioWaveformWithCutZonesAnd": "Forma de onda de áudio com zonas de corte e playhead",
     "autoDuckUnderVoice": "Auto-Duck sob a voz (",
     "autoPlaceCutSfx": "Auto-posicionar SFX de corte",
-    "autoPunchIn": "Auto Punch-In",
+    "autoPunchIn": "Zoom automático",
     "bRoll": "B-ROLL ·",
     "bRollCutaways": "Cutaways de B-Roll:",
     "beat": "Batida",
@@ -2386,7 +2432,7 @@
     "exportReady": "Exportação pronta",
     "exportResolution": "Resolução de exportação",
     "exportSrt": "Exportar .SRT",
-    "fps": "fps",
+    "fps": "FPS",
     "framingGuides": "Enquadramento e Guias",
     "freeformModeNoScriptRequired": "Modo Freeform · Sem necessidade de roteiro",
     "generateFromTakes": "Gerar a partir de Takes",
@@ -2453,6 +2499,28 @@
     "voicePolish": "Polimento de voz",
     "waveformCuts": "Forma de onda & Cortes",
     "zoomCutCadenceMode": "Modo de cadência de corte de zoom"
+  },
+  "scriptRedo": {
+    "freshAngle": {
+      "instruction": "Mantenha o tema central, mas aborde-o sob uma perspectiva totalmente nova e contrária, com novas provas em B-Roll.",
+      "label": "Novo ângulo"
+    },
+    "moreSpecific": {
+      "instruction": "Adicione números concretos, mecanismos reais, frameworks ou provas passo a passo aos beats.",
+      "label": "Mais específico"
+    },
+    "sharperHook": {
+      "instruction": "Torne os primeiros 4 segundos mais ousados e disruptivos, com uma divisão visual mais forte.",
+      "label": "Gancho mais forte"
+    },
+    "simplerLanguage": {
+      "instruction": "Reescreva com uma linguagem cotidiana mais simples e direta, sem perder a autoridade prática no assunto.",
+      "label": "Linguagem simples"
+    },
+    "tighterPacing": {
+      "instruction": "Corte todas as palavras de preenchimento e ajuste cada beat para que o ritmo seja mais rápido e a retenção maior.",
+      "label": "Ritmo mais ágil"
+    }
   },
   "scriptStudio": {
     "acceptAll": "Aceitar tudo",
@@ -2825,7 +2893,7 @@
   },
   "taxonomyBar": {
     "archetype": "Arquétipo",
-    "auto": "Auto",
+    "auto": "Automático",
     "contentArchetype": "Arquétipo de Conteúdo",
     "direction": "Direção",
     "editingStyle": "Estilo de Edição",
@@ -2846,7 +2914,7 @@
     "linkScriptOptional": "Vincular Roteiro (Opcional)",
     "localRoughCutVoicePolishCaptions": "Corte bruto, ajuste de voz, legendas e exportação MP4",
     "noSavedScriptsYetFreeformMode": "Sem roteiros salvos — o modo Forma Livre tem todas as ferramentas prontas.",
-    "openLinkedScriptInScriptStudio": "Abrir roteiro vinculado no Script Studio",
+    "openLinkedScriptInScriptStudio": "Abrir roteiro vinculado no Projetos",
     "optional": "Opcional",
     "savedScripts": "Roteiros Salvos (",
     "script": "Roteiro",

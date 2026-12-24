@@ -45,7 +45,7 @@
     "batchingFreshHighViewReels": "Пакетная загрузка свежих Reels с высокими просмотрами для {{v1}}...",
     "board": "+ Доска",
     "browserAlertsOff": "Уведомления браузера выкл.",
-    "buildingYourDnaRadarScouting": "Настройка вашего DNA Radar — поиск похожих авторов и свежих вирусных видео...",
+    "buildingYourDnaRadarScouting": "Настройка вашего ДНК Radar — поиск похожих авторов и свежих вирусных видео...",
     "captionOrNoteOptional": "Подпись или заметка (необязательно)",
     "capturedImage": "Захваченное изображение",
     "channelXRay": "Рентген канала",
@@ -106,7 +106,7 @@
     "filterSavedTracksByTitle": "Фильтр сохраненных треков по названию или исполнителю...",
     "fullVisualNotePreview": "Полный визуальный предпросмотр заметки",
     "generateBeatSheet": "Создать Beat Sheet",
-    "generateTracksTailoredToYour": "Создавайте треки, адаптированные под нишу, тон и стиль монтажа вашего Creator DNA.",
+    "generateTracksTailoredToYour": "Создавайте треки, адаптированные под нишу, тон и стиль монтажа вашего Creator ДНК.",
     "generateVisualBeatSheet": "Создать визуальный Beat Sheet",
     "global": "{{v1}} + Глобально · {{v2}}%",
     "handleOrInstagramLink": "@handle или ссылка на Instagram",
@@ -201,7 +201,7 @@
     "quickNotePhoto": "Фото для быстрой заметки",
     "quickNotePhotoPreview": "Предпросмотр фото для заметки",
     "radarLibraryReadyForNiche": "Библиотека VideoRadar готова для {{v1}}.",
-    "readyToBuildYourCreator": "Готовы создать свой микс Creator DNA",
+    "readyToBuildYourCreator": "Готовы создать свой микс Creator ДНК",
     "reel": "Reel",
     "reel2": "Reel {{v1}}",
     "remove": "Удалить {{v1}}",
@@ -360,6 +360,20 @@
     "add": "Добавить",
     "addPreferenceManually": "Добавить предпочтение вручную",
     "cancel": "Отмена",
+    "categories": {
+      "creator": {
+        "label": "Автор",
+        "placeholder": "например, @handle"
+      },
+      "keyword": {
+        "label": "Ключевое слово",
+        "placeholder": "например, свет, B-Roll"
+      },
+      "niche": {
+        "label": "Ниша",
+        "placeholder": "например, уход за кожей"
+      }
+    },
     "clearAllSavedItems": "Очистить все сохраненные элементы?",
     "click": "Нажмите",
     "closeFeedMemory": "Закрыть Память ленты",
@@ -367,6 +381,7 @@
     "freshDiscoverySlots": "Слоты свежих открытий:",
     "matchedSlots": "Подходящие слоты:",
     "metricSortActiveSwitchToFresh": "Сортировка по метрикам активна · Переключитесь на Fresh Mix для 65/35 Память ленты",
+    "minTwoCharsError": "Введите минимум 2 символа.",
     "moreLikeThis": "Похожее",
     "noKeywordsSavedYet": "Ключевые слова еще не сохранены.",
     "noNichesSavedYet": "Ниши еще не сохранены.",
@@ -615,6 +630,14 @@
     "searchSavedProjects": "Поиск по проектам",
     "startANewScriptShotList": "Начните новый сценарий, список кадров, раскадровку или диалог через «Создать» или адаптируйте любой Reel из «Обзора»."
   },
+  "libraryProjects": {
+    "stageDraft": "Черновик",
+    "stageEditing": "Монтаж",
+    "stageFilmed": "Отснято",
+    "stageIdea": "Идея",
+    "stagePosted": "Опубликовано",
+    "stageReadyToFilm": "К съемке"
+  },
   "minimizedVideoHost": {
     "dismissMinimizedVideoDetails": "Закрыть мини-плеер"
   },
@@ -690,6 +713,18 @@
       "inMins": "Напомнить через {{count}} мин.",
       "none": "Напоминаний нет"
     }
+  },
+  "outlierBanner": {
+    "captionReady": "Описание готово",
+    "captionReadyTitle": "Полное описание для Instagram готово к анализу AI.",
+    "needsContext": "Нужен контекст",
+    "needsContextTitle": "Добавьте сценарий, Reel или краткий хук, прежде чем AI начнет анализ.",
+    "scriptLinked": "Сценарий привязан",
+    "scriptLinkedTitle": "Сценарий из Vault найден — AI знает все биты и реплики.",
+    "summaryAttached": "Саммари прикреплено",
+    "summaryAttachedTitle": "Хук и саммари прикреплены — готовы к детальному разбору.",
+    "videoAnalyzed": "Видео проанализировано",
+    "videoAnalyzedTitle": "Анализ через Gemini завершен — AI знает контекст хука и темп."
   },
   "outlierWinnerBanner": {
     "openReel": "Открыть Reel",
@@ -795,6 +830,15 @@
     "quickNotePreview": "Предпросмотр заметки",
     "ready": "Готово",
     "remindMeAutomatically": "Напомнить автоматически",
+    "reminders": {
+      "1h": "Через 1 час",
+      "3d": "Через 3 дня",
+      "3h": "Через 3 часа",
+      "auto_24h": "Авто (24ч)",
+      "custom": "Выбрать время",
+      "none": "Без напоминания",
+      "tomorrow_9am": "Завтра в 9:00"
+    },
     "removeImage": "Удалить изображение",
     "retryUpload": "Повторить загрузку",
     "saveNote": "Сохранить заметку",
@@ -819,7 +863,7 @@
     "saveAsTemplate": "Сохранить как шаблон"
   },
   "radar": {
-    "generalTrendingSubtitle": "Общие тренды · Укажите свою нишу в Creator DNA"
+    "generalTrendingSubtitle": "Общие тренды · Укажите свою нишу в Creator ДНК"
   },
   "reelContextAttach": {
     "attachReelContextBeforeDissecting": "Добавьте контекст Reels перед разбором",
@@ -839,6 +883,30 @@
     "spokenHookQuickSummary": "Хук / Краткое описание",
     "switchToUploadReelVideoOr": "Переключитесь на «Загрузить видео» или «Вставить хук/описание», чтобы добавить контекст.",
     "thisReelOnlyHasViewMetrics": "У этого Reels пока есть только статистика просмотров. Добавьте сценарий, видео или хук один раз — он сохранится в облаке, обновит название Reels и запустит точный разбор."
+  },
+  "reelDownload": {
+    "downloadedAudio": "Скачан только звук ({{format}})",
+    "modes": {
+      "audio": {
+        "label": "Только звук",
+        "loading": "Извлечение звука...",
+        "subtitle": "Извлеченный MP3",
+        "success": "Звук скачан"
+      },
+      "full": {
+        "label": "Видео + звук",
+        "loading": "Подготовка MP4...",
+        "subtitle": "Оригинальный MP4",
+        "success": "Видео + звук скачаны (MP4)"
+      },
+      "video": {
+        "label": "Только видео",
+        "loading": "Подготовка MP4...",
+        "subtitle": "MP4 без звука",
+        "success": "Видео скачано (без звука)"
+      }
+    },
+    "networkError": "Ошибка сети при скачивании. Попробуйте еще раз."
   },
   "reelDownloadMenu": {
     "download": "Скачать",
@@ -1147,7 +1215,7 @@
     "retry": "Повторить"
   },
   "soundSort": {
-    "dna": "Для вашего DNA",
+    "dna": "Для вашего ДНК",
     "most_used": "Популярные",
     "newest": "Новые",
     "saved": "Сохраненные",
@@ -1157,11 +1225,12 @@
     "audioSourceFilter": "Фильтр источников",
     "autoUpdatedLive": "Обновлено · Live",
     "autoUpdatingLive": "Обновление · Live",
+    "avgViews": "{{count}} ср. просмотров",
     "bookmarkedTracksHint": "Закладки треков для ваших будущих съемок или монтажа.",
     "browseSoundsLibrary": "Библиотека звуков",
     "clearSoundSearch": "Очистить поиск",
     "couldnTLoadNextBatchRetry": "Ошибка загрузки · Повторить",
-    "curatedForYourCreatorDna": "Подобрано для вашего Creator DNA:",
+    "curatedForYourCreatorDna": "Подобрано для вашего Creator ДНК:",
     "dismissDownloadNotice": "Закрыть уведомление",
     "downloadCompactM4aAudio": "Скачать компактный .M4A",
     "downloadUncompressed16BitPcmWav": "Скачать несжатый 16-бит PCM .WAV для DaVinci Resolve / Premiere / CapCut",
@@ -1178,10 +1247,11 @@
     "originalAudio": "+ Оригинальный звук",
     "peakDrop": "Пиковый дроп",
     "pref": "Настр.",
-    "pullDnaMix": "Загрузить DNA Mix",
+    "pullDnaMix": "Загрузить ДНК Mix",
     "pullTrendingSounds": "Трендовые звуки",
     "reels": "Reels",
-    "refreshDnaMix": "Обновить DNA Mix",
+    "refreshDnaMix": "Обновить ДНК Mix",
+    "rising": "В тренде",
     "risingAudioTracksCount": "Тренды Instagram и превью · {{formatted}} {count, plural, one {# уникальный трек} few {# уникальных трека} many {# уникальных треков} other {# уникального трека}}.",
     "sortAudioTracks": "Сортировка",
     "trimClip": "Обрезать клип",
@@ -1278,7 +1348,7 @@
     "addCustomHook": "+ Добавить свой хук",
     "addCustomHookTemplate": "Добавить шаблон хука",
     "allCategories": "Все категории (",
-    "applyCreatorVoiceDna": "Применить Voice DNA",
+    "applyCreatorVoiceDna": "Применить Voice ДНК",
     "audioFoley": "АУДИО / ФОЛИ:",
     "bracketed": "[В СКОБКАХ]",
     "brackets": "[СКОБКИ]",
@@ -1298,7 +1368,7 @@
     "groundsWordingInYourSavedTone": "Адаптирует текст под ваш тон, темп, оборудование и стоп-слова.",
     "hookTemplateUse": "Шаблон хука (используйте",
     "loadMoreHooksShowing": "Загрузить еще (показано",
-    "n10CategoriesFormatAdaptiveVoiceDna": "10 категорий · Адаптивный формат · Voice DNA",
+    "n10CategoriesFormatAdaptiveVoiceDna": "10 категорий · Адаптивный формат · Voice ДНК",
     "n1TargetSubjectVideoConcept": "1. Цель / Концепция видео",
     "n210StructuralArchetypes": "210+ структурных архетипов",
     "n2TargetProductionFormat100Format": "2. Формат съемки (100% адаптивный)",
@@ -1325,10 +1395,37 @@
     "templatesCount": "{count, plural, one {# шаблон} few {# шаблона} many {# шаблонов} other {# шаблонов}}",
     "toRewriteEvery": "чтобы переписать каждый",
     "tryClearingYourSearchQueryOr": "Попробуйте очистить поиск или вернуться к «Все категории» и «Все форматы».",
-    "variableIntoReadyToShootLines": "переменную в готовые фразы под ваш формат и Voice DNA.",
+    "variableIntoReadyToShootLines": "переменную в готовые фразы под ваш формат и Voice ДНК.",
     "vaultHookBankSubjectAdaptationEngine": "Банк хуков и движок адаптации",
     "visual": "ВИЗУАЛ:",
-    "voiceDnaOn": "Voice DNA: ВКЛ"
+    "voiceDnaOn": "Voice ДНК: ВКЛ"
+  },
+  "vaultHooks": {
+    "adaptFormats": {
+      "cinematic_visual": {
+        "label": "Кинематографичный",
+        "subtitle": "Визуальное начало + текст + звуковые эффекты (без речи)"
+      },
+      "talking_head": {
+        "label": "Разговорный (в кадре)",
+        "subtitle": "Хук в камеру + визуальные подсказки"
+      },
+      "text_over_broll": {
+        "label": "Текст поверх B-Roll",
+        "subtitle": "Динамичный текст поверх видеоряда"
+      },
+      "voiceover_broll": {
+        "label": "Озвучка + B-Roll",
+        "subtitle": "Четкая озвучка поверх видеоряда"
+      }
+    },
+    "formatFilters": {
+      "All": "Все форматы",
+      "cinematic_visual": "Кинематографичный",
+      "talking_head": "Разговорный",
+      "text_over_broll": "Текст поверх B-Roll",
+      "voiceover_broll": "Озвучка"
+    }
   },
   "vaultSubnav": {
     "categoryTag": "Тег категории",
@@ -1336,6 +1433,14 @@
     "hookBankCount": "Банк хуков (210+)",
     "libraryBlueprintsViews": "Виды чертежей библиотеки",
     "referenceBlueprintsCount": "Шаблоны ({{count}})"
+  },
+  "vaultTabs": {
+    "dmInbox": "Входящие DM",
+    "googleDocs": "Google Docs",
+    "hookBank": "Банк хуков (210+)",
+    "pipelineBoard": "Доска процессов",
+    "referenceBlueprints": "Шаблоны ({{count}})",
+    "savedReels": "Сохраненные Reels"
   },
   "videoRadarCard": {
     "age": {
@@ -1347,7 +1452,7 @@
       "y": "{{count}} г. назад"
     },
     "analysisPaused": "Анализ приостановлен",
-    "analyzingSyncingToDna": "Анализ и синхронизация с DNA...",
+    "analyzingSyncingToDna": "Анализ и синхронизация с ДНК...",
     "details": "Детали",
     "eng": "ER",
     "hide": "Скрыть",
@@ -1395,6 +1500,7 @@
     "filterByVideoFormat": "Фильтр по формату",
     "formats": "Форматы:",
     "global": "+ Глобально)",
+    "langOnly": "Только {{language}}",
     "max": "Макс %",
     "min": "Мин %",
     "min2": "Мин (2)",
@@ -1419,9 +1525,9 @@
       "audio": "Аудио / Звуки",
       "auto": "Авто",
       "creator": "Авторы",
+      "hashtag": "Хэштеги",
       "hook": "Хуки и транскрипты",
-      "topic": "Темы и бренды",
-      "hashtag": "Хэштеги"
+      "topic": "Темы и бренды"
     },
     "setAsPrimaryNiche": "Сделать основной нишей",
     "shuffleMix": "Перемешать",
@@ -1437,8 +1543,7 @@
     "topicNiche": "ТЕМА / НИША",
     "unseenVideosReadyInYourLibrary": "новых видео в вашей библиотеке",
     "videoFormat": "ФОРМАТ ВИДЕО",
-    "videoradarLanguageMode": "Языковой режим VideoRadar",
-    "langOnly": "Только {{language}}"
+    "videoradarLanguageMode": "Языковой режим VideoRadar"
   },
   "weeklyPlan": {
     "focus": {
@@ -1535,5 +1640,9 @@
     "wk": "/нед",
     "yet": "пока что.",
     "yourPersonalized7DayPostingPlan": "Ваш персональный план публикаций на 7 дней готов"
+  },
+  "videoRadar": {
+    "langMixPill": "{{language}} + Глобально · 35%",
+    "allLanguagesPill": "Все языки"
   }
 }

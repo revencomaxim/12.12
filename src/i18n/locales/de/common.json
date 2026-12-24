@@ -263,7 +263,9 @@
       "color_grading": "Color Grading",
       "content_strategy": "Content-Strategie",
       "creator_growth": "Creator-Wachstum",
+      "creator_strategy_systems": "Creator-Strategie & Systeme",
       "entrepreneurship": "Unternehmertum",
+      "founder_growth_public": "Gründerwachstum & Build in Public",
       "investing_finance": "Investieren & Finanzen",
       "mindset_discipline": "Mindset & Disziplin",
       "nutrition_recipes": "Ernährung & Rezepte",
@@ -275,6 +277,7 @@
       "solo_filmmaking": "Solo Filmmaking",
       "storytelling": "Storytelling",
       "strength_hypertrophy": "Kraft & Hypertrophie",
+      "tech_tools_workflows": "Tech, Tools & Workflows",
       "travel_videography": "Reise-Videografie",
       "videography": "Videografie",
       "visual_storytelling": "Visuelles Storytelling"
@@ -399,7 +402,7 @@
       "englishOnlyLabel": "Nur Englisch",
       "selectorHint": "Mische deutschsprachige Reels mit globalen englischen Ausreißern oder filtere strikt auf eine Sprache.",
       "selectorTitle": "Feed-Sprachmix",
-      "smartMixLabel": "Smart-Mix ({{percent}}% {{language}} + Global)",
+      "smartMixLabel": "Smarter Mix ({{percent}}% {{language}} + Global)",
       "smartMixPill": "{{language}} + Global · {{percent}}%",
       "strictOnlyLabel": "Nur {{language}}"
     }

@@ -437,8 +437,16 @@ export const UpgradeOrTopUpSheet: React.FC<UpgradeOrTopUpSheetProps> = ({
                       {pack.priceEur}
                     </span>
                   </div>
-                  <div className="font-mono text-[10.5px] text-[#22c55e]">{pack.badge}</div>
-                  <p className="text-xs text-[#8a8f98] leading-relaxed">{pack.description}</p>
+                  <div className="font-mono text-[10.5px] text-[#22c55e]">
+                    {isBest
+                      ? t('workspace:upgradeSheet.bestValueNeverExpires')
+                      : t('workspace:upgradeSheet.neverExpires')}
+                  </div>
+                  <p className="text-xs text-[#8a8f98] leading-relaxed">
+                    {isBest
+                      ? t('workspace:upgradeSheet.topup600Desc')
+                      : t('workspace:upgradeSheet.topup250Desc')}
+                  </p>
                 </div>
 
                 <button

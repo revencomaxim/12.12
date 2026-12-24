@@ -54,7 +54,7 @@
     "attachSourceToPackagingDesk": "Atașează sursa la biroul de ambalare",
     "batchCount": "Număr loturi",
     "boardSearchResults": "Rezultate căutare panou",
-    "brandVoiceDna": "DNA voce brand",
+    "brandVoiceDna": "ADN voce brand",
     "chatFontSize": "Dimensiune font chat",
     "chooseGroupIcon": "Alege iconiță grup",
     "contentProjectDraft": "Ciornă proiect conținut",
@@ -92,7 +92,7 @@
     "allViews": "Toate vizualizările",
     "analyzeDropOnBoard": "Analizează și plasează pe panou",
     "analyzingBoard": "Se analizează panoul...",
-    "analyzingConnectedLinksVoiceDna": "Se analizează linkurile conectate și Voice DNA...",
+    "analyzingConnectedLinksVoiceDna": "Se analizează linkurile conectate și Voice ADN...",
     "analyzingForAnglesVideoIdeas": "Se analizează „{{v1}}” pentru unghiuri și idei video...",
     "applyRefinement": "Aplică rafinarea",
     "archive": "Arhivează {{v1}}",
@@ -102,7 +102,7 @@
     "boardActionsFor": "Acțiuni panou pentru {{v1}}",
     "boardLibrary": "Bibliotecă panouri — {{v1}}",
     "boardOptions": "Opțiuni panou",
-    "brandDnaActive": "Brand DNA activ",
+    "brandDnaActive": "Brand ADN activ",
     "breakDownSaveWinningFacebook": "Descompune și salvează reclamele câștigătoare de pe Facebook și Instagram",
     "briefLocked": "Brief blocat",
     "cancelledNothingModified": "Anulat — nicio modificare",
@@ -219,7 +219,7 @@
     "reSendToScript": "Retrimite la script",
     "recordAVoiceBrainstormOr": "Înregistrează un brainstorming vocal sau lipește notele din transcriere...",
     "recordVoice": "Înregistrează voce",
-    "refreshAnalyzeVoiceDna": "Reîmprospătează și analizează Voice DNA {{v1}}",
+    "refreshAnalyzeVoiceDna": "Reîmprospătează și analizează Voice ADN {{v1}}",
     "refreshWithNextDiscoveryAngle": "Reîmprospătează cu următorul unghi de descoperire (curent: {{v1}})",
     "removeAttachment": "Elimină atașamentul {{v1}}",
     "removeFromSavedDatabase": "Elimină {{v1}} din baza de date salvată",
@@ -568,6 +568,19 @@
     "toCarousel": "Către Carousel",
     "toggleConversationsList": "Comută lista conversații",
     "toggleFullscreenF": "Comută ecran complet (F)",
+    "tools": {
+      "carousel": "Carousel",
+      "create-image": "Creează imagine",
+      "deep-research": "Cercetare aprofundată",
+      "hook-pack": "10 Hook-uri",
+      "landing-page": "Landing Page",
+      "mindmap": "Hartă mentală",
+      "presentation": "Prezentare",
+      "short-script": "Script scurt",
+      "static-ad": "Anunț static",
+      "vsl-page": "Copy VSL",
+      "youtube-script": "Script YouTube"
+    },
     "trainResearchACustomSpecialistSkill": "Antrenează și cercetează o abilitate de specialist personalizată",
     "vault": "Seif",
     "viewTranscriptWhenRecording": "Vezi transcrierea în timpul înregistrării",
@@ -583,7 +596,7 @@
   "contentStudio": {
     "addToTimelineCalendar": "Adaugă în Timeline & Calendar",
     "all": "Toate",
-    "applyCreatorVoiceDna": "Aplică Creator Voice DNA",
+    "applyCreatorVoiceDna": "Aplică Creator Voice ADN",
     "attachSource": "Atașează sursă...",
     "buildInCarousels": "Construiește în Carousels",
     "cancel": "Anulează",
@@ -706,7 +719,7 @@
     "confirmClear": "Confirmă ștergerea",
     "contextAndBoardWiring": "Context și conexiuni Board",
     "contextWiring": "Context și conexiuni",
-    "creatorDnaAlwaysTakesPriority": "Creator DNA are întotdeauna prioritate",
+    "creatorDnaAlwaysTakesPriority": "Creator ADN are întotdeauna prioritate",
     "custom": "Personalizat",
     "deleteMemoryRule": "Șterge regula de memorie",
     "directorSNextMoves": "Următorii pași ai regizorului",
@@ -756,10 +769,10 @@
     "saveAsNewDraft": "Salvează ca ciornă nouă",
     "saveNote": "Salvează notița",
     "savePrompt": "Salvează prompt-ul",
-    "saveToCreatorDna": "Salvează în Creator DNA",
+    "saveToCreatorDna": "Salvează în Creator ADN",
     "saved": "Salvat",
     "savedAsNewDraft": "Salvat ca ciornă nouă",
-    "savedToCreatorDna": "Salvat în Creator DNA",
+    "savedToCreatorDna": "Salvat în Creator ADN",
     "searchThreads": "Caută în firele de discuție...",
     "selected": "Selectat (",
     "sendMessageToAiAgent": "Trimite mesaj către AI Agent",
@@ -790,9 +803,1586 @@
     "writeYourReusableAiPromptTemplate": "Scrie șablonul tău de prompt AI reutilizabil..."
   },
   "copilotSuggestions": {
+    "bds-clean": {
+      "prompt": "Evaluează panourile mele de strategie active în funcție de ROI-ul cel mai apropiat de publicare și spune-mi ce să filmez mai întâi săptămâna aceasta.",
+      "subtitle": "Ce panou să lansez primul",
+      "title": "Prioritizează panourile active"
+    },
+    "bds-hooks": {
+      "prompt": "Propune 3 concepte noi de panouri de strategie pe care {{v1}} ar trebui să le construiască în {{v2}}.",
+      "subtitle": "Concepte de serie și funnel",
+      "title": "Brainstorm pentru 3 teme noi"
+    },
+    "bds-new": {
+      "prompt": "Creează un panou de strategie nou-nouț pentru următoarea campanie {{v2}} a {{v1}}, cu obiective clare și notițe inițiale de inspirație.",
+      "subtitle": "Personalizat pentru {{v1}}",
+      "title": "Creează un panou de campanie"
+    },
+    "bds-synth": {
+      "prompt": "Analizează toate panourile mele de strategie salvate și evidențiază cele mai puternice teme recurente și ideile nefinalizate cu potențial ridicat.",
+      "subtitle": "Conectează ideile disparate",
+      "title": "Sintetizează toate panourile"
+    },
+    "bds-tpl": {
+      "prompt": "Transformă cel mai bun layout al meu de panou de strategie într-un șablon reutilizabil pentru {{v1}}.",
+      "subtitle": "Reutilizează structura câștigătoare",
+      "title": "Salvează structura ca șablon"
+    },
+    "bds-vault": {
+      "prompt": "Recomandă 3 elemente din Swipe Vault pe care să le adaug chiar acum pe panoul meu de strategie activ.",
+      "subtitle": "Ideare rapidă",
+      "title": "Adaugă elemente din Vault pe panou"
+    },
+    "brand-anti": {
+      "prompt": "Generează o listă strictă de cuvinte, clișee și deschideri cringe pe care {{v1}} ar trebui să le interzică în Brand Voice ADN.",
+      "subtitle": "Ce nu trebuie să spună AI-ul",
+      "title": "Definește reguli anti-clișeu"
+    },
+    "brand-audit": {
+      "prompt": "Auditează Brand Voice ADN actual al {{v1}} (ton, vocabular, ofertă principală, reguli de evitare) și spune-mi cum să facem livrarea noastră mai inconfundabilă.",
+      "subtitle": "Claritate și diferențiere",
+      "title": "Auditează Voice ADN pentru {{v1}}"
+    },
+    "brand-create": {
+      "prompt": "Propune și creează un al doilea profil de brand complementar în Brands & Voice ADN, adaptat unui pilon adiacent sau unui format experimental în {{v1}}.",
+      "subtitle": "Nouă persoană sau pilon",
+      "title": "Creează o voce de sub-brand"
+    },
+    "brand-ig-fit": {
+      "prompt": "Găsește 3 creatori de top în {{v1}} și compară ADN-ul vocii lor cu avantajul unic al {{v2}}.",
+      "subtitle": "Calibrarea vocii",
+      "title": "Compară vocea cu Reels live"
+    },
+    "brand-phrases": {
+      "prompt": "Scrie 10 fraze autentice, linii de tranziție și hook-uri verbale care se potrivesc exact personalității {{v1}}.",
+      "subtitle": "10 indicii verbale recognoscibile",
+      "title": "Construiește fraze emblematice"
+    },
+    "brand-test-script": {
+      "prompt": "Scrie un script de Reel de 45 de secunde strict în Voice ADN-ul rafinat al {{v1}}, pentru a putea verifica cadența cu voce tare.",
+      "subtitle": "Ascultă ADN-ul în acțiune",
+      "title": "Testează vocea într-un script de 45s"
+    },
+    "brand-v1-carousel": {
+      "prompt": "Construiește un carusel de 7 slide-uri despre filozofia fondatorului / meșteșugului, adaptat pentru Voice ADN-ul {{v1}}.",
+      "subtitle": "Deck de poziționare cu 7 slide-uri",
+      "title": "Carusel cu povestea fondatorului"
+    },
+    "brand-v1-hooks": {
+      "prompt": "Scrie 5 introduceri scurte și de impact pe care doar {{v1}} le-ar putea livra convingător în {{v2}}.",
+      "subtitle": "Fără voce AI generică",
+      "title": "Introduceri de 0-3s specifice brandului"
+    },
+    "brand-v1-offer": {
+      "prompt": "Arată cum {{v1}} poate integra dovada ofertei noastre principale în Reels educaționale zilnice, fără a suna a reclamă.",
+      "subtitle": "Cadru de autoritate subtil",
+      "title": "Aliniază Vocea -> Oferta Principală"
+    },
+    "brand-v1-skill": {
+      "prompt": "Activează și antrenează o Abilitate de Specialist personalizată numită „{{v1}} Voice Guardian” care impune ritmul și tonul nostru exact.",
+      "subtitle": "Blochează modul de voce strict",
+      "title": "Antrenează Abilitatea Voice Guardian"
+    },
+    "brand-v1-studio": {
+      "prompt": "Scrie o postare manifest de brand cu convingere ridicată care introduce filozofia {{v1}} și salvează-o în Content Studio.",
+      "subtitle": "Salvează în Content Studio",
+      "title": "Schițează postarea manifest de brand"
+    },
+    "brand-v1-visual": {
+      "prompt": "Traduce ADN-ul vocii {{v1}} în reguli vizuale concrete (contrast de iluminare, paletă de culori, alegerea obiectivului, tipografia subtitrărilor).",
+      "subtitle": "Iluminare, vestimentație și culoare",
+      "title": "Specificații ADN estetic vizual"
+    },
+    "bs-3angles": {
+      "prompt": "Brainstorming pentru 3 unghiuri video contrariene, cu retenție ridicată pentru {{v1}} ({{v2}}), create pentru a remedia {{v3}} și salvează-le.",
+      "subtitle": "Și salvează în spațiul de lucru",
+      "title": "3 Concepte video contrariene"
+    },
+    "bs-board": {
+      "prompt": "Brainstorming pentru un concept video în 3 timpi din sesiunea mea recentă de Brainstorm și adaugă-l ca un card pe Panoul meu de Strategie.",
+      "subtitle": "Adaugă în grupul de Inspirație",
+      "title": "Adaugă Brainstorm pe Panou"
+    },
+    "bs-reels": {
+      "prompt": "Găsește 4 Instagram Reels live în {{v1}} care demonstrează mecanici de storytelling îndrăznețe chiar acum.",
+      "subtitle": "Exemple de nișă redate",
+      "title": "Caută Reels live pentru dovezi"
+    },
+    "bs-series": {
+      "prompt": "Transformă o temă principală din {{v1}} într-un sprint de 5 episoade conectate de Instagram Reels pentru {{v2}}.",
+      "subtitle": "Momentum pentru postări zilnice",
+      "title": "Transformă 1 idee -> Serie de 5 zile"
+    },
+    "bs-v1-cal": {
+      "prompt": "Programează 2 blocuri de filmare săptămâna aceasta în calendarul meu, bazate pe ideile mele de top din brainstorming.",
+      "subtitle": "Rezervă blocuri de filmare",
+      "title": "Programează sprint de brainstorming"
+    },
+    "bs-v1-carousel": {
+      "prompt": "Transformă cea mai bună perspectivă din brainstorming într-o schiță de Carousel cu 7 slide-uri în Carousel Studio.",
+      "subtitle": "Cadru vizual de 7 slide-uri",
+      "title": "Brainstorm -> Set Carusel"
+    },
+    "bs-v1-cross": {
+      "prompt": "Împrumută 3 structuri de storytelling virale din cinema, sport sau arhitectură și adaptează-le pentru {{v1}} în {{v2}}.",
+      "subtitle": "Polenizare încrucișată de formate",
+      "title": "Inspiră-te din nișe adiacente"
+    },
+    "bs-v1-pain": {
+      "prompt": "Enumeră 5 frustrări subtile pe care publicul meu țintă le simte în {{v1}} și transformă fiecare într-un titlu de Reel de impact.",
+      "subtitle": "Cu ce se confruntă cu adevărat privitorii",
+      "title": "Brainstorming pentru fricțiunile publicului"
+    },
+    "bs-v1-script": {
+      "prompt": "Alege cel mai puternic unghi din istoricul meu de Brainstorm și scrie o schiță completă de script pentru un Reel de 45 de secunde în Proiecte.",
+      "subtitle": "Schiță instant în Proiecte",
+      "title": "Brainstorm -> Script complet de 45s"
+    },
+    "bs-v1-studio": {
+      "prompt": "Împachetează cel mai bun concept de brainstorming ca o postare în Content Studio pentru {{v1}}.",
+      "subtitle": "Caption + pregătit pentru mai multe platforme",
+      "title": "Pune conceptul în coadă -> Content Studio"
+    },
+    "bs-vault": {
+      "prompt": "Ia cel mai puternic concept de brainstorming pentru {{v1}} și salvează o structură detaliată în Swipe Vault.",
+      "subtitle": "Construiește banca de inspirație",
+      "title": "Salvează cele mai bune idei în Vault"
+    },
+    "bs-visual-hooks": {
+      "prompt": "Dă-mi 5 setări vizuale pentru Frame-1, fără clișee, pentru {{v1}}, unde acțiunea camerei atrage privitorii înainte de a vorbi.",
+      "subtitle": "Recuzită, mișcare și iluminare",
+      "title": "Setări vizuale pentru Frame-1"
+    },
+    "cal-caption": {
+      "prompt": "Scrie un caption de Instagram concis și un CTA pentru comentariul fixat pentru „{{v1}}”.",
+      "subtitle": "Text gata de publicare",
+      "title": "Caption & CTA fixat"
+    },
+    "cal-check": {
+      "prompt": "Dă-mi o listă de verificare rapidă în 5 puncte înainte de publicare pentru „{{v1}}”.",
+      "subtitle": "Nu rata niciun detaliu",
+      "title": "Verificare QA înainte de publicare"
+    },
+    "cal-hook": {
+      "prompt": "Scrie 5 introduceri de impact pentru postarea mea programată „{{v1}}” pentru a o putea înregistra clar.",
+      "subtitle": "Gata de înregistrat rapid",
+      "title": "Pregătește introduceri pentru acest slot"
+    },
+    "cal-next": {
+      "prompt": "Sugerează cea mai inteligentă postare de continuare de programat imediat după „{{v1}}”.",
+      "subtitle": "Menține momentumul publicului",
+      "title": "Planifică continuarea pentru a doua zi"
+    },
+    "cal-pack": {
+      "prompt": "Transformă elementul meu programat „{{v1}}” într-o schiță de Reel plus un unghi complementar pentru Carousel.",
+      "subtitle": "Reel + Carusel + CTA",
+      "title": "Multiplică pe mai multe formate"
+    },
+    "cal-reels": {
+      "prompt": "Găsește Instagram Reels relevante pentru „{{v1}}” pentru a putea studia ritmul înainte de înregistrare.",
+      "subtitle": "Referințe pentru această postare",
+      "title": "Găsește Reels în tendințe"
+    },
+    "can-card": {
+      "prompt": "Generează 5 unghiuri de introducere de 0-3s din contextul Panoului meu de Strategie activ și creează un card nou în grupul meu de Inspirație sau Hooks.",
+      "subtitle": "Plasează direct pe Board",
+      "title": "Adaugă un card nou de Hook & Angle"
+    },
+    "can-carousel": {
+      "prompt": "Transformă conceptul meu activ din Strategy Board într-o schiță de Carousel de 7 slide-uri pentru Instagram.",
+      "subtitle": "Structură vizuală de 7 slide-uri",
+      "title": "Convertește Board -> Carousel"
+    },
+    "can-reels": {
+      "prompt": "Găsește 4 Instagram Reels live care se potrivesc cu conceptul meu activ din Strategy Board pentru {{v1}}.",
+      "subtitle": "Adaugă referințe pe Board",
+      "title": "Caută IG Reels relevante"
+    },
+    "can-script": {
+      "prompt": "Sintetizează grupurile Inspiration și Brand de pe board-ul meu activ într-un script de 45 de secunde gata de filmat în Proiecte.",
+      "subtitle": "Salvează direct în Proiecte",
+      "title": "Transformă Board în script de 45s"
+    },
+    "can-studio": {
+      "prompt": "Creează o postare gata de publicat în Content Studio (hook, conținut, descriere, CTA) pornind de la Strategy Board-ul meu activ.",
+      "subtitle": "Pachet de postare gata de publicat",
+      "title": "Trimite Board -> Content Studio"
+    },
+    "can-v1-contrarian": {
+      "prompt": "Oferă-mi 3 abordări contrastante și îndrăznețe pentru a îmbunătăți cardurile de pe Strategy Board-ul meu activ.",
+      "subtitle": "Ieși în evidență în feed",
+      "title": "Injectează 3 abordări contrastante"
+    },
+    "can-v1-creators": {
+      "prompt": "Ce format de storytelling vizual din altă nișă ar putea adapta {{v1}} pe acest Strategy Board?",
+      "subtitle": "Avantaj neașteptat în {{v1}}",
+      "title": "Adoptă format din altă nișă"
+    },
+    "can-v1-gap": {
+      "prompt": "Auditează Strategy Board-ul meu activ ca un director creativ și identifică dovezile lipsă, hook-urile slabe sau CTA-urile neclare.",
+      "subtitle": "Auditează lacunele de retenție",
+      "title": "Identifică punctele slabe pe Board"
+    },
+    "can-v1-group": {
+      "prompt": "Creează un nou grup în Strategy Board numit \"Production · Visuals & Sound\" cu un card concret de inspirație pentru B-Roll și audio, adaptat board-ului meu activ.",
+      "subtitle": "Adaugă strat de producție pe Board",
+      "title": "Creează grup B-Roll & Sound"
+    },
+    "can-v1-note": {
+      "prompt": "Transformă planul meu din Strategy Board într-o listă de verificare pentru filmare, fixată în Idea Notes.",
+      "subtitle": "Fixează în Idea Notes",
+      "title": "Salvează notă cu lista de filmare"
+    },
+    "can-v1-vault": {
+      "prompt": "Extrage cel mai bun concept reutilizabil din Strategy Board-ul meu activ și salvează-l în Swipe Vault.",
+      "subtitle": "Salvează ideea câștigătoare",
+      "title": "Arhivează ideea -> Vault"
+    },
+    "can-v2-live": {
+      "prompt": "Caută live Instagram Reels recente pe subiectul exact al board-ului meu și compară hook-urile.",
+      "subtitle": "Analizează concurența",
+      "title": "Benchmark Reels live"
+    },
+    "can-v2-offer": {
+      "prompt": "Scrie 3 CTA-uri subtile de final de video care conectează povestea de pe acest board cu publicul și oferta {{v1}}.",
+      "subtitle": "Conectează atenția cu oferta",
+      "title": "Optimizează CTA și conversia"
+    },
+    "can-v2-series": {
+      "prompt": "Împarte Strategy Board-ul meu activ într-un arc de 3 episoade Reels și programează Episodul 1 în calendar.",
+      "subtitle": "Transformă 1 canvas în 3 Reels",
+      "title": "Împarte Board în 3 episoade"
+    },
+    "can-v2-tele": {
+      "prompt": "Scrie 4 paragrafe conversaționale de deschidere pentru Teleprompter, derivate din notițele și cardurile de pe board-ul meu activ.",
+      "subtitle": "Variante pentru vorbit",
+      "title": "Deschideri pentru Teleprompter"
+    },
+    "can-v2-template": {
+      "prompt": "Salvează un șablon de Board personalizat, reutilizabil, bazat pe fluxul meu actual de lucru din Strategy Board.",
+      "subtitle": "Reutilizează acest layout",
+      "title": "Salvează Board -> Șablon"
+    },
+    "can-v2-visuals": {
+      "prompt": "Scrie 5 texte îndrăznețe de maxim 6 cuvinte pentru suprapunerea vizuală pe Frame-1, adaptate cardului principal de pe Strategy Board-ul meu activ.",
+      "subtitle": "5 titluri de copertă scurte",
+      "title": "Copertă vizuală Frame-1"
+    },
+    "can-wire": {
+      "prompt": "Conectează toate grupurile și cardurile de pe Strategy Board-ul meu activ la YouTuMax AI Agent, sintetizează strategia și recomandă următorul card de creat.",
+      "subtitle": "Conectează totul",
+      "title": "Sintetizează întregul Board"
+    },
+    "car-caption": {
+      "prompt": "Scrie o descriere de Instagram și un prim comentariu fixat pentru \"{{v1}}\", concepute pentru a genera salvări și mesaje directe pentru {{v2}}.",
+      "subtitle": "Declanșator pentru salvări",
+      "title": "Scrie descriere + CTA"
+    },
+    "car-hook": {
+      "prompt": "Rescrie Slide-ul 1 din \"{{v1}}\" în 5 titluri de copertă mai atractive pentru {{v2}}.",
+      "subtitle": "5 coperți care opresc scroll-ul",
+      "title": "Optimizează hook-ul Slide 1"
+    },
+    "car-inspo": {
+      "prompt": "Găsește Instagram Reels live pe același subiect ca \"{{v1}}\" pentru inspirație privind ritmul.",
+      "subtitle": "Referințe vizuale live",
+      "title": "Găsește IG Reels relevante"
+    },
+    "car-plan": {
+      "prompt": "Proiectează un concept pentru partea a doua și stabilește momentul publicării pentru \"{{v1}}\".",
+      "subtitle": "Menține avântul seriei",
+      "title": "Creează continuare (Partea 2)"
+    },
+    "car-reel": {
+      "prompt": "Convertește carousel-ul \"{{v1}}\" într-un script de Instagram Reel de 45 de secunde, cu indicii vizuale adaptate pentru {{v2}}.",
+      "subtitle": "Adaptare verticală de 45s",
+      "title": "Transformă deck în Reel"
+    },
+    "car-tighten": {
+      "prompt": "Auditează fluxul slide-cu-slide al \"{{v1}}\" și îmbunătățește fiecare tranziție slabă pentru ca utilizatorii să ajungă la ultimul slide.",
+      "subtitle": "Elimină redundanța și crește salvările",
+      "title": "Optimizează fluxul slide-urilor"
+    },
+    "car-v1-dm": {
+      "prompt": "Scrie 3 declanșatoare de DM / comentarii pentru ultimul slide, cu rată mare de conversie, adaptate pentru „{{v1}}”.",
+      "subtitle": "Transformă salvările în lead-uri",
+      "title": "CTA pentru DM cu cuvinte cheie"
+    },
+    "car-v1-sched": {
+      "prompt": "Programează „{{v1}}” în calendarul meu pentru cea mai bună zi din săptămâna viitoare.",
+      "subtitle": "Fixează data publicării",
+      "title": "Programează intervalul optim"
+    },
+    "car-v1-studio": {
+      "prompt": "Transformă „{{v1}}” într-o postare gata de publicat în Content Studio, cu descriere, hashtag-uri și CTA.",
+      "subtitle": "Pachet de postare gata de publicat",
+      "title": "Adaugă în Content Studio"
+    },
+    "car-v1-tension": {
+      "prompt": "Rescrie liniile de tranziție între slide-urile 2->6 din „{{v1}}”, astfel încât fiecare slide să creeze o buclă deschisă către următorul.",
+      "subtitle": "Previno abandonul la mijlocul deck-ului",
+      "title": "Adaugă curiozitate între slide-uri"
+    },
+    "car-v1-vault": {
+      "prompt": "Extrage structura principală de tip „swipe” din „{{v1}}” și salveaz-o în Swipe Vault.",
+      "subtitle": "Arhivează unghiul reutilizabil",
+      "title": "Salvează hook-ul în Swipe Vault"
+    },
+    "car-v1-visuals": {
+      "prompt": "Specifică ierarhia vizuală clară, zonele de contrast și asocierea foto/cadru pentru fiecare slide din „{{v1}}”.",
+      "subtitle": "Indicii pentru tipografie și contrast",
+      "title": "Direcție artistică pe slide"
+    },
+    "carsec-caption": {
+      "prompt": "Scrie o descriere cu rată mare de conversie și un CTA în comentariul fixat pentru deck-ul meu activ de Carousel.",
+      "subtitle": "Copy gata de publicat",
+      "title": "Descriere + CTA cu cuvânt cheie DM"
+    },
+    "carsec-cover": {
+      "prompt": "Analizează deck-ul meu activ din Carousel Studio și scrie 5 titluri mai incisive pentru Slide-ul 1 din {{v1}}.",
+      "subtitle": "Crește rata de swipe-through",
+      "title": "5 hook-uri pentru coperta Slide-1"
+    },
+    "carsec-new": {
+      "prompt": "Creează și salvează o schiță completă de Carousel Instagram cu 7 slide-uri pentru {{v1}} în {{v2}}, axată pe salvări și distribuiri.",
+      "subtitle": "Creat pentru {{v1}}",
+      "title": "Creează un Carousel cu 7 slide-uri"
+    },
+    "carsec-reel": {
+      "prompt": "Transformă deck-ul meu actual de Carousel într-un script de Instagram Reel alert, de 45 de secunde, în Proiecte.",
+      "subtitle": "Script multi-format",
+      "title": "Adaptează deck -> Reel 45s"
+    },
+    "carsec-sched": {
+      "prompt": "Programează deck-ul meu activ de Carousel în ziua optimă din săptămâna viitoare.",
+      "subtitle": "Fixează ziua publicării",
+      "title": "Programează încărcarea Carousel-ului"
+    },
+    "carsec-vault": {
+      "prompt": "Arhivează cea mai puternică structură slide-cu-slide din Carousel-urile mele în Swipe Vault.",
+      "subtitle": "Blueprint reutilizabil pentru deck",
+      "title": "Salvează structura -> Swipe Vault"
+    },
+    "def-board": {
+      "prompt": "Oferă-mi o analiză strategică rapidă a spațiului meu de lucru {{v1}} pentru {{v2}} ({{v3}}) și spune-mi care este piesa #1 de creat în continuare.",
+      "subtitle": "Analiză strategică rapidă",
+      "title": "Ce este în {{v1}}?"
+    },
+    "def-breakout": {
+      "prompt": "Găsește 4 Instagram Reels live pentru {{v1}}, axate pe {{v2}} și formate de creatori cu retenție ridicată.",
+      "subtitle": "Referințe live {{v1}}",
+      "title": "Găsește Reels de succes"
+    },
+    "def-creators": {
+      "prompt": "Recomandă 5 structuri de storytelling repetabile și ritmuri de editare pe care {{v1}} ar trebui să le testeze în {{v2}}.",
+      "subtitle": "Succes în {{v1}}",
+      "title": "Formate de studiat"
+    },
+    "def-hook": {
+      "prompt_a": "Folosind lecțiile mele despre videoclipuri virale și poziționarea {{v1}}, oferă-mi 5 hook-uri noi de 0-3 secunde care dezvoltă ceea ce a funcționat deja pentru {{v2}}.",
+      "prompt_b": "Analizează spațiul meu de lucru activ {{v1}} ({{v2}}) și oferă-mi 5 hook-uri puternice de 0-3 secunde, construite special pentru a depăși {{v3}}.",
+      "subtitle_a": "Dezvoltă pe baza succeselor",
+      "subtitle_b": "Focus: {{v1}}",
+      "title_a": "Remixează ADN-ul meu viral",
+      "title_b": "Rezolvă blocajul meu #1"
+    },
+    "def-reel": {
+      "prompt": "Scrie un script de Instagram Reel de 45 de secunde cu retenție ridicată pentru {{v1}} ({{v2}}), adaptat obiectivului meu de creștere și ADN-ului vocii mele.",
+      "subtitle": "În ADN-ul vocii brandului tău",
+      "title": "Schițează un script de Reel 45s"
+    },
+    "def-week": {
+      "prompt": "Construiește un plan săptămânal de 3 postări (2 Instagram Reels + 1 Carousel) pentru {{v1}} ({{v2}}), folosind activele din studio-ul meu.",
+      "subtitle": "Cadenta Reels + Carousel",
+      "title": "Planifică postările de săptămâna aceasta"
+    },
+    "disc-carousel-trends": {
+      "prompt": "Analizează 3 structuri de storytelling pentru Instagram Carousel care generează multe salvări și distribuiri în acest moment.",
+      "subtitle": "Ritm slide-cu-slide clar",
+      "title": "Template-uri de carousel cu multe salvări"
+    },
+    "disc-creators-study": {
+      "prompt": "Ce semnături emergente de storytelling în format scurt câștigă teren fără clickbait în acest moment?",
+      "subtitle": "Benchmark-uri de formate noi",
+      "title": "Storytelleri vizuali de top"
+    },
+    "disc-hooks-03": {
+      "prompt": "Arată 5 formule de hook de 0-3 secunde cu retenție ridicată care funcționează în video-urile scurte acum, cu exemple vorbite.",
+      "subtitle": "Rupturi de tipar vizual + vorbit",
+      "title": "5 formule virale de hook 0-3s"
+    },
+    "disc-motion-broll": {
+      "prompt": "Analizează modul în care creatorii virali folosesc match cuts, speed ramps și schimbări de lumină pentru a menține atenția.",
+      "subtitle": "Ritm vizual de înaltă calitate",
+      "title": "B-roll cinematic și match cuts"
+    },
+    "disc-reels-edits": {
+      "prompt": "Găsește 4 Instagram Reels live care pot fi redate, cu stiluri de editare vizuală în trend, și analizează-le ritmul.",
+      "subtitle": "Exemple vizuale live",
+      "title": "Stiluri de editare IG Reels în trend"
+    },
+    "disc-tiktok-formats": {
+      "prompt": "Găsește 4 videoclipuri TikTok live care pot fi redate, folosind structuri de storytelling remarcabile, și explică de ce spectatorii le urmăresc până la capăt.",
+      "subtitle": "Cercetare formate virale live",
+      "title": "Formate de poveste TikTok de succes"
+    },
+    "disc-v1-audio": {
+      "prompt": "Analizează modul în care Reels virale folosesc pauzele bruște, efectele foley și schimbările de ritm în primele 3 secunde.",
+      "subtitle": "Sound design și pauze bruște",
+      "title": "Tranziții audio pentru hook-uri"
+    },
+    "disc-v1-cross": {
+      "prompt": "Extrage 3 mecanici de storytelling vizual din cinema sau sport care funcționează în orice nișă de creatori.",
+      "subtitle": "Arhitectură, mâncare și sport",
+      "title": "Mecanici virale cross-nișă"
+    },
+    "disc-v1-docu": {
+      "prompt": "Creează o structură de montaj pentru un mini-documentar de 30 de secunde cu rată mare de retenție, incluzând timpii exacți ai beat-urilor.",
+      "subtitle": "Hook -> tensiune -> dezvăluire",
+      "title": "Hartă ritm mini-doc 30s"
+    },
+    "disc-v1-framing": {
+      "prompt": "Oferă 6 formule clare de text pe ecran de <=6 cuvinte pentru Frame-1, care opresc utilizatorii din scroll-ul tăcut pe mobil.",
+      "subtitle": "Oprește scroll-ul tăcut",
+      "title": "Overlay-uri de curiozitate Frame-1"
+    },
+    "disc-v1-loop": {
+      "prompt": "Arată 4 tehnici de loop audio-vizual curate care cresc rata de vizionare repetată fără a părea forțate.",
+      "subtitle": "Crește rata de vizionare repetată",
+      "title": "Trucuri pentru loop-uri fluide"
+    },
+    "disc-v1-ytshorts": {
+      "prompt": "Găsește 4 YouTube Shorts live care pot fi redate, cu un deznodământ narativ puternic, și analizează-le structura.",
+      "subtitle": "Benchmark-uri de retenție live",
+      "title": "Scoutează YouTube Shorts de succes"
+    },
+    "disc-v2-aroll": {
+      "prompt": "Compară rapoartele de 60/40 vs tăieri rapide de B-Roll în Reels educaționale de 25 de secunde și când funcționează fiecare.",
+      "subtitle": "Ritm optim de retenție",
+      "title": "Raport tăieri A-roll vs B-roll"
+    },
+    "disc-v2-contrarian": {
+      "prompt": "Analizează 5 replici de deschidere contrare care provoacă sfaturile convenționale fără a suna a clickbait.",
+      "subtitle": "Ieși în evidență în feed-uri aglomerate",
+      "title": "Blueprint-uri pentru deschideri contrare"
+    },
+    "disc-v2-cta": {
+      "prompt": "Distribuie 4 replici subtile de final de videoclip care atrag salvări și distribuiri în mod organic.",
+      "subtitle": "Finaluri naturale",
+      "title": "Declanșatoare de salvare fără cringe"
+    },
+    "disc-v2-gym-broll": {
+      "prompt": "Găsește 4 Instagram Reels live care pot fi redate, ce prezintă B-Roll solo curat și mișcări dinamice de cameră.",
+      "subtitle": "Referințe vizuale live",
+      "title": "Scoutează B-roll cinematic solo"
+    },
+    "disc-v2-lighting": {
+      "prompt": "Compară 3 setup-uri de iluminare practică minimală care fac Reels-urile de tip talking-head să arate cinematic imediat.",
+      "subtitle": "Cadru cu contrast ridicat",
+      "title": "Setup-uri de lumină moody"
+    },
+    "disc-v2-series": {
+      "prompt": "Analizează modul în care creatorii de top de conținut scurt structurează serii episodice pentru ca spectatorii să se aboneze pentru Partea 2.",
+      "subtitle": "Construiește arcuri narative captivante",
+      "title": "Hook-uri pentru serii episodice"
+    },
+    "hq-batch": {
+      "prompt": "Organizează sarcinile din calendar și schițele de script într-un plan rapid de filmare de 2 ore.",
+      "subtitle": "Filmează 3 materiale într-un singur setup",
+      "title": "Plan de filmare de 2 ore"
+    },
+    "hq-hooks": {
+      "prompt_a": "Folosind lecțiile mele din videoclipuri virale și {{v1}}, oferă-mi 5 hook-uri proaspete de 0-3s pentru postările din această săptămână.",
+      "prompt_b": "Oferă-mi 5 hook-uri de 0-3s cu contrast ridicat pentru {{v1}}, create pentru a rezolva {{v2}}.",
+      "subtitle_a": "Construiește pe baza succeselor",
+      "subtitle_b": "Focus: {{v1}}",
+      "title_a": "Remixează-mi ADN-ul viral",
+      "title_b": "Rezolvă-mi blocajul principal"
+    },
+    "hq-priority": {
+      "prompt": "Analizează calendarul Today Planner, notițele fixate și scripturile active—spune-mi care este materialul cu cel mai mare ROI de filmat sau finalizat astăzi și de ce.",
+      "subtitle": "Filmarea cu cel mai mare ROI din HQ",
+      "title": "Ce ar trebui să filmez astăzi?"
+    },
+    "hq-reels": {
+      "prompt": "Găsește 4 Instagram Reels live care pot fi redate în {{v1}} pentru a inspira sesiunea de filmare de astăzi.",
+      "subtitle": "Live în {{v1}}",
+      "title": "Scoutează IG Reels proaspete astăzi"
+    },
+    "hq-studio": {
+      "prompt": "Transformă notița sau scriptul meu prioritar din Today HQ într-o postare gata de publicat în Content Studio.",
+      "subtitle": "Pregătește descriere + CTA",
+      "title": "Sincronizează munca -> Studio"
+    },
+    "hq-v1-car": {
+      "prompt": "Schițează un carusel Instagram de 7 slide-uri din notița mea activă de top sau tema de board pentru {{v1}}.",
+      "subtitle": "Material educațional de 7 slide-uri",
+      "title": "Carusel rapid din HQ"
+    },
+    "hq-v1-creators": {
+      "prompt": "Distribuie 3 tehnici de storytelling care au succes în prezent în {{v1}} și pe care {{v2}} le poate filma solo astăzi.",
+      "subtitle": "Indicii de ritm și încadrare",
+      "title": "Studiază 3 exemple de nișă"
+    },
+    "hq-v1-note": {
+      "prompt": "Alege cea mai bună notiță fixată și transform-o într-o schiță de script de 45 de secunde în Proiecte.",
+      "subtitle": "Transformă ideea în producție",
+      "title": "Transformă notița fixată -> Script"
+    },
+    "hq-v1-pulse": {
+      "prompt": "Rezumă ce indică spațiul meu de lucru și metricile IG că ar trebui schimbat la hook-urile de conținut din această săptămână.",
+      "subtitle": "Vizualizări + ajustări de hook",
+      "title": "Verificare matinală IG Pulse"
+    },
+    "hq-v1-resched": {
+      "prompt": "Verifică sarcinile neterminate din calendar și ajută-mă să reprogramez eficient scenariul principal pentru lunea viitoare.",
+      "subtitle": "Flux săptămânal organizat",
+      "title": "Reechilibrare calendar restant"
+    },
+    "hq-v1-vault": {
+      "prompt": "Generează 2 șabloane de hook cu impact ridicat pentru săptămâna aceasta și salvează-le în Swipe Vault.",
+      "subtitle": "Arhivează în Swipe Vault",
+      "title": "Salvează insight-ul zilei"
+    },
+    "hq-week": {
+      "prompt": "Analizează golurile din calendarul meu pentru săptămâna viitoare și programează 2 Instagram Reels + 1 Carousel adaptate pentru {{v1}} ({{v2}}).",
+      "subtitle": "3 postări echilibrate",
+      "title": "Umple spațiile libere săptămânal"
+    },
+    "ig-bench": {
+      "prompt": "Găsește 4 Reels active și populare în {{v1}} folosind subiecte similare cu ale contului meu și evidențiază diferențele de ritm.",
+      "subtitle": "Compară cu {{v1}}",
+      "title": "Benchmark pentru Reels"
+    },
+    "ig-board-drop": {
+      "prompt": "Creează un card de inspirație pe Strategy Board care să rezume ce demonstrează datele mele IG Pulse și trimite-l către AI Chat.",
+      "subtitle": "Transformă datele în strategie",
+      "title": "Adaugă insight-uri IG pe Board"
+    },
+    "ig-double-down": {
+      "prompt": "Analizează cel mai vizionat Reel al meu din Daily IG Pulse și schițează un scenariu complet de 45 de secunde pentru o continuare (Partea 2) în Proiecte.",
+      "subtitle": "Scrie Partea 2 imediat",
+      "title": "Clonează succesul Reel-ului meu"
+    },
+    "ig-recovery": {
+      "prompt": "Ia subiectul celui mai slab performant Reel recent din Daily IG Pulse și rescrie 3 hook-uri de 0-3s mult mai puternice + suprapuneri pentru copertă.",
+      "subtitle": "Repară conceptele slabe",
+      "title": "3 rescrieri de hook-uri"
+    },
+    "ig-schedule": {
+      "prompt": "Programează 3 sarcini concrete de filmare/publicare Reels în calendarul meu, bazate pe recomandările din Daily IG Pulse.",
+      "subtitle": "Stabilește ritmul de recuperare",
+      "title": "Programează 3 filmări Pulse"
+    },
+    "ig-v1-carousel": {
+      "prompt": "Convertește cel mai bun concept de Reel recent din IG Pulse într-un Instagram Carousel de 7 slide-uri pentru a crește numărul de salvări.",
+      "subtitle": "Atrage urmăritori non-video",
+      "title": "Transformă Reel în Carousel"
+    },
+    "ig-v1-cover": {
+      "prompt": "Auditează titlurile de pe coperțile recente ale Instagram Reels și rescrie 5 titluri mai clare de maximum 6 cuvinte pentru mai multe click-uri în grila /reels/.",
+      "subtitle": "Maximizează rata de click /reels/",
+      "title": "Auditează textul coperților"
+    },
+    "ig-v1-cta": {
+      "prompt": "Oferă-mi 3 CTA-uri subtile pentru profil/follow adaptate pentru Reels-urile {{v1}}, care să crească rata de conversie a urmăritorilor la 1.000 de vizualizări.",
+      "subtitle": "Optimizează funnel-ul de profil",
+      "title": "Convertește vizualizări în urmăritori"
+    },
+    "ig-v1-next": {
+      "prompt": "Planifică un mix echilibrat de 7 zile de Instagram Reels pentru {{v1}}, bazat pe valorile mele actuale din IG Pulse.",
+      "subtitle": "Mix de reach și autoritate",
+      "title": "Planifică următoarele 7 postări"
+    },
+    "ig-v1-series": {
+      "prompt": "Cum poate {{v1}} să mențină prospețimea unei serii de Reels pe mai multe zile (ex: Ziua 22/23) pentru ca retenția să continue să crească?",
+      "subtitle": "Previno oboseala după ziua 20",
+      "title": "Optimizare serie de 30 de zile"
+    },
+    "ig-v1-vault": {
+      "prompt": "Salvează structura Reel-ului meu cu cea mai bună performanță din IG Pulse în Swipe Vault ca șablon personal reutilizabil.",
+      "subtitle": "Arhivează succesul personal",
+      "title": "Salvează formula câștigătoare"
+    },
+    "ig-views-diag": {
+      "prompt": "Analizează Reels-urile urmărite în Instagram Pulse și numărul de vizualizări, explică de ce cele mai bune au depășit performanța celor mai slabe și oferă-mi schimbarea nr. 1 pentru următoarea postare.",
+      "subtitle": "De ce Reels ating 2K–58K",
+      "title": "Diagnostichează vizualizările"
+    },
+    "node-batch": {
+      "prompt": "Transformă \"{{v1}}\" într-un plan de filmare de 30 de minute cu 3 variații de hook pe care le pot filma una după alta.",
+      "subtitle": "Înregistrează 3 variații azi",
+      "title": "Checklist filmare rapidă"
+    },
+    "node-broll": {
+      "prompt": "Generează un plan de 6 cadre verticale de B-Roll și iluminare din \"{{v1}}\" pentru {{v2}}.",
+      "subtitle": "Plan exact de cameră și lumini",
+      "title": "Construiește B-Roll și listă cadre"
+    },
+    "node-car": {
+      "prompt": "Transformă \"{{v1}}\" într-o structură clară de Instagram Carousel cu 7 slide-uri pentru {{v2}}.",
+      "subtitle": "Structură de 7 slide-uri",
+      "title": "Transformă în Carousel"
+    },
+    "node-contrarian": {
+      "prompt": "Oferă-mi 3 unghiuri îndrăznețe și contradictorii bazate pe \"{{v1}}\" adaptate pentru {{v2}}.",
+      "subtitle": "Contestă clișeele din nișă",
+      "title": "Punct de vedere contrarian"
+    },
+    "node-creators": {
+      "prompt": "Ce formate de Instagram Reels de succes ar trebui să combine {{v1}} cu \"{{v2}}\"?",
+      "subtitle": "Câștigă în {{v1}}",
+      "title": "Formate de studiat"
+    },
+    "node-critique": {
+      "prompt": "Critică \"{{v1}}\" fără menajamente și oferă-mi 5 hook-uri de deschidere de 0-3s cu tensiune mai mare.",
+      "subtitle": "Repară abandonul la 0-3s",
+      "title": "Test de stres pentru hook"
+    },
+    "node-hook": {
+      "prompt": "Extrage 5 hook-uri de deschidere de 0-3s care opresc scroll-ul direct din \"{{v1}}\" adaptate pentru {{v2}}.",
+      "subtitle": "Din acest context exact",
+      "title": "Găsește cel mai puternic hook"
+    },
+    "node-read": {
+      "prompt": "Rezumă cea mai pertinentă teză creativă din \"{{v1}}\" și sugerează următorul pas cu cel mai mare impact pentru {{v2}}.",
+      "subtitle": "Unghi principal și concluzii",
+      "title": "Sintetizează acest element"
+    },
+    "node-reels": {
+      "prompt": "Analizează „{{v1}}” și găsește-mi Instagram Reels reale, care pot fi redate, ce se potrivesc exact cu această idee.",
+      "subtitle": "Inspirație live",
+      "title": "Găsește Instagram Reels potrivite"
+    },
+    "node-script": {
+      "prompt": "Transformă „{{v1}}” într-un scenariu de Instagram Reel de 45 de secunde, gata de filmat, în stilul {{v2}}.",
+      "subtitle": "Plan detaliat pas cu pas",
+      "title": "Scrie un scenariu de Reel de 45s"
+    },
+    "node-series": {
+      "prompt": "Transformă „{{v1}}” într-o serie de 3 episoade Reels conectate, astfel încât spectatorii să urmărească Partea 2 și Partea 3.",
+      "subtitle": "Arc narativ pe mai multe zile",
+      "title": "Transformă în serie de 3 părți"
+    },
+    "node-sound": {
+      "prompt": "Recomandă atmosfera sonoră, tempo-ul muzicii și momentele de tăiere pentru „{{v1}}” pentru a îmbunătăți {{v2}}.",
+      "subtitle": "Stare audio și momente cheie",
+      "title": "Potrivește muzica și ritmul"
+    },
+    "node-story": {
+      "prompt": "Restructurează „{{v1}}” într-un arc narativ emoțional: Cârlig -> Fricțiune -> Schimbare -> Concluzie pentru {{v2}}.",
+      "subtitle": "Tensiune -> momente de impact",
+      "title": "Aprofundează arcul narativ"
+    },
+    "node-studio": {
+      "prompt": "Transformă „{{v1}}” într-o postare gata de publicat în Content Studio pentru {{v2}}.",
+      "subtitle": "Legendă + CTA gata de utilizare",
+      "title": "Creează postare în Content Studio"
+    },
+    "node-tele": {
+      "prompt": "Rescrie „{{v1}}” sub formă de linii clare pentru Teleprompter, cu indicii [BEAT] și [CUT] pentru {{v2}}.",
+      "subtitle": "Text adaptat pentru vorbire",
+      "title": "Linii gata pentru Teleprompter"
+    },
+    "node-vault": {
+      "prompt": "Rafinează „{{v1}}” și salvează-l curat în Swipe Vault pentru {{v2}}.",
+      "subtitle": "Arhivează un unghi câștigător",
+      "title": "Salvează în Swipe Vault"
+    },
+    "node-visual": {
+      "prompt": "Scrie 5 suprapuneri de text de impact de maxim 6 cuvinte pentru Cadrul 1 și miniaturi care să se potrivească cu „{{v1}}”.",
+      "subtitle": "5 suprapuneri de text pentru Cadrul 1",
+      "title": "Text de copertă care oprește scroll-ul"
+    },
+    "node-wire": {
+      "prompt": "Conectează „{{v1}}” cu restul grupurilor din Strategy Board și propune conceptul campaniei unificate.",
+      "subtitle": "Sinteză între carduri",
+      "title": "Conectează cu întregul board"
+    },
+    "notes-board": {
+      "prompt": "Ia cea mai puternică Notă de Idee și plaseaz-o în grupul de Inspirație al Strategy Board-ului meu activ.",
+      "subtitle": "Începe un card de strategie vizuală",
+      "title": "Trimite cea mai bună Notă pe Board"
+    },
+    "notes-cluster": {
+      "prompt": "Analizează toate Notele de Idei scrise și grupează-le în 3 piloni de conținut clari, cu #hashtags recomandate și pași următori.",
+      "subtitle": "Organizează gânduri brute + #tags",
+      "title": "Grupează Notele în 3 Piloni"
+    },
+    "notes-hooks": {
+      "prompt": "Rescrie cele mai recente Note de Idei în 5 cârlige de impact de 0-3 secunde, gata de filmat.",
+      "subtitle": "5 deschideri care opresc scroll-ul",
+      "title": "Transformă Notele în cârlige de 0-3s"
+    },
+    "notes-promote": {
+      "prompt": "Citește Notele de Idei fixate și recente, alege scânteia cu cel mai mare potențial și schițează un scenariu complet de Reel de 45 de secunde în Proiecte.",
+      "subtitle": "Salvează direct în Proiecte",
+      "title": "Transformă Nota în scenariu de Reel"
+    },
+    "notes-reels": {
+      "prompt": "Găsește 4 Instagram Reels reale, care pot fi redate, legate de ideile din Notele mele recente.",
+      "subtitle": "Referințe de ritm vizual",
+      "title": "Găsește Instagram Reels potrivite Notelor"
+    },
+    "notes-schedule": {
+      "prompt": "Alege cele mai pregătite 3 Note de Idei și programează-le în calendarul meu pentru săptămâna viitoare.",
+      "subtitle": "Rezervă 3 sloturi în calendar",
+      "title": "Transformă Notele în săptămână de filmare"
+    },
+    "notes-v1-add": {
+      "prompt": "Generează 3 Note de Idei clare, gata de filmat, despre {{v1}} pentru {{v2}} și salvează-le în Note de Idei.",
+      "subtitle": "Personalizat pentru {{v1}}",
+      "title": "Capturează 3 Note de Idei noi"
+    },
+    "notes-v1-carousel": {
+      "prompt": "Combină perspectivele conexe din Notele mele de Idei într-o schiță clară de Carusel cu 7 slide-uri în Carousel Studio.",
+      "subtitle": "Structură de 7 slide-uri",
+      "title": "Combină 3 Note într-un Carusel"
+    },
+    "notes-v1-contrarian": {
+      "prompt": "Alege cea mai prudentă notă din Notele mele de Idei și arată 3 moduri de a-i ascuți punctul de vedere.",
+      "subtitle": "Provocă schițele sigure",
+      "title": "Ascute perspectiva contrariană"
+    },
+    "notes-v1-live": {
+      "prompt": "Verifică tendințele live de conținut scurt în {{v1}} care se intersectează cu Notele mele de Idei active chiar acum.",
+      "subtitle": "Validează unghiuri actuale",
+      "title": "Verifică tendințele live pentru Note"
+    },
+    "notes-v1-studio": {
+      "prompt": "Transformă cea mai bună Notă de Idee într-o postare gata de publicat în Content Studio, cu legendă și CTA.",
+      "subtitle": "Din nota fixată + hashtag-uri",
+      "title": "Scrie o postare în Content Studio"
+    },
+    "notes-v1-vault": {
+      "prompt": "Arhivează cea mai bună Notă de Idee cu cârlig în Swipe Vault, astfel încât să rămână reutilizabilă pe mai multe board-uri.",
+      "subtitle": "Salvează un cârlig reutilizabil",
+      "title": "Promovează Nota în Swipe Vault"
+    },
+    "prm-board": {
+      "prompt": "Revizuiește fluxurile de lucru comune ale creatorilor și spune-mi ce categorii de prompt-uri lipsesc pentru {{v1}}.",
+      "subtitle": "Identifică fluxurile lipsă",
+      "title": "Auditează acoperirea bibliotecii de prompt-uri"
+    },
+    "prm-build": {
+      "prompt": "Proiectează 4 comenzi rapide /slash reutilizabile, adaptate special pentru fluxul de lucru {{v2}} al {{v1}} (cârlige, tăieturi vizuale, reutilizare, critică).",
+      "subtitle": "Creat pentru {{v1}}",
+      "title": "Creează 4 comenzi /slash personalizate"
+    },
+    "prm-chain": {
+      "prompt": "Arată-mi secvența ideală de 3 pași /slash pe un Panou de Strategie pentru a trece de la o idee brută la o postare gata de publicat în Content Studio.",
+      "subtitle": "Cârlig -> Script -> Studio",
+      "title": "Înlănțuiește comenzi într-un flux"
+    },
+    "prm-reels": {
+      "prompt": "Găsește 4 Instagram Reels redate acum în {{v1}} și analizează primele lor 3 secunde.",
+      "subtitle": "Descoperire de nișă live",
+      "title": "Comandă pentru a scana IG Reels"
+    },
+    "prm-script": {
+      "prompt": "Rulează acum o analiză completă a scriptului cinematografic pentru un nou video {{v1}} pentru {{v2}}, incluzând camera, iluminarea și momentele vorbite.",
+      "subtitle": "Testează în răspuns live",
+      "title": "Rulează comanda Regizor Script"
+    },
+    "prm-skill": {
+      "prompt": "Antrenează o Abilitate de Specialist activă permanent, combinând cele mai bune reguli de cârlig și storytelling ale {{v1}}.",
+      "subtitle": "Mod expert activ permanent",
+      "title": "Transformă comanda -> Abilitate Specialist"
+    },
+    "prod-broll": {
+      "prompt": "Creează o listă de verificare pentru o configurare de filmare solo de înaltă calitate, care necesită echipament minim pentru {{v1}}.",
+      "subtitle": "Filmări solo rapide",
+      "title": "Listă B-Roll solo cu echipament minim"
+    },
+    "prod-cal": {
+      "prompt": "Programează un bloc de filmare dedicat în calendarul meu, cu mementouri pentru locație și echipament.",
+      "subtitle": "Blochează locația și pregătirea",
+      "title": "Rezervă bloc de filmare în Calendar"
+    },
+    "prod-open": {
+      "prompt": "Proiectează 3 cadre vizuale de deschidere izbitoare (mișcarea camerei + lumină practică + acțiunea subiectului) adaptate pentru {{v1}}.",
+      "subtitle": "Cârlig înainte de a vorbi",
+      "title": "Direcție vizuală pentru cadrul 0-3s"
+    },
+    "prod-reels": {
+      "prompt": "Găsește 4 Instagram Reels redate live care demonstrează o încadrare vizuală atmosferică sau un ritm alert în {{v1}}.",
+      "subtitle": "Referințe cinematografice redate",
+      "title": "Găsește IG Reels cu iluminare vizuală"
+    },
+    "prod-script": {
+      "prompt": "Transformă planul meu actual de scene și cadre într-un draft de script cu VO/vorbire sincronizat în Proiecte.",
+      "subtitle": "Blochează momentele vorbite",
+      "title": "Sincronizează scene -> Proiecte"
+    },
+    "prod-shots": {
+      "prompt": "Analizează configurarea mea activă {{v1}} și generează un plan de filmare vertical clar, cu 6 cadre, incluzând indicii de iluminare și mișcare pentru {{v2}}.",
+      "subtitle": "Încadrare, distanță focală și lumină",
+      "title": "Plan de cameră cadru cu cadru"
+    },
+    "qc-an-script": {
+      "label": "Aplică învățăminte -> Script",
+      "prompt": "Redactează un script nou de Reel de 45 de secunde, aplicând cele mai recente învățăminte salvate despre scripturi."
+    },
+    "qc-an-vault": {
+      "label": "Analiză Arhivă -> Seif",
+      "prompt": "Transformă cele mai recente perspective din analiza video/script într-o intrare de cârlig reutilizabilă în Swipe Vault."
+    },
+    "qc-boards-new": {
+      "label": "+ Panou Campanie Nou",
+      "prompt": "Creează un Panou de Strategie nou-nouț pentru următoarea campanie a {{v1}}, cu carduri de Inspirație și Execuție."
+    },
+    "qc-boards-synth": {
+      "label": "Sintetizează toate panourile",
+      "prompt": "Citește toate Panourile mele de Strategie și recomandă campania cu cel mai mare potențial de filmat săptămâna aceasta."
+    },
+    "qc-brainstorm": {
+      "label": "Brainstorm & Salvează",
+      "prompt": "Brainstorm pentru 3 idei video cu retenție ridicată pentru {{v1}}, bazate pe panoul și notițele mele, și salvează-le."
+    },
+    "qc-brand-dna": {
+      "label": "🧬 Ascute ADN-ul Vocii",
+      "prompt": "Auditează ADN-ul Vocii de Brand al {{v1}}, frazele semnătură și regulile de evitat—evidențiază ce face vocea noastră inconfundabilă."
+    },
+    "qc-brand-new": {
+      "label": "🏷️ Creează Persona Sub-Brand",
+      "prompt": "Creează un profil de persona pentru un sub-brand / serie complementar în Brands & Voice ADN pentru un nou pilon de conținut."
+    },
+    "qc-bs-save": {
+      "label": "⚡ Brainstorm & Salvează",
+      "prompt": "Brainstorm pentru 3 unghiuri video contrastante, cu retenție ridicată, pentru {{v1}} și salvează-le curat în spațiul meu de lucru."
+    },
+    "qc-bs-vault": {
+      "label": "🗃️ Salvează cel mai bun unghi în Seif",
+      "prompt": "Ia cel mai puternic unghi de brainstorm de acum și arhivează cârligul + formatul acestuia în Swipe Vault."
+    },
+    "qc-car-hooks": {
+      "label": "5 Titluri Slide-1",
+      "prompt": "Scrie 5 titluri de copertă pentru Slide-1 care opresc scroll-ul pentru pachetul meu activ de Carousels."
+    },
+    "qc-car-new": {
+      "label": "+ Construiește pachet de 7 slide-uri",
+      "prompt": "Creează și salvează un draft complet de Instagram Carousel cu 7 slide-uri pentru {{v1}}, optimizat pentru salvări."
+    },
+    "qc-disc-edits": {
+      "label": "🎞️ Stiluri de editare de impact",
+      "prompt": "Ce ritmuri de editare scurtă, indicii sonore și tranziții B-Roll generează o retenție ridicată chiar acum?"
+    },
+    "qc-disc-hooks": {
+      "label": "⚡ Modele de cârlig viral 0-3s",
+      "prompt": "Analizează primele 5 formule de cârlig vizual și vorbit de 0-3s care câștigă pe Reels și TikTok chiar acum."
+    },
+    "qc-disc-reels": {
+      "label": "🔎 Scanează Reels în tendințe",
+      "prompt": "Găsește 4 Instagram Reels virale redate live cu cârlige vizuale izbitoare chiar acum și analizează ritmul lor."
+    },
+    "qc-hq-fill": {
+      "label": "Umple sloturile libere din săptămână",
+      "prompt": "Inspectează golurile din calendarul meu pentru săptămâna viitoare și programează 2 Reels + 1 Carousel pentru {{v1}}."
+    },
+    "qc-hq-today": {
+      "label": "Top filmare pentru azi",
+      "prompt": "Analizează calendarul meu HQ de azi, notițele fixate și scripturile active—spune-mi piesa #1 de filmat astăzi."
+    },
+    "qc-ig-audit": {
+      "label": "📊 Diagnostichează vizualizări Reel",
+      "prompt": "Compară performanța urmărită a Instagram Reels (inclusiv numărul de vizualizări verificate) și identifică modelul câștigător pe care să îl dublezi."
+    },
+    "qc-ig-hooks": {
+      "label": "🔥 3 Cârlige de recuperare",
+      "prompt": "Scrie 3 cârlige de recuperare cu retenție ridicată bazate pe cele mai recente metrici IG Pulse și salvează-le ca idei de panou."
+    },
+    "qc-lib-audit": {
+      "label": "Clasifică activele gata de filmat",
+      "prompt": "Analizează-mi Library Vault și Pipeline-ul și spune-mi care sunt cele mai bune 2 active aproape gata de publicare."
+    },
+    "qc-lib-studio": {
+      "label": "Trimite Câștigător -> Studio",
+      "prompt": "Ia cel mai bun script salvat din Library și creează o postare gata de publicare în Content Studio."
+    },
+    "qc-next-monday": {
+      "label": "Mută pentru lunea viitoare",
+      "prompt_a": "Pentru lunea viitoare, mută „{{v1}}” în calendarul meu pentru lunea viitoare.",
+      "prompt_b": "Pentru lunea viitoare, mută cel mai recent script al meu în calendarul meu pentru lunea viitoare."
+    },
+    "qc-notes-promote": {
+      "label": "🎞️ Notă → Ciornă Script",
+      "prompt_a": "Transformă nota mea „{{v1}}” într-o ciornă completă de script pentru Reel, pas cu pas.",
+      "prompt_b": "Alege cea mai puternică Notă de Idei fixată și transform-o într-o ciornă completă de script pentru Reel."
+    },
+    "qc-notes-sprint": {
+      "label": "🗂️ Grupează teme săptămânale",
+      "prompt": "Grupează Notele mele de Idei împrăștiate în 3 piloni de conținut săptămânali clari, cu hashtag-uri."
+    },
+    "qc-prod-script": {
+      "label": "Sincronizează Plan -> Script",
+      "prompt": "Transformă planul meu activ de cadre într-o ciornă de script vorbit, adaptată în Proiecte."
+    },
+    "qc-prod-shots": {
+      "label": "Plan vertical cu 6 cadre",
+      "prompt": "Construiește un plan de filmare vertical clar, cu 6 cadre (încadrare, iluminare, mișcare) pentru producția mea activă."
+    },
+    "qc-prompts-gen": {
+      "label": "+ Creează 3 /Slash Prompts",
+      "prompt": "Proiectează 3 fluxuri de lucru reutilizabile /slash prompt adaptate special pentru pipeline-ul de conținut al {{v1}}."
+    },
+    "qc-prompts-skill": {
+      "label": "Antrenează Abilitate Specialist",
+      "prompt": "Activează și antrenează o Abilitate de Specialist personalizată, adaptată pentru hook-urile și ritmul {{v1}}."
+    },
+    "qc-scr-hook": {
+      "label": "⚡ 3 Deschideri mai puternice",
+      "prompt_a": "Rescrie deschiderea de 0-3 secunde a „{{v1}}” cu 3 hook-uri vizuale și verbale mai clare.",
+      "prompt_b": "Analizează scriptul meu activ din Proiecte și scrie 3 hook-uri vizuale și verbale de 0-3 secunde mai clare."
+    },
+    "qc-scr-nextmon": {
+      "label": "📅 Mută pentru lunea viitoare",
+      "prompt_a": "Pentru lunea viitoare, mută „{{v1}}” în calendarul meu pentru lunea viitoare.",
+      "prompt_b": "Pentru lunea viitoare, mută cel mai recent script al meu în calendarul meu pentru lunea viitoare."
+    },
+    "qc-snd-cues": {
+      "label": "SFX & Marcaje de ritm",
+      "prompt": "Adaugă adnotări scriptului meu activ cu [SFX] exact, pauze și indicii pentru tempo-ul muzicii."
+    },
+    "qc-snd-vault": {
+      "label": "Salvează Rețetă Audio -> Vault",
+      "prompt": "Salvează o listă de verificare reutilizabilă pentru design sonor și tranziții pentru {{v1}} în Swipe Vault."
+    },
+    "qc-studio-batch": {
+      "label": "🎬 Creează 3 postări Studio",
+      "prompt": "Redactează 3 postări gata de publicare pentru Content Studio (hook, pași script, descriere și CTA) pentru {{v1}} și adaugă-le în Content Studio."
+    },
+    "qc-studio-sched": {
+      "label": "📅 Programează lotul gata",
+      "prompt": "Programează postările mele gata din Content Studio pentru săptămâna viitoare, cu titluri și intervale orare clare."
+    },
+    "qc-tpl-new": {
+      "label": "📐 Construiește șablon personalizat",
+      "prompt": "Proiectează și salvează un șablon reutilizabil de Strategie adaptat special pentru fluxul de lucru specific al {{v1}}."
+    },
+    "qc-tpl-pick": {
+      "label": "⚡ Recomandă cel mai bun șablon",
+      "prompt": "Recomandă cel mai eficient șablon de planșă pentru obiectivul meu actual și schițează ce carduri să includ în el."
+    },
+    "qc-vault-board": {
+      "label": "🧩 Transformă Vault în Planșă",
+      "prompt": "Sintetizează cele mai bune intrări din Swipe Vault într-o nouă Planșă de Strategie de campanie pentru {{v1}}."
+    },
+    "qc-vault-gen": {
+      "label": "✨ Generează 3 Swipe-uri Vault",
+      "prompt": "Generează 3 hook-uri/formate de Swipe Vault cu retenție ridicată, adaptate pentru nișa {{v1}}, și salvează-le direct în Swipe Vault."
+    },
+    "qc-vid-remix": {
+      "label": "🎥 Remix video de top",
+      "prompt_a": "Remixează „{{v1}}” într-un script original de 45 de secunde în vocea {{v2}}.",
+      "prompt_b": "Alege cea mai puternică structură de hook din VideoRadar și redactează un script original de 45 de secunde pentru {{v1}}."
+    },
+    "qc-vid-scout": {
+      "label": "🔎 Caută Reels cu 2K+ vizualizări",
+      "prompt": "Găsește 4 Instagram Reels care rulează bine în nișa {{v1}} și salvează cele mai bune 2 direct în Swipe Vault."
+    },
+    "qc-wire-all": {
+      "label": "Conectează toate grupurile de planșă",
+      "prompt": "Conectează toate grupurile și cardurile de pe Planșa mea de Strategie activă în YouTuMax AI Agent și rezumă modul în care se interconectează."
+    },
+    "radar-board-card": {
+      "prompt": "Creează un card de Inspirație de mare impact pe Planșa mea de Strategie, combinând cel mai bun truc de ritm din VideoRadar pentru {{v1}}.",
+      "subtitle": "Adaugă în grupul Inspirație",
+      "title": "Trimite referința către Planșa Agentului"
+    },
+    "radar-creators": {
+      "prompt": "Ce creatori emergenți din {{v1}} folosesc un ritm curat și o retenție ridicată fără clickbait?",
+      "subtitle": "Benchmark-uri de formatare proaspete",
+      "title": "Creatori subevaluați de urmărit"
+    },
+    "radar-patterns": {
+      "prompt": "Analizează tiparele de deschidere de 0-3 secunde din videoclipurile de top din VideoRadar și arată ce funcționează cel mai bine pentru {{v1}}.",
+      "subtitle": "Din videoclipurile Radar de top",
+      "title": "Extrage tipare de hook câștigătoare"
+    },
+    "radar-remake": {
+      "prompt": "Ia cea mai puternică formulă de storytelling din VideoRadar și redactează un script de Reel de 45 de secunde adaptat pentru {{v1}}.",
+      "subtitle": "În ADN-ul vocal al {{v1}}",
+      "title": "Transformă un outlier într-un script de 45s"
+    },
+    "radar-scout-2k": {
+      "prompt": "Caută live Instagram Reels care rulează în {{v1}} cu hook-uri puternice, explică formulele lor vizuale și salvează primele 2 în Swipe Vault.",
+      "subtitle": "Live în {{v1}}",
+      "title": "Caută IG Reels cu 2K+ vizualizări"
+    },
+    "radar-v1-batch": {
+      "prompt": "Programează un plan de filmare pentru weekend, adaptând 3 formate distincte din VideoRadar în calendarul meu.",
+      "subtitle": "3 formate dovedite simultan",
+      "title": "Plan de sprint pentru filmări de weekend"
+    },
+    "radar-v1-carousel": {
+      "prompt": "Convertește un concept câștigător din VideoRadar în {{v1}} într-o ciornă de Carousels cu 7 slide-uri salvabilă.",
+      "subtitle": "Defalcare vizuală pe 7 slide-uri",
+      "title": "Adaptează teza Reel la Carousels"
+    },
+    "radar-v1-contrarian": {
+      "prompt": "Identifică clișeele folosite excesiv în videoclipurile {{v1}} chiar acum și propune 3 unghiuri contrare mai proaspete pentru {{v2}}.",
+      "subtitle": "Răstoarnă tendințele saturate",
+      "title": "Unghiuri de contra-programare"
+    },
+    "radar-v1-cut": {
+      "prompt": "Analizează modul în care cele mai bune Reels din {{v1}} suprapun A-roll, B-roll și text în primele 8 secunde.",
+      "subtitle": "Retenție la fiecare 3 secunde",
+      "title": "Studiu de frecvență tăieturi și B-roll"
+    },
+    "radar-v1-lowview": {
+      "prompt": "Compară ambalarea Reels cu vizualizări mari vs. mici în {{v1}}, astfel încât {{v2}} să evite miniaturi Frame-1 slabe.",
+      "subtitle": "Repară capcanele de ambalare",
+      "title": "De ce videoclipurile bune eșuează"
+    },
+    "radar-v1-studio": {
+      "prompt": "Creează o postare gata de publicat în Content Studio, refăcând un unghi Video Radar dovedit, în stilul {{v1}}.",
+      "subtitle": "Descriere completă + ciornă postare",
+      "title": "Pregătește remake în Studio"
+    },
+    "radar-v2-comments": {
+      "prompt": "Arată cum videoclipurile de top din {{v1}} generează salvări vs. distribuiri în ultimele 5 secunde.",
+      "subtitle": "Mix de semnale algoritmice",
+      "title": "Comment-bait vs. save-bait"
+    },
+    "radar-v2-cta": {
+      "prompt": "Scrie 5 linii de CTA de final care par naturale pentru storytelling-ul {{v1}}, fără a suna promoțional.",
+      "subtitle": "Puncte de legătură naturale",
+      "title": "5 CTA-uri de final non-cringe"
+    },
+    "radar-v2-hookdb": {
+      "prompt": "Creează 6 deschideri vizuale Frame-1 distincte, adaptate pentru {{v1}}, și salvează-le ca un card pe panoul meu activ de strategie.",
+      "subtitle": "6 configurații Frame-1",
+      "title": "Construiește matricea de cârlige vizuale"
+    },
+    "radar-v2-sound": {
+      "prompt": "Analizează cum cadența vocală și tranzițiile sonore dublează ratele de finalizare pe cele mai bune Reels din {{v1}}.",
+      "subtitle": "Schimbări audio și VO",
+      "title": "Analiză sunet și ritm"
+    },
+    "radar-v2-tele": {
+      "prompt": "Scrie 3 deschideri scurte pentru Reels, bazate pe vorbire, modelate după hiturile cu retenție ridicată din Video Radar.",
+      "subtitle": "Ciorne vorbite cu ritm natural",
+      "title": "3 scripturi rapide pentru teleprompter"
+    },
+    "radar-v2-vault": {
+      "prompt": "Generează 3 șabloane de cârlige Video Radar dovedite pentru {{v1}} și salvează-le direct în Swipe Vault.",
+      "subtitle": "Extindere instantanee a bibliotecii",
+      "title": "Salvează 3 cârlige în Vault"
+    },
     "radarVaultSavePrompt": "Identifică 3 formate de succes din VideoRadar pentru {{niche}} și salvează structura lor în Swipe Vault-ul meu.",
     "radarVaultSaveSubtitle": "Construiește o bibliotecă reutilizabilă",
-    "radarVaultSaveTitle": "Curiază 3 idei în Vault"
+    "radarVaultSaveTitle": "Curiază 3 idei în Vault",
+    "scr-audit": {
+      "prompt": "Auditează \"{{v1}}\" pentru zone moarte de ritm și sugerează întreruperi de tipar exacte la fiecare 4-6 secunde.",
+      "subtitle": "Identifică momentele de abandon",
+      "title": "Audit ritm de retenție"
+    },
+    "scr-cal": {
+      "prompt": "Creează o listă de verificare pentru postare, text de copertă și descriere pentru lansarea \"{{v1}}\" pe Instagram Reels.",
+      "subtitle": "Plan de descriere și postare",
+      "title": "Pregătește lista de lansare"
+    },
+    "scr-car": {
+      "prompt": "Transformă scriptul meu \"{{v1}}\" într-o schiță compactă de 7 slide-uri pentru un carusel pe Instagram.",
+      "subtitle": "Rezumat vizual de 7 slide-uri",
+      "title": "Repurpose în carusel"
+    },
+    "scr-hook": {
+      "prompt": "Rescrie primele 3 secunde din \"{{v1}}\" în 3 deschideri vizuale + vorbite mai puternice pentru {{v2}}.",
+      "subtitle": "3 deschideri mai puternice",
+      "title": "Îmbunătățește cârligul 0-3s"
+    },
+    "scr-reels": {
+      "prompt": "Găsește 4 Instagram Reels care se potrivesc cu subiectul și ritmul \"{{v1}}\" în {{v2}}.",
+      "subtitle": "Inspirație de ritm live",
+      "title": "Găsește Reels vizuale pe IG"
+    },
+    "scr-shoot": {
+      "prompt": "Creează o listă de verificare rapidă și practică pentru înregistrare, cu indicii vizuale și momente pentru text pe ecran pentru \"{{v1}}\".",
+      "subtitle": "Recuzită, vizualuri și indicii",
+      "title": "Plan de înregistrare și vizual"
+    },
+    "scr-v1-broll": {
+      "prompt": "Generează un tabel cu B-roll, încadrare și direcție de iluminare, cadru cu cadru, pentru \"{{v1}}\".",
+      "subtitle": "Listă exactă de cadre",
+      "title": "Indicii B-Roll și iluminare"
+    },
+    "scr-v1-move": {
+      "prompt": "Pentru lunea viitoare, mută \"{{v1}}\" în calendarul meu.",
+      "subtitle": "Reprogramare dată filmare",
+      "title": "Mută pentru lunea viitoare"
+    },
+    "scr-v1-punch": {
+      "prompt": "Scurtează \"{{v1}}\" eliminând cuvintele de umplutură, păstrând în același timp vocea autentică a {{v2}}.",
+      "subtitle": "Respirație și cadență mai strânse",
+      "title": "Scurtează scriptul cu 20%"
+    },
+    "scr-v1-sequel": {
+      "prompt": "Scrie un CTA de tip cliffhanger natural și o premisă de script pentru Partea 2, continuând \"{{v1}}\".",
+      "subtitle": "Cârlig pentru comentarii",
+      "title": "Pitch pentru Partea 2"
+    },
+    "scr-v1-sound": {
+      "prompt": "Adaugă schimbări de tempo muzical, momente de liniște și indicii SFX pe \"{{v1}}\".",
+      "subtitle": "Ritm la fiecare 3 secunde",
+      "title": "Indicii SFX și muzică"
+    },
+    "scr-v1-studio": {
+      "prompt": "Creează un pachet de postare Repurpose (descriere IG Reel + titlu Shorts + CTA) din \"{{v1}}\".",
+      "subtitle": "Creează postare multi-platformă",
+      "title": "Trimite către Repurpose"
+    },
+    "snd-card": {
+      "prompt": "Creează un card de inspirație sonoră care rezumă indiciile de sunet și muzică pentru panoul meu activ de strategie.",
+      "subtitle": "Adaugă la grupul de inspirație",
+      "title": "Salvează referință audio -> Card panou"
+    },
+    "snd-pacing": {
+      "prompt": "Recomandă intervale BPM pentru muzică, texturi ambientale și tranziții SFX adaptate stilului {{v2}} din {{v1}}.",
+      "subtitle": "Sincronizează editările pe ritm",
+      "title": "Tempo muzical și sincronizarea tăieturilor"
+    },
+    "snd-reels": {
+      "prompt": "Găsește 4 Instagram Reels redate în {{v1}} care folosesc designul sonor în mod excepțional.",
+      "subtitle": "Studierea ritmului audio",
+      "title": "Caută IG Reels bazate pe sunet"
+    },
+    "snd-script": {
+      "prompt": "Adaugă note pe cel mai recent script al meu cu indicii exacte de [SFX] și creșteri muzicale pentru a îmbunătăți retenția.",
+      "subtitle": "Ritmul teleprompterului",
+      "title": "Adaugă indicii SFX -> Script"
+    },
+    "snd-silence": {
+      "prompt": "Oferă-mi 5 trucuri de tranziție audio (risere, pauze de liniște, schimbări de sunet ambiental) pentru primele 3 secunde ale unui Reel.",
+      "subtitle": "Hook prin pauză audio",
+      "title": "Indicii audio pentru întreruperea tiparului"
+    },
+    "snd-vault": {
+      "prompt": "Salvează o listă de verificare curată pentru designul sonor pentru {{v1}} în Swipe Vault.",
+      "subtitle": "Rețetă audio reutilizabilă",
+      "title": "Arhivează ghidul sonor -> Vault"
+    },
+    "st-scr-audit": {
+      "prompt": "Auditează momentele cheie ale scriptului meu activ, evidențiază unde spectatorii ar putea trece peste și ajustează dialogul.",
+      "subtitle": "Elimină balastul și adaugă pauze",
+      "title": "Editare pentru retenție linie cu linie"
+    },
+    "st-scr-car": {
+      "prompt": "Convertește schița mea activă din Proiecte într-o schiță curată de Instagram Carousel cu 7 slide-uri.",
+      "subtitle": "Salvează direct în Carousels",
+      "title": "Script -> Carousel cu 7 slide-uri"
+    },
+    "st-scr-hook": {
+      "prompt": "Analizează scriptul meu activ din Proiecte și scrie 5 deschideri mai puternice (vizual + vorbit) de 0-3s în vocea lui {{v1}}.",
+      "subtitle": "Corectează abandonul în Proiecte",
+      "title": "Rescrie deschiderea 0-3s x5"
+    },
+    "st-scr-reels": {
+      "prompt": "Găsește 4 Instagram Reels care se potrivesc cu subiectul și energia scriptului meu actual în {{v1}}.",
+      "subtitle": "Referințe vizuale pentru cadre",
+      "title": "Găsește Reels cu ritm similar"
+    },
+    "st-scr-sched": {
+      "prompt": "Programează scriptul meu activ în calendarul acestei săptămâni și pregătește o listă rapidă de filmare în 5 pași.",
+      "subtitle": "Blochează filmarea și slotul de upload",
+      "title": "Programează filmarea în Calendar"
+    },
+    "st-scr-studio": {
+      "prompt": "Creează un pachet de postare pentru Content Studio (descriere, titlu copertă, CTA) pentru scriptul meu activ.",
+      "subtitle": "Descriere + hashtag-uri + CTA",
+      "title": "Pregătește postarea în Content Studio"
+    },
+    "st-scr-v1-broll": {
+      "prompt": "Construiește un tabel cu direcții pentru B-Roll vizual, încadrare și iluminare practică, potrivite pentru fiecare moment al scriptului meu activ.",
+      "subtitle": "Listă de cadre pentru fiecare moment",
+      "title": "Generează tabel B-Roll și iluminare"
+    },
+    "st-scr-v1-new": {
+      "prompt": "Scrie și salvează o schiță de script pentru un Reel nou de 45 de secunde în Proiecte pentru {{v1}} ({{v2}}) care rezolvă {{v3}}.",
+      "subtitle_a": "Construit din Viral ADN",
+      "subtitle_b": "Pentru {{v1}}",
+      "title": "Schițează un script de Reel nou"
+    },
+    "st-scr-v1-part2": {
+      "prompt": "Schițează o premisă naturală pentru o continuare (Partea 2) care recompensează comentatorii de la scriptul meu actual.",
+      "subtitle": "Recuperează spectatorii care revin",
+      "title": "Propune un script pentru Partea 2"
+    },
+    "st-scr-v1-pipe": {
+      "prompt": "Revizuiește toate scripturile mele salvate în etapele fluxului de lucru și recomandă ce să filmez astăzi pentru un impuls maxim.",
+      "subtitle": "Mută schițele blocate la Finalizat",
+      "title": "Auditează starea fluxului de scripturi"
+    },
+    "st-scr-v1-sound": {
+      "prompt": "Adaugă marcaje de ritm [BEAT], [SFX] și [VISUAL CUT] pe scriptul meu actual pentru a fi citit natural pe Teleprompter.",
+      "subtitle": "Respirație și pauze muzicale",
+      "title": "Adaugă SFX și marcaje de ritm"
+    },
+    "st-scr-v1-vault": {
+      "prompt": "Salvează cea mai bună structură de hook din biblioteca mea din Proiecte în Swipe Vault pentru reutilizare viitoare.",
+      "subtitle": "Păstrează deschiderea repetabilă",
+      "title": "Salvează Hook -> Swipe Vault"
+    },
+    "studio-audit": {
+      "prompt": "Revizuiește postările, scripturile și Carousels mele actuale din Content Studio și spune-mi care schițe sunt la un pas de a fi Gata de publicare.",
+      "subtitle": "Elimină blocajele către Gata",
+      "title": "Auditează fluxul Content Studio"
+    },
+    "studio-captions": {
+      "prompt": "Scrie descrieri mai clare pentru Instagram + YouTube Shorts și comentarii fixate pentru schițele mele active din Content Studio.",
+      "subtitle": "Generează salvări, distribuiri și DM-uri",
+      "title": "Îmbunătățește descrierile și CTA-urile"
+    },
+    "studio-gen-batch": {
+      "prompt": "Generează 3 proiecte complete de postare în Content Studio (titlu, hook vorbit, conținut, descriere, CTA) pentru {{v1}} și salvează-le direct în Content Studio.",
+      "subtitle": "Hook + text + canale țintă",
+      "title": "Creează 3 schițe de postare în Studio"
+    },
+    "studio-repurpose": {
+      "prompt": "Ia un subiect principal {{v1}} pentru {{v2}} și creează postări adaptate pentru Instagram, YouTube Shorts și LinkedIn în Content Studio.",
+      "subtitle": "IG, YT, TikTok și Threads",
+      "title": "Multiplică 1 idee principală x4"
+    },
+    "studio-sched": {
+      "prompt": "Ia cele mai bune idei din Content Studio și programează 3 sloturi concrete de publicare pentru săptămâna viitoare.",
+      "subtitle": "Cadentă săptămânală optimă",
+      "title": "Programează săptămâna în Calendar"
+    },
+    "studio-script": {
+      "prompt": "Alege cea mai puternică idee din Content Studio și generează un script complet de Reel, moment cu moment, în Proiecte.",
+      "subtitle": "Fișă de ritm completă de 45s",
+      "title": "Extinde schița Studio -> Script"
+    },
+    "studio-v1-batch": {
+      "prompt": "Creează o ordine de filmare grupată de 90 de minute pentru schițele mele din Content Studio, în funcție de iluminare și configurarea camerei.",
+      "subtitle": "Înregistrează 4 postări în 90 min",
+      "title": "Fișă de pregătire pentru filmare în serie"
+    },
+    "studio-v1-car": {
+      "prompt": "Convertește un concept recent din Content Studio într-o schiță de carusel cu 7 slide-uri, gata pentru design.",
+      "subtitle": "Format cu 7 slide-uri salvabil",
+      "title": "Transformă schița Studio în Carusel"
+    },
+    "studio-v1-hooks": {
+      "prompt": "Scrie 5 cârlige (hooks) alternative pentru cadrul 1 pentru postările mele viitoare din Content Studio în {{v1}}.",
+      "subtitle": "CTR mai mare pentru thumbnail și hook",
+      "title": "Test A/B pentru 5 deschideri de postare"
+    },
+    "studio-v1-nextmon": {
+      "prompt": "Programează sau mută postarea mea principală din Content Studio pentru lunea viitoare în calendar.",
+      "subtitle": "Organizare săptămânală curată",
+      "title": "Mută schița pentru lunea viitoare"
+    },
+    "studio-v1-reels": {
+      "prompt": "Găsește 4 Reels live redabile în {{v1}} pentru a calibra ritmul pentru coada de așteptare din Content Studio de săptămâna aceasta.",
+      "subtitle": "Înainte de publicarea din această săptămână",
+      "title": "Găsește Reels cu inspirație vizuală"
+    },
+    "studio-v1-vault": {
+      "prompt": "Salvează formatul cu cele mai bune performanțe din istoricul Content Studio ca șablon reutilizabil în Swipe Vault.",
+      "subtitle": "Salvează structura repetabilă",
+      "title": "Arhivează câștigătorul în Swipe Vault"
+    },
+    "tpl-audit": {
+      "prompt": "Sugerează cum ar trebui {{v1}} să combine șabloanele de Content Growth, Storytelling și Funnel pentru o acoperire lunară echilibrată și conversii.",
+      "subtitle": "Funnel vs Growth vs Reclame",
+      "title": "Compară categoriile de șabloane"
+    },
+    "tpl-create-custom": {
+      "prompt": "Proiectează un șablon de Strategy Board nou-nouț și reutilizabil (titlu, categorie, prompt de pornire pre-configurat și pași de flux de lucru) adaptat pentru {{v1}} ({{v2}}) și salvează-l în Șabloanele mele.",
+      "subtitle": "Creat pentru {{v1}}",
+      "title": "Generează șablon de Board personalizat"
+    },
+    "tpl-hooks": {
+      "prompt": "Scrie 5 prompturi de pornire cu impact ridicat, adaptate pentru nișa {{v1}}, astfel încât fiecare șablon lansat să genereze scripturi mai puternice imediat.",
+      "subtitle": "Instrucțiuni mai precise pentru agent",
+      "title": "Prompturi de pornire șablon x5"
+    },
+    "tpl-recommend": {
+      "prompt": "Analizează board-urile mele actuale și obiectivul ({{v1}}) și recomandă ce șablon de Strategy Board ar trebui să lansez chiar acum și de ce.",
+      "subtitle": "Rezolvare: {{v1}}",
+      "title": "Recomandă cel mai bun șablon acum"
+    },
+    "tpl-series": {
+      "prompt": "Creează și salvează un șablon de Board pentru o serie de 3 episoade Reels pentru {{v1}} în Șabloane.",
+      "subtitle": "Blueprint de funnel cu 3 episoade",
+      "title": "Creează șablon pentru motor de serie"
+    },
+    "tpl-sop": {
+      "prompt": "Transformă structura mea actuală de Strategy Board într-un șablon de Board personalizat, curat și repetabil, pe care îl pot refolosi în fiecare săptămână.",
+      "subtitle": "SOP săptămânal repetabil",
+      "title": "Transformă fluxul de lucru în șablon"
+    },
+    "tpl-v1-brand": {
+      "prompt": "Adaptează instrucțiunile șablonului nostru implicit de board special în jurul ADN-ului Brand Voice al {{v1}} și regulilor de evitare.",
+      "subtitle": "Rezultate blocate pe brand",
+      "title": "Adaptează șabloanele la Voice ADN"
+    },
+    "tpl-v1-cadence": {
+      "prompt": "Planifică o rotație de conținut pe 4 săptămâni, combinând diferite șabloane de Strategy Board cu calendarul meu săptămânal.",
+      "subtitle": "Ritm de studio pe 4 săptămâni",
+      "title": "Rotație lunară a șabloanelor"
+    },
+    "tpl-v1-launch": {
+      "prompt": "Creează un Strategy Board nou-nouț în {{v1}}, pre-populat cu note de Inspirație și Execuție pentru {{v2}}.",
+      "subtitle": "Canvas de flux de lucru personalizat",
+      "title": "Lansează un Board nou acum"
+    },
+    "tpl-v1-prompts": {
+      "prompt": "Sugerează 3 prompturi personalizate /slash concepute pentru a fi rulate chiar în interiorul unui șablon de Strategy Board proaspăt.",
+      "subtitle": "Accelerează rularea șabloanelor",
+      "title": "Adaugă pereche de Slash Prompt"
+    },
+    "tpl-v1-reels": {
+      "prompt": "Creează și salvează un șablon de Board pentru Reels de tip studiu de caz documentar, adaptat pentru {{v1}} în Șabloanele mele.",
+      "subtitle": "Salvează blueprint-ul documentar",
+      "title": "Șablon de Reel studiu de caz"
+    },
+    "tpl-v1-vault": {
+      "prompt": "Arată cum să combin șabloanele mele cu elementele din Swipe Vault, astfel încât fiecare board nou să înceapă încărcat cu referințe câștigătoare.",
+      "subtitle": "Fără începuturi pe pagină albă",
+      "title": "Combină șablon + Swipe Vault"
+    },
+    "v1-batch": {
+      "prompt": "Creează un program de filmare în serie de 2 ore în studio pentru a produce 3 Reels și 1 Carusel pentru {{v1}} săptămâna aceasta.",
+      "subtitle": "Înregistrează 4 materiale deodată",
+      "title": "Plan de filmare în serie de 2 ore"
+    },
+    "v1-broll": {
+      "prompt": "Creează o listă de verificare pentru filmare solo de înaltă calitate (unghiuri ale camerei, lumină principală, cadre B-Roll) pentru următorul meu Reel {{v1}}.",
+      "subtitle": "Ghid rapid de filmare solo",
+      "title": "Listă de cadre + plan de iluminare"
+    },
+    "v1-hooks": {
+      "prompt": "Scrie 5 deschideri reci (cold opens) de 0-3 secunde cu contrast ridicat pentru {{v1}} ({{v2}}), create special pentru {{v3}}.",
+      "subtitle": "Opritoare de scroll de 0-3s",
+      "title": "Auditează 5 deschideri reci noi"
+    },
+    "v1-live": {
+      "prompt": "Găsește 4 Reels live redabile în {{v1}} folosind cârlige vizuale izbitoare pentru cadrul 1 pe care {{v2}} le poate adapta.",
+      "subtitle": "Live în {{v1}}",
+      "title": "Scoutează cârlige vizuale în trend"
+    },
+    "v1-story": {
+      "prompt": "Proiectează o mini-serie de 3 episoade Instagram Reels pentru {{v1}} în {{v2}}, unde fiecare final face legătura cu următoarea încărcare.",
+      "subtitle": "Arc de retenție multi-episod",
+      "title": "Construiește mini-serie din 3 părți"
+    },
+    "v1-vault": {
+      "prompt": "Generează 2 defalcări de cârlige/formate cu retenție ridicată pentru {{v1}} și salvează-le în Swipe Vault-ul meu.",
+      "subtitle": "Salvează referințe noi de nișă",
+      "title": "Generează 2 elemente Swipe Vault"
+    },
+    "v2-board": {
+      "prompt": "Analizează tot ce se află în spațiul de lucru activ {{v1}} pentru {{v2}}, apoi recomandă cea mai convingătoare filmare pentru astăzi.",
+      "subtitle": "Conectează cardurile într-un plan",
+      "title": "Sintetizează {{v1}}"
+    },
+    "v2-contrarian": {
+      "prompt": "Oferă-mi 4 concepte de Reel care combat miturile pentru {{v1}} în {{v2}}, care să stârnească comentarii pertinente.",
+      "subtitle": "Contrazice sfaturile comune",
+      "title": "Demontarea miturilor"
+    },
+    "v2-cta": {
+      "prompt": "Scrie 5 CTA-uri naturale de final de video și comentarii fixate pentru {{v1}} ({{v2}}) care să atragă salvări și urmăritori fără a suna a reclamă.",
+      "subtitle": "Transformă vizualizările în fani",
+      "title": "Declanșatori pentru DM și urmăritori"
+    },
+    "v2-repurpose": {
+      "prompt": "Arată cum {{v1}} poate transforma o sesiune de filmare {{v2}} în 2 postări gata de publicat în Content Studio și salvează-le.",
+      "subtitle": "Creează postări în Content Studio",
+      "title": "Filmarea principală -> Batch Studio"
+    },
+    "v2-sound": {
+      "prompt": "Proiectează un plan de ritm și indicii sonore (SFX, tranziții muzicale, momente de liniște) pentru un Reel cinematic de 20 de secunde pentru {{v1}}.",
+      "subtitle": "Ritm la fiecare 2,5 secunde",
+      "title": "Mixaj de sunet și ritm"
+    },
+    "v2-trends": {
+      "prompt": "Caută live exemple de storytelling de top în format scurt în {{v1}} și explică de ce captează atenția.",
+      "subtitle": "Formate de succes actuale",
+      "title": "Analizează Reels virale live"
+    },
+    "vault-gen-3": {
+      "prompt": "Generează 3 intrări noi și eficiente pentru Swipe Vault (un hook, o analiză video și o structură de carusel) pentru {{v1}} în {{v2}} și salvează-le direct în Swipe Vault.",
+      "subtitle": "Personalizat pentru {{v1}}",
+      "title": "Generează 3 Swipe-uri noi"
+    },
+    "vault-hooks": {
+      "prompt": "Rescrie primele linii din Swipe Vault în 10 hook-uri originale care respectă strict Voice ADN-ul {{v1}}.",
+      "subtitle": "În stilul Voice ADN al brandului tău",
+      "title": "Remixează 10 hook-uri din Vault"
+    },
+    "vault-live-fill": {
+      "prompt": "Găsește 4 Instagram Reels reale și redabile în {{v1}} care merită arhivate și salvează-le pe cele mai bune în Swipe Vault.",
+      "subtitle": "Benchmark-uri externe noi",
+      "title": "Scoutează Reels live pentru Vault"
+    },
+    "vault-patterns": {
+      "prompt": "Citește fiecare element din Swipe Vault, rezumă tiparele dominante de storytelling și identifică categoriile de hook-uri care lipsesc pentru {{v1}}.",
+      "subtitle": "Găsește lacune în referințe",
+      "title": "Auditează tiparele din Swipe Vault"
+    },
+    "vault-to-board": {
+      "prompt": "Sintetizează cele mai puternice elemente din Swipe Vault într-o nouă campanie dedicată pe Strategy Board pentru {{v1}}.",
+      "subtitle": "Sintetizează într-un board nou",
+      "title": "Lansează board-ul de campanie din Vault"
+    },
+    "vault-to-studio": {
+      "prompt": "Alege 2 swipe-uri din Swipe Vault și transformă-le în postări gata de publicat în Content Studio pentru {{v1}}.",
+      "subtitle": "3 ciorne multi-canal gata",
+      "title": "Transformă swipe-urile în postări Studio"
+    },
+    "vault-v1-carousel-swipes": {
+      "prompt": "Generează 2 structuri dovedite de carusel cu 7 slide-uri pentru {{v1}} și salvează-le în Swipe Vault.",
+      "subtitle": "Structuri cu rată mare de salvare",
+      "title": "Adaugă 2 caruseluri în Vault"
+    },
+    "vault-v1-cluster": {
+      "prompt": "Organizează toate intrările salvate în Swipe Vault în 3 piloni de serie săptămânali repetabili pentru {{v1}}.",
+      "subtitle": "Arhitectura seriei",
+      "title": "Grupează swipe-urile în 3 piloni"
+    },
+    "vault-v1-creators": {
+      "prompt": "Recomandă 2 creatori de top în {{v1}} și salvează analiza formatelor lor ca intrări de tip Creator în Swipe Vault.",
+      "subtitle": "Profiluri de creatori în Vault",
+      "title": "Salvează 2 creatori de referință"
+    },
+    "vault-v1-pack": {
+      "prompt": "Creează și salvează 4 intrări de hook-uri contrariene de 0-3s direct în Swipe Vault pentru {{v1}} ({{v2}}).",
+      "subtitle": "Salvează 4 hook-uri contrariene",
+      "title": "Construiește pachetul de hook-uri"
+    },
+    "vault-v1-schedule": {
+      "prompt": "Alege 2 idei din Swipe Vault și programează-le ca filmări în calendarul meu pentru această săptămână.",
+      "subtitle": "Programează zilele de upload",
+      "title": "Programează 2 remake-uri din Vault"
+    },
+    "vault-v1-script": {
+      "prompt": "Selectează cel mai promițător element din Swipe Vault și scrie o ciornă completă de script pentru un Reel de 45 de secunde pentru {{v1}}.",
+      "subtitle": "Promovează top swipe acum",
+      "title": "Vault -> Script complet 45s"
+    },
+    "vault-v2-audit": {
+      "prompt": "Revizuiește Swipe Vault și clasează primele 3 formate cele mai relevante pentru creșterea pe Instagram Reels în acest moment.",
+      "subtitle": "Ce este la modă acum",
+      "title": "Curăță swipe-urile învechite"
+    },
+    "vault-v2-captions": {
+      "prompt": "Salvează 2 structuri de descrieri Instagram cu conversie ridicată, adaptate pentru {{v1}}, direct în Swipe Vault.",
+      "subtitle": "Șabloane de text cu rată mare de salvare",
+      "title": "Formule de descriere -> Vault"
+    },
+    "vault-v2-card": {
+      "prompt": "Ia cea mai bună referință din Swipe Vault și adaug-o ca un card de inspirație pe Strategy Board-ul meu activ.",
+      "subtitle": "Conectează la YouTuMax AI Agent",
+      "title": "Trimite top swipe pe Board"
+    },
+    "vault-v2-deck": {
+      "prompt": "Transformă unul dintre conceptele din Swipe Vault într-o ciornă de carusel cu 7 slide-uri în Carousel Studio.",
+      "subtitle": "Deck de swipe instant",
+      "title": "Vault -> Ciornă carusel"
+    },
+    "vault-v2-story": {
+      "prompt": "Generează 2 structuri de storytelling narativ adaptate pentru {{v1}} și salvează-le direct în Swipe Vault.",
+      "subtitle": "Structuri de tensiune cinematică",
+      "title": "Modele Story-arc -> Seif"
+    },
+    "vault-v2-voice": {
+      "prompt": "Arată cum {{v1}} ar trebui să ajusteze ritmul și vocabularul nostru, astfel încât ideile din Swipe Vault să nu pară niciodată copiate.",
+      "subtitle": "Filtrează prin {{v1}}",
+      "title": "Adaptează Vault la Voice ADN"
+    },
+    "vid-angle": {
+      "prompt": "Oferă-mi 3 unghiuri de abordare mai puternice și mai controversate, inspirate din „{{v1}}” pentru {{v2}}, care să evite clișeele generice.",
+      "subtitle": "Ieși în evidență în feed",
+      "title": "3 unghiuri controversate"
+    },
+    "vid-carousel": {
+      "prompt": "Adaptează teza principală din „{{v1}}” într-un carusel Instagram de 7 slide-uri cu rată mare de salvare pentru {{v2}}.",
+      "subtitle": "Schiță carusel de 7 slide-uri",
+      "title": "Convertește în carusel"
+    },
+    "vid-creators": {
+      "prompt": "Ce formate de creatori și semnături de storytelling ar trebui să studieze {{v1}} în {{v2}} pe baza „{{v3}}”?",
+      "subtitle": "Câștigă în {{v1}}",
+      "title": "Creatori de studiat"
+    },
+    "vid-hook": {
+      "prompt": "Descompune hook-ul exact de 0-3s, ritmul vizual și momentele de retenție din „{{v1}}” și arată cum poate {{v2}} să îl adapteze pentru {{v3}}.",
+      "subtitle": "Primele 3 secunde și ritm",
+      "title": "Descompune acest hook"
+    },
+    "vid-script": {
+      "prompt": "Transformă „{{v1}}” într-un scenariu original de Instagram Reel de 45 de secunde în vocea lui {{v2}}, cu hook rostit + indicii vizuale pentru {{v3}}.",
+      "subtitle": "Scenariu scurt, pas cu pas",
+      "title": "Remix pentru {{v1}}"
+    },
+    "vid-similar": {
+      "prompt": "Găsește 4 Instagram Reels redate, similare ca stil și concept cu „{{v1}}”, adaptate pentru {{v2}}.",
+      "subtitle": "Referințe live redate",
+      "title": "Găsește Reels similare"
+    },
+    "vid-v1-contrarian": {
+      "prompt": "Oferă-mi 3 contraargumente sau deschideri cu răsturnări de situație inspirate din „{{v1}}” pentru {{v2}}.",
+      "subtitle": "Contrazice sfaturile comune",
+      "title": "Abordare controversată"
+    },
+    "vid-v1-series": {
+      "prompt": "Extinde premisa din „{{v1}}” într-o mini-serie de 3 Reels pentru {{v2}}.",
+      "subtitle": "Concepte pentru părțile 1, 2 și 3",
+      "title": "Transformă în serie de 3 episoade"
+    },
+    "vid-v1-shots": {
+      "prompt": "Mapează fiecare unghi de cameră, moment de tăiere și tranziție vizuală din „{{v1}}” pentru ca {{v2}} să poată filma un remake curat.",
+      "subtitle": "Ritmul iluminării și al montajului",
+      "title": "Descompunere cadru cu cadru"
+    },
+    "vid-v1-sound": {
+      "prompt": "Analizează ce tempo muzical, sunet ambiental și SFX ar ridica un remake {{v1}} al „{{v2}}”.",
+      "subtitle": "Plan de ritm muzică și SFX",
+      "title": "Audio și sincronizarea tăierilor"
+    },
+    "vid-v1-studio": {
+      "prompt": "Transformă „{{v1}}” într-o postare originală Content Studio (hook + descriere + CTA) pentru {{v2}} și salveaz-o în Content Studio.",
+      "subtitle": "Remake gata de publicare",
+      "title": "Creează postare Content Studio"
+    },
+    "vid-v1-vault": {
+      "prompt": "Analizează „{{v1}}” și salvează formula hook-ului, cadența vizuală și notițele de remake direct în Swipe Vault.",
+      "subtitle": "Salvează descompunerea structurată",
+      "title": "Arhivează hook în Swipe Vault"
+    },
+    "vid-v2-board": {
+      "prompt": "Creează un card de inspirație pe Strategy Board care să rezume declanșatorii de retenție din „{{v1}}” în grupul meu de Inspirație.",
+      "subtitle": "Adaugă în grupul de Inspirație",
+      "title": "Adaugă card de analiză pe Board"
+    },
+    "vid-v2-car": {
+      "prompt": "Convertește „{{v1}}” într-un carusel Instagram de 6 slide-uri și salvează-l ca schiță.",
+      "subtitle": "Adaptare carusel",
+      "title": "Deck educațional de 6 slide-uri"
+    },
+    "vid-v2-coldopen": {
+      "prompt": "Scrie 5 suprapuneri de text pe ecran de impact, de maxim 7 cuvinte, pentru Frame-1 al unui remake {{v1}} al „{{v2}}”.",
+      "subtitle": "Oprește utilizatorii care dau scroll",
+      "title": "Scrie 5 suprapuneri pentru Frame-1"
+    },
+    "vid-v2-cta": {
+      "prompt": "Scrie o descriere Instagram cu rată mare de salvare + comentariu fixat pentru un remake al „{{v1}}” în {{v2}}.",
+      "subtitle": "Transformă vizualizările în urmăritori",
+      "title": "Descriere și CTA pentru salvări"
+    },
+    "vid-v2-live": {
+      "prompt": "Găsește 4 Reels live redate în {{v1}} care combină energia „{{v2}}” cu dovezi vizuale mai puternice în primele 0-3s.",
+      "subtitle": "Live în {{v1}}",
+      "title": "Caută 4 Reels cu tensiune mai mare"
+    },
+    "vid-v2-script": {
+      "prompt": "Redactează un scenariu de Reel ultra-scurt de 20 de secunde, inspirat din „{{v1}}” și adaptat pentru {{v2}}.",
+      "subtitle": "Momente vorbite fără umplutură",
+      "title": "Remake ultra-scurt de 20s"
+    }
   },
   "discoveryPanels": {
     "board": "Panou",
@@ -816,6 +2406,18 @@
     "searchOurAdsLibraryAds": "Caută în Biblioteca de reclame (ADS)",
     "searchSavedHooksVideosGroups": "Caută hook-uri, videoclipuri, grupuri salvate...",
     "toggleModalSize": "Comută dimensiunea ferestrei"
+  },
+  "focusOptions": {
+    "addNewSkill": "+ Adaugă / Cercetează o abilitate nouă...",
+    "deep-strategist": "Strategist aprofundat",
+    "groupActions": "Acțiuni",
+    "groupCore": "Moduri de focalizare AI",
+    "groupSkills": "Abilități de specialist cercetate",
+    "hook-specialist": "Specialist Hook",
+    "poppy-balanced": "Agent echilibrat",
+    "scopeExpert": "Expert",
+    "scopeToday": "Astăzi",
+    "voice-match": "Potrivire vocală strictă"
   },
   "foldersWheel": {
     "boardFolders": "Foldere Board",
@@ -926,7 +2528,7 @@
     "tabSources": "Surse ({{count}})",
     "vaultNotesScriptsTemplates": "Vault · Notițe · Scripturi · Șabloane",
     "voice": "Voce",
-    "voiceDnaAndYourBoardSources": "Voice DNA și sursele tale din board.",
+    "voiceDnaAndYourBoardSources": "Voice ADN și sursele tale din board.",
     "wire": "Conectează:",
     "writeOrPasteContext": "Scrie sau lipește contextul..."
   },
@@ -1023,12 +2625,99 @@
     "igPulse": "IG Pulse",
     "momentum": "Momentum",
     "newFolder": "Folder nou",
-    "prompts": "Prompts",
+    "prompts": "Prompt-uri",
     "recentBoards": "Board-uri recente",
     "shrink": "Restrânge",
     "strategyBoard": "Panou strategie",
     "templates": "Șabloane",
     "videoRadar": "VideoRadar"
+  },
+  "slashPrompts": {
+    "sp-ad-angles": {
+      "description": "Scripturi de reclame scurte tip problemă-agitație-dovadă, gata de filmat",
+      "label": "Generează 5 unghiuri de reclamă UGC / Ofertă",
+      "promptText": "Scrie 5 hook-uri de reclamă distincte de tip direct-response / UGC și scripturi de 25 de secunde folosind Oferta Brandului meu și notițele de cercetare conectate."
+    },
+    "sp-batch-week": {
+      "description": "Planifică 3 Reels, 2 Carousels și 1 secvență de Story în calendar",
+      "label": "Plan de conținut pentru 7 zile",
+      "promptText": "Creează un plan de publicare echilibrat pentru 7 zile din board-ul meu activ și pilonii de nișă (3 Reels, 2 Carousels, 1 secvență de Story) cu teme zilnice și hook-uri clare."
+    },
+    "sp-broll-shotlist": {
+      "description": "Unghiuri de cameră, iluminare și recuzită secundă cu secundă",
+      "label": "Listă de cadre B-Roll și iluminare",
+      "promptText": "Transformă acest concept într-o listă de cadre practică pentru un creator solo: cadru vizual de deschidere, 4 tăieturi rapide B-Roll, indiciu de iluminare, sfaturi pentru obiectiv/încadrare și recuzita necesară."
+    },
+    "sp-carousel": {
+      "description": "Slide de hook, tensiune, 4 slide-uri de valoare și slide de CTA cu rată mare de salvare",
+      "label": "Creează un Carousel Instagram cu 7 slide-uri",
+      "promptText": "Transformă contextul conectat într-o schiță de Carousel Instagram de 7 slide-uri, cu titluri îndrăznețe (max 7 cuvinte), text concis, direcție vizuală și o descriere pentru Instagram."
+    },
+    "sp-hook-audit": {
+      "description": "Diagnostichează abandonul vizual și rescrie 5 deschideri mai captivante",
+      "label": "Auditează și îmbunătățește primele 3 secunde",
+      "promptText": "Critică hook-ul de deschidere actual din punct de vedere al retenției, curiozității și dovezii vizuale, apoi rescrie 5 deschideri mai strânse de sub 10 cuvinte, adaptate publicului meu."
+    },
+    "sp-hooks-10": {
+      "description": "Hook-uri de tip contrarian, curiozitate, negativ, poveste și dovadă vizuală",
+      "label": "Generează 10 variații de hook-uri virale",
+      "promptText": "Generează 10 hook-uri de deschidere care opresc scroll-ul, bazate pe cardurile mele conectate: 2 Contrariene, 2 Dovezi Vizuale, 2 Curiozitate, 2 Greșeală/Avertisment și 2 Povești Personale. Păstrează fiecare sub 14 cuvinte."
+    },
+    "sp-mindmap": {
+      "description": "Deconstruiește videoclipuri sau notițe conectate în noduri de canvas ramificate",
+      "label": "Descompune într-o hartă mentală vizuală",
+      "promptText": "Deconstruiește sursele conectate într-o hartă mentală de conținut structurată: Teza Principală, Mecanica Hook-ului, Puncte Cheie de Dovedire, Obiecțiile Publicului și 3 Unghiuri MR Originale."
+    },
+    "sp-newsletter": {
+      "description": "Subiecte de hook, insight personal, analiză tactică, CTA",
+      "label": "Redactează un newsletter bazat pe poveste",
+      "promptText": "Scrie un newsletter captivant pentru creatori din sursele conectate, cu 3 subiecte cu rată mare de deschidere, o poveste de deschidere incisivă, 3 idei practice și un CTA subtil."
+    },
+    "sp-outlier-remix": {
+      "description": "Păstrează structura câștigătoare, înlocuiește 100% cu un unghi de brand original",
+      "label": "Remixează un viral în vocea mea",
+      "promptText": "Reverse-engineerează mecanica de retenție a postării de referință conectate și construiește 3 remix-uri MR complet originale care păstrează declanșatorul psihologic dovedit fără a copia nicio frază."
+    },
+    "sp-reel-script": {
+      "description": "Transformă sursele conectate într-un script video vertical strâns, de la hook la CTA",
+      "label": "Scrie un script de Reel / TikTok de 40s",
+      "promptText": "Folosind toate sursele conectate și ADN-ul vocii mele de brand, scrie un script de Instagram Reel / TikTok de 40 de secunde cu retenție ridicată, incluzând indicii vizuale, text pe ecran (2-5 cuvinte), replici vorbite și un CTA care merită salvat."
+    },
+    "sp-repurpose": {
+      "description": "1 sursă -> script Reels, Carousel, Newsletter și 5 hook-uri",
+      "label": "Multiplică în 4 formate",
+      "promptText": "Repurpasează sursele mele conectate într-un pachet de conținut multi-platformă în Vocea Brandului meu: (1) Un script de Reel de 35s, (2) O schiță de Carousel de 6 slide-uri, (3) Un newsletter scurt și incisiv și (4) 5 hook-uri de deschidere noi."
+    },
+    "sp-ro-translate": {
+      "description": "Română naturală pentru creatori — fără traduceri rigide",
+      "label": "Adaptează natural în Română (RO)",
+      "promptText": "Adaptează acest hook, scriptul vorbit și descrierea de Instagram într-o română conversațională naturală și incisivă, care păstrează ritmul, poantele și încrederea privitorului."
+    },
+    "sp-sound-vibe": {
+      "description": "Potrivește tăieturile, hit-urile SFX și energia muzicii cu beat-urile vizuale",
+      "label": "Fișă de pacing audio și vibe muzical",
+      "promptText": "Proiectează o fișă de direcție pentru sunet și muzică pentru acest Reel: BPM/vibe ideal, timestamp-uri exacte pentru beat-drop la tăieturi, indicii subtile de riser/whoosh și echilibrul volumului între voce și muzică."
+    },
+    "sp-story-arc": {
+      "description": "Structurează o poveste lipicioasă de 45s care aduce salvări și distribuiri",
+      "label": "Arc narativ: Problemă → Schimbare → Rezultat",
+      "promptText": "Structurează ideea mea într-un arc narativ de 4 timpi: Tensiune Relatabilă (0-4s), Încercare eșuată / Greșeală (4-14s), Schimbare Contraintuitivă (14-32s) și Rezultat Practic + CTA (32-45s)."
+    },
+    "sp-teleprompter": {
+      "description": "Replici vorbite naturale, curate, cu marcaje de pauză și accent",
+      "label": "Teleprompter gata de filmare",
+      "promptText": "Rescrie subiectul activ într-un script de teleprompter natural și conversațional (110–145 cuvinte) cu indicii de [PAUZĂ] și **accent** pentru a putea înregistra fără efort dintr-o singură dublă."
+    },
+    "sp-visual-concept": {
+      "description": "Generează un card vizual de concept de studio direct pe board",
+      "label": "Creează un concept de copertă vizuală / thumbnail",
+      "promptText": "Creează un card de concept pentru copertă vizuală și thumbnail cu contrast ridicat pentru acest unghi de conținut, cu tipografie focală îndrăzneață și indicii de compoziție vizuală."
+    },
+    "sp-youtube": {
+      "description": "Pachet de thumbnail/titlu, hook de introducere de 30s, 3 capitole și rezultat",
+      "label": "Scrie un script de retenție pentru YouTube",
+      "promptText": "Redactează un plan pentru videoclipul de YouTube din sursele conectate: 5 concepte de titlu + thumbnail care atrag click-uri, un hook de retenție de 30 de secunde, 3 capitole ascendente cu întreruperi de tipar vizual și un bridge de final."
+    }
   },
   "structuredMessage": {
     "copyLine": "Copiază rândul",

@@ -90,7 +90,7 @@
     "cachedResult": "Résultat en cache",
     "cardOptionsMenu": "Menu des options de carte",
     "checkingSafePool": "Vérification du pool sécurisé...",
-    "checklist": "Checklist",
+    "checklist": "Check-list",
     "choosePhotosClip": "Choisir photos / clip",
     "chooseVideo": "Choisir vidéo",
     "choreographingCuts": "Chorégraphie des coupes...",
@@ -129,8 +129,8 @@
     "doneRenamingDeck": "Renommage du deck terminé",
     "draftScript": "Brouillon de script",
     "duplicateBeat": "Dupliquer le beat {{v1}}",
-    "eGGrabTheFree": "ex. Récupérez le guide gratuit (basé sur votre offre Creator DNA)",
-    "eGPlanGuideLight": "ex. PLAN, GUIDE, LUMIÈRE (ou laisser vide pour utiliser votre Creator DNA)",
+    "eGGrabTheFree": "ex. Récupérez le guide gratuit (basé sur votre offre Creator ADN)",
+    "eGPlanGuideLight": "ex. PLAN, GUIDE, LUMIÈRE (ou laisser vide pour utiliser votre Creator ADN)",
     "edit": "Modifier",
     "editFrame": "Modifier le cadre {{v1}}",
     "enterFullscreenVideoAnalyzer": "Passer l'analyseur vidéo en plein écran",
@@ -216,7 +216,7 @@
     "noDecksYetGenerateA": "Aucun deck pour l'instant. Générez un concept de carrousel ci-dessus ou cliquez sur Deck vierge.",
     "noFavoriteDecksYetStar": "Aucun deck favori. Mettez une étoile sur un deck pour l'épingler ici.",
     "off": "Désactivé",
-    "openAScriptInScript": "Ouvrez un script dans Script Studio ou lancez l'agent AI de YouTuMax pour des hooks, une stratégie et des recettes de tournage.",
+    "openAScriptInScript": "Ouvrez un script dans Projets ou lancez l'agent AI de YouTuMax pour des hooks, une stratégie et des recettes de tournage.",
     "openReferenceFrameFor": "Ouvrir le cadre de référence pour {{v1}}",
     "optionalTopicVibeEG": "Sujet/ambiance optionnel (ex: transformation client & démystification de niche)...",
     "optionalVisualMoodNoteFor": "Note d'ambiance visuelle optionnelle pour le contenu du deck existant...",
@@ -232,7 +232,7 @@
     "playSceneCut": "Lire la coupe de scène {{v1}}",
     "polish": "Peaufiner",
     "preview": "Prévisualiser \"{{v1}}\"",
-    "previewInMyDna": "Prévisualiser dans My DNA",
+    "previewInMyDna": "Prévisualiser dans My ADN",
     "reRunFreshAiConcept": "Relancer un concept AI (ignorer le cache)",
     "reelTranscript": "+ Reel / Transcription",
     "referenceFrameFor": "Cadre de référence pour {{v1}}",
@@ -290,7 +290,7 @@
     "snapshotSaved": "Instantané enregistré",
     "speakBlocker": "Bloqueur de parole",
     "spokenScriptLine": "Ligne de script parlé",
-    "spokenScriptYourDna": "Script parlé (votre DNA)",
+    "spokenScriptYourDna": "Script parlé (votre ADN)",
     "stagedReferenceVideo": "Vidéo de référence mise en scène",
     "star": "Favori",
     "star2": "Favori {{v1}}",
@@ -332,7 +332,7 @@
     "whiteBoard": "Tableau blanc",
     "windowed": "Fenêtré",
     "yes": "Oui",
-    "yourDnaPreview": "Aperçu de votre DNA",
+    "yourDnaPreview": "Aperçu de votre ADN",
     "zone": "Zone"
   },
   "blueprintModal": {
@@ -867,7 +867,7 @@
     "cardOptions": "Options de carte",
     "cardSize": "Taille de carte",
     "cards": "cartes ·",
-    "checklist": "+ Checklist",
+    "checklist": "+ Check-list",
     "connectorTransitionLabel": "Étiquette de transition",
     "copy": "Copier",
     "createAtCursor": "Créer au curseur",
@@ -994,7 +994,7 @@
     "color": "Couleur",
     "colorToneAmpFilmEngine": "Couleur, Ton & Film Engine",
     "copy": "Copier",
-    "creatorDnaKit": "Kit Creator DNA",
+    "creatorDnaKit": "Kit Creator ADN",
     "customizeSelected": "Personnaliser",
     "deleteOverlay": "Supprimer calque",
     "deleteTextLayer": "Supprimer texte",
@@ -1547,7 +1547,7 @@
     "inspector": "Inspecteur",
     "linkedScript": "Script lié",
     "links": "liens",
-    "openLinkedScriptInScript": "Ouvrir le script lié dans Script Studio",
+    "openLinkedScriptInScript": "Ouvrir le script lié dans Projets",
     "planYourVisualStoryboardOn": "Planifiez votre storyboard visuel sur un tableau épuré",
     "productionBoardTitle": "Titre du tableau de production",
     "rdquo": "&rdquo;",
@@ -1621,7 +1621,7 @@
       },
       "colors": {
         "label": "Couleurs",
-        "subtitle": "Combos, Style DNA et effets texte"
+        "subtitle": "Combos, Style ADN et effets texte"
       },
       "export": {
         "label": "Exporter",
@@ -1705,7 +1705,7 @@
       },
       "colors": {
         "label": "Couleurs",
-        "subtitle": "Combos, Style DNA et effets texte"
+        "subtitle": "Combos, Style ADN et effets texte"
       },
       "director": {
         "label": "Plan",
@@ -1814,7 +1814,7 @@
         "subtitle": "Grille, organisation AI et zoom"
       },
       "refs": {
-        "label": "Refs",
+        "label": "Réfs",
         "subtitle": "Références visuelles ShotDeck"
       },
       "timeline": {
@@ -1830,7 +1830,7 @@
   "tastePacks": {
     "brand-kit": {
       "name": "Mon kit de marque",
-      "tagline": "Synchronisé directement depuis votre DNA visuel de créateur"
+      "tagline": "Synchronisé directement depuis votre ADN visuel de créateur"
     },
     "clean-tech": {
       "name": "Clean Tech / Fondateur",
@@ -1886,7 +1886,7 @@
     "filterHistory": "Filtrer l'historique...",
     "highDetail": "Haute Précision",
     "highDetailFrameScan": "Scan d'image haute précision",
-    "likes": "likes",
+    "likes": "mentions J'aime",
     "mp4MovWebmUpTo": "MP4, MOV, WebM · Jusqu'à",
     "newGroupNameEG": "Nouveau nom de groupe (ex: Reels de référence analysés)",
     "newHistory": "Nouveau / Historique",
@@ -2000,7 +2000,7 @@
     "k02SpokenHook": "02 · HOOK ORAL",
     "k03OnScreenText": "03 · TEXTE À L'ÉCRAN",
     "k04AudioAmpSfx": "04 · AUDIO & SFX",
-    "ldquo": "&ldquo;",
+    "ldquo": "«",
     "lensDepth": "Optique / Profondeur",
     "lightingAmpColor": "Éclairage & Couleur",
     "look": "Style",
@@ -2010,7 +2010,7 @@
     "overallPerformanceDiagnosis": "Diagnostic global ·",
     "pace": "Rythme",
     "partialTranscriptOnlyAnalysis": "Analyse partielle / Transcription seule",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "reRun": "Relancer",
     "reRunFreshAnalysisBypass": "Relancer l'analyse (ignorer le cache)",
     "remix": "Remixer",

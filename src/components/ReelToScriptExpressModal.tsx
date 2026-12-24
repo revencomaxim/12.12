@@ -482,7 +482,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                             : 'bg-[#0B0D10] border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC]'
                         }`}
                       >
-                        {opt.label}
+                        {t(`studio:expressModal.shootStyles.${opt.id}`)}
                       </button>
                     );
                   })}
@@ -543,7 +543,7 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
                               : 'bg-white/20'
                         }`}
                       />
-                      <span>{step}</span>
+                      <span>{t(`studio:expressModal.genSteps.step${idx + 1}`)}</span>
                     </div>
                   ))}
                 </div>

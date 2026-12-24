@@ -40,39 +40,39 @@ export const OutlierWinnerBanner: React.FC<OutlierWinnerBannerProps> = ({
     switch (insight.context.status) {
       case 'script_linked':
         return {
-          label: 'Script Linked',
+          label: t('explore:outlierBanner.scriptLinked'),
           icon: FileText,
           className: 'bg-[#0C2620] text-[#6EE7B7] border-[#34D399]/35',
-          title: 'Matched to a Vault script — AI has full beats & spoken lines.',
+          title: t('explore:outlierBanner.scriptLinkedTitle'),
         };
       case 'video_analyzed':
         return {
-          label: 'Video Analyzed',
+          label: t('explore:outlierBanner.videoAnalyzed'),
           icon: Film,
           className: 'bg-[#0C2229] text-[#7DE3ED] border-[#2BB3C0]/40',
-          title: 'Analyzed with Gemini video breakdown — AI has full hook & pacing context.',
+          title: t('explore:outlierBanner.videoAnalyzedTitle'),
         };
       case 'summary_attached':
         return {
-          label: 'Summary Attached',
+          label: t('explore:outlierBanner.summaryAttached'),
           icon: CheckCircle2,
           className: 'bg-[#0C2620] text-[#6EE7B7] border-[#34D399]/35',
-          title: 'Spoken hook & summary attached — ready for grounded dissection.',
+          title: t('explore:outlierBanner.summaryAttachedTitle'),
         };
       case 'caption_ready':
         return {
-          label: 'Caption Ready',
+          label: t('explore:outlierBanner.captionReady'),
           icon: CheckCircle2,
           className: 'bg-[#122027] text-[#B8CCD6] border-[#2A3F4B]',
-          title: 'Full Instagram caption available for AI dissection.',
+          title: t('explore:outlierBanner.captionReadyTitle'),
         };
       case 'needs_context':
       default:
         return {
-          label: 'Needs Context',
+          label: t('explore:outlierBanner.needsContext'),
           icon: HelpCircle,
           className: 'bg-[#261B0D] text-[#7dd3fc] border-[#38bdf8]/40',
-          title: 'Attach a script, Reel video, or quick hook summary before AI dissects.',
+          title: t('explore:outlierBanner.needsContextTitle'),
         };
     }
   })();

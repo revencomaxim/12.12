@@ -62,7 +62,7 @@ import {
   VaultItem,
   WebCitation,
 } from '../types/aiBoard';
-import { SLASH_PROMPTS } from '../data/aiBoardTemplates';
+import { getLocalizedSlashPrompts, SLASH_PROMPTS } from '../data/aiBoardTemplates';
 import { ProductionFormat, ReasoningLevel } from '../types/script';
 import { aiFetch } from '../utils/aiClientUtils';
 import {
@@ -105,6 +105,7 @@ import {
   type WorkspaceMentionItem,
 } from '../utils/workspaceMentionsUtils';
 import { AgentMentionPopover } from './AgentMentionPopover';
+import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { LinkedContextTray } from './LinkedContextTray';
 import { AgentActionReceiptsCard } from './AgentActionReceiptsCard';
 import {
@@ -1204,8 +1205,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   );
 
   const allSlashPrompts = useMemo(
-    () => [...customPrompts, ...SLASH_PROMPTS],
-    [customPrompts]
+    () => [...customPrompts, ...getLocalizedSlashPrompts()],
+    [customPrompts, uiLanguage]
   );
 
   const linkedAssets = useLinkedAgentAssets();
@@ -1348,7 +1349,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         0,
         isDiscoveryScopeActive
       ),
-    [activeViewLabel, selectedContext, activeBrand?.name, creatorProfile, isDiscoveryScopeActive]
+    [activeViewLabel, selectedContext, activeBrand?.name, creatorProfile, isDiscoveryScopeActive, uiLanguage]
   );
 
   const suggestions = activeFreshTab ? activeFreshTab.cards : contextualSuggestions;
@@ -1361,7 +1362,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         isDiscoveryScopeActive ? 'Creator Studio' : activeBrand?.name || 'Creator Studio',
         isDiscoveryScopeActive
       ),
-    [activeViewLabel, selectedContext, activeBrand?.name, isDiscoveryScopeActive]
+    [activeViewLabel, selectedContext, activeBrand?.name, isDiscoveryScopeActive, uiLanguage]
   );
 
   const greetingName = useMemo(() => {
@@ -2600,8 +2601,15 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   };
 
   const memoryRuleCount = countCreatorMemoryRules(creatorMemory);
-  const activeFocusLabel =
-    FOCUS_OPTIONS.find((opt) => opt.id === focusPreset)?.label || 'Agent Balanced';
+  const localizedFocusLabel = (id: ChatFocusPreset, fallback: string) => {
+    const key = `board:focusOptions.${id}`;
+    const val = tUi(key);
+    return val && val !== key ? val : fallback;
+  };
+  const activeFocusLabel = (() => {
+    const opt = FOCUS_OPTIONS.find((item) => item.id === focusPreset);
+    return opt ? localizedFocusLabel(opt.id, opt.label) : localizedFocusLabel('poppy-balanced', 'Agent Balanced');
+  })();
   const localizedQuickModes = useMemo(() => getLocalizedCopilotQuickModes(tUi), [tUi]);
   const activeQuickModeMeta =
     quickMode !== 'general' ? localizedQuickModes.find((m) => m.id === quickMode) || null : null;
@@ -2626,40 +2634,40 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     Boolean(activeQuickModeMeta);
 
   const starterPills = useMemo(() => {
-    const targetRef = pinnedHeadline ? `"${pinnedHeadline.slice(0, 60)}"` : 'my next short-form video';
+    const targetRef = pinnedHeadline ? `"${pinnedHeadline.slice(0, 60)}"` : '';
     return [
       {
         id: 'hook-rewrite' as CopilotQuickModeId,
         label: tUi('workspace:copilotStarter.hookRewrite'),
-        prompt: pinnedHeadline
-          ? `Rewrite 3 high-retention opening hooks (0–3s) adapted from ${targetRef} in my creator voice.`
-          : `Give me 3 scroll-stopping opening hooks (0–3s) for my niche that avoid generic cliches.`,
+        prompt: targetRef
+          ? tUi('workspace:copilotStarter.hookRewritePromptPinned', { target: targetRef })
+          : tUi('workspace:copilotStarter.hookRewritePromptGeneric'),
       },
       {
         id: 'director-audit' as CopilotQuickModeId,
         label: tUi('workspace:copilotStarter.directorAudit'),
-        prompt: pinnedHeadline
-          ? `Run a beat-by-beat Director Audit on ${targetRef} — what keeps retention high and what should I adapt?`
+        prompt: targetRef
+          ? tUi('workspace:copilotStarter.directorAuditPromptPinned', { target: targetRef })
           : activeProjectContext?.hasPopulatedScript
-            ? `Audit my currently open script beat by beat and tell me where viewers might drop off and how to fix each beat.`
-            : `Audit my latest content concept and point out the exact pacing and retention upgrades to make.`,
+            ? tUi('workspace:copilotStarter.directorAuditPromptOpenScript')
+            : tUi('workspace:copilotStarter.directorAuditPromptGeneric'),
       },
       {
         id: 'recording-recipe' as CopilotQuickModeId,
         label: tUi('workspace:copilotStarter.recordingRecipe'),
-        prompt: pinnedHeadline
-          ? `Create a practical Recording Recipe (framing, lighting, pacing, and delivery cues) to shoot my adaptation of ${targetRef}.`
-          : `Give me a fast, repeatable Recording Recipe (camera framing, pacing, and audio cues) for my next reel.`,
+        prompt: targetRef
+          ? tUi('workspace:copilotStarter.recordingRecipePromptPinned', { target: targetRef })
+          : tUi('workspace:copilotStarter.recordingRecipePromptGeneric'),
       },
       {
         id: 'strategy' as CopilotQuickModeId,
         label: tUi('workspace:copilotStarter.strategy'),
-        prompt: pinnedHeadline
-          ? `Turn ${targetRef} into 3 high-conviction content angles tailored to my brand voice and audience.`
-          : `Propose 3 high-conviction short-form content angles tailored to my creator DNA for this week.`,
+        prompt: targetRef
+          ? tUi('workspace:copilotStarter.strategyPromptPinned', { target: targetRef })
+          : tUi('workspace:copilotStarter.strategyPromptGeneric'),
       },
     ];
-  }, [pinnedHeadline, activeProjectContext?.hasPopulatedScript, tUi]);
+  }, [pinnedHeadline, activeProjectContext?.hasPopulatedScript, tUi, uiLanguage]);
 
   const effectiveSlashTab: 'actions' | 'ideas' | 'prompts' = isSlashTyping
     ? 'prompts'
@@ -2862,18 +2870,18 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   options={[
                     ...FOCUS_OPTIONS.map<ObsidianSelectOption>((opt) => ({
                       value: opt.id,
-                      label: opt.label,
-                      group: 'Core AI Focus Modes',
+                      label: localizedFocusLabel(opt.id, opt.label),
+                      group: tUi('board:focusOptions.groupCore'),
                     })),
                     ...customSkills.map<ObsidianSelectOption>((sk) => ({
                       value: `skill:${sk.id}`,
-                      label: `★ ${sk.name} (${sk.scope === 'today' ? 'Today' : 'Expert'})`,
-                      group: 'Researched Specialist Skills',
+                      label: `★ ${sk.name} (${sk.scope === 'today' ? tUi('board:focusOptions.scopeToday') : tUi('board:focusOptions.scopeExpert')})`,
+                      group: tUi('board:focusOptions.groupSkills'),
                     })),
                     {
                       value: '__add_skill__',
-                      label: '+ Add / Research a New Skill...',
-                      group: 'Actions',
+                      label: tUi('board:focusOptions.addNewSkill'),
+                      group: tUi('board:focusOptions.groupActions'),
                     },
                   ]}
                 />
@@ -5285,9 +5293,11 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             isListeningVoice ? 'border-red-500/60' : 'border-white/[0.09] focus-within:border-[#7c3aed]/60'
           }`}
         >
-          <textarea
+          <AutoResizeTextarea
             ref={inputRef}
-            rows={1}
+            rows={isDesktopViewport ? 1 : 2}
+            minHeight={isDesktopViewport ? 36 : 54}
+            maxHeight={220}
             data-testid="mr-copilot-input"
             value={draft}
             onChange={(e) => {

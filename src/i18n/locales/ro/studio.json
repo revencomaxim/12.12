@@ -348,7 +348,7 @@
         "2": "Walkthrough la cameră + Cutaways",
         "3": "Demo rapid doar cu text"
       },
-      "displayLabel": "Tutorial / Breakdown",
+      "displayLabel": "Tutorial / Analiză",
       "modeSelector": {
         "label": "Stil tutorial",
         "options": {
@@ -491,7 +491,7 @@
     "buildingTransformation": "Se construiește transformarea...",
     "buildingTutorial": "Se construiește tutorialul...",
     "bundlingZip": "Se arhivează .zip...",
-    "calibrateDnaForSharperHooks": "Calibrează DNA pentru cârlige mai atractive",
+    "calibrateDnaForSharperHooks": "Calibrează ADN pentru cârlige mai atractive",
     "cameraDeliveryCue": "Indiciu cameră și livrare",
     "cameraShootStyle": "Stil cameră și filmare",
     "cameraSpecsCutTrigger": "Specificații cameră și declanșator tăiere",
@@ -689,7 +689,7 @@
     "referenceBlueprint": "Blueprint de referință",
     "referenceFrameForScene": "Cadru de referință pentru scena {{v1}}",
     "referenceVideo": "Video de referință",
-    "refreshForUpdatedDna": "Reîmprospătează pentru DNA actualizat",
+    "refreshForUpdatedDna": "Reîmprospătează pentru ADN actualizat",
     "refreshSparks": "Idei noi",
     "regenerateCuts": "Regenerează tăieturile",
     "rehearsalTimer": "Cronometru repetiție",
@@ -717,7 +717,7 @@
     "saveResultTrainPlaybook": "Salvează rezultatul și antrenează manualul",
     "saved": "Salvat",
     "savedEdl": "· EDL salvat",
-    "savedLocallySignInTo": "Salvat local · Conectează-te pentru a sincroniza Cloud Voice DNA",
+    "savedLocallySignInTo": "Salvat local · Conectează-te pentru a sincroniza Cloud Voice ADN",
     "sayNextBeatTakeTwo": "Spune \"next beat\", \"take two\" sau \"check my frame\"",
     "scriptLinkedCut": "Montaj legat de script",
     "scroll": "Derulează",
@@ -789,7 +789,7 @@
     "visualReference": "Referință vizuală",
     "visualShotFor": "Cadru vizual pentru {{v1}}",
     "vocalCadenceFor": "Cadență vocală pentru {{v1}}",
-    "voiceDnaPlaybookUpdated": "Voice DNA și Playbook actualizate",
+    "voiceDnaPlaybookUpdated": "Voice ADN și Playbook actualizate",
     "voiceOn": "Voce ACTIVATĂ",
     "voiceTrack": "Pistă vocală",
     "voiceTrackOn": "Pistă vocală ACTIVATĂ",
@@ -817,6 +817,8 @@
     "brainstormNicheSpecificIdeasBreakDown": "Brainstorming pentru idei specifice nișei, analizează de ce a funcționat acest Reel și trimite unghiurile câștigătoare direct în brief — gratuit, înainte de a consuma credite pentru script.",
     "closeAskAiPanel": "Închide panoul Ask AI",
     "directBeforeYouGenerate": "Direcționează înainte de generare",
+    "modeAdvanced": "Avansat",
+    "modeExpress": "Expres",
     "proofCue": "Indiciu de verificare",
     "quickStarters": "Puncte de plecare",
     "retry": "Reîncearcă",
@@ -824,8 +826,14 @@
     "sendMessageToAskAi": "Trimite mesaj către Ask AI",
     "sourceBrain": "Brain",
     "sourceChannelPulse": "Pulsul canalului",
-    "sourceDna": "DNA",
-    "sourceDnaWithNiche": "DNA ({{niche}})",
+    "sourceDna": "ADN",
+    "sourceDnaWithNiche": "ADN ({{niche}})",
+    "starters": {
+      "honestCritique": "Critică sincer — de ce ar putea eșua?",
+      "ideas5": "Dă-mi 5 idei în nișa mea pentru acest format",
+      "realProof": "Ajută-mă să scriu o dovadă reală",
+      "viralBreakdown": "Analizează de ce a devenit viral acest Reel"
+    },
     "thinkingLikeADirector": "Gândesc ca un regizor...",
     "undo": "Anulează",
     "used": "Utilizat"
@@ -974,7 +982,15 @@
     "writingScript": "Scriu scenariul...",
     "yourInput": "Input-ul tău:",
     "yourRealProofOrStoryDetail": "Dovada ta reală sau detaliul poveștii",
-    "yourVideoIdea": "Ideea ta video"
+    "yourVideoIdea": "Ideea ta video",
+    "creditsCount": "{{count}} cr"
+  },
+  "briefModal": {
+    "appliedToBrief": "Aplicat în Brief",
+    "ideaFilledIntoBrief": "Idee adăugată în Brief",
+    "requestTimedOutSec": "Cererea a expirat după {{seconds}}s.",
+    "slotSuggestionsLoadFailed": "Nu s-au putut încărca sugestiile.",
+    "slotSuggestionsTimedOut": "Sugestiile au durat prea mult. Apasă Reîmprospătare sau scrie propria idee."
   },
   "briefOptions": {
     "angles": {
@@ -1075,7 +1091,7 @@
   },
   "common": {
     "analyzedDate": "Analizat la {{date}}",
-    "outlierBadge": "outlier {{multiplier}}x",
+    "outlierBadge": "viral {{multiplier}}x",
     "untitledScript": "Scenariu fără titlu",
     "viewsCount": "{{count}} vizionări"
   },
@@ -1087,14 +1103,14 @@
     "fieldIdea": "Idee",
     "fieldTargetLength": "Durată vizată",
     "fieldVideoGoal": "Obiectiv video",
+    "listAnd": " și ",
     "subjectHelper": "Obligatoriu — oferă scenariului punctul tău de vedere exact, în loc de umplutură generică.",
     "subjectLabel": "Subiectul tău / Ideea principală",
     "subjectOpt0": "Cea mai mare greșeală a începătorilor la care să renunți",
     "subjectOpt1": "Defalcarea fluxului de lucru în 3 pași pe care îl folosesc zilnic",
     "subjectOpt2": "Dovada înainte și după cu o singură modificare",
     "subjectPlaceholder": "ex: De ce supraexpunerea luminilor principale aplatizează tonurile pielii la filmarea directă",
-    "subjectPrompt": "Ce moment, realizare sau greșeală specifică transformăm astăzi într-o poveste?",
-    "listAnd": " și "
+    "subjectPrompt": "Ce moment, realizare sau greșeală specifică transformăm astăzi într-o poveste?"
   },
   "desktopCanvas": {
     "action": "& Acțiune",
@@ -1373,6 +1389,11 @@
     "buildingScript": "Construiesc scenariul...",
     "closeReelToScriptExpress": "Închide Reel to Script Express",
     "fullBrief": "Brief complet",
+    "genSteps": {
+      "step1": "Extragere hook viral și arc de retenție",
+      "step2": "Adaptarea unghiului la Creator ADN-ul tău",
+      "step3": "Scriere beat-uri gata de filmare și 3 hook-uri virale"
+    },
     "ldquo": "&ldquo;",
     "length": "Durată",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop activ · Aplicat automat la următorul scenariu",
@@ -1382,6 +1403,11 @@
     "rdquo": "&rdquo;",
     "scriptVideoEditor": "Scenariu → Editor Video",
     "shootFormat": "Format filmare",
+    "shootStyles": {
+      "hybrid": "Hibrid",
+      "talking_head": "Prezentare la cameră",
+      "voiceover_broll": "VO + B-Roll"
+    },
     "swappableAnytimeInStudio": "Schimbabil oricând în Studio",
     "turnThisViralStructureIntoYour": "Transformă această structură virală în scenariul tău gata de filmare",
     "viralHookAngles": "Unghiuri virale pentru hook",
@@ -1611,7 +1637,7 @@
         },
         "dna_brief": {
           "detail": "Alinierea tonului vocii, a duratei țintă și a nivelului de complexitate ales.",
-          "label": "Citire Creator DNA și Brief"
+          "label": "Citire Creator ADN și Brief"
         },
         "polish_pitches": {
           "detail": "Eliminarea frazelor generice și finalizarea structurii pe beat-uri.",
@@ -1633,7 +1659,7 @@
         },
         "map_dna": {
           "detail": "Traducerea structurii de succes în nișa, tonul și dovezile tale.",
-          "label": "Mapare Creator DNA"
+          "label": "Mapare Creator ADN"
         },
         "quality_pacing": {
           "detail": "Verificarea impactului cârligului, a sincronizării beat-urilor și a eficienței subtitrărilor.",
@@ -1725,7 +1751,7 @@
         },
         "match_gear_dna": {
           "detail": "Adaptarea distanțelor focale, mișcărilor de stabilizare și a notelor NLE la kitul tău de producție.",
-          "label": "Potrivire DNA cameră și echipament"
+          "label": "Potrivire ADN cameră și echipament"
         },
         "visual_shootability_check": {
           "detail": "Verificarea forței cârligului vizual, varietății cadrelor, continuității luminii și clarității pe set.",
@@ -1790,7 +1816,7 @@
           "label": "Analiză ritm narativ"
         },
         "map_story_dna": {
-          "detail": "Alinierea punctului de cotitură, a DNA-ului vocii și a echipamentului real de filmare.",
+          "detail": "Alinierea punctului de cotitură, a ADN-ului vocii și a echipamentului real de filmare.",
           "label": "Mapare mize poveste și kit cameră"
         },
         "minidoc_quality_check": {
@@ -1852,7 +1878,7 @@
           "label": "Inspectarea ritmului vizual"
         },
         "map_vo_dna": {
-          "detail": "Alinierea DNA-ului vocii cu activitatea ta de filmare și kitul de obiective.",
+          "detail": "Alinierea ADN-ului vocii cu activitatea ta de filmare și kitul de obiective.",
           "label": "Potrivirea tonului VO și a echipamentului"
         },
         "pair_vo_broll": {
@@ -1902,7 +1928,7 @@
         },
         "scan_script": {
           "detail": "Analizarea contextului Beat 1, a tensiunii subiectului și a tonului creatorului.",
-          "label": "Scanarea unghiului și a DNA-ului scenariului"
+          "label": "Scanarea unghiului și a ADN-ului scenariului"
         }
       }
     }
@@ -2237,6 +2263,20 @@
     "n10SecondPostPublishCheckIn": "Verificare de 10 secunde post-publicare",
     "newFollowers": "Urmăritori noi",
     "optional": "(opțional)",
+    "outcomes": {
+      "banger": {
+        "hint": "Depășește vizualizările sau salvările obișnuite",
+        "label": "Breakout"
+      },
+      "flop": {
+        "hint": "Hook-ul sau ritmul au scăzut devreme",
+        "label": "Sub așteptări"
+      },
+      "solid": {
+        "hint": "Atinge reach-ul de bază obișnuit",
+        "label": "Solid"
+      }
+    },
     "postPublish10SecondCheckIn": "Verificare post-publicare la 10 secunde",
     "rdquo": "&rdquo;",
     "saves": "Salvări",
@@ -2261,7 +2301,7 @@
     },
     "breakdownTitle": "Analiză retenție pe 7 axe",
     "burstinessFlatSuffix": " · Plat",
-    "burstinessLabel": "Burstiness CV",
+    "burstinessLabel": "Coeficient Burstiness",
     "closeAria": "Închide auditul Pre-Flight",
     "dialogAria": "Audit script Pre-Flight",
     "discussWithAi": "Discută remedierea cu agentul AI",
@@ -2321,6 +2361,12 @@
     "showing": "Se afișează",
     "tryClearingYourSearchOrSwitching": "Încearcă să ștergi căutarea sau să revii la Toate obiectivele și formatele."
   },
+  "quickRewrite": {
+    "custom": "Personalizat...",
+    "punchier": "Mai de impact",
+    "raw": "Mai brut / Sincer",
+    "shorter": "Mai scurt"
+  },
   "reviewShare": {
     "appendNoteToBeatDeliveryCue": "Adaugă notă la marcajul de livrare",
     "by": "de",
@@ -2348,11 +2394,11 @@
     "autoPlaceCutSfx": "Auto-plasare SFX tăieturi",
     "autoPunchIn": "Auto Punch-In",
     "bRoll": "B-ROLL ·",
-    "bRollCutaways": "B-Roll Cutaways:",
+    "bRollCutaways": "Inserții B-Roll:",
     "beat": "Beat",
     "beats": "beat-uri",
     "breathConsonantPadding": "Padding respirație și consoane",
-    "broadcast": "Broadcast",
+    "broadcast": "Difuzare",
     "buildingDemoClip": "Se generează clipul demo...",
     "cancel": "Anulează",
     "captionAnimation": "Animație subtitrare",
@@ -2365,8 +2411,8 @@
     "clip": "Clip",
     "copiedCutSheet": "Fișă de tăiere copiată",
     "copyCutSheet": "Copiază fișa de tăiere",
-    "creatorDna": "Creator DNA:",
-    "creatorDnaAutoCaptions": "Subtitrări automate Creator DNA (",
+    "creatorDna": "Creator ADN:",
+    "creatorDnaAutoCaptions": "Subtitrări automate Creator ADN (",
     "cutRetakes": "Taie dublele",
     "cutSilences": "Taie tăcerile",
     "cutTapToFineTuneIndividual": "tăieturi · Atinge pentru a ajusta dublele individuale",
@@ -2443,7 +2489,7 @@
     "tighter": "% mai strâns (",
     "timelineFrameRate": "Frame rate timeline",
     "timelineSegments": "Segmente timeline (",
-    "toPopulateTimedCreatorDnaCaptions": "pentru a popula subtitrări temporizate Creator DNA.",
+    "toPopulateTimedCreatorDnaCaptions": "pentru a popula subtitrări temporizate Creator ADN.",
     "trackStartOffset": "Offset start track",
     "tryDemoClip": "Încearcă clip demo",
     "tune": "Ajustează",
@@ -2453,6 +2499,28 @@
     "voicePolish": "Finisare voce",
     "waveformCuts": "Waveform & Tăieturi",
     "zoomCutCadenceMode": "Mod cadență zoom cut"
+  },
+  "scriptRedo": {
+    "freshAngle": {
+      "instruction": "Păstrează subiectul principal, dar abordează-l dintr-o perspectivă contrariană complet nouă, cu dovezi B-Roll proaspete.",
+      "label": "Unghi nou"
+    },
+    "moreSpecific": {
+      "instruction": "Adaugă cifre concrete, mecanisme reale, cadre de lucru sau dovezi pas cu pas în fiecare beat.",
+      "label": "Mai specific"
+    },
+    "sharperHook": {
+      "instruction": "Fă primele 4 secunde mult mai îndrăznețe și mai capabile să întrerupă tiparul, folosind o diviziune vizuală mai puternică.",
+      "label": "Hook mai tăios"
+    },
+    "simplerLanguage": {
+      "instruction": "Rescrie într-un limbaj cotidian mai simplu și mai direct, fără a pierde autoritatea practică în domeniu.",
+      "label": "Limbaj simplu"
+    },
+    "tighterPacing": {
+      "instruction": "Elimină toate cuvintele de umplutură și scurtează fiecare beat pentru a atinge un ritm mai rapid și o retenție mai mare.",
+      "label": "Ritm mai strâns"
+    }
   },
   "scriptStudio": {
     "acceptAll": "Acceptă tot",

@@ -216,7 +216,7 @@
     "noDecksYetGenerateA": "Nessun deck ancora. Genera un concept per carosello qui sopra o clicca su Deck vuoto.",
     "noFavoriteDecksYetStar": "Nessun deck preferito. Aggiungi una stella a qualsiasi deck per tenerlo fissato qui.",
     "off": "Spento",
-    "openAScriptInScript": "Apri uno script in Script Studio o avvia YouTuMax AI Agent per hook, strategia e ricette di ripresa.",
+    "openAScriptInScript": "Apri uno script in Progetti o avvia l'AI Agent di YouTuMax per hook, strategia e ricette di ripresa.",
     "openReferenceFrameFor": "Apri frame di riferimento per {{v1}}",
     "optionalTopicVibeEG": "Argomento/vibe opzionale (es. trasformazione cliente & analisi miti di nicchia)...",
     "optionalVisualMoodNoteFor": "Nota sul mood visivo opzionale per il copy del deck esistente...",
@@ -1372,7 +1372,7 @@
   },
   "storyStudio": {
     "actions": "Azioni",
-    "aiArtDirector": "AI Art Director",
+    "aiArtDirector": "Direttore Artistico AI",
     "aiArtDirectorVertexAi": "AI Art Director · Direzione Vertex AI",
     "applyPack": "Applica pacchetto (",
     "backToCarouselStudio": "Torna a Carousel Studio",
@@ -1547,7 +1547,7 @@
     "inspector": "Ispettore",
     "linkedScript": "Script collegato",
     "links": "link",
-    "openLinkedScriptInScript": "Apri script collegato in Script Studio",
+    "openLinkedScriptInScript": "Apri script collegato in Progetti",
     "planYourVisualStoryboardOn": "Pianifica il tuo storyboard visivo su una bacheca pulita",
     "productionBoardTitle": "Titolo bacheca di produzione",
     "rdquo": "&rdquo;",
@@ -1594,7 +1594,7 @@
         "subtitle": "Passa alle analisi video precedenti"
       },
       "hooks": {
-        "label": "Hooks",
+        "label": "Hook",
         "subtitle": "Hook visivi, parlati, testo e audio 0-3s"
       },
       "ideas": {
@@ -1670,7 +1670,7 @@
         "subtitle": "Inquadratura 9:16, AI still e specifiche camera"
       },
       "location": {
-        "label": "Location",
+        "label": "Posizione",
         "subtitle": "Cambia luogo, scansiona spazio e vai alle zone"
       },
       "shots": {
@@ -1744,7 +1744,7 @@
         "subtitle": "Layout slide, griglia magnetica e posizionamento"
       },
       "location": {
-        "label": "Location",
+        "label": "Posizione",
         "subtitle": "Cambia luogo, scansiona spazio e vai alle zone"
       },
       "pacing": {

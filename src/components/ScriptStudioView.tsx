@@ -5140,20 +5140,26 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {SCRIPT_REDO_PRESETS.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() =>
-                          setRedoInstruction((prev) =>
-                            prev.trim() ? `${prev.trim()} ${preset.instruction}` : preset.instruction
-                          )
-                        }
-                        className="px-2.5 py-1 text-xs font-medium text-[#D7E2E7] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0] rounded-md cursor-pointer"
-                      >
-                        + {preset.label}
-                      </button>
-                    ))}
+                    {SCRIPT_REDO_PRESETS.map((preset, presetIdx) => {
+                      const redoKeys = ['sharperHook', 'tighterPacing', 'simplerLanguage', 'moreSpecific', 'freshAngle'] as const;
+                      const redoKey = redoKeys[presetIdx];
+                      const localizedLabel = redoKey ? t(`studio:scriptRedo.${redoKey}.label`) : preset.label;
+                      const localizedInstruction = redoKey ? t(`studio:scriptRedo.${redoKey}.instruction`) : preset.instruction;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            setRedoInstruction((prev) =>
+                              prev.trim() ? `${prev.trim()} ${localizedInstruction}` : localizedInstruction
+                            )
+                          }
+                          className="px-2.5 py-1 text-xs font-medium text-[#D7E2E7] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0] rounded-md cursor-pointer"
+                        >
+                          + {localizedLabel}
+                        </button>
+                      );
+                    })}
                   </div>
                   <textarea
                     rows={2}

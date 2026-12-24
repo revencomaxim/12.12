@@ -24,6 +24,7 @@ import {
   type StudioShelfFilter,
   type StudioShelfId,
 } from '../utils/scriptStudioUtils';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { formatRelativeTime, formatShortDate } from '../i18n/formatters';
 import type { UiLanguage } from '../i18n/supportedLanguages';
@@ -48,23 +49,29 @@ function formatStagePill(stage?: string | null): { label: string; className: str
     case 'posted':
     case 'published':
       return {
-        label: 'Posted',
+        label: translateFromActiveLanguage('explore:libraryProjects.stagePosted', undefined, 'Posted'),
         className: 'border-[#22c55e]/30 bg-[#22c55e]/12 text-[#22c55e]',
       };
     case 'ready_to_film':
     case 'filmed':
       return {
-        label: stage === 'filmed' ? 'Filmed' : 'Ready to Film',
+        label:
+          stage === 'filmed'
+            ? translateFromActiveLanguage('explore:libraryProjects.stageFilmed', undefined, 'Filmed')
+            : translateFromActiveLanguage('explore:libraryProjects.stageReadyToFilm', undefined, 'Ready to Film'),
         className: 'border-[#38bdf8]/30 bg-[#38bdf8]/12 text-[#38bdf8]',
       };
     case 'editing':
       return {
-        label: 'Editing',
+        label: translateFromActiveLanguage('explore:libraryProjects.stageEditing', undefined, 'Editing'),
         className: 'border-[#8b5cf6]/30 bg-[#8b5cf6]/12 text-[#a78bfa]',
       };
     default:
       return {
-        label: stage === 'idea' ? 'Idea' : 'Draft',
+        label:
+          stage === 'idea'
+            ? translateFromActiveLanguage('explore:libraryProjects.stageIdea', undefined, 'Idea')
+            : translateFromActiveLanguage('explore:libraryProjects.stageDraft', undefined, 'Draft'),
         className: 'border-white/[0.1] bg-[#191a1f] text-[#d0d6e0]',
       };
   }

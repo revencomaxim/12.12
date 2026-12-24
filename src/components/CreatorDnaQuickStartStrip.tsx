@@ -95,7 +95,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
       data-testid="dna-readiness-strip"
       className="pt-4 border-t border-white/[0.06] space-y-3.5"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
         {/* Readiness Score + Bar */}
         <div className="flex-1 min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -125,7 +125,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
         </div>
 
         {/* Fast-Path Actions */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           <button
             type="button"
             aria-expanded={presetsOpen}

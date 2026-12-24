@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { AutoResizeTextarea } from './AutoResizeTextarea';
 import {
   AlertCircle,
   ArrowRight,
@@ -54,6 +55,13 @@ export const BRIEF_COPILOT_STARTER_PROMPTS = [
   'Critique honestly — why might this fail?',
 ] as const;
 
+const BRIEF_COPILOT_STARTER_KEYS = [
+  'studio:briefCopilot.starters.ideas5',
+  'studio:briefCopilot.starters.viralBreakdown',
+  'studio:briefCopilot.starters.realProof',
+  'studio:briefCopilot.starters.honestCritique',
+] as const;
+
 export function getPatchEntries(
   patch?: BriefCopilotPatch | null,
   currentBrief?: BriefCopilotCurrentBriefSnapshot | null
@@ -103,11 +111,20 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   isMobile = false,
 }) => {
   useRequireNamespace('studio');
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const localizedStarterPrompts = BRIEF_COPILOT_STARTER_KEYS.map((key, idx) => {
+    const val = t(key);
+    return val && val !== key ? val : BRIEF_COPILOT_STARTER_PROMPTS[idx];
+  });
+  const localizedModeLabel =
+    mode === 'express'
+      ? t('studio:briefCopilot.modeExpress')
+      : t('studio:briefCopilot.modeAdvanced');
 
   useEffect(() => {
+    if (messages.length === 0 && !isLoading) return;
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, isLoading]);
 
@@ -129,7 +146,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
 
   const latestAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
   const cleanNiche = (groundedNiche || '').trim();
-  const localizedNiche = cleanNiche ? translateNicheFromActiveLanguage(cleanNiche) : '';
+  const localizedNiche = cleanNiche && language ? translateNicheFromActiveLanguage(cleanNiche) : '';
   const hasDna = Boolean(contextUsed?.hasDna || cleanNiche);
   const activeContextSources = [
     hasDna
@@ -164,13 +181,13 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                   {t('studio:briefCopilot.askAiCoPilot')}
                 </span>
                 <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium bg-[#22c55e]/12 border border-[#22c55e]/30 text-[#22c55e] shrink-0 tabular-nums">
-                  0 cr
+                  {t('studio:briefInterview.creditsCount', { count: 0 })}
                 </span>
               </div>
               <p className="text-[11px] text-[#8a8f98] truncate leading-tight">
                 {sourceReelHandle
-                  ? t('studio:auto.sharpeningBriefFrom', { v1: mode === 'express' ? 'Express' : 'Advanced', v2: sourceReelHandle })
-                  : t('studio:auto.sharpeningYourBrief', { v1: mode === 'express' ? 'Express' : 'Advanced' })}
+                  ? t('studio:auto.sharpeningBriefFrom', { v1: localizedModeLabel, v2: sourceReelHandle })
+                  : t('studio:auto.sharpeningYourBrief', { v1: localizedModeLabel })}
               </p>
             </div>
           </div>
@@ -247,9 +264,9 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                 {t('studio:briefCopilot.quickStarters')}
               </span>
               <div className="flex flex-col gap-2">
-                {BRIEF_COPILOT_STARTER_PROMPTS.map((starter, idx) => (
+                {localizedStarterPrompts.map((starter, idx) => (
                   <button
-                    key={starter}
+                    key={BRIEF_COPILOT_STARTER_KEYS[idx]}
                     type="button"
                     disabled={isLoading}
                     data-testid={`copilot-starter-${idx}`}
@@ -540,9 +557,11 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
         onSubmit={handleSubmit}
         className="px-3.5 py-2.5 border-t border-white/[0.09] bg-[#111215] flex items-end gap-2 shrink-0"
       >
-        <textarea
+        <AutoResizeTextarea
           ref={inputRef}
-          rows={1}
+          rows={isMobile ? 2 : 1}
+          minHeight={isMobile ? 56 : 44}
+          maxHeight={112}
           maxLength={800}
           disabled={isLoading}
           data-testid="copilot-chat-input"
@@ -550,7 +569,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
           onChange={(e) => onChangeInput(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={t('studio:briefCopilot.askForIdeasHooksOrBrief')}
-          className="flex-1 min-w-0 min-h-[44px] max-h-[104px] px-3 py-2.5 rounded-xl bg-[#191a1f] border border-white/[0.1] focus:border-[#8b5cf6] focus:outline-none text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] resize-none leading-snug disabled:opacity-60"
+          className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-[#191a1f] border border-white/[0.1] focus:border-[#8b5cf6] focus:outline-none text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] leading-snug disabled:opacity-60"
         />
         <button
           type="submit"

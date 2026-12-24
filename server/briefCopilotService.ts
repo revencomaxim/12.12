@@ -1070,9 +1070,34 @@ export async function generateBriefCopilotReply(
     throw new BriefCopilotError(
       'UPSTREAM_UNAVAILABLE',
       503,
-      'Ask AI returned an incomplete response. Your brief is untouched — try again.'
+      localizeServerError(
+        'UPSTREAM_UNAVAILABLE',
+        uiLanguage,
+        'Ask AI returned an incomplete response. Your brief is untouched — try again.'
+      ).error
     );
   }
+
+  const localizedFallbackIdeas: Record<UiLanguage, (n: number) => string> = {
+    en: (n) => `Here are ${n} ideas tailored to your niche — tap any card to fill your brief.`,
+    de: (n) => `Hier sind ${n} Ideen für deine Nische — tippe auf eine Karte, um dein Brief zu füllen.`,
+    ro: (n) => `Iată ${n} idei adaptate nișei tale — apasă pe orice card pentru a completa brief-ul.`,
+    es: (n) => `Aquí tienes ${n} ideas adaptadas a tu nicho — toca cualquier tarjeta para rellenar tu brief.`,
+    fr: (n) => `Voici ${n} idées adaptées à ta niche — touche une carte pour remplir ton brief.`,
+    it: (n) => `Ecco ${n} idee su misura per la tua nicchia — tocca una scheda per compilare il brief.`,
+    pt: (n) => `Aqui estão ${n} ideias para o seu nicho — toque em qualquer cartão para preencher o brief.`,
+    ru: (n) => `Вот ${n} идей под вашу нишу — нажмите на любую карточку, чтобы заполнить бриф.`,
+  };
+  const localizedFallbackPatch: Record<UiLanguage, string> = {
+    en: 'Here is a suggested update you can apply straight to your brief.',
+    de: 'Hier ist ein Änderungsvorschlag, den du direkt auf dein Brief anwenden kannst.',
+    ro: 'Iată o actualizare sugerată pe care o poți aplica direct în brief.',
+    es: 'Aquí tienes una actualización sugerida que puedes aplicar directamente a tu brief.',
+    fr: 'Voici une mise à jour suggérée que tu peux appliquer directement à ton brief.',
+    it: 'Ecco un aggiornamento suggerito che puoi applicare direttamente al tuo brief.',
+    pt: 'Aqui está uma atualização sugerida que você pode aplicar diretamente ao seu brief.',
+    ru: 'Вот предложенное обновление — примените его к брифу в один клик.',
+  };
 
   return {
     ok: true,
@@ -1081,8 +1106,8 @@ export async function generateBriefCopilotReply(
     reply:
       reply ||
       (guarded.ideaOptions.length > 0
-        ? `Here are ${guarded.ideaOptions.length} ideas tailored to your niche — tap any card to fill your brief.`
-        : 'Here is a suggested update you can apply straight to your brief.'),
+        ? localizedFallbackIdeas[uiLanguage](guarded.ideaOptions.length)
+        : localizedFallbackPatch[uiLanguage]),
     ideaOptions: guarded.ideaOptions,
     suggestedPatch: guarded.suggestedPatch,
     ...(guarded.briefPatch ? { briefPatch: guarded.briefPatch } : {}),

@@ -76,7 +76,22 @@
     "storedNichesTopics": "Stored Niches & Topics",
     "syncedWithCreatorDna": "Synced with Creator DNA",
     "useFeedMemoryForVideoradar": "Use Feed Memory for VideoRadar",
-    "videoradarFeedMemory": "VideoRadar Feed Memory"
+    "videoradarFeedMemory": "VideoRadar Feed Memory",
+    "minTwoCharsError": "Enter at least 2 characters.",
+    "categories": {
+      "niche": {
+        "label": "Niche",
+        "placeholder": "e.g. clean beauty, skincare"
+      },
+      "keyword": {
+        "label": "Keyword",
+        "placeholder": "e.g. lighting, B-roll"
+      },
+      "creator": {
+        "label": "Creator",
+        "placeholder": "e.g. @handle"
+      }
+    }
   },
   "ideaNotes": {
     "active": "active",
@@ -384,7 +399,16 @@
     "transcribingYourVoiceNote": "Transcribing your voice note...",
     "ungrouped": "Ungrouped",
     "uploading": "Uploading...",
-    "uploadingImage": "Uploading image..."
+    "uploadingImage": "Uploading image...",
+    "reminders": {
+      "auto_24h": "Auto (24h)",
+      "1h": "In 1 hour",
+      "3h": "In 3 hours",
+      "tomorrow_9am": "Tomorrow 9 AM",
+      "3d": "In 3 days",
+      "custom": "Pick time",
+      "none": "No reminder"
+    }
   },
   "quickNoteTemplates": {
     "customSavedTemplate": "Custom saved template",
@@ -753,7 +777,9 @@
     "sortAudioTracks": "Sort audio tracks",
     "trimClip": "Trim Clip",
     "views": "views",
-    "wav": ".WAV"
+    "wav": ".WAV",
+    "avgViews": "{{count}} avg views",
+    "rising": "Rising"
   },
   "time": {
     "daysAgo": "{{count}}d ago",
@@ -1535,5 +1561,88 @@
   },
   "radar": {
     "generalTrendingSubtitle": "General Trending · Set your niche in Creator DNA"
+  },
+  "outlierBanner": {
+    "scriptLinked": "Script Linked",
+    "scriptLinkedTitle": "Matched to a Vault script — AI has full beats & spoken lines.",
+    "videoAnalyzed": "Video Analyzed",
+    "videoAnalyzedTitle": "Analyzed with Gemini video breakdown — AI has full hook & pacing context.",
+    "summaryAttached": "Summary Attached",
+    "summaryAttachedTitle": "Spoken hook & summary attached — ready for grounded dissection.",
+    "captionReady": "Caption Ready",
+    "captionReadyTitle": "Full Instagram caption available for AI dissection.",
+    "needsContext": "Needs Context",
+    "needsContextTitle": "Attach a script, Reel video, or quick hook summary before AI dissects."
+  },
+  "vaultTabs": {
+    "savedReels": "Saved Reels",
+    "hookBank": "Hook Bank (210+)",
+    "referenceBlueprints": "Reference Blueprints ({{count}})",
+    "dmInbox": "DM Inbox",
+    "pipelineBoard": "Pipeline Board",
+    "googleDocs": "Google Docs"
+  },
+  "libraryProjects": {
+    "stagePosted": "Posted",
+    "stageFilmed": "Filmed",
+    "stageReadyToFilm": "Ready to Film",
+    "stageEditing": "Editing",
+    "stageIdea": "Idea",
+    "stageDraft": "Draft"
+  },
+  "reelDownload": {
+    "downloadedAudio": "Downloaded Audio Only ({{format}})",
+    "networkError": "Download failed due to a network error. Please try again.",
+    "modes": {
+      "full": {
+        "label": "Video + Audio",
+        "subtitle": "Original MP4",
+        "loading": "Preparing MP4...",
+        "success": "Downloaded Video + Audio (MP4)"
+      },
+      "video": {
+        "label": "Video Only",
+        "subtitle": "Muted MP4 · No sound",
+        "loading": "Preparing MP4...",
+        "success": "Downloaded Video Only (Muted MP4)"
+      },
+      "audio": {
+        "label": "Audio Only",
+        "subtitle": "Extracted MP3",
+        "loading": "Extracting Audio...",
+        "success": "Downloaded Audio Only"
+      }
+    }
+  },
+  "vaultHooks": {
+    "formatFilters": {
+      "All": "All Formats",
+      "talking_head": "Spoken",
+      "voiceover_broll": "Voiceover",
+      "text_over_broll": "Text-Over-B-Roll",
+      "cinematic_visual": "Cinematic Visual"
+    },
+    "adaptFormats": {
+      "cinematic_visual": {
+        "label": "Cinematic Visual",
+        "subtitle": "Silent visual opening + on-screen text + foley (zero spoken dialogue)"
+      },
+      "talking_head": {
+        "label": "Spoken (Talking Head)",
+        "subtitle": "Direct-to-lens spoken hook + visual framing cue"
+      },
+      "voiceover_broll": {
+        "label": "Voiceover + B-Roll",
+        "subtitle": "Crisp narration line synced over intentional B-roll sequence"
+      },
+      "text_over_broll": {
+        "label": "Text-Over-B-Roll",
+        "subtitle": "Punchy on-screen kinetic hook over silent/foley visual shots"
+      }
+    }
+  },
+  "videoRadar": {
+    "langMixPill": "{{language}} + Global · 35%",
+    "allLanguagesPill": "All Languages"
   }
 }

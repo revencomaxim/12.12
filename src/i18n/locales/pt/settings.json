@@ -28,7 +28,7 @@
       "label": "Equipamento e Luz"
     },
     "igHandle": {
-      "hint": "Vincule seu @handle para que o Channel Pulse e o rastreamento de outliers permaneçam focados em você.",
+      "hint": "Vincule seu @handle para que o Channel Pulse e o rastreamento de outlier permaneçam focados em você.",
       "label": "Handle do Instagram"
     },
     "statusCalibrated": "Calibrado",
@@ -328,7 +328,7 @@
     },
     "dmInboxBtn": "Caixa de Entrada DM",
     "duplicateBtn": "Duplicar",
-    "eyebrow": "DNA DO CRIADOR · MECANISMO DE PERSONALIZAÇÃO",
+    "eyebrow": "CREATOR DNA · MOTOR DE PERSONALIZAÇÃO",
     "gearFormat": {
       "audioDownloadLabel": "Formato de áudio preferido",
       "audioStandard": ".M4A (Padrão)",
@@ -376,10 +376,10 @@
       "runtimeNote": "Aplicado automaticamente a novos roteiros, adaptações do Hook Bank e rascunhos de IA, sem alterar roteiros salvos anteriormente.",
       "secondsShort": "{{sec}}s",
       "speakingPaceLabel": "Ritmo de fala (Tempo de leitura)",
-      "subtitle": "Potencializa as sugestões de cena do Script Studio, o ritmo de leitura em tempo real em WPM, modelos de NLE do Edit Prompt e preferências de formato de sons.",
+      "subtitle": "Potencializa as sugestões de cena do Projetos, o ritmo de leitura em tempo real em WPM, modelos de edição NLE e preferências de formato de áudio.",
       "title": "Equipamento, Ritmo e Formatos Padrão"
     },
-    "headerSubtitle": "Cada bloco salvo aqui adapta o Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper e o Instagram DM Auto-Pilot.",
+    "headerSubtitle": "Cada bloco salvo aqui adapta Projetos, Banco de ganchos, Carrosséis, Sons, Reaproveitamento, Assistente de IA e Auto-Piloto de DM.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# dislike} other {# dislikes}} · {{taboo}} proibido",
       "dislikedArchetypesTitle": "Arquétipos rejeitados",

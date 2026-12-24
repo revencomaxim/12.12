@@ -129,8 +129,8 @@
     "doneRenamingDeck": "Redenumire pachet finalizată",
     "draftScript": "Ciornă scenariu",
     "duplicateBeat": "Duplică secvența {{v1}}",
-    "eGGrabTheFree": "ex. Ia setul gratuit (bazat pe oferta din Creator DNA)",
-    "eGPlanGuideLight": "ex. PLAN, GHID, LUMINĂ (sau lasă gol pentru a prelua din Creator DNA)",
+    "eGGrabTheFree": "ex. Ia setul gratuit (bazat pe oferta din Creator ADN)",
+    "eGPlanGuideLight": "ex. PLAN, GHID, LUMINĂ (sau lasă gol pentru a prelua din Creator ADN)",
     "edit": "Editează",
     "editFrame": "Editează cadrul {{v1}}",
     "enterFullscreenVideoAnalyzer": "Intră în VideoRadar pe tot ecranul",
@@ -232,7 +232,7 @@
     "playSceneCut": "Redă tăietura scenei {{v1}}",
     "polish": "Finisare",
     "preview": "Previzualizează „{{v1}}”",
-    "previewInMyDna": "Previzualizează în My DNA",
+    "previewInMyDna": "Previzualizează în My ADN",
     "reRunFreshAiConcept": "Rulează din nou conceptul AI (ocolire cache)",
     "reelTranscript": "+ Reel / Transcriere",
     "referenceFrameFor": "Cadru de referință pentru {{v1}}",
@@ -290,7 +290,7 @@
     "snapshotSaved": "Instantaneu salvat",
     "speakBlocker": "Blocaj vorbire",
     "spokenScriptLine": "Linie script rostită",
-    "spokenScriptYourDna": "Script rostit (DNA-ul tău)",
+    "spokenScriptYourDna": "Script rostit (ADN-ul tău)",
     "stagedReferenceVideo": "Video de referință pregătit",
     "star": "Marchează",
     "star2": "Marchează {{v1}}",
@@ -332,7 +332,7 @@
     "whiteBoard": "Panou alb",
     "windowed": "În fereastră",
     "yes": "Da",
-    "yourDnaPreview": "Previzualizare DNA",
+    "yourDnaPreview": "Previzualizare ADN",
     "zone": "Zonă"
   },
   "blueprintModal": {
@@ -994,7 +994,7 @@
     "color": "Culoare",
     "colorToneAmpFilmEngine": "Culoare, Ton & Film Engine",
     "copy": "Copiază",
-    "creatorDnaKit": "Kit Creator DNA",
+    "creatorDnaKit": "Kit Creator ADN",
     "customizeSelected": "Personalizează selecția",
     "deleteOverlay": "Șterge overlay",
     "deleteTextLayer": "Șterge strat text",
@@ -1178,7 +1178,7 @@
   },
   "quickIgStories": {
     "angles": {
-      "behind-the-scenes": "Behind the Scenes",
+      "behind-the-scenes": "Culise",
       "hot-take-myth": "Opinie / Mit",
       "poll-engagement": "Sondaj / Interacțiune",
       "proof-milestone": "Dovadă / Etapă",
@@ -1201,7 +1201,7 @@
     "pickContentToRepurpose": "Alege conținut de repurposat",
     "postingCadence": "Frecvență postare:",
     "poweredByCreatorBrainGear": "Powered by Creator Brain · Reguli de echipament & tabu aplicate",
-    "pullingFromYourCreatorDna": "Extras din CTA-ul tău Creator DNA:",
+    "pullingFromYourCreatorDna": "Extras din CTA-ul tău Creator ADN:",
     "purposes": {
       "break-down-lesson": "Explică o lecție cheie",
       "dm-conversion": "Conversie prin cuvânt cheie în DM",
@@ -1212,7 +1212,7 @@
     "regenerateAll": "Regenerează tot",
     "repurposeToStories": "Repurpose în Stories",
     "saveToNotes": "Salvează în Notițe",
-    "savedCreatorDnaCta": "CTA Creator DNA salvat:",
+    "savedCreatorDnaCta": "CTA Creator ADN salvat:",
     "savedStoryDrafts": "Drafturi Story salvate (",
     "savedToNotes": "Salvat în Notițe",
     "scheduleToday": "Programează azi",
@@ -1227,7 +1227,7 @@
     "toneAmpPacing": "Ton & Ritm",
     "visualMix": "Mix vizual",
     "visualMix2": "Mix vizual",
-    "whatAreYouSharingToday": "Ce împărtășești azi? (lasă gol pentru un arc narativ bazat pe DNA-ul tău)"
+    "whatAreYouSharingToday": "Ce împărtășești azi? (lasă gol pentru un arc narativ bazat pe ADN-ul tău)"
   },
   "sceneDirector": {
     "aiShoot": "Filmări AI",
@@ -1621,10 +1621,10 @@
       },
       "colors": {
         "label": "Culori",
-        "subtitle": "Combinații de culori, Style DNA și efecte text"
+        "subtitle": "Combinații de culori, Style ADN și efecte text"
       },
       "export": {
-        "label": "Export",
+        "label": "Exportă",
         "subtitle": "Raport, previzualizare IG, capturi și ZIP"
       },
       "fonts": {
@@ -1632,7 +1632,7 @@
         "subtitle": "Combinații de tipografie principală și accent"
       },
       "layout": {
-        "label": "Layout",
+        "label": "Aspect",
         "subtitle": "Aranjare slide-uri, grilă și plasare"
       },
       "slides": {
@@ -1658,7 +1658,7 @@
         "subtitle": "Generează planuri Push / Pull / Legs / Custom"
       },
       "director": {
-        "label": "Plan",
+        "label": "Regie",
         "subtitle": "Arc narativ, plan de iluminare și planuri salvate"
       },
       "export": {
@@ -1705,10 +1705,10 @@
       },
       "colors": {
         "label": "Culori",
-        "subtitle": "Combinații, Style DNA și text FX"
+        "subtitle": "Combinații, Style ADN și text FX"
       },
       "director": {
-        "label": "Plan",
+        "label": "Regie",
         "subtitle": "Arc narativ, plan de iluminare și planuri salvate"
       },
       "draw": {
@@ -1740,7 +1740,7 @@
         "subtitle": "Încadrare 9:16, AI still și specificații cameră"
       },
       "layout": {
-        "label": "Layout",
+        "label": "Aspect",
         "subtitle": "Layout slide-uri, grilă și plasare"
       },
       "location": {
@@ -1776,7 +1776,7 @@
         "subtitle": "Straturi, titluri și control corp text"
       },
       "timeline": {
-        "label": "Timeline",
+        "label": "Cronologie",
         "subtitle": "Indicator de sincronizare a secvențelor"
       },
       "view": {
@@ -1830,7 +1830,7 @@
   "tastePacks": {
     "brand-kit": {
       "name": "Kit-ul meu de brand",
-      "tagline": "Sincronizat direct din Creator DNA Visual Kit"
+      "tagline": "Sincronizat direct din Creator ADN Visual Kit"
     },
     "clean-tech": {
       "name": "Clean Tech / Fondator",

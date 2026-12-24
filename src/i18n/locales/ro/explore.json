@@ -45,7 +45,7 @@
     "batchingFreshHighViewReels": "Se procesează Reel-uri noi cu vizualizări mari pentru {{v1}}...",
     "board": "+ Panou",
     "browserAlertsOff": "Alerte browser oprite",
-    "buildingYourDnaRadarScouting": "Se construiește DNA Radar — se caută creatori similari și videoclipuri noi de succes...",
+    "buildingYourDnaRadarScouting": "Se construiește ADN Radar — se caută creatori similari și videoclipuri noi de succes...",
     "captionOrNoteOptional": "Legendă sau notiță (opțional)",
     "capturedImage": "Imagine capturată",
     "channelXRay": "Radiografie canal",
@@ -106,7 +106,7 @@
     "filterSavedTracksByTitle": "Filtrează piesele salvate după titlu sau artist...",
     "fullVisualNotePreview": "Previzualizare vizuală completă a notiței",
     "generateBeatSheet": "Generează Beat Sheet",
-    "generateTracksTailoredToYour": "Generează piese adaptate nișei, tonului și stilului tău de editare din Creator DNA.",
+    "generateTracksTailoredToYour": "Generează piese adaptate nișei, tonului și stilului tău de editare din Creator ADN.",
     "generateVisualBeatSheet": "Generează Visual Beat Sheet",
     "global": "{{v1}} + Internațional · {{v2}}%",
     "handleOrInstagramLink": "@handle sau link Instagram",
@@ -201,7 +201,7 @@
     "quickNotePhoto": "Notă rapidă foto",
     "quickNotePhotoPreview": "Previzualizare notă rapidă foto",
     "radarLibraryReadyForNiche": "Biblioteca VideoRadar este gata pentru {{v1}}.",
-    "readyToBuildYourCreator": "Ești gata să îți construiești mixul de Creator DNA",
+    "readyToBuildYourCreator": "Ești gata să îți construiești mixul de Creator ADN",
     "reel": "Reel",
     "reel2": "Reel {{v1}}",
     "remove": "Elimină {{v1}}",
@@ -360,6 +360,20 @@
     "add": "Adaugă",
     "addPreferenceManually": "Adaugă preferință manual",
     "cancel": "Anulează",
+    "categories": {
+      "creator": {
+        "label": "Creator",
+        "placeholder": "ex: @handle"
+      },
+      "keyword": {
+        "label": "Cuvânt cheie",
+        "placeholder": "ex: iluminare, B-Roll"
+      },
+      "niche": {
+        "label": "Nișă",
+        "placeholder": "ex: beauty, skincare"
+      }
+    },
     "clearAllSavedItems": "Ștergi toate elementele salvate?",
     "click": "Click",
     "closeFeedMemory": "Închide Memoria feed-ului",
@@ -367,6 +381,7 @@
     "freshDiscoverySlots": "Sloturi de descoperire noi:",
     "matchedSlots": "Sloturi potrivite:",
     "metricSortActiveSwitchToFresh": "Sortare după metrică activă · Comută la Mix proaspăt pentru 65/35 Memoria feed-ului",
+    "minTwoCharsError": "Introdu cel puțin 2 caractere.",
     "moreLikeThis": "Mai multe ca acesta",
     "noKeywordsSavedYet": "Niciun cuvânt cheie salvat încă.",
     "noNichesSavedYet": "Nicio nișă salvată încă.",
@@ -615,6 +630,14 @@
     "searchSavedProjects": "Caută proiecte salvate",
     "startANewScriptShotList": "Începe un nou scenariu, listă de cadre, storyboard sau scenetă din Creare, sau adaptează orice Reel de succes din Explorare."
   },
+  "libraryProjects": {
+    "stageDraft": "Ciornă",
+    "stageEditing": "Editare",
+    "stageFilmed": "Filmat",
+    "stageIdea": "Idee",
+    "stagePosted": "Publicat",
+    "stageReadyToFilm": "Gata de filmare"
+  },
   "minimizedVideoHost": {
     "dismissMinimizedVideoDetails": "Închide detaliile video minimizat"
   },
@@ -690,6 +713,18 @@
       "inMins": "Memento în {{count}} minute",
       "none": "Niciun memento setat"
     }
+  },
+  "outlierBanner": {
+    "captionReady": "Descriere gata",
+    "captionReadyTitle": "Descriere Instagram completă disponibilă pentru analiză AI.",
+    "needsContext": "Necesită context",
+    "needsContextTitle": "Atașează un script, un Reel sau un rezumat rapid al hook-ului înainte ca AI să analizeze.",
+    "scriptLinked": "Script conectat",
+    "scriptLinkedTitle": "Corelat cu un script din Vault — AI are acces la toate secvențele și replicile.",
+    "summaryAttached": "Rezumat atașat",
+    "summaryAttachedTitle": "Hook și rezumat atașate — gata pentru analiză detaliată.",
+    "videoAnalyzed": "Video analizat",
+    "videoAnalyzedTitle": "Analizat cu Gemini — AI are contextul complet despre hook și ritm."
   },
   "outlierWinnerBanner": {
     "openReel": "Deschide Reel",
@@ -795,6 +830,15 @@
     "quickNotePreview": "Previzualizare notiță",
     "ready": "Gata",
     "remindMeAutomatically": "Amintește-mi automat",
+    "reminders": {
+      "1h": "În 1 oră",
+      "3d": "În 3 zile",
+      "3h": "În 3 ore",
+      "auto_24h": "Auto (24h)",
+      "custom": "Alege ora",
+      "none": "Fără reminder",
+      "tomorrow_9am": "Mâine la 9 AM"
+    },
     "removeImage": "Elimină imaginea",
     "retryUpload": "Reîncearcă încărcarea",
     "saveNote": "Salvează notița",
@@ -819,7 +863,7 @@
     "saveAsTemplate": "Salvează ca șablon"
   },
   "radar": {
-    "generalTrendingSubtitle": "Tendințe generale · Setează-ți nișa în Creator DNA"
+    "generalTrendingSubtitle": "Tendințe generale · Setează-ți nișa în Creator ADN"
   },
   "reelContextAttach": {
     "attachReelContextBeforeDissecting": "Atașează contextul Reel înainte de analiză",
@@ -839,6 +883,30 @@
     "spokenHookQuickSummary": "Hook rostit / Rezumat rapid",
     "switchToUploadReelVideoOr": "Comută la \"Încarcă video Reel\" sau \"Lipește Hook / Rezumat\" pentru a atașa contextul direct.",
     "thisReelOnlyHasViewMetrics": "Acest Reel are momentan doar metrici de vizualizare. Atașează scriptul real, clipul video sau hook-ul rostit o singură dată — se va salva în biblioteca ta cloud, va actualiza permanent titlul Reel-ului și va rula imediat o analiză precisă."
+  },
+  "reelDownload": {
+    "downloadedAudio": "Doar audio descărcat ({{format}})",
+    "modes": {
+      "audio": {
+        "label": "Doar audio",
+        "loading": "Extragere audio...",
+        "subtitle": "MP3 extras",
+        "success": "Doar audio descărcat"
+      },
+      "full": {
+        "label": "Video + Audio",
+        "loading": "Pregătire MP4...",
+        "subtitle": "MP4 original",
+        "success": "Video + Audio descărcat (MP4)"
+      },
+      "video": {
+        "label": "Doar video",
+        "loading": "Pregătire MP4...",
+        "subtitle": "MP4 fără sunet",
+        "success": "Doar video descărcat (MP4 fără sunet)"
+      }
+    },
+    "networkError": "Descărcarea a eșuat din cauza unei erori de rețea. Te rugăm să încerci din nou."
   },
   "reelDownloadMenu": {
     "download": "Descarcă",
@@ -904,7 +972,7 @@
     "clearSearch": "Șterge căutarea",
     "clearSearchQuery": "Șterge interogarea",
     "clearVaultSearch": "Șterge căutarea din Vault",
-    "clickAdaptScript5Cr": "Click Adaptare Script (5 cr)",
+    "clickAdaptScript5Cr": "Apasă Adaptează Script (5 cr)",
     "closeAddVideoUrlModal": "Închide fereastra URL video",
     "closeScoutTopicModal": "Închide fereastra de scouting",
     "closeTrackChannelModal": "Închide fereastra de urmărire",
@@ -1147,7 +1215,7 @@
     "retry": "Reîncearcă"
   },
   "soundSort": {
-    "dna": "Pentru DNA-ul tău",
+    "dna": "Pentru ADN-ul tău",
     "most_used": "Cele mai folosite",
     "newest": "Cele mai noi",
     "saved": "Salvate",
@@ -1157,6 +1225,7 @@
     "audioSourceFilter": "Filtru sursă audio",
     "autoUpdatedLive": "Actualizat automat · Live",
     "autoUpdatingLive": "Se actualizează automat · Live",
+    "avgViews": "{{count}} vizualizări medii",
     "bookmarkedTracksHint": "Piese audio salvate, gata pentru următoarea filmare sau editare.",
     "browseSoundsLibrary": "Răsfoiește biblioteca de sunete",
     "clearSoundSearch": "Șterge căutarea sunetelor",
@@ -1182,6 +1251,7 @@
     "pullTrendingSounds": "Extrage sunete în trend",
     "reels": "Reels",
     "refreshDnaMix": "Reîmprospătează Mix ADN",
+    "rising": "În creștere",
     "risingAudioTracksCount": "Audio Instagram în ascensiune și previzualizări catalog · {{formatted}} {count, plural, one {piesă unică} few {piese unice} other {de piese unice}}.",
     "sortAudioTracks": "Sortează piesele audio",
     "trimClip": "Taie clipul",
@@ -1278,7 +1348,7 @@
     "addCustomHook": "+ Adaugă hook personalizat",
     "addCustomHookTemplate": "Adaugă șablon de hook personalizat",
     "allCategories": "Toate categoriile (",
-    "applyCreatorVoiceDna": "Aplică Voice DNA-ul creatorului",
+    "applyCreatorVoiceDna": "Aplică Voice ADN-ul creatorului",
     "audioFoley": "AUDIO / FOLEY:",
     "bracketed": "[ÎN PARANTEZE]",
     "brackets": "[PARANTEZE]",
@@ -1298,7 +1368,7 @@
     "groundsWordingInYourSavedTone": "Bazează formularea pe tonul, ritmul, echipamentul și cuvintele tabu salvate.",
     "hookTemplateUse": "Șablon Hook (folosește",
     "loadMoreHooksShowing": "Încarcă mai multe hook-uri (Afișate",
-    "n10CategoriesFormatAdaptiveVoiceDna": "10 Categorii · Adaptabil la format · Pregătit pentru Voice DNA",
+    "n10CategoriesFormatAdaptiveVoiceDna": "10 Categorii · Adaptabil la format · Pregătit pentru Voice ADN",
     "n1TargetSubjectVideoConcept": "1. Subiect vizat / Concept video",
     "n210StructuralArchetypes": "210+ Arhetipuri structurale",
     "n2TargetProductionFormat100Format": "2. Format de producție vizat (100% adaptabil)",
@@ -1325,10 +1395,37 @@
     "templatesCount": "{count, plural, one {# Șablon} few {# Șabloane} other {# de șabloane}}",
     "toRewriteEvery": "pentru a rescrie fiecare",
     "tryClearingYourSearchQueryOr": "Încearcă să ștergi căutarea sau să revii la Toate Categoriile și Toate Formatele.",
-    "variableIntoReadyToShootLines": "variabilă în linii gata de filmare pentru subiectul, formatul de producție și Voice DNA-ul tău.",
+    "variableIntoReadyToShootLines": "variabilă în linii gata de filmare pentru subiectul, formatul de producție și Voice ADN-ul tău.",
     "vaultHookBankSubjectAdaptationEngine": "Vault Hook Bank & Motor de adaptare subiect",
     "visual": "VIZUAL:",
-    "voiceDnaOn": "Voice DNA: ACTIV"
+    "voiceDnaOn": "Voice ADN: ACTIV"
+  },
+  "vaultHooks": {
+    "adaptFormats": {
+      "cinematic_visual": {
+        "label": "Vizual Cinematic",
+        "subtitle": "Deschidere vizuală mută + text pe ecran + foley (fără dialog vorbit)"
+      },
+      "talking_head": {
+        "label": "Vorbit la cameră",
+        "subtitle": "Hook vorbit direct la cameră + indiciu de încadrare vizuală"
+      },
+      "text_over_broll": {
+        "label": "Text-peste-B-Roll",
+        "subtitle": "Hook cinetic de impact pe ecran peste cadre vizuale mute/foley"
+      },
+      "voiceover_broll": {
+        "label": "Voiceover + B-Roll",
+        "subtitle": "Narațiune clară sincronizată peste o secvență B-Roll intenționată"
+      }
+    },
+    "formatFilters": {
+      "All": "Toate formatele",
+      "cinematic_visual": "Vizual Cinematic",
+      "talking_head": "Vorbit",
+      "text_over_broll": "Text-peste-B-Roll",
+      "voiceover_broll": "Voiceover"
+    }
   },
   "vaultSubnav": {
     "categoryTag": "Tag categorie",
@@ -1336,6 +1433,14 @@
     "hookBankCount": "Bancă de hook-uri (210+)",
     "libraryBlueprintsViews": "Vizualizări planuri bibliotecă",
     "referenceBlueprintsCount": "Blueprints de referință ({{count}})"
+  },
+  "vaultTabs": {
+    "dmInbox": "Mesaje DM",
+    "googleDocs": "Google Docs",
+    "hookBank": "Bancă de Hook-uri (210+)",
+    "pipelineBoard": "Panou Pipeline",
+    "referenceBlueprints": "Blueprints de referință ({{count}})",
+    "savedReels": "Reels salvate"
   },
   "videoRadarCard": {
     "age": {
@@ -1347,7 +1452,7 @@
       "y": "acum {{count}}a"
     },
     "analysisPaused": "Analiză întreruptă",
-    "analyzingSyncingToDna": "Se analizează și se sincronizează cu DNA...",
+    "analyzingSyncingToDna": "Se analizează și se sincronizează cu ADN...",
     "details": "Detalii",
     "eng": "ENG",
     "hide": "Ascunde",
@@ -1395,6 +1500,7 @@
     "filterByVideoFormat": "Filtrează după format",
     "formats": "Formate:",
     "global": "+ Global)",
+    "langOnly": "Doar {{language}}",
     "max": "Max %",
     "min": "Min %",
     "min2": "Min (2)",
@@ -1419,9 +1525,9 @@
       "audio": "Audio / Sunete",
       "auto": "Auto",
       "creator": "Creatori",
+      "hashtag": "Hashtag-uri",
       "hook": "Cârlige și transcrieri",
-      "topic": "Subiecte și branduri",
-      "hashtag": "Hashtag-uri"
+      "topic": "Subiecte și branduri"
     },
     "setAsPrimaryNiche": "Setează ca nișă principală",
     "shuffleMix": "Mix aleatoriu",
@@ -1437,8 +1543,7 @@
     "topicNiche": "SUBIECT / NIȘĂ",
     "unseenVideosReadyInYourLibrary": "clipuri noi gata în biblioteca ta",
     "videoFormat": "FORMAT VIDEO",
-    "videoradarLanguageMode": "Mod limbă VideoRadar",
-    "langOnly": "Doar {{language}}"
+    "videoradarLanguageMode": "Mod limbă VideoRadar"
   },
   "weeklyPlan": {
     "focus": {
@@ -1535,5 +1640,9 @@
     "wk": "/săpt",
     "yet": "încă.",
     "yourPersonalized7DayPostingPlan": "Planul tău personalizat de postare pe 7 zile este gata"
+  },
+  "videoRadar": {
+    "langMixPill": "{{language}} + Internațional · 35%",
+    "allLanguagesPill": "Toate limbile"
   }
 }

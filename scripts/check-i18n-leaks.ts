@@ -520,6 +520,55 @@ export interface TsUiTemplateLeakFinding {
   snippet: string;
 }
 
+const DIRECT_STARTER_ARRAY_MAP_RE =
+  /\b([A-Z0-9_]*(?:STARTER|QUICK_PROMPT|SUGGESTION|FOLLOW_UP|PROMPT_CHIP|STARTER_CHIP|REDO_PRESET|REWRITE_PRESET|RESCUE_PRESET)[A-Z0-9_]*)\.map\s*\(/;
+
+const STARTER_ARRAY_LITERAL_LEAK_RE =
+  /\b(?:Give me 5 ideas in my niche|Break down why this Reel went viral|Help me write a real proof detail|Critique honestly — why might this fail)\b/;
+
+/**
+ * Guards against unlocalized UI starter/prompt/suggestion/preset arrays being mapped directly
+ * into JSX without routing through `t(...)` / `tUi(...)` / `translateFromActiveLanguage(...)`.
+ */
+export function scanStarterArrayLeaks(rootDir: string, files: readonly string[]): TsUiTemplateLeakFinding[] {
+  const findings: TsUiTemplateLeakFinding[] = [];
+  for (const rel of files) {
+    if (rel.startsWith('src/components/landing/')) continue;
+    const abs = path.resolve(rootDir, rel);
+    if (!fs.existsSync(abs)) continue;
+    const lines = fs.readFileSync(abs, 'utf8').split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      const mapMatch = DIRECT_STARTER_ARRAY_MAP_RE.exec(line);
+      if (mapMatch) {
+        const block = lines.slice(i, Math.min(lines.length, i + 26)).join('\n');
+        const hasLocalizationCall =
+          /\b(?:t|tUi|appT|tVis|tWs|tNav|translateFromActiveLanguage|localized)\s*\(/.test(block) ||
+          /localized[A-Z]/.test(block);
+        if (!hasLocalizationCall) {
+          findings.push({
+            file: rel,
+            line: i + 1,
+            snippet: `Unlocalized ${mapMatch[1]}.map(...) rendered without t()/tUi()`,
+          });
+        }
+      }
+      if (STARTER_ARRAY_LITERAL_LEAK_RE.test(line)) {
+        const windowBlock = lines.slice(Math.max(0, i - 10), Math.min(lines.length, i + 25)).join('\n');
+        const isMappedDirectly = /\.map\(/.test(windowBlock) && !/STARTER_KEYS/.test(windowBlock);
+        if (isMappedDirectly) {
+          findings.push({
+            file: rel,
+            line: i + 1,
+            snippet: line.trim().slice(0, 120),
+          });
+        }
+      }
+    }
+  }
+  return findings;
+}
+
 const TS_UI_TEMPLATE_LEAK_PATTERNS: readonly RegExp[] = [
   /`[^`]*\$\{[^}]*(?:p1|p2|p3|niche|Niche|pillar|Pillar)[^}]*\}[^`]*(?:mistake to stop making|breakdown|honest truth|steps I use|rules I never break|advice fails|for 7 straight days|sequence in natural light|detail montage|walk-through|beat waiting|routine changed|workflow in under|ruining your results|Shifts That Save Hours|fresh Reels for|unseen Reels found)[^`]*`/i,
   /`[^`]*(?:1 |My 3-step |The honest truth about |Stop this |Why common |I tested |30 days of changing |My biggest |What I got wrong about |Why I almost quit |Adapt "|Three )\$\{[^}]*(?:p1|p2|p3|niche|Niche|pillar|Pillar|cleanNicheSegment)[^}]*\}[^`]*`/i,
@@ -671,13 +720,27 @@ if (isDirectEntry) {
   const leaks = scanFilesForI18nLeaks(rootDir, targetFiles);
   const missingKeys = extraFiles.length > 0 ? [] : scanMissingTranslationKeys(rootDir);
   const tsTemplateLeaks = extraFiles.length > 0 ? [] : scanTsFilesForUnlocalizedUiTemplates(rootDir);
+  const starterArrayLeaks = scanStarterArrayLeaks(rootDir, targetFiles);
 
-  if (leaks.length === 0 && missingKeys.length === 0 && tsTemplateLeaks.length === 0) {
+  if (
+    leaks.length === 0 &&
+    missingKeys.length === 0 &&
+    tsTemplateLeaks.length === 0 &&
+    starterArrayLeaks.length === 0
+  ) {
     console.log(
-      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings across ${targetFiles.length} auto-discovered UI TSX files, 0 unlocalized .ts UI templates, & 0 missing static t() keys across all 8 namespaces.`
+      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings across ${targetFiles.length} auto-discovered UI TSX files, 0 unlocalized .ts UI templates, 0 unlocalized starter/preset arrays, & 0 missing static t() keys across all 8 namespaces.`
     );
     process.exit(0);
   } else {
+    if (starterArrayLeaks.length > 0) {
+      console.error(
+        `[check-i18n-leaks] FAIL: Found ${starterArrayLeaks.length} unlocalized UI starter/preset array render(s):`
+      );
+      for (const sl of starterArrayLeaks.slice(0, 20)) {
+        console.error(`  - ${sl.file}:${sl.line} ${sl.snippet}`);
+      }
+    }
     if (leaks.length > 0) {
       console.error(
         `[check-i18n-leaks] FAIL: Found ${leaks.length} hardcoded string(s) across ${targetFiles.length} files:`

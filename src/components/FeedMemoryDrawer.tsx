@@ -134,7 +134,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
     e.preventDefault();
     const cleaned = addValue.trim();
     if (cleaned.length < 2) {
-      setAddError('Enter at least 2 characters.');
+      setAddError(t('explore:feedMemoryDrawer.minTwoCharsError'));
       return;
     }
     setAddError(null);
@@ -230,7 +230,7 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
                       : 'bg-[#161D25] text-[#8D99A6] border border-[#222B35] hover:text-[#F3F5F7]'
                   }`}
                 >
-                  {opt.label}
+                  {t(`explore:feedMemoryDrawer.categories.${opt.id}.label`)}
                 </button>
               );
             })}
@@ -245,8 +245,8 @@ export const FeedMemoryDrawer: React.FC<FeedMemoryDrawerProps> = ({
               setAddValue(e.target.value);
               if (addError) setAddError(null);
             }}
-            placeholder={activeAddOption.placeholder}
-            aria-label={t('explore:auto.addToFeedMemory', { v1: activeAddOption.label.toLowerCase() })}
+            placeholder={t(`explore:feedMemoryDrawer.categories.${activeAddOption.id}.placeholder`)}
+            aria-label={t('explore:auto.addToFeedMemory', { v1: t(`explore:feedMemoryDrawer.categories.${activeAddOption.id}.label`).toLowerCase() })}
             data-testid="feed-memory-add-input"
             maxLength={64}
             className="flex-1 min-w-0 min-h-[44px] md:min-h-[38px] px-3 rounded-[8px] border border-white/[0.12] bg-[#191a1f] text-[16px] md:text-[13px] text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/60"

@@ -3,6 +3,7 @@ import { RefreshCw, Trash2 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { subscribeEcosystemEvent } from '../utils/ecosystemBus';
 import { invalidateProactiveNudgeClientCache } from '../utils/proactiveNudgesClient';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface HeartLoopRuleView {
@@ -37,11 +38,11 @@ export interface HeartLoopPanelProps {
   lastAutoSyncSummary?: string | null;
 }
 
-const FILTER_TABS: Array<{ id: RuleFilterTab; label: string }> = [
-  { id: 'all', label: 'All Rules' },
-  { id: 'winning_pattern', label: 'Winning Patterns' },
-  { id: 'flop_guardrail', label: 'Flop Guardrails' },
-  { id: 'voice_habit', label: 'Voice Habits' },
+const FILTER_TABS: Array<{ id: RuleFilterTab; labelKey: string; fallback: string }> = [
+  { id: 'all', labelKey: 'workspace:heartLoop.filterAll', fallback: 'All Rules' },
+  { id: 'winning_pattern', labelKey: 'workspace:heartLoop.filterWinning', fallback: 'Winning Patterns' },
+  { id: 'flop_guardrail', labelKey: 'workspace:heartLoop.filterFlop', fallback: 'Flop Guardrails' },
+  { id: 'voice_habit', labelKey: 'workspace:heartLoop.filterVoice', fallback: 'Voice Habits' },
 ];
 
 function formatKindMeta(kind: HeartLoopRuleView['sourceKind']): {
@@ -50,11 +51,20 @@ function formatKindMeta(kind: HeartLoopRuleView['sourceKind']): {
 } {
   switch (kind) {
     case 'winning_pattern':
-      return { label: 'Winning Pattern', toneClass: 'text-emerald-300' };
+      return {
+        label: translateFromActiveLanguage('workspace:heartLoop.kindWinning', undefined, 'Winning Pattern'),
+        toneClass: 'text-emerald-300',
+      };
     case 'flop_guardrail':
-      return { label: 'Flop Guardrail', toneClass: 'text-rose-300' };
+      return {
+        label: translateFromActiveLanguage('workspace:heartLoop.kindFlop', undefined, 'Flop Guardrail'),
+        toneClass: 'text-rose-300',
+      };
     default:
-      return { label: 'Voice Habit', toneClass: 'text-[#38bdf8]' };
+      return {
+        label: translateFromActiveLanguage('workspace:heartLoop.kindVoice', undefined, 'Voice Habit'),
+        toneClass: 'text-[#38bdf8]',
+      };
   }
 }
 
@@ -295,7 +305,7 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
                   : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               }`}
             >
-              {tab.label} ({tabCount})
+              {tWs(tab.labelKey)} ({tabCount})
             </button>
           );
         })}
@@ -320,7 +330,9 @@ export const HeartLoopPanel: React.FC<HeartLoopPanelProps> = ({
         >
           {activeFilter === 'all'
             ? tWs('workspace:auto.noLearnedPatternsYetLog')
-            : tWs('workspace:auto.noRecordedForThisProfile', { v1: FILTER_TABS.find((t) => t.id === activeFilter)?.label.toLowerCase() || 'rules' })}
+            : tWs('workspace:auto.noRecordedForThisProfile', {
+                v1: tWs(FILTER_TABS.find((tab) => tab.id === activeFilter)?.labelKey || 'workspace:heartLoop.filterAll').toLowerCase(),
+              })}
         </div>
       ) : (
         <ul

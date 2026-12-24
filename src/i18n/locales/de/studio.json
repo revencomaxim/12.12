@@ -41,7 +41,7 @@
       "shortLabel": "Vorher / Nachher"
     },
     "cinematic_broll": {
-      "ctaVerb": "Shot List erstellen",
+      "ctaVerb": "Shotliste erstellen",
       "deliveryPresets": {
         "0": "Handkamera / Gimbal Kinolook",
         "1": "Statisches Stativ-Moody",
@@ -63,7 +63,7 @@
             "shortLabel": "Musik + SFX"
           },
           "short_vo": {
-            "description": "Visuell fokussierte Shot List, gepaart mit kurzen, poetischen/geerdeten VO-Zeilen.",
+            "description": "Visuell fokussierte Shotliste, kombiniert mit kurzen, poetischen oder bodenständigen VO-Zeilen.",
             "label": "Kurzes Voiceover",
             "shortLabel": "Kurzes VO"
           }
@@ -77,7 +77,7 @@
         "label": "Stimmung, Gefühl oder Story-Beat (optional)",
         "placeholder": "z. B. Stille Disziplin um 4 Uhr morgens..."
       },
-      "settingsFormatSummary": "Cinematic Shot List",
+      "settingsFormatSummary": "Cinematic Shotliste",
       "shortLabel": "Cinematic B-Roll"
     },
     "listicle_tips": {
@@ -139,8 +139,8 @@
           },
           "candid_vo": {
             "description": "Ungefilterte Gedanken aus der Ich-Perspektive, sauber über echte Alltagsszenen gelegt.",
-            "label": "Candid VO Vlog",
-            "shortLabel": "Candid VO"
+            "label": "Authentischer VO-Vlog",
+            "shortLabel": "Authentischer VO"
           },
           "pov_action": {
             "description": "Pure physische Immersion aus der Ich-Perspektive mit Live-Umgebungsgeräuschen.",
@@ -248,7 +248,7 @@
         "2": "Entstehungsgeschichte + Archiv-Clips",
         "3": "Fallstudie + Screen-Proof"
       },
-      "displayLabel": "Storytelling / Mini-Doc",
+      "displayLabel": "Storytelling / Mini-Doku",
       "modeSelector": {
         "label": "Storytelling-Stil",
         "options": {
@@ -485,7 +485,7 @@
     "buildingInterviewGuide": "Interview-Leitfaden wird erstellt...",
     "buildingListicle": "Listicle wird erstellt...",
     "buildingPovPlan": "POV-Plan wird erstellt...",
-    "buildingShotList": "Shot List wird erstellt...",
+    "buildingShotList": "Erstelle Shotliste...",
     "buildingSkitScript": "Skit-Skript wird erstellt...",
     "buildingStoryboard": "Storyboard wird erstellt...",
     "buildingTransformation": "Transformation wird erstellt...",
@@ -501,7 +501,7 @@
     "change": "Ändern",
     "changesRequested": "Änderungen angefordert",
     "chestUpFramingKeyLight": "Framing Brust aufwärts, Hauptlicht 45° versetzt, warme Lampe im Hintergrund.",
-    "cinematicShotList": "Cinematic Shot List",
+    "cinematicShotList": "Cinematic Shotliste",
     "classifyAsAFlop": "Als Flop klassifizieren",
     "classifyAsAProvenBanger": "Als bewährten Banger klassifizieren",
     "classifyAsASolidPerformer": "Als solide Performance klassifizieren",
@@ -817,6 +817,8 @@
     "brainstormNicheSpecificIdeasBreakDown": "Brainstorme nischenspezifische Ideen, analysiere, warum dieses Reel funktioniert hat, und sende die besten Ansätze direkt in dein Briefing – kostenlos, bevor du Skript-Credits verbrauchst.",
     "closeAskAiPanel": "KI-Panel schließen",
     "directBeforeYouGenerate": "Regieanweisungen vor der Generierung",
+    "modeAdvanced": "Erweitert",
+    "modeExpress": "Express",
     "proofCue": "Proof-Hinweis",
     "quickStarters": "Schnellstarter",
     "retry": "Wiederholen",
@@ -826,6 +828,12 @@
     "sourceChannelPulse": "Channel Pulse",
     "sourceDna": "DNA",
     "sourceDnaWithNiche": "DNA ({{niche}})",
+    "starters": {
+      "honestCritique": "Kritisiere ehrlich – warum könnte das scheitern?",
+      "ideas5": "Gib mir 5 Ideen in meiner Nische für dieses Format",
+      "realProof": "Hilf mir, ein echtes Beweisdetail zu schreiben",
+      "viralBreakdown": "Analysiere, warum dieses Reel viral ging"
+    },
     "thinkingLikeADirector": "Denke wie ein Regisseur…",
     "undo": "Rückgängig",
     "used": "Verwendet"
@@ -974,7 +982,15 @@
     "writingScript": "Skript wird erstellt...",
     "yourInput": "Deine Eingabe:",
     "yourRealProofOrStoryDetail": "Dein Beweis oder Story-Detail",
-    "yourVideoIdea": "Deine Video-Idee"
+    "yourVideoIdea": "Deine Video-Idee",
+    "creditsCount": "{{count}} Cr"
+  },
+  "briefModal": {
+    "appliedToBrief": "Zum Brief hinzugefügt",
+    "ideaFilledIntoBrief": "Idee in Brief eingefügt",
+    "requestTimedOutSec": "Anfrage nach {{seconds}}s abgelaufen.",
+    "slotSuggestionsLoadFailed": "Vorschläge konnten aktuell nicht geladen werden.",
+    "slotSuggestionsTimedOut": "Die Vorschläge haben zu lange gedauert. Klicke auf Aktualisieren oder gib deine eigenen ein."
   },
   "briefOptions": {
     "angles": {
@@ -1087,14 +1103,14 @@
     "fieldIdea": "Idee",
     "fieldTargetLength": "Ziellänge",
     "fieldVideoGoal": "Video-Ziel",
+    "listAnd": " und ",
     "subjectHelper": "Erforderlich – verleiht dem Skript deinen persönlichen Standpunkt statt allgemeiner Füllwörter.",
     "subjectLabel": "Dein Thema / Kernbotschaft",
     "subjectOpt0": "Der größte Anfängerfehler, den du vermeiden solltest",
     "subjectOpt1": "Mein täglicher 3-Schritte-Workflow",
     "subjectOpt2": "Vorher-Nachher-Beweis mit einer kleinen Anpassung",
     "subjectPlaceholder": "z. B. Warum überbelichtetes Licht den Hautton bei Talking-Head-Videos flach wirken lässt",
-    "subjectPrompt": "Welchen Moment, welche Erkenntnis oder welchen Fehler verwandeln wir heute in eine Story?",
-    "listAnd": " und "
+    "subjectPrompt": "Welchen Moment, welche Erkenntnis oder welchen Fehler verwandeln wir heute in eine Story?"
   },
   "desktopCanvas": {
     "action": "& Aktion",
@@ -1261,9 +1277,9 @@
     "productionFormat": "Produktionsformat",
     "scriptInspector": "Skript-Inspektor",
     "scriptSettings": "Script-Einstellungen",
-    "scriptStudioInspector": "Script Studio Inspektor",
+    "scriptStudioInspector": "Projekte Inspektor",
     "scriptStyle": "Script-Stil",
-    "socialCaption": "Social Caption",
+    "socialCaption": "Social-Bildunterschrift",
     "socialCaption2": "Social Caption",
     "targetLength": "Ziellänge",
     "whatSingleOutcomeShouldThisEpisode": "Welches konkrete Ziel soll diese Episode erreichen?"
@@ -1373,6 +1389,11 @@
     "buildingScript": "Erstelle Script...",
     "closeReelToScriptExpress": "Reel to Script Express schließen",
     "fullBrief": "Vollständiges Briefing",
+    "genSteps": {
+      "step1": "Extrahiere viralen Hook & Retention-Bogen",
+      "step2": "Passe den Winkel an deine Creator DNA an",
+      "step3": "Schreibe drehfertige Beats & 3 virale Hooks"
+    },
     "ldquo": "&bdquo;",
     "length": "Länge",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop aktiv · Automatisch auf nächstes Script angewendet",
@@ -1382,6 +1403,11 @@
     "rdquo": "&ldquo;",
     "scriptVideoEditor": "Script → Video-Editor",
     "shootFormat": "Drehformat",
+    "shootStyles": {
+      "hybrid": "Hybrid",
+      "talking_head": "Direkt in die Kamera",
+      "voiceover_broll": "Voiceover + B-Roll"
+    },
     "swappableAnytimeInStudio": "Jederzeit im Studio änderbar",
     "turnThisViralStructureIntoYour": "Verwandle diese virale Struktur in dein drehfertiges Script",
     "viralHookAngles": "Virale Hook-Ansätze",
@@ -1713,11 +1739,11 @@
       }
     },
     "express_adapt_shot_list": {
-      "headline": "Erstellung deiner cineastischen Shot List",
+      "headline": "Erstelle deine filmische Shot-Liste",
       "steps": {
         "design_shot_list": {
           "detail": "Plane nummerierte Shots, Framing, praktische Beleuchtung, SFX-Hits und Cut-Trigger.",
-          "label": "Shot List & Übergänge entwerfen"
+          "label": "Entwerfe Shot-Liste & Übergänge"
         },
         "inspect_visual_cuts": {
           "detail": "Analysiere Shot-Größen, Kamerabewegungen, Lichtstimmung und die Cut-Cadence der Referenz.",
@@ -2237,6 +2263,20 @@
     "n10SecondPostPublishCheckIn": "10-Sekunden-Check-in nach Veröffentlichung",
     "newFollowers": "Neue Follower",
     "optional": "(optional)",
+    "outcomes": {
+      "banger": {
+        "hint": "Übertreffe deine üblichen Aufrufe oder Saves",
+        "label": "Breakout"
+      },
+      "flop": {
+        "hint": "Hook oder Pacing früh abgefallen",
+        "label": "Unterdurchschnittlich"
+      },
+      "solid": {
+        "hint": "Erreichte normale Basis-Reichweite",
+        "label": "Solide"
+      }
+    },
     "postPublish10SecondCheckIn": "10-Sekunden-Check nach Veröffentlichung",
     "rdquo": "&rdquo;",
     "saves": "Speicherungen",
@@ -2320,6 +2360,12 @@
     "searchProvenScriptBlueprints": "Bewährte Skript-Blueprints durchsuchen",
     "showing": "Zeige",
     "tryClearingYourSearchOrSwitching": "Versuche, deine Suche zu löschen oder wechsle zurück zu allen Zielen und Formaten."
+  },
+  "quickRewrite": {
+    "custom": "Benutzerdefiniert...",
+    "punchier": "Knackiger",
+    "raw": "Roher / Ehrlicher",
+    "shorter": "Kürzer"
   },
   "reviewShare": {
     "appendNoteToBeatDeliveryCue": "Notiz an Beat-Delivery-Cue anhängen",
@@ -2454,6 +2500,28 @@
     "waveformCuts": "Wellenform & Schnitte",
     "zoomCutCadenceMode": "Zoom-Schnitt-Kadenz-Modus"
   },
+  "scriptRedo": {
+    "freshAngle": {
+      "instruction": "Behalte das Kernthema bei, aber wähle einen völlig neuen, konträren Ansatz mit frischen B-Roll-Belegen.",
+      "label": "Neuer Blickwinkel"
+    },
+    "moreSpecific": {
+      "instruction": "Füge konkrete Zahlen, echte Mechanismen, Frameworks oder Schritt-für-Schritt-Beweise aus der Praxis in die Beats ein.",
+      "label": "Präziser"
+    },
+    "sharperHook": {
+      "instruction": "Gestalte die ersten 4 Sekunden mutiger und aufmerksamkeitsstärker mit einem markanteren visuellen Split.",
+      "label": "Schärferer Hook"
+    },
+    "simplerLanguage": {
+      "instruction": "Schreibe es in einfacherer, prägnanterer Alltagssprache um, ohne die fachliche Autorität zu verlieren.",
+      "label": "Einfachere Sprache"
+    },
+    "tighterPacing": {
+      "instruction": "Entferne alle Füllwörter und straffe jeden Beat, damit er schneller sitzt und die Zuschauerbindung erhöht.",
+      "label": "Strafferes Pacing"
+    }
+  },
   "scriptStudio": {
     "acceptAll": "Alle akzeptieren",
     "active": "Aktiv (",
@@ -2511,7 +2579,7 @@
     "exportScript": "Skript exportieren",
     "exportScriptAsMarkdownPlainText": "Skript exportieren als Markdown, Plain Text, PDF, Word, JSON oder NLE",
     "exportScriptFormats": "Skript-Formate exportieren",
-    "exportSync": "Export & Sync",
+    "exportSync": "Exportieren & Sync",
     "fav": "Favoriten (",
     "fcpxml": ".fcpxml",
     "filmingMode": "Aufnahmemodus",
@@ -2548,7 +2616,7 @@
     "plainText": "Klartext",
     "preFlight": "Pre-Flight",
     "productionStage": "Produktionsphase",
-    "productionStudio": "Production Studio",
+    "productionStudio": "Produktionsstudio",
     "productionStudioShelves": "Production Studio Ablagen",
     "quickDraft": "Schneller Entwurf",
     "rdquo": "&rdquo;",
@@ -2846,7 +2914,7 @@
     "linkScriptOptional": "Skript verknüpfen (optional)",
     "localRoughCutVoicePolishCaptions": "Lokaler Rohschnitt, Voice-Polishing, Captions & MP4-Export",
     "noSavedScriptsYetFreeformMode": "Noch keine gespeicherten Skripte – der Freeform-Modus bietet alle Schnitt-Tools.",
-    "openLinkedScriptInScriptStudio": "Verknüpftes Skript in Script Studio öffnen",
+    "openLinkedScriptInScriptStudio": "Verknüpftes Skript im Projekte öffnen",
     "optional": "Optional",
     "savedScripts": "Gespeicherte Skripte (",
     "script": "Skript",

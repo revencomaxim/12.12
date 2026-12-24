@@ -300,8 +300,8 @@
         },
         "diff": {
           "clichesFlagged": "3 clichés de IA detectados",
-          "compareAria": "Comparar borrador de ChatGPT con YouTuMax Creator DNA",
-          "youtumaxDna": "YouTuMax DNA"
+          "compareAria": "Comparar borrador de ChatGPT con YouTuMax Creator ADN",
+          "youtumaxDna": "YouTuMax ADN"
         },
         "heroPreview": {
           "brollHeading": "B-ROLL Y TEXTO",
@@ -361,7 +361,7 @@
         "s1Title": "1. Responsable del Tratamiento",
         "s2Item1Body": "Correo electrónico, nombre visible, proveedor de acceso (Correo/Contraseña o Google OAuth) y tokens de sesión para prestar tu cuenta de estudio (Art. 6(1)(b) RGPD).",
         "s2Item1Title": "Datos de Cuenta y Autenticación:",
-        "s2Item2Body": "Guiones, listas de planos, storyboards, preferencias de Creator DNA, Reels guardados, notas y fotogramas opcionales creados en tu estudio (Art. 6(1)(b) RGPD).",
+        "s2Item2Body": "Guiones, listas de planos, storyboards, preferencias de Creator ADN, Reels guardados, notas y fotogramas opcionales creados en tu estudio (Art. 6(1)(b) RGPD).",
         "s2Item2Title": "Datos del Espacio Creativo:",
         "s2Item3Body": "Los clips importados al Editor de Vídeo Local se procesan directamente en tu navegador mediante WebCodecs/Canvas y no se suben a nuestros servidores salvo que lances explícitamente una acción de IA.",
         "s2Item3Title": "Archivos del Editor de Vídeo Local:",
@@ -406,7 +406,7 @@
           },
           "supabase": {
             "basis": "Art. 6(1)(b) RGPD (ejecución del contrato)",
-            "purpose": "Autenticación de usuarios (Correo/Contraseña y Google OAuth) y base de datos PostgreSQL para cuentas, guiones, perfiles Creator DNA y libro de créditos."
+            "purpose": "Autenticación de usuarios (Correo/Contraseña y Google OAuth) y base de datos PostgreSQL para cuentas, guiones, perfiles Creator ADN y libro de créditos."
           },
           "vertex": {
             "basis": "Art. 6(1)(b) RGPD",
@@ -438,7 +438,7 @@
         "s4Item2Body": "Si una generación de IA, un storyboard o una lectura falla por un error del proveedor o del sistema, {{brand}} reembolsa automáticamente el importe exacto al mismo saldo mensual o extra usado.",
         "s4Item2Title": "Escudo de Reembolso Automático:",
         "s4Title": "4. Descuento tras Análisis y Escudo de Reembolso Automático",
-        "s5Body": "Conservas la plena propiedad de todos los guiones, listas de planos, storyboards, notas Creator DNA, textos y vídeos editados que crees en {{brand}}. Eres responsable de cumplir derechos de autor y normas de plataforma. Se prohíbe el scraping abusivo, compartir credenciales o eludir la medición de créditos.",
+        "s5Body": "Conservas la plena propiedad de todos los guiones, listas de planos, storyboards, notas Creator ADN, textos y vídeos editados que crees en {{brand}}. Eres responsable de cumplir derechos de autor y normas de plataforma. Se prohíbe el scraping abusivo, compartir credenciales o eludir la medición de créditos.",
         "s5Title": "5. Propiedad de tus Creaciones y Uso Aceptable",
         "s6Body": "Si eres consumidor residente en la Unión Europea, dispones por norma general de un derecho legal de desistimiento de 14 días en contratos a distancia. En suscripciones digitales y packs de entrega inmediata donde solicitas ejecución inmediata antes de vencer el plazo, el derecho de desistimiento se extingue al iniciarse la entrega digital con tu consentimiento expreso (§ 356 Abs. 5 BGB).",
         "s6Title": "6. Derecho de Desistimiento UE para Contenido Digital",
@@ -524,7 +524,7 @@
         "confidenceLow": "baja",
         "confidenceMedium": "media",
         "confirmAccurateBtn": "Sí, es correcto",
-        "confirmFooterNote": "Al confirmar guardas Creator DNA en tu perfil activo e inicias el aprendizaje de 30 vídeos en segundo plano.",
+        "confirmFooterNote": "Al confirmar guardas Creator ADN en tu perfil activo e inicias el aprendizaje de 30 vídeos en segundo plano.",
         "contentLangLabel": "Idioma del contenido",
         "contentOutputLangLabel": "Idioma de salida (filtra VideoRadar automáticamente)",
         "creatorCalibration": "Calibración de Creador",
@@ -535,7 +535,7 @@
         "errors": {
           "enterHandleOrNote": "Introduce tu usuario, web o una descripción de 1 línea — o pulsa «Empiezo de cero» abajo.",
           "enterPrimaryNiche": "Introduce tu Nicho Principal antes de guardar.",
-          "saveFailed": "No se pudo guardar tu Creator DNA. Inténtalo de nuevo."
+          "saveFailed": "No se pudo guardar tu Creator ADN. Inténtalo de nuevo."
         },
         "extraDetailsSub": "Todo lo siguiente es opcional — entra ya o suma contexto para que Proyectos y tu motor de nicho empiecen aún más afinados.",
         "extraDetailsTitle": "¿Quieres añadir más detalles antes de entrenar tu IA?",
@@ -556,12 +556,12 @@
         "handlePlaceholderTt": "https://tiktok.com/@tuusuario",
         "handlePlaceholderWeb": "https://tumarca.com",
         "handlePlaceholderYt": "https://youtube.com/@tucanal",
-        "headline": "Define tu Creator DNA y adapta tu primer Reel viral en 60 segundos",
+        "headline": "Define tu Creator ADN y adapta tu primer Reel viral en 60 segundos",
         "launchAsIsBtn": "Abrir Workspace y entrenar IA",
         "launchStarterWorkspace": "Abrir Workspace Inicial",
         "launching": "Iniciando...",
         "learningSplitLabel": "Reparto de Aprendizaje (30 Vídeos)",
-        "manualStepEyebrow": "Paso 2 · Personaliza tu Creator DNA",
+        "manualStepEyebrow": "Paso 2 · Personaliza tu Creator ADN",
         "manualSub": "Cada campo calibra directamente tu motor de 30 vídeos, el filtro de idioma de VideoRadar y la voz de Proyectos.",
         "manualTitleEdit": "Edita los detalles de tu marca y nicho",
         "manualTitleFresh": "Configura tu marca manualmente",
@@ -644,7 +644,7 @@
         "analyzeLinkBtn": "Analizar enlace",
         "analyzeSelectedBtn": "Analizar seleccionados ({{count}})",
         "analyzeUploadBtn": "Analizar vídeo",
-        "analyzedTrayTitle": "Éxitos Analizados ({{count}} / {{max}} guardados en Creator DNA)",
+        "analyzedTrayTitle": "Éxitos Analizados ({{count}} / {{max}} guardados en Creator ADN)",
         "analyzingSelected": "Analizando Reels seleccionados...",
         "analyzingUpload": "Analizando vídeo subido...",
         "analyzingUploadBtn": "Analizando subida...",
@@ -811,8 +811,8 @@
         "footer": {
           "enterDirect": "Entrar directamente",
           "enterWorkspace": "Entrar a YouTuMax Workspace",
-          "savingDna": "Guardando tu Creator DNA...",
-          "savingShort": "Guardando Creator DNA...",
+          "savingDna": "Guardando tu Creator ADN...",
+          "savingShort": "Guardando Creator ADN...",
           "skipCalibration": "Omitir calibración",
           "startTour": "Iniciar Tour Interactivo (3 min)",
           "synthesizeEngine": "Sintetizar Mi Motor"
@@ -827,7 +827,7 @@
           "eyebrow": "Paso 1 de 2 · Nicho y Objetivo Principal",
           "pickNicheLabel": "Elige tu nicho (o escribe el tuyo abajo)",
           "primaryGoalLabel": "Objetivo principal ahora",
-          "subtitle": "Elige tu nicho y objetivo principal para adaptar YouTuMax al instante. Luego puedes ampliar tu Voice DNA en el estudio.",
+          "subtitle": "Elige tu nicho y objetivo principal para adaptar YouTuMax al instante. Luego puedes ampliar tu Voice ADN en el estudio.",
           "title": "¿Qué creas y a quién quieres llegar?"
         },
         "quickStep2": {
@@ -857,7 +857,7 @@
           "strategicSynthesis": "Síntesis Estratégica",
           "title": "Tu sistema de {{niche}} está listo",
           "visualLabel": "Visual: {{idea}}",
-          "voiceDna": "Voice DNA"
+          "voiceDna": "Voice ADN"
         },
         "stepAria": "Paso {{index}}: {{label}}",
         "stepProgress": "Paso {{current}} de {{total}} · {{label}}",

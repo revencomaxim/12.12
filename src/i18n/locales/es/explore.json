@@ -10,7 +10,7 @@
   },
   "auto": {
     "active": "Activo",
-    "activeInBrainstormScriptStudio": "Activo en Brainstorm, Script Studio y Agente AI",
+    "activeInBrainstormScriptStudio": "Activo en Brainstorm, Proyectos y Agente AI",
     "activeInYourPersonalCreator": "Activo en tu Creator Brain personal: haz clic para actualizar",
     "activeSoundtrackBlueprint": "Blueprint de banda sonora activo",
     "adaptInStudio": "Adaptar en Studio",
@@ -45,7 +45,7 @@
     "batchingFreshHighViewReels": "Procesando Reels recientes con muchas vistas para {{v1}}...",
     "board": "+ Tablero",
     "browserAlertsOff": "Alertas del navegador desactivadas",
-    "buildingYourDnaRadarScouting": "Construyendo tu DNA Radar: buscando creadores similares y videos virales recientes...",
+    "buildingYourDnaRadarScouting": "Construyendo tu ADN Radar: buscando creadores similares y videos virales recientes...",
     "captionOrNoteOptional": "Pie de foto o nota (opcional)",
     "capturedImage": "Imagen capturada",
     "channelXRay": "Channel X-Ray",
@@ -72,7 +72,7 @@
     "creativeInspoScope": "Inspiración creativa",
     "creator": "Creador",
     "creatorMatchedAbove": "{{v1}} creador {{v2}} encontrado arriba",
-    "cue": "Cue",
+    "cue": "Pista",
     "day": "Día {{v1}} ·",
     "delete": "Eliminar '{{v1}}'",
     "delete2": "Eliminar {{v1}}",
@@ -100,13 +100,13 @@
     "extractTranscript": "Extraer transcripción",
     "feedLanguageClickToSwitch": "Idioma del feed: {{v1}} — haz clic para cambiar la mezcla de idiomas",
     "feedLanguageMix": "Mezcla de idiomas del feed",
-    "feedMemoryIsPaused100": "Feed Memory está pausado (100% descubrimiento general). Haz clic para inspeccionar o reactivar.",
+    "feedMemoryIsPaused100": "Feed Memory está en pausa (100% descubrimiento amplio). Haz clic para inspeccionar o reactivar.",
     "filterByCategory": "Filtrar por categoría",
     "filterNotesBy": "Filtrar notas por {{v1}}",
     "filterSavedTracksByTitle": "Filtrar pistas guardadas por título o artista...",
     "fullVisualNotePreview": "Vista previa visual completa de la nota",
     "generateBeatSheet": "Generar hoja de ritmo",
-    "generateTracksTailoredToYour": "Genera pistas adaptadas al nicho, tono y estilo de edición de tu Creator DNA.",
+    "generateTracksTailoredToYour": "Genera pistas adaptadas al nicho, tono y estilo de edición de tu Creator ADN.",
     "generateVisualBeatSheet": "Generar hoja de ritmo visual",
     "global": "{{v1}} + Internacional · {{v2}}%",
     "handleOrInstagramLink": "@handle o enlace de Instagram",
@@ -114,7 +114,7 @@
     "hideXRay": "Ocultar X-Ray",
     "hookStructures": "estructuras de gancho",
     "immediateVisualPatternInterruptIn": "Interrupción visual inmediata del patrón en el primer fotograma.",
-    "inspectOrEditYourPermanent": "Inspecciona o edita tu Feed Memory permanente de VideoRadar (65% coincidencia / 35% descubrimiento nuevo).",
+    "inspectOrEditYourPermanent": "Inspecciona o edita tu Feed Memory permanente de VideoRadar (65% coincidente / 35% descubrimiento nuevo).",
     "inspectPhotoFor": "Inspeccionar foto para {{v1}}",
     "k35sReelCueSheet": "Hoja de pistas para Reel de 35s",
     "k90sMiniDocCueSheet": "Hoja de pistas para Mini-Doc de 90s",
@@ -360,6 +360,20 @@
     "add": "Añadir",
     "addPreferenceManually": "Añadir preferencia manualmente",
     "cancel": "Cancelar",
+    "categories": {
+      "creator": {
+        "label": "Creador",
+        "placeholder": "ej. @usuario"
+      },
+      "keyword": {
+        "label": "Palabra clave",
+        "placeholder": "ej. iluminación, B-Roll"
+      },
+      "niche": {
+        "label": "Nicho",
+        "placeholder": "ej. belleza natural, cuidado de la piel"
+      }
+    },
     "clearAllSavedItems": "¿Borrar todos los elementos guardados?",
     "click": "Haz clic",
     "closeFeedMemory": "Cerrar Memoria del Feed",
@@ -367,6 +381,7 @@
     "freshDiscoverySlots": "Slots de descubrimiento fresco:",
     "matchedSlots": "Slots coincidentes:",
     "metricSortActiveSwitchToFresh": "Orden por métrica activo · Cambia a Mix Fresco para Memoria del Feed 65/35",
+    "minTwoCharsError": "Introduce al menos 2 caracteres.",
     "moreLikeThis": "Más como esto",
     "noKeywordsSavedYet": "Aún no hay palabras clave guardadas.",
     "noNichesSavedYet": "Aún no hay nichos guardados.",
@@ -615,6 +630,14 @@
     "searchSavedProjects": "Buscar proyectos guardados",
     "startANewScriptShotList": "Empieza un nuevo guion, lista de planos, storyboard o sketch desde Crear, o adapta cualquier Reel destacado desde Explorar."
   },
+  "libraryProjects": {
+    "stageDraft": "Borrador",
+    "stageEditing": "Editando",
+    "stageFilmed": "Filmado",
+    "stageIdea": "Idea",
+    "stagePosted": "Publicado",
+    "stageReadyToFilm": "Listo para filmar"
+  },
   "minimizedVideoHost": {
     "dismissMinimizedVideoDetails": "Cerrar detalles del video minimizado"
   },
@@ -622,7 +645,7 @@
     "b-roll": "B-Roll / Visual",
     "film-idea": "Idea de rodaje",
     "gear-edit": "Equipo y edición",
-    "hook": "Hook",
+    "hook": "Gancho",
     "spark": "Idea rápida"
   },
   "noteDevices": {
@@ -690,6 +713,18 @@
       "inMins": "Recordar en {{count}}m",
       "none": "Sin recordatorio"
     }
+  },
+  "outlierBanner": {
+    "captionReady": "Pie de foto listo",
+    "captionReadyTitle": "Pie de foto de Instagram completo disponible para disección por AI.",
+    "needsContext": "Requiere contexto",
+    "needsContextTitle": "Adjunta un guion, un Reel o un resumen rápido del gancho antes de que la AI lo diseccione.",
+    "scriptLinked": "Guion vinculado",
+    "scriptLinkedTitle": "Vinculado a un guion del Vault: la AI tiene todos los ritmos y líneas habladas.",
+    "summaryAttached": "Resumen adjunto",
+    "summaryAttachedTitle": "Gancho hablado y resumen adjuntos: listo para una disección fundamentada.",
+    "videoAnalyzed": "Video analizado",
+    "videoAnalyzedTitle": "Analizado con desglose de video de Gemini: la AI tiene todo el contexto de ritmo y gancho."
   },
   "outlierWinnerBanner": {
     "openReel": "Abrir Reel",
@@ -795,6 +830,15 @@
     "quickNotePreview": "Vista previa de nota rápida",
     "ready": "Listo",
     "remindMeAutomatically": "Recordarme automáticamente",
+    "reminders": {
+      "1h": "En 1 hora",
+      "3d": "En 3 días",
+      "3h": "En 3 horas",
+      "auto_24h": "Auto (24h)",
+      "custom": "Elegir hora",
+      "none": "Sin recordatorio",
+      "tomorrow_9am": "Mañana 9 AM"
+    },
     "removeImage": "Eliminar imagen",
     "retryUpload": "Reintentar subida",
     "saveNote": "Guardar nota",
@@ -819,7 +863,7 @@
     "saveAsTemplate": "Guardar como plantilla"
   },
   "radar": {
-    "generalTrendingSubtitle": "Tendencias generales · Define tu nicho en Creator DNA"
+    "generalTrendingSubtitle": "Tendencias generales · Define tu nicho en Creator ADN"
   },
   "reelContextAttach": {
     "attachReelContextBeforeDissecting": "Adjunta el contexto del Reel antes de analizar",
@@ -840,6 +884,30 @@
     "switchToUploadReelVideoOr": "Cambia a \"Subir vídeo de Reel\" o \"Pegar Hook / Resumen\" para adjuntar contexto directamente.",
     "thisReelOnlyHasViewMetrics": "Este Reel solo tiene métricas de visualización hasta ahora. Adjunta su guion real, clip de vídeo o hook hablado una vez; se guardará en tu biblioteca en la nube, actualizará el título del Reel permanentemente y ejecutará un análisis preciso de inmediato."
   },
+  "reelDownload": {
+    "downloadedAudio": "Audio descargado solo ({{format}})",
+    "modes": {
+      "audio": {
+        "label": "Solo audio",
+        "loading": "Extrayendo audio...",
+        "subtitle": "MP3 extraído",
+        "success": "Audio descargado solo"
+      },
+      "full": {
+        "label": "Video + Audio",
+        "loading": "Preparando MP4...",
+        "subtitle": "MP4 original",
+        "success": "Video + Audio descargado (MP4)"
+      },
+      "video": {
+        "label": "Solo video",
+        "loading": "Preparando MP4...",
+        "subtitle": "MP4 silenciado · Sin sonido",
+        "success": "Solo video descargado (MP4 silenciado)"
+      }
+    },
+    "networkError": "La descarga falló debido a un error de red. Por favor, inténtalo de nuevo."
+  },
   "reelDownloadMenu": {
     "download": "Descargar",
     "downloadReelOptions": "Opciones de descarga del Reel",
@@ -853,7 +921,7 @@
     "closeReelAnalyzer": "Cerrar analizador de Reels",
     "comments": "COMENTARIOS",
     "contrastMechanism": "MECANISMO DE CONTRASTE",
-    "cue": "Cue:",
+    "cue": "Pista:",
     "deepBreakdown": "Análisis profundo",
     "dismissNotice": "Descartar aviso",
     "eng": "ENG",
@@ -930,7 +998,7 @@
     "leftExistingLibraryVideosAreReady": "restantes). Los vídeos de tu biblioteca ya están listos abajo.",
     "linksBothHdMp4AndCover": "enlaces. Tanto el MP4 en HD como la portada se guardan en tu Vault (los Reels ya guardados cuestan 0 cr).",
     "liveDiscoveryIsTemporarilyAtCapacity": "El descubrimiento en vivo está al límite de su capacidad",
-    "liveVideoDiscoveryIsOfflineRight": "El descubrimiento de video en vivo no está disponible ahora. Intenta actualizar en un momento o sigue trabajando en tu Biblioteca guardada y Script Studio.",
+    "liveVideoDiscoveryIsOfflineRight": "El descubrimiento de video en vivo no está disponible en este momento. Intenta actualizar en un momento o continúa trabajando en tu Biblioteca guardada y Proyectos.",
     "loadFreshVideos": "Cargar vídeos nuevos",
     "mirroringHdVideo": "Copiando vídeo en HD...",
     "mo": "/mes)",
@@ -1147,7 +1215,7 @@
     "retry": "Reintentar"
   },
   "soundSort": {
-    "dna": "Para tu DNA",
+    "dna": "Para tu ADN",
     "most_used": "Más usados",
     "newest": "Más recientes",
     "saved": "Guardados",
@@ -1157,6 +1225,7 @@
     "audioSourceFilter": "Filtro de fuente de audio",
     "autoUpdatedLive": "Actualizado automáticamente · En vivo",
     "autoUpdatingLive": "Actualizando automáticamente · En vivo",
+    "avgViews": "{{count}} vistas prom.",
     "bookmarkedTracksHint": "Pistas de audio guardadas listas para tu próxima grabación o edición.",
     "browseSoundsLibrary": "Explorar biblioteca de sonidos",
     "clearSoundSearch": "Limpiar búsqueda de sonido",
@@ -1176,12 +1245,13 @@
     "nle": "NLE",
     "noLinkedReelsIndexedForThis": "Aún no hay Reels vinculados indexados para esta pista.",
     "originalAudio": "+ Audio original",
-    "peakDrop": "Peak Drop",
+    "peakDrop": "Caída máxima",
     "pref": "Pref",
     "pullDnaMix": "Obtener mezcla ADN",
     "pullTrendingSounds": "Obtener sonidos en tendencia",
     "reels": "Reels",
     "refreshDnaMix": "Actualizar mezcla ADN",
+    "rising": "En ascenso",
     "risingAudioTracksCount": "Audio de Instagram en ascenso y vistas previas del catálogo · {{formatted}} {count, plural, one {pista única} other {pistas únicas}}.",
     "sortAudioTracks": "Ordenar pistas de audio",
     "trimClip": "Recortar clip",
@@ -1278,7 +1348,7 @@
     "addCustomHook": "+ Añadir hook personalizado",
     "addCustomHookTemplate": "Añadir plantilla de hook personalizada",
     "allCategories": "Todas las categorías (",
-    "applyCreatorVoiceDna": "Aplicar Voice DNA del creador",
+    "applyCreatorVoiceDna": "Aplicar Voice ADN del creador",
     "audioFoley": "AUDIO / FOLEY:",
     "bracketed": "[ENTRE CORCHETES]",
     "brackets": "[CORCHETES]",
@@ -1298,7 +1368,7 @@
     "groundsWordingInYourSavedTone": "Adapta la redacción a tu tono, ritmo, equipo y palabras prohibidas guardadas.",
     "hookTemplateUse": "Plantilla de hook (usa",
     "loadMoreHooksShowing": "Cargar más hooks (Mostrando",
-    "n10CategoriesFormatAdaptiveVoiceDna": "10 categorías · Adaptable al formato · Voice DNA listo",
+    "n10CategoriesFormatAdaptiveVoiceDna": "10 categorías · Adaptable al formato · Voice ADN listo",
     "n1TargetSubjectVideoConcept": "1. Sujeto / Concepto de video",
     "n210StructuralArchetypes": "210+ Arquetipos estructurales",
     "n2TargetProductionFormat100Format": "2. Formato de producción (100% adaptable)",
@@ -1325,10 +1395,37 @@
     "templatesCount": "{count, plural, one {# Plantilla} other {# Plantillas}}",
     "toRewriteEvery": "para reescribir cada",
     "tryClearingYourSearchQueryOr": "Intenta limpiar tu búsqueda o volver a Todas las categorías y formatos.",
-    "variableIntoReadyToShootLines": "variable en líneas listas para grabar según tu sujeto, formato y Voice DNA.",
+    "variableIntoReadyToShootLines": "variable en líneas listas para grabar según tu sujeto, formato y Voice ADN.",
     "vaultHookBankSubjectAdaptationEngine": "Vault Hook Bank y motor de adaptación de sujetos",
     "visual": "VISUAL:",
-    "voiceDnaOn": "Voice DNA: ACTIVADO"
+    "voiceDnaOn": "Voice ADN: ACTIVADO"
+  },
+  "vaultHooks": {
+    "adaptFormats": {
+      "cinematic_visual": {
+        "label": "Visual cinemático",
+        "subtitle": "Apertura visual muda + texto en pantalla + foley (sin diálogo hablado)"
+      },
+      "talking_head": {
+        "label": "Hablado a cámara",
+        "subtitle": "Gancho hablado directo a cámara + indicación de encuadre visual"
+      },
+      "text_over_broll": {
+        "label": "Texto sobre B-Roll",
+        "subtitle": "Gancho cinético impactante en pantalla sobre tomas visuales mudas/foley"
+      },
+      "voiceover_broll": {
+        "label": "VO + B-Roll",
+        "subtitle": "Línea de narración clara sincronizada sobre secuencia de B-Roll intencional"
+      }
+    },
+    "formatFilters": {
+      "All": "Todos los formatos",
+      "cinematic_visual": "Visual cinemático",
+      "talking_head": "Hablado",
+      "text_over_broll": "Texto sobre B-Roll",
+      "voiceover_broll": "Voiceover"
+    }
   },
   "vaultSubnav": {
     "categoryTag": "Etiqueta de categoría",
@@ -1336,6 +1433,14 @@
     "hookBankCount": "Banco de ganchos (210+)",
     "libraryBlueprintsViews": "Vistas de blueprints de biblioteca",
     "referenceBlueprintsCount": "Blueprints de referencia ({{count}})"
+  },
+  "vaultTabs": {
+    "dmInbox": "Bandeja DM",
+    "googleDocs": "Google Docs",
+    "hookBank": "Banco de ganchos (210+)",
+    "pipelineBoard": "Tablero de flujo",
+    "referenceBlueprints": "Blueprints de referencia ({{count}})",
+    "savedReels": "Reels guardados"
   },
   "videoRadarCard": {
     "age": {
@@ -1347,7 +1452,7 @@
       "y": "Hace {{count}}a"
     },
     "analysisPaused": "Análisis pausado",
-    "analyzingSyncingToDna": "Analizando y sincronizando con DNA...",
+    "analyzingSyncingToDna": "Analizando y sincronizando con ADN...",
     "details": "Detalles",
     "eng": "ENG",
     "hide": "Ocultar",
@@ -1395,6 +1500,7 @@
     "filterByVideoFormat": "Filtrar por formato",
     "formats": "Formatos:",
     "global": "+ Global)",
+    "langOnly": "Solo {{language}}",
     "max": "Máx %",
     "min": "Mín %",
     "min2": "Mín (2)",
@@ -1419,9 +1525,9 @@
       "audio": "Audio / Sonidos",
       "auto": "Automático",
       "creator": "Creadores",
+      "hashtag": "Hashtags",
       "hook": "Hooks y transcripciones",
-      "topic": "Temas y marcas",
-      "hashtag": "Hashtags"
+      "topic": "Temas y marcas"
     },
     "setAsPrimaryNiche": "Establecer como nicho principal",
     "shuffleMix": "Mezcla aleatoria",
@@ -1437,8 +1543,7 @@
     "topicNiche": "TEMA / NICHO",
     "unseenVideosReadyInYourLibrary": "videos nuevos listos en tu biblioteca",
     "videoFormat": "FORMATO DE VIDEO",
-    "videoradarLanguageMode": "Modo de idioma de VideoRadar",
-    "langOnly": "Solo {{language}}"
+    "videoradarLanguageMode": "Modo de idioma de VideoRadar"
   },
   "weeklyPlan": {
     "focus": {
@@ -1506,7 +1611,7 @@
     "nothingScheduledFor": "Nada programado para",
     "onTrack": "% en camino",
     "openDay": "Abrir día",
-    "openDay1InScriptStudio": "Abre el Día 1 en Script Studio, salta directamente al Teleprompter o prueba cortes y subtítulos animados en Video Editor.",
+    "openDay1InScriptStudio": "Abre el Día 1 en Proyectos, salta directo al Teleprompter, o prueba cortes y subtítulos animados en Video Editor.",
     "openDay1Script": "Abrir guion del Día 1",
     "openInVideoEditor": "Abrir en Video Editor",
     "optionalNoteEGShootNear": "Nota opcional (ej. grabar cerca de la ventana a las 10am)",
@@ -1535,5 +1640,9 @@
     "wk": "/sem",
     "yet": "aún.",
     "yourPersonalized7DayPostingPlan": "Tu plan de posteo personalizado de 7 días está listo"
+  },
+  "videoRadar": {
+    "langMixPill": "{{language}} + Internacional · 35%",
+    "allLanguagesPill": "Todos los idiomas"
   }
 }

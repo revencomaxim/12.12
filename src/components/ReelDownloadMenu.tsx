@@ -233,15 +233,15 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
         const audioTag = contentType.toLowerCase().includes('audio/mp4') ? 'M4A' : 'MP3';
         onNotify?.(
           option.mode === 'audio'
-            ? `Downloaded Audio Only (${audioTag})`
-            : option.successLabel
+            ? t('explore:reelDownload.downloadedAudio', { format: audioTag })
+            : t(`explore:reelDownload.modes.${option.mode}.success`)
         );
 
         if (mountedRef.current) {
           setIsOpen(false);
         }
       } catch {
-        onNotify?.('Download failed due to a network error. Please try again.');
+        onNotify?.(t('explore:reelDownload.networkError'));
       } finally {
         inFlightDownloads.delete(key);
         if (mountedRef.current) {
@@ -338,10 +338,12 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
                   </span>
                   <span className="min-w-0 flex flex-col leading-tight">
                     <span className="font-body text-[12px] font-medium text-[#F3F5F7] truncate">
-                      {option.label}
+                      {t(`explore:reelDownload.modes.${option.mode}.label`)}
                     </span>
                     <span className="font-mono text-[10px] text-[#8D99A6] truncate">
-                      {isThisLoading ? option.loadingLabel : option.subtitle}
+                      {isThisLoading
+                        ? t(`explore:reelDownload.modes.${option.mode}.loading`)
+                        : t(`explore:reelDownload.modes.${option.mode}.subtitle`)}
                     </span>
                   </span>
                 </button>

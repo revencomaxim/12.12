@@ -184,7 +184,7 @@ export const DmHooksLibraryPanel: React.FC<DmHooksLibraryPanelProps> = ({
                       : 'bg-[#0B0C0E] border-white/[0.08] text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
-                  {chip.label}
+                  {t(`workspace:dmHooks.filters.${chip.id}`)}
                 </button>
               );
             })}

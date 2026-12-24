@@ -686,13 +686,13 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
       >
         {(
           [
-            { id: 'interview', label: 'Interview & Sparks', icon: Sparkles },
-            { id: 'banger-remix', label: 'Banger Remix', icon: Flame },
-            { id: 'story-location', label: 'Story + Location', icon: MapPin },
-            { id: 'flop-rescue', label: 'Flop Rescue', icon: Wrench },
-            { id: 'note-cluster', label: 'Voice Clusterer', icon: Layers },
-            { id: 'hook-battle', label: 'Hook Battle', icon: Swords },
-            { id: 'ig-stories', label: 'IG Stories', icon: Smartphone },
+            { id: 'interview', label: t('workspace:brainstorm.tabs.interview'), icon: Sparkles },
+            { id: 'banger-remix', label: t('workspace:brainstorm.tabs.bangerRemix'), icon: Flame },
+            { id: 'story-location', label: t('workspace:brainstorm.tabs.storyLocation'), icon: MapPin },
+            { id: 'flop-rescue', label: t('workspace:brainstorm.tabs.flopRescue'), icon: Wrench },
+            { id: 'note-cluster', label: t('workspace:brainstorm.tabs.voiceClusterer'), icon: Layers },
+            { id: 'hook-battle', label: t('workspace:brainstorm.tabs.hookBattle'), icon: Swords },
+            { id: 'ig-stories', label: t('workspace:brainstorm.tabs.igStories'), icon: Smartphone },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;

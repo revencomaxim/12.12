@@ -491,7 +491,7 @@
     "buildingTransformation": "Создание трансформации...",
     "buildingTutorial": "Создание туториала...",
     "bundlingZip": "Упаковка в .zip...",
-    "calibrateDnaForSharperHooks": "Калибровка DNA для более цепляющих хуков",
+    "calibrateDnaForSharperHooks": "Калибровка ДНК для более цепляющих хуков",
     "cameraDeliveryCue": "Подсказка по камере и подаче",
     "cameraShootStyle": "Стиль камеры и съемки",
     "cameraSpecsCutTrigger": "Характеристики камеры и триггер склейки",
@@ -689,7 +689,7 @@
     "referenceBlueprint": "Эталонный шаблон",
     "referenceFrameForScene": "Опорный кадр для сцены {{v1}}",
     "referenceVideo": "Референсное видео",
-    "refreshForUpdatedDna": "Обновить для актуальной DNA",
+    "refreshForUpdatedDna": "Обновить для актуальной ДНК",
     "refreshSparks": "Обновить идеи",
     "regenerateCuts": "Перегенерировать склейки",
     "rehearsalTimer": "Таймер репетиции",
@@ -717,7 +717,7 @@
     "saveResultTrainPlaybook": "Сохранить результат и обучить Playbook",
     "saved": "Сохранено",
     "savedEdl": "· EDL сохранен",
-    "savedLocallySignInTo": "Сохранено локально · Войдите, чтобы синхронизировать Cloud Voice DNA",
+    "savedLocallySignInTo": "Сохранено локально · Войдите, чтобы синхронизировать Cloud Voice ДНК",
     "sayNextBeatTakeTwo": "Скажите \"next beat\", \"take two\" или \"check my frame\"",
     "scriptLinkedCut": "Монтаж по сценарию",
     "scroll": "Прокрутка",
@@ -789,7 +789,7 @@
     "visualReference": "Визуальный референс",
     "visualShotFor": "Визуальный кадр для {{v1}}",
     "vocalCadenceFor": "Вокальный ритм для {{v1}}",
-    "voiceDnaPlaybookUpdated": "Voice DNA и Playbook обновлены",
+    "voiceDnaPlaybookUpdated": "Voice ДНК и Playbook обновлены",
     "voiceOn": "Голос ВКЛ",
     "voiceTrack": "Голосовая дорожка",
     "voiceTrackOn": "Голосовая дорожка ВКЛ",
@@ -817,6 +817,8 @@
     "brainstormNicheSpecificIdeasBreakDown": "Генерируйте нишевые идеи, разбирайте успех Reels и добавляйте лучшие подходы прямо в бриф — бесплатно до генерации сценария.",
     "closeAskAiPanel": "Закрыть панель Ask AI",
     "directBeforeYouGenerate": "Направляйте до генерации",
+    "modeAdvanced": "Продвинутый",
+    "modeExpress": "Экспресс",
     "proofCue": "Проверка",
     "quickStarters": "Быстрый старт",
     "retry": "Повторить",
@@ -824,8 +826,14 @@
     "sendMessageToAskAi": "Отправить сообщение AI",
     "sourceBrain": "Мозг",
     "sourceChannelPulse": "Пульс канала",
-    "sourceDna": "DNA",
-    "sourceDnaWithNiche": "DNA ({{niche}})",
+    "sourceDna": "ДНК",
+    "sourceDnaWithNiche": "ДНК ({{niche}})",
+    "starters": {
+      "honestCritique": "Честная критика — почему это может не сработать?",
+      "ideas5": "Дай 5 идей в моей нише для этого формата",
+      "realProof": "Помоги написать реальный пример доказательства",
+      "viralBreakdown": "Разбери, почему этот Reel стал вирусным"
+    },
     "thinkingLikeADirector": "Думаю как режиссер…",
     "undo": "Отменить",
     "used": "Использовано"
@@ -872,7 +880,7 @@
     "developFullScript": "Создать полный сценарий",
     "difficultyLevel": "Уровень сложности",
     "difficultyLevel2": "Уровень сложности",
-    "dnaActive": "DNA активен",
+    "dnaActive": "ДНК активен",
     "draftSaved": "· черновик сохранен",
     "eG1PatternInterruptClaim": "например: 1. Хук-прерывание паттерна (0-3с) -> 2. Неудача и цена (3-15с) -> 3. Решение -> 4. Результат",
     "eGMakeTheEndingLoop": "например: сделайте концовку зацикленной",
@@ -881,7 +889,7 @@
     "exactTimestampedBeatsWillBeExtracted": "Биты с таймкодами будут автоматически извлечены из референса при нажатии «Адаптировать сценарий» — сохраняя темп и структуру хуков, но в вашем стиле.",
     "expressAdapt": "Экспресс-адаптация",
     "extractingBlueprint": "Извлечение плана...",
-    "finishingYourVaultDnaAnalysisPre": "Завершаем анализ Vault DNA — автоматически заполняем бриф...",
+    "finishingYourVaultDnaAnalysisPre": "Завершаем анализ Vault ДНК — автоматически заполняем бриф...",
     "footageReality": "Реальность съемки",
     "format": "Формат:",
     "generate3ScriptIdeas": "Создать 3 идеи сценария",
@@ -974,7 +982,15 @@
     "writingScript": "Пишем сценарий...",
     "yourInput": "Ваш ввод:",
     "yourRealProofOrStoryDetail": "Ваше доказательство или деталь истории",
-    "yourVideoIdea": "Ваша идея видео"
+    "yourVideoIdea": "Ваша идея видео",
+    "creditsCount": "{{count}} кр"
+  },
+  "briefModal": {
+    "appliedToBrief": "Добавлено в бриф",
+    "ideaFilledIntoBrief": "Идея внесена в бриф",
+    "requestTimedOutSec": "Время ожидания запроса истекло через {{seconds}}с.",
+    "slotSuggestionsLoadFailed": "Не удалось загрузить варианты для слота.",
+    "slotSuggestionsTimedOut": "Варианты загружались слишком долго. Нажмите «Обновить» или введите свой вариант."
   },
   "briefOptions": {
     "angles": {
@@ -1087,14 +1103,14 @@
     "fieldIdea": "Идея",
     "fieldTargetLength": "Целевая длительность",
     "fieldVideoGoal": "Цель видео",
+    "listAnd": " и ",
     "subjectHelper": "Обязательно — придает сценарию вашу точку зрения вместо общих фраз.",
     "subjectLabel": "Ваша тема / Главная мысль",
     "subjectOpt0": "Главная ошибка новичков, которую пора прекратить",
     "subjectOpt1": "Разбор моего ежедневного рабочего процесса из 3 шагов",
     "subjectOpt2": "До и после: доказательство эффективности одного изменения",
     "subjectPlaceholder": "например, почему пересвет ключевого света делает тон кожи в кадре плоским",
-    "subjectPrompt": "Какой конкретный момент, осознание или ошибку мы превращаем в историю сегодня?",
-    "listAnd": " и "
+    "subjectPrompt": "Какой конкретный момент, осознание или ошибку мы превращаем в историю сегодня?"
   },
   "desktopCanvas": {
     "action": "& Действие",
@@ -1253,7 +1269,7 @@
     "framingLighting": "Кадрирование и свет",
     "framingLightingBRoll": "Кадр, свет и B-roll",
     "inspectorSections": "Разделы инспектора",
-    "launchA5QuestionGuidedBrief": "Запустите бриф из 5 вопросов, чтобы адаптировать этот эпизод под ваш Creator DNA.",
+    "launchA5QuestionGuidedBrief": "Запустите бриф из 5 вопросов, чтобы адаптировать этот эпизод под ваш Creator ДНК.",
     "noCreativeBriefLinked": "Креативный бриф не привязан",
     "onScreenHookOptions": "Варианты хуков на экране",
     "openGuidedBrief": "Открыть бриф",
@@ -1373,6 +1389,11 @@
     "buildingScript": "Создаю скрипт...",
     "closeReelToScriptExpress": "Закрыть Reel to Script Express",
     "fullBrief": "Полный бриф",
+    "genSteps": {
+      "step1": "Извлечение вирусного хука и дуги удержания",
+      "step2": "Адаптация под ваш Creator ДНК",
+      "step3": "Написание готовых к съемке битов и 3 вирусных хуков"
+    },
     "ldquo": "&laquo;",
     "length": "Длительность",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop активен · Применено к следующему скрипту",
@@ -1382,6 +1403,11 @@
     "rdquo": "&raquo;",
     "scriptVideoEditor": "Скрипт → Видеоредактор",
     "shootFormat": "Формат съемки",
+    "shootStyles": {
+      "hybrid": "Гибридный",
+      "talking_head": "Говорящая голова",
+      "voiceover_broll": "VO + B-Roll"
+    },
     "swappableAnytimeInStudio": "Можно изменить в Studio в любое время",
     "turnThisViralStructureIntoYour": "Превратите эту виральную структуру в готовый скрипт",
     "viralHookAngles": "Варианты виральных хуков",
@@ -1611,7 +1637,7 @@
         },
         "dna_brief": {
           "detail": "Настраиваем тональность голоса, целевую длительность и уровень сложности.",
-          "label": "Анализ Creator DNA и брифа"
+          "label": "Анализ Creator ДНК и брифа"
         },
         "polish_pitches": {
           "detail": "Убираем общие фразы и дорабатываем структуру ключевых моментов.",
@@ -1633,7 +1659,7 @@
         },
         "map_dna": {
           "detail": "Переносим выигрышную структуру в вашу нишу, с учетом вашего тона и доказательств.",
-          "label": "Применение Creator DNA"
+          "label": "Применение Creator ДНК"
         },
         "quality_pacing": {
           "detail": "Проверяем силу хука, тайминг и попадание текста в субтитры.",
@@ -1725,7 +1751,7 @@
         },
         "match_gear_dna": {
           "detail": "Подбор фокусных расстояний, движений стабилизатора и заметок для монтажа под ваш комплект оборудования.",
-          "label": "Согласование с DNA вашей камеры"
+          "label": "Согласование с ДНК вашей камеры"
         },
         "visual_shootability_check": {
           "detail": "Проверка силы визуального хука, разнообразия кадров, целостности освещения и ясности на площадке.",
@@ -1790,7 +1816,7 @@
           "label": "Проверка ритма повествования"
         },
         "map_story_dna": {
-          "detail": "Согласование поворотного момента, DNA голоса и реального оборудования для съемки.",
+          "detail": "Согласование поворотного момента, ДНК голоса и реального оборудования для съемки.",
           "label": "Определение ставок истории и набора камер"
         },
         "minidoc_quality_check": {
@@ -1961,13 +1987,13 @@
     "done": "Готово",
     "hooks": "Хуки",
     "hooks2": "хуки",
-    "hooksAgainstYourQ1Q3Answers": "хуки на основе ваших ответов Q1–Q3, формата референсов и Creator DNA...",
+    "hooksAgainstYourQ1Q3Answers": "хуки на основе ваших ответов Q1–Q3, формата референсов и Creator ДНК...",
     "hooksAvailableBelow": "хуки доступны ниже",
     "of": "из",
     "pickAHookWithoutLeavingYour": "Выберите хук, не покидая бриф",
-    "rankedFromYourReferenceVideoCreator": "Ранжировано по вашему референсному видео и Creator DNA — заполните Q1 (Тема), чтобы уточнить подборку.",
-    "recommendedForYourTopicDna": "Рекомендовано для вашей темы и DNA",
-    "recommendedHooksForYourTopicAnd": "Рекомендованные хуки для вашей темы и DNA",
+    "rankedFromYourReferenceVideoCreator": "Ранжировано по вашему референсному видео и Creator ДНК — заполните Q1 (Тема), чтобы уточнить подборку.",
+    "recommendedForYourTopicDna": "Рекомендовано для вашей темы и ДНК",
+    "recommendedHooksForYourTopicAnd": "Рекомендованные хуки для вашей темы и ДНК",
     "savedCustom": "Сохраненные и свои (",
     "scanningAll": "Сканирую все",
     "searchHookPatternsPsychologyOrKeywords": "Поиск по паттернам хуков, психологии или ключевым словам...",
@@ -2237,6 +2263,20 @@
     "n10SecondPostPublishCheckIn": "10-секундный отчет после публикации",
     "newFollowers": "Новые подписчики",
     "optional": "(опционально)",
+    "outcomes": {
+      "banger": {
+        "hint": "Больше просмотров или сохранений, чем обычно",
+        "label": "Прорыв"
+      },
+      "flop": {
+        "hint": "Хук или темп просели в начале",
+        "label": "Слабо"
+      },
+      "solid": {
+        "hint": "Обычный охват для вашего канала",
+        "label": "Норма"
+      }
+    },
     "postPublish10SecondCheckIn": "10-секундный чек-ап после публикации",
     "rdquo": "&rdquo;",
     "saves": "Сохранения",
@@ -2321,6 +2361,12 @@
     "showing": "Показано",
     "tryClearingYourSearchOrSwitching": "Попробуйте очистить поиск или вернуться к разделу «Все цели и форматы»."
   },
+  "quickRewrite": {
+    "custom": "Свой вариант...",
+    "punchier": "Более хлестко",
+    "raw": "Более сырой / честный",
+    "shorter": "Короче"
+  },
   "reviewShare": {
     "appendNoteToBeatDeliveryCue": "Добавить заметку к метке бита",
     "by": "от",
@@ -2366,7 +2412,7 @@
     "copiedCutSheet": "Монтажный лист скопирован",
     "copyCutSheet": "Копировать монтажный лист",
     "creatorDna": "ДНК автора:",
-    "creatorDnaAutoCaptions": "Авто-субтитры Creator DNA (",
+    "creatorDnaAutoCaptions": "Авто-субтитры Creator ДНК (",
     "cutRetakes": "Вырезать дубли",
     "cutSilences": "Вырезать тишину",
     "cutTapToFineTuneIndividual": "склейка · Нажмите для настройки дублей",
@@ -2443,7 +2489,7 @@
     "tighter": "% плотнее (",
     "timelineFrameRate": "Частота кадров таймлайна",
     "timelineSegments": "Сегменты таймлайна (",
-    "toPopulateTimedCreatorDnaCaptions": "для создания субтитров в стиле Creator DNA.",
+    "toPopulateTimedCreatorDnaCaptions": "для создания субтитров в стиле Creator ДНК.",
     "trackStartOffset": "Смещение начала дорожки",
     "tryDemoClip": "Попробовать демо-клип",
     "tune": "Настроить",
@@ -2453,6 +2499,28 @@
     "voicePolish": "Обработка голоса",
     "waveformCuts": "Волна и склейки",
     "zoomCutCadenceMode": "Режим темпа зум-склеек"
+  },
+  "scriptRedo": {
+    "freshAngle": {
+      "instruction": "Сохраните основную тему, но подайте её под совершенно новым, контрастным углом с новым B-Roll доказательством.",
+      "label": "Новый угол"
+    },
+    "moreSpecific": {
+      "instruction": "Добавьте конкретные цифры, реальные механизмы, фреймворки или пошаговые доказательства в биты.",
+      "label": "Конкретнее"
+    },
+    "sharperHook": {
+      "instruction": "Сделайте первые 4 секунды смелее и используйте визуальный разрыв шаблона.",
+      "label": "Острее хук"
+    },
+    "simplerLanguage": {
+      "instruction": "Перепишите простым, хлестким языком, сохранив при этом экспертность.",
+      "label": "Проще язык"
+    },
+    "tighterPacing": {
+      "instruction": "Уберите все слова-паразиты и уплотните каждый бит для быстрого темпа и высокого удержания.",
+      "label": "Плотнее темп"
+    }
   },
   "scriptStudio": {
     "acceptAll": "Принять все",

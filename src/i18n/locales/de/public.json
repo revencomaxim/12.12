@@ -121,7 +121,7 @@
           "channel_pulse": {
             "caption": "Echte Instagram-Views messen",
             "metricLabel": "+340% Hook",
-            "pillLabel": "5. Pulse",
+            "pillLabel": "5. Puls",
             "title": "Kanal-Pulse"
           },
           "script_studio": {
@@ -840,7 +840,7 @@
           "title": "Verbinde dein Instagram oder starte neu"
         },
         "quickSteps": {
-          "instagramOpt": "Instagram (Optional)",
+          "instagramOpt": "Instagram (optional)",
           "nicheGoal": "Nische & Ziel"
         },
         "readySub": "Kalibriertes Marken-Briefing bereit",

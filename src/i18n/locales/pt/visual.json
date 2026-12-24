@@ -216,7 +216,7 @@
     "noDecksYetGenerateA": "Nenhum deck ainda. Gere um conceito de carrossel acima ou clique em Deck em Branco.",
     "noFavoriteDecksYetStar": "Nenhum deck favorito ainda. Favorite qualquer deck para mantê-lo fixado aqui.",
     "off": "Desligado",
-    "openAScriptInScript": "Abra um roteiro no Script Studio ou inicie o YouTuMax AI Agent para hooks, estratégia e receitas de filmagem.",
+    "openAScriptInScript": "Abra um roteiro no Projetos ou inicie o YouTuMax AI Agent para hooks, estratégia e receitas de filmagem.",
     "openReferenceFrameFor": "Abrir quadro de referência para {{v1}}",
     "optionalTopicVibeEG": "Tópico/vibe opcional (ex: transformação do cliente & quebra de mito do nicho)...",
     "optionalVisualMoodNoteFor": "Nota de estilo visual opcional para o texto do deck existente...",
@@ -1547,7 +1547,7 @@
     "inspector": "Inspetor",
     "linkedScript": "Roteiro Vinculado",
     "links": "links",
-    "openLinkedScriptInScript": "Abrir roteiro vinculado no Script Studio",
+    "openLinkedScriptInScript": "Abrir roteiro vinculado no Projetos",
     "planYourVisualStoryboardOn": "Planeje seu storyboard visual em um quadro organizado",
     "productionBoardTitle": "Título do quadro de produção",
     "rdquo": "&rdquo;",
@@ -1818,7 +1818,7 @@
         "subtitle": "Referências visuais do ShotDeck"
       },
       "timeline": {
-        "label": "Timeline",
+        "label": "Linha do tempo",
         "subtitle": "Scrubber de tempo de sequência"
       },
       "view": {

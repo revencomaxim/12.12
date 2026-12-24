@@ -35,13 +35,13 @@
     "statusNeedsSetup": "Требует настройки",
     "statusStarter": "Начальный",
     "statusStudioReady": "Готово к студии",
-    "studioReadyHint": "Creator DNA готов к работе: каждый сценарий, раскадровка и бриф Pulse будут соответствовать вашему стилю.",
+    "studioReadyHint": "Creator ДНК готов к работе: каждый сценарий, раскадровка и бриф Pulse будут соответствовать вашему стилю.",
     "visualKit": {
       "hint": "Настройте визуальный стиль или водяной знак для единообразия каруселей и кадров.",
       "label": "Визуальный стиль"
     },
     "voiceTone": {
-      "hint": "Опишите манеру речи или настройте Voice DNA на основе прошлых сценариев.",
+      "hint": "Опишите манеру речи или настройте Voice ДНК на основе прошлых сценариев.",
       "label": "Голос и тон"
     }
   },
@@ -230,7 +230,7 @@
       "customOutputLanguagePlaceholder": "Или введите свой язык (напр. голландский, русский)...",
       "duplicateNicheNote": "Эта ниша уже активна в данном профиле.",
       "handleLabel": "Instagram-ник",
-      "handlePlaceholder": "Напр. @yourhandle",
+      "handlePlaceholder": "Напр. @ваш_ник",
       "helperNameLabel": "Имя личного AI-помощника",
       "helperNamePlaceholder": "Напр. Poppy, Max, Tom, AI-помощник",
       "learningSplitTitle": "Распределение обучения по 30 видео",
@@ -308,7 +308,7 @@
       "closeAria": "Закрыть окно создания профиля",
       "createBtn": "Создать профиль",
       "dialogAria": "Создать профиль автора",
-      "eyebrow": "DNA автора",
+      "eyebrow": "ДНК автора",
       "handleLabel": "Instagram-ник",
       "handlePlaceholder": "@никнейм",
       "nameLabel": "Название профиля *",
@@ -328,7 +328,7 @@
     },
     "dmInboxBtn": "Директ",
     "duplicateBtn": "Дублировать",
-    "eyebrow": "CREATOR DNA · ДВИЖОК ПЕРСОНАЛИЗАЦИИ",
+    "eyebrow": "ДНК АВТОРА · ДВИЖОК ПЕРСОНАЛИЗАЦИИ",
     "gearFormat": {
       "audioDownloadLabel": "Предпочтительный формат аудио",
       "audioStandard": ".M4A (Стандарт)",
@@ -379,13 +379,13 @@
       "subtitle": "Управляет подсказками для съемки в Студия сценариев, темпом чтения WPM в реальном времени, шаблонами Edit Prompt NLE и настройками форматов SFX.",
       "title": "Оборудование, темп и форматы"
     },
-    "headerSubtitle": "Каждый сохраненный здесь блок адаптирует Студия сценариев, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper и Instagram DM Auto-Pilot.",
+    "headerSubtitle": "Каждый сохраненный здесь блок адаптирует Проекты, Банк хуков, Карусели, Звуки, Ресайкл, ИИ-помощника и автопилот Instagram DM.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# дизлайк} few {# дизлайка} many {# дизлайков} other {# дизлайка}} · {{taboo}} табу",
       "dislikedArchetypesTitle": "Нежелательные архетипы",
       "dislikedFormatsTitle": "Нежелательные форматы",
       "dislikedStylesTitle": "Нежелательные стили",
-      "footerNote": "Табу-слова из чата попадают в список запретов; правила креатива — в Voice DNA.",
+      "footerNote": "Табу-слова из чата попадают в список запретов; правила креатива — в Voice ДНК.",
       "noneLearnedYet": "Пока нет данных",
       "removeArchetypeAria": "Удалить нежелательный архетип {{label}}",
       "removeFormatAria": "Удалить нежелательный формат {{label}}",
@@ -640,7 +640,7 @@
       "title": "DaVinci Resolve · Шаблон Gravity Master"
     },
     "language": {
-      "description": "Язык интерфейса и подсказок. Язык контента для сценариев настраивается в Creator DNA.",
+      "description": "Язык интерфейса и подсказок. Язык контента для сценариев настраивается в Creator ДНК.",
       "groupAria": "Язык интерфейса",
       "title": "Язык интерфейса"
     },
@@ -684,7 +684,7 @@
       "integrations": "Интеграции",
       "personalApiKey": "API-ключ",
       "sharedQuota": "Общая квота",
-      "voiceDna": "Voice DNA",
+      "voiceDna": "Voice ДНК",
       "voiceDnaOff": "ВЫКЛ"
     },
     "tabsAria": "Разделы настроек",
@@ -705,10 +705,10 @@
     "addRuleBtn": "Добавить правило",
     "addRulePlaceholder": "Добавить правило (напр. «Не использовать эмодзи» или «Писать прямо и сухо»)...",
     "aimDuration": "Цель: 30–60 сек.",
-    "analyzeVoiceBtn": "Анализировать мой Voice DNA",
+    "analyzeVoiceBtn": "Анализировать мой Voice ДНК",
     "analyzingVoiceBtn": "Анализируем вашу манеру речи...",
     "antiSlopLocked": "Anti-AI-slop заблокирован",
-    "applyGloballyLabel": "Применить Voice DNA глобально",
+    "applyGloballyLabel": "Применить Voice ДНК глобально",
     "backToProfile": "Назад в профиль",
     "banWordPlaceholder": "Запретить слово или клише...",
     "bonusPrompts": {
@@ -732,8 +732,8 @@
     "clipsReadyStatus": "{count, plural, one {# аудиоклип готов к анализу} few {# аудиоклипа готовы к анализу} many {# аудиоклипов готовы к анализу} other {# аудиоклипа готовы к анализу}}",
     "deleteRuleAria": "Удалить правило {{index}}",
     "errors": {
-      "analyzeFailed": "Ошибка анализа Voice DNA.",
-      "analyzeFallbackError": "Не удалось проанализировать Voice DNA.",
+      "analyzeFailed": "Ошибка анализа Voice ДНК.",
+      "analyzeFallbackError": "Не удалось проанализировать Voice ДНК.",
       "fileTooLarge": "Загрузите голосовую заметку до 16 МБ (идеально 30–90 секунд).",
       "micBlocked": "Доступ к микрофону заблокирован. Разрешите доступ или используйте загрузку файла/текста ниже.",
       "micUnavailable": "Нет доступа к микрофону. Загрузите аудио или вставьте текст ниже.",
@@ -802,8 +802,8 @@
     },
     "noneAddedYet": "Пока ничего не добавлено.",
     "notices": {
-      "extractedFromText": "Voice DNA извлечен из вашего текстового образца и активирован глобально.",
-      "extractedFromVoice": "Voice DNA извлечен из вашего голосового образца и активирован глобально."
+      "extractedFromText": "Voice ДНК извлечен из вашего текстового образца и активирован глобально.",
+      "extractedFromVoice": "Voice ДНК извлечен из вашего голосового образца и активирован глобально."
     },
     "orTypeBelow": "Или введите/вставьте текст ниже:",
     "paceNotMeasured": "Темп не измерен (запишите аудио для точного WPM)",
@@ -824,9 +824,9 @@
     "sampleStoryHeader": "Пример серии Instagram Stories · {{title}}",
     "shufflePrompt": "Случайная тема",
     "startSpeakingTest": "Начать тест речи",
-    "statusActive": "Voice DNA активен глобально",
+    "statusActive": "Voice ДНК активен глобально",
     "statusDesc": "Автоматически применяется к AI-агенту YouTuMax, Instagram Stories, сценариям, хукам, идеям и каруселям.",
-    "statusPaused": "Voice DNA приостановлен",
+    "statusPaused": "Voice ДНК приостановлен",
     "step1Badge": "Шаг 1 · Обязательно · 30–60 сек.",
     "step1Label": "Шаг 1 — Обычное голосовое сообщение",
     "step1Prompts": {
@@ -842,7 +842,7 @@
     "targetSpeedLabel": "Целевая скорость (WPM)",
     "testMyVoiceBtn": "Проверить мой голос",
     "testingVoiceBtn": "Проверяем ваш голос...",
-    "textReadyStatus": "Текстовый образец готов для анализа Voice DNA",
+    "textReadyStatus": "Текстовый образец готов для анализа Voice ДНК",
     "toneAndEnergyLabel": "Тон и энергия",
     "uploadVoiceMemoBtn": "Загрузить голосовую заметку (.mp3 / .m4a / .wav)",
     "uploadedMemoStepLabel": "Загруженная заметка ({{fileName}})",

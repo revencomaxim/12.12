@@ -408,7 +408,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     parsed.creatorPersona = normalizedCreatorPersona;
     return Object.keys(parsed).length > 0 ? parsed : undefined;
   }, [activeCreatorDnaKey, gearFormat, normalizedCreatorPersona]);
-  const { language: uiLanguage } = useLanguage();
+  const { t: tRadar, language: uiLanguage } = useLanguage();
   const uiLangMeta = getUiLanguageMeta(uiLanguage);
   const RADAR_LANG_OVERRIDE_KEY = 'ytm_radar_lang_override_v1';
   const [radarLangOverride, setRadarLangOverride] = useState<{
@@ -468,13 +468,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         ? uiLangMeta.nativeName
         : effectiveTargetLanguage;
     if (effectiveLanguageMode === 'smart_mix') {
-      return `${nativeDisplay} + Global · 35%`;
+      return tRadar('explore:videoRadar.langMixPill', { language: nativeDisplay });
     }
     if (effectiveLanguageMode === 'all') {
-      return 'All Languages';
+      return tRadar('explore:videoRadar.allLanguagesPill');
     }
     return nativeDisplay;
-  }, [effectiveLanguageMode, effectiveTargetLanguage, uiLanguage, uiLangMeta]);
+  }, [effectiveLanguageMode, effectiveTargetLanguage, uiLanguage, uiLangMeta, tRadar]);
   const [activeTab, setActiveTab] = useState<ReelsFeedTabOption>(
     initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all'
   );

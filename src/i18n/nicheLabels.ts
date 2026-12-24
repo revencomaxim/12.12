@@ -121,6 +121,9 @@ const CANONICAL_ALIAS_TO_KEY: Readonly<Record<string, string>> = {
   videography: 'niches.pillars.videography',
   storytelling: 'niches.pillars.storytelling',
   'creator growth': 'niches.pillars.creator_growth',
+  'creator strategy & content systems': 'niches.pillars.creator_strategy_systems',
+  'founder growth & build in public': 'niches.pillars.founder_growth_public',
+  'tech, tools & product workflows': 'niches.pillars.tech_tools_workflows',
   custom: 'niches.presets.custom.label',
 };
 
@@ -173,29 +176,75 @@ export function resolveCanonicalNicheId(input: string): string | null {
   return CANONICAL_ALIAS_TO_ID[clean] ?? null;
 }
 
-/**
- * Returns the localized display label for a known canonical niche ID or English preset name,
- * while passing arbitrary custom niches (including Cyrillic) through untouched.
- */
-export function getLocalizedNicheLabel(canonicalOrCustom: string, t: TranslatorFn): string {
-  const trimmed = String(canonicalOrCustom || '').trim();
+const MULTI_NICHE_SEPARATOR_RE = /(\s*(?:\+|·|\||,|;|\/)\s*)/;
+
+function translateSingleNicheWithFn(segment: string, t: TranslatorFn): string {
+  const trimmed = segment.trim();
   if (!trimmed) return '';
   const key = CANONICAL_ALIAS_TO_KEY[trimmed.toLowerCase()];
   if (!key) return trimmed;
   return translateOrFallback(t, key, trimmed);
 }
 
+function translateSingleNicheActive(segment: string): string {
+  const trimmed = segment.trim();
+  if (!trimmed) return '';
+  const key = CANONICAL_ALIAS_TO_KEY[trimmed.toLowerCase()];
+  if (!key) return trimmed;
+  return translateFromActiveLanguage(`common:${key}`, undefined, trimmed);
+}
+
+/**
+ * Returns the localized display label for a known canonical niche ID, English preset name,
+ * or multi-pillar joined string (e.g. "Cinematic Filmmaking + Visual Storytelling + Travel Videography"),
+ * while passing arbitrary custom niches (including Cyrillic) through untouched.
+ */
+export function getLocalizedNicheLabel(canonicalOrCustom: string, t: TranslatorFn): string {
+  const trimmed = String(canonicalOrCustom || '').trim();
+  if (!trimmed) return '';
+  const exactKey = CANONICAL_ALIAS_TO_KEY[trimmed.toLowerCase()];
+  if (exactKey) {
+    return translateOrFallback(t, exactKey, trimmed);
+  }
+  if (MULTI_NICHE_SEPARATOR_RE.test(trimmed)) {
+    const parts = trimmed.split(MULTI_NICHE_SEPARATOR_RE);
+    let anyTranslated = false;
+    const mapped = parts.map((part, idx) => {
+      if (idx % 2 === 1) return part; // preserve original separator spacing
+      const localized = translateSingleNicheWithFn(part, t);
+      if (localized !== part.trim()) anyTranslated = true;
+      return localized;
+    });
+    if (anyTranslated) return mapped.join('');
+  }
+  return trimmed;
+}
+
 /**
  * Pure-TS isomorphic helper that translates known canonical niche/pillar presets
+ * (including multi-pillar joined strings like "Cinematic Filmmaking + Visual Storytelling")
  * via the active browser UI language while returning canonical English in Node tests
  * and passing arbitrary custom user niches verbatim.
  */
 export function translateNicheFromActiveLanguage(canonicalOrCustom: string): string {
   const trimmed = String(canonicalOrCustom || '').trim();
   if (!trimmed) return '';
-  const key = CANONICAL_ALIAS_TO_KEY[trimmed.toLowerCase()];
-  if (!key) return trimmed;
-  return translateFromActiveLanguage(`common:${key}`, undefined, trimmed);
+  const exactKey = CANONICAL_ALIAS_TO_KEY[trimmed.toLowerCase()];
+  if (exactKey) {
+    return translateFromActiveLanguage(`common:${exactKey}`, undefined, trimmed);
+  }
+  if (MULTI_NICHE_SEPARATOR_RE.test(trimmed)) {
+    const parts = trimmed.split(MULTI_NICHE_SEPARATOR_RE);
+    let anyTranslated = false;
+    const mapped = parts.map((part, idx) => {
+      if (idx % 2 === 1) return part; // preserve original separator spacing
+      const localized = translateSingleNicheActive(part);
+      if (localized !== part.trim()) anyTranslated = true;
+      return localized;
+    });
+    if (anyTranslated) return mapped.join('');
+  }
+  return trimmed;
 }
 
 export function getLocalizedNichePreset(

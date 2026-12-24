@@ -1052,7 +1052,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                         : 'bg-[#0B0D10] border-white/[0.08] text-[#A2B3BC] hover:border-[#2BB3C0] hover:text-[#F1F5F6]'
                     }`}
                   >
-                    {opt.label}
+                    {tUi(`explore:quickNoteCapture.reminders.${opt.id}`)}
                   </button>
                 ))}
               </div>

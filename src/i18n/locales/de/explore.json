@@ -10,7 +10,7 @@
   },
   "auto": {
     "active": "Aktiv",
-    "activeInBrainstormScriptStudio": "Aktiv in Brainstorm, Script Studio & AI Agent",
+    "activeInBrainstormScriptStudio": "Aktiv in Brainstorm, Projekte & AI Agent",
     "activeInYourPersonalCreator": "Aktiv in deinem persönlichen Creator Brain — zum Aktualisieren klicken",
     "activeSoundtrackBlueprint": "Aktive Soundtrack-Vorlage",
     "adaptInStudio": "Im Studio anpassen",
@@ -114,7 +114,7 @@
     "hideXRay": "X-Ray ausblenden",
     "hookStructures": "Hook-Strukturen",
     "immediateVisualPatternInterruptIn": "Sofortiger visueller Pattern Interrupt im ersten Frame.",
-    "inspectOrEditYourPermanent": "Prüfe oder bearbeite dein permanentes VideoRadar Feed Memory (65% Match / 35% neue Entdeckung).",
+    "inspectOrEditYourPermanent": "Prüfe oder bearbeite dein permanentes VideoRadar Feed Memory (65% Treffer / 35% neue Entdeckungen).",
     "inspectPhotoFor": "Foto prüfen auf {{v1}}",
     "k35sReelCueSheet": "35s-Reel-Cue-Sheet",
     "k90sMiniDocCueSheet": "90s-Mini-Doku-Cue-Sheet",
@@ -316,7 +316,7 @@
     "captureWindow": "Erfassungsfenster",
     "capturesTasksStartingFrom": "Erfasst Aufgaben ab",
     "day": "Tag +",
-    "dropAFreshHookOr3": "Füge einen neuen Hook oder ein 3-Beats-Konzept in Quick Notes ein, um es direkt in deinen Kalender zu planen.",
+    "dropAFreshHookOr3": "Füge einen neuen Hook oder ein 3-Beat-Konzept in Quick Notes ein, um es direkt in deinen Kalender zu übernehmen.",
     "eGMyTueThuSun": "z. B. Meine Di-Do-So Reel-Woche",
     "edit": "editieren ·",
     "film": "drehen ·",
@@ -330,8 +330,8 @@
     "patternName": "Mustername",
     "post": "posten",
     "quickNote": "Kurze Notiz",
-    "reusableCadencePatternsAndQuickNotes": "Wiederverwendbare Kadenzmuster und Quick Notes-Warteschlange",
-    "reusableCadencePatternsQuickNotesQueue": "Kadenzmuster & Quick Notes-Warteschlange",
+    "reusableCadencePatternsAndQuickNotes": "Wiederverwendbare Rhythmusmuster und Quick Notes Warteschlange",
+    "reusableCadencePatternsQuickNotesQueue": "Rhythmusmuster & Quick Notes",
     "savePattern": "Muster speichern",
     "saveYourCalendarStructureAsA": "Speichere deine Kalenderstruktur als wiederverwendbares Muster",
     "savedPattern": "Wiederverwendbares Muster „{{name}}“ ({{cadence}}) gespeichert.",
@@ -360,13 +360,28 @@
     "add": "Hinzufügen",
     "addPreferenceManually": "Präferenz manuell hinzufügen",
     "cancel": "Abbrechen",
+    "categories": {
+      "creator": {
+        "label": "Creator",
+        "placeholder": "z. B. @handle"
+      },
+      "keyword": {
+        "label": "Stichwort",
+        "placeholder": "z. B. Beleuchtung, B-Roll"
+      },
+      "niche": {
+        "label": "Nische",
+        "placeholder": "z. B. Clean Beauty, Hautpflege"
+      }
+    },
     "clearAllSavedItems": "Alle gespeicherten Elemente löschen?",
     "click": "Klicken",
     "closeFeedMemory": "Feed Memory schließen",
     "feedMemory": "Feed-Speicher",
     "freshDiscoverySlots": "Neue Discovery-Slots:",
     "matchedSlots": "Passende Slots:",
-    "metricSortActiveSwitchToFresh": "Metrik-Sortierung aktiv · Wechsle zum Fresh Mix für 65/35 Feed Memory",
+    "metricSortActiveSwitchToFresh": "Metrik-Sortierung aktiv · Zu Fresh Mix wechseln für 65/35 Feed Memory",
+    "minTwoCharsError": "Mindestens 2 Zeichen eingeben.",
     "moreLikeThis": "Mehr davon",
     "noKeywordsSavedYet": "Noch keine Keywords gespeichert.",
     "noNichesSavedYet": "Noch keine Nischen gespeichert.",
@@ -615,6 +630,14 @@
     "searchSavedProjects": "Gespeicherte Projekte durchsuchen",
     "startANewScriptShotList": "Starte ein neues Skript, eine Shot-Liste, ein Storyboard oder einen Dialog-Skit über „Erstellen“ oder adaptiere ein erfolgreiches Reel aus „Entdecken“."
   },
+  "libraryProjects": {
+    "stageDraft": "Entwurf",
+    "stageEditing": "Bearbeitung",
+    "stageFilmed": "Gedreht",
+    "stageIdea": "Idee",
+    "stagePosted": "Gepostet",
+    "stageReadyToFilm": "Drehbereit"
+  },
   "minimizedVideoHost": {
     "dismissMinimizedVideoDetails": "Minimierte Videodetails schließen"
   },
@@ -691,13 +714,25 @@
       "none": "Keine Erinnerung gesetzt"
     }
   },
+  "outlierBanner": {
+    "captionReady": "Caption bereit",
+    "captionReadyTitle": "Vollständige Instagram-Caption für AI-Analyse verfügbar.",
+    "needsContext": "Kontext erforderlich",
+    "needsContextTitle": "Füge ein Skript, ein Reel oder eine kurze Hook-Zusammenfassung hinzu, bevor die AI analysiert.",
+    "scriptLinked": "Skript verknüpft",
+    "scriptLinkedTitle": "Mit Vault-Skript abgeglichen — AI verfügt über alle Beats & gesprochenen Zeilen.",
+    "summaryAttached": "Zusammenfassung angehängt",
+    "summaryAttachedTitle": "Gesprochener Hook & Zusammenfassung angehängt — bereit für fundierte Analyse.",
+    "videoAnalyzed": "Video analysiert",
+    "videoAnalyzedTitle": "Mit Gemini-Videoanalyse ausgewertet — AI hat vollen Hook- & Pacing-Kontext."
+  },
   "outlierWinnerBanner": {
     "openReel": "Reel öffnen",
     "openReelOnInstagram": "Reel auf Instagram öffnen",
     "playReelInYoutumaxHdPlayer": "Reel im YouTuMax HD-Player abspielen"
   },
   "pipelineBoard": {
-    "carousel": "Carousel",
+    "carousel": "Karussell",
     "columns": "Spalten",
     "dismissNotification": "Benachrichtigung schließen",
     "dragCardToAnotherStage": "Karte in eine andere Phase ziehen",
@@ -795,6 +830,15 @@
     "quickNotePreview": "Vorschau der Schnellnotiz",
     "ready": "Bereit",
     "remindMeAutomatically": "Automatisch erinnern",
+    "reminders": {
+      "1h": "In 1 Stunde",
+      "3d": "In 3 Tagen",
+      "3h": "In 3 Stunden",
+      "auto_24h": "Auto (24h)",
+      "custom": "Zeit wählen",
+      "none": "Keine Erinnerung",
+      "tomorrow_9am": "Morgen 9:00 Uhr"
+    },
     "removeImage": "Bild entfernen",
     "retryUpload": "Upload wiederholen",
     "saveNote": "Notiz speichern",
@@ -839,6 +883,30 @@
     "spokenHookQuickSummary": "Gesprochener Hook / Kurzzusammenfassung",
     "switchToUploadReelVideoOr": "Wechsle zu \"Reel-Video hochladen\" oder \"Hook / Zusammenfassung einfügen\", um Kontext direkt hinzuzufügen.",
     "thisReelOnlyHasViewMetrics": "Dieses Reel hat bisher nur View-Metriken. Füge einmalig das echte Skript, den Videoclip oder den gesprochenen Hook hinzu – es wird in deiner Cloud-Bibliothek gespeichert, aktualisiert den Titel des Reels dauerhaft und führt sofort eine präzise Analyse durch."
+  },
+  "reelDownload": {
+    "downloadedAudio": "Nur Audio geladen ({{format}})",
+    "modes": {
+      "audio": {
+        "label": "Nur Audio",
+        "loading": "Extrahiere Audio...",
+        "subtitle": "Extrahiertes MP3",
+        "success": "Nur Audio geladen"
+      },
+      "full": {
+        "label": "Video + Audio",
+        "loading": "Bereite MP4 vor...",
+        "subtitle": "Original MP4",
+        "success": "Video + Audio geladen (MP4)"
+      },
+      "video": {
+        "label": "Nur Video",
+        "loading": "Bereite MP4 vor...",
+        "subtitle": "Stummes MP4 · Kein Ton",
+        "success": "Nur Video geladen (stummes MP4)"
+      }
+    },
+    "networkError": "Download aufgrund eines Netzwerkfehlers fehlgeschlagen. Bitte erneut versuchen."
   },
   "reelDownloadMenu": {
     "download": "Download",
@@ -1157,6 +1225,7 @@
     "audioSourceFilter": "Audioquellen-Filter",
     "autoUpdatedLive": "Automatisch aktualisiert · Live",
     "autoUpdatingLive": "Automatische Aktualisierung · Live",
+    "avgViews": "{{count}} Ø Aufrufe",
     "bookmarkedTracksHint": "Gespeicherte Audiotracks für deinen nächsten Dreh oder Schnitt.",
     "browseSoundsLibrary": "Sounds-Bibliothek durchsuchen",
     "clearSoundSearch": "Suche zurücksetzen",
@@ -1182,6 +1251,7 @@
     "pullTrendingSounds": "Trending Sounds abrufen",
     "reels": "Reels",
     "refreshDnaMix": "DNA-Mix aktualisieren",
+    "rising": "Aufsteigend",
     "risingAudioTracksCount": "Aufstrebendes Instagram-Audio & Katalog-Vorschauen · {{formatted}} {count, plural, one {einzigartiger Track} other {einzigartige Tracks}}.",
     "sortAudioTracks": "Audiotracks sortieren",
     "trimClip": "Clip zuschneiden",
@@ -1330,12 +1400,47 @@
     "visual": "VISUELL:",
     "voiceDnaOn": "Voice DNA: AN"
   },
+  "vaultHooks": {
+    "adaptFormats": {
+      "cinematic_visual": {
+        "label": "Cinematic Visual",
+        "subtitle": "Stummer visueller Einstieg + Text-Overlay + Foley (kein gesprochener Dialog)"
+      },
+      "talking_head": {
+        "label": "Gesprochen (in die Kamera)",
+        "subtitle": "Direkt in die Kamera gesprochener Hook + visueller Framing-Cue"
+      },
+      "text_over_broll": {
+        "label": "Text-Over-B-Roll",
+        "subtitle": "Prägnanter kinetischer Text-Hook über stummen/Foley-Visuals"
+      },
+      "voiceover_broll": {
+        "label": "Voiceover + B-Roll",
+        "subtitle": "Klare Narration, synchronisiert über gezielte B-Roll-Sequenz"
+      }
+    },
+    "formatFilters": {
+      "All": "Alle Formate",
+      "cinematic_visual": "Cinematic Visual",
+      "talking_head": "Gesprochen",
+      "text_over_broll": "Text-Over-B-Roll",
+      "voiceover_broll": "Voiceover"
+    }
+  },
   "vaultSubnav": {
     "categoryTag": "Kategorie-Tag",
     "clear": "Leeren",
     "hookBankCount": "Hook-Bank (210+)",
     "libraryBlueprintsViews": "Bibliotheks-Blueprint-Ansichten",
     "referenceBlueprintsCount": "Referenz-Blueprints ({{count}})"
+  },
+  "vaultTabs": {
+    "dmInbox": "DM-Posteingang",
+    "googleDocs": "Google Docs",
+    "hookBank": "Hook-Bank (210+)",
+    "pipelineBoard": "Pipeline-Board",
+    "referenceBlueprints": "Referenz-Blueprints ({{count}})",
+    "savedReels": "Gespeicherte Reels"
   },
   "videoRadarCard": {
     "age": {
@@ -1395,6 +1500,7 @@
     "filterByVideoFormat": "Nach Videoformat filtern",
     "formats": "Formate:",
     "global": "+ Global)",
+    "langOnly": "Nur {{language}}",
     "max": "Max %",
     "min": "Min %",
     "min2": "Min (2)",
@@ -1418,10 +1524,10 @@
     "searchScopeOpt": {
       "audio": "Audio / Sounds",
       "auto": "Auto",
-      "creator": "Creators",
+      "creator": "Creator",
+      "hashtag": "Hashtags",
       "hook": "Hooks & Transkripte",
-      "topic": "Themen & Marken",
-      "hashtag": "Hashtags"
+      "topic": "Themen & Marken"
     },
     "setAsPrimaryNiche": "Als Hauptnische festlegen",
     "shuffleMix": "Shuffle Mix",
@@ -1437,8 +1543,7 @@
     "topicNiche": "THEMA / NISCHE",
     "unseenVideosReadyInYourLibrary": "ungesehene Videos in deiner Library bereit",
     "videoFormat": "VIDEOFORMAT",
-    "videoradarLanguageMode": "VideoRadar Sprachmodus",
-    "langOnly": "Nur {{language}}"
+    "videoradarLanguageMode": "VideoRadar Sprachmodus"
   },
   "weeklyPlan": {
     "focus": {
@@ -1506,7 +1611,7 @@
     "nothingScheduledFor": "Nichts geplant für",
     "onTrack": "% im Plan",
     "openDay": "Tag öffnen",
-    "openDay1InScriptStudio": "Öffne Tag 1 im Script Studio, springe direkt zum Teleprompter oder teste Schnitte und animierte Untertitel im Video Editor.",
+    "openDay1InScriptStudio": "Öffne Tag 1 im Projekte, springe direkt in den Teleprompter oder teste Schnitte und animierte Untertitel im Video Editor.",
     "openDay1Script": "Skript für Tag 1 öffnen",
     "openInVideoEditor": "Im Video Editor öffnen",
     "optionalNoteEGShootNear": "Optionale Notiz (z. B. Dreh am Fenster um 10 Uhr)",
@@ -1535,5 +1640,9 @@
     "wk": "/Woche",
     "yet": "bisher.",
     "yourPersonalized7DayPostingPlan": "Dein personalisierter 7-Tage-Posting-Plan ist bereit"
+  },
+  "videoRadar": {
+    "langMixPill": "{{language}} + Weltweit · 35%",
+    "allLanguagesPill": "Alle Sprachen"
   }
 }

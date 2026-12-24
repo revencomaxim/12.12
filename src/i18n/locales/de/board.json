@@ -471,7 +471,7 @@
     "selected": "ausgewählt",
     "sendToCarouselDesigner": "An Carousel Designer senden",
     "sendToRepurpose": "An Repurpose senden",
-    "sendToScriptStudio": "An Script Studio senden",
+    "sendToScriptStudio": "An Projekte senden",
     "stopVideo": "Video stoppen",
     "sync": "Synchronisieren",
     "text": "Text:",
@@ -568,6 +568,19 @@
     "toCarousel": "Zu Carousel",
     "toggleConversationsList": "Konversationsliste",
     "toggleFullscreenF": "Vollbild (F)",
+    "tools": {
+      "carousel": "Karussell",
+      "create-image": "Bild erstellen",
+      "deep-research": "Deep Research",
+      "hook-pack": "10 Hooks",
+      "landing-page": "Landing Page",
+      "mindmap": "Mindmap",
+      "presentation": "Präsentation",
+      "short-script": "Kurzes Skript",
+      "static-ad": "Statische Anzeige",
+      "vsl-page": "VSL Copy",
+      "youtube-script": "YT Skript"
+    },
     "trainResearchACustomSpecialistSkill": "Spezialisten-Skill trainieren",
     "vault": "Vault",
     "viewTranscriptWhenRecording": "Transkript bei Aufnahme",
@@ -611,7 +624,7 @@
     "noContentPacksMatchYourCurrent": "Keine Content Packs gefunden.",
     "noSavedContentPacksYet": "Noch keine Content Packs",
     "openInDesk": "In Desk öffnen",
-    "openInScriptStudio": "In Script Studio öffnen",
+    "openInScriptStudio": "In Projekte öffnen",
     "outputs": "Outputs",
     "packageForPosting": "Für Post verpacken",
     "pasteAScriptRoughIdeaVideo": "Skript, Idee, Transkript oder Sprachnotiz einfügen (20+ Zeichen)…",
@@ -691,7 +704,7 @@
     "chatHistory": "Chat-Verlauf",
     "chatHistory2": "Chat-Verlauf",
     "chatOnly": "Nur Chat",
-    "chatOnlyDraftNothingSavedTo": "Nur Chat-Entwurf – noch nichts in Script Studio gespeichert",
+    "chatOnlyDraftNothingSavedTo": "Nur-Chat-Entwurf — noch nichts in Projekte gespeichert",
     "clearActiveSkill": "Aktive Skill löschen",
     "clearAllMemory": "Gesamten Speicher löschen",
     "clearAllRules": "Alle Regeln löschen?",
@@ -716,7 +729,7 @@
     "editMemoryRule": "Speicherregel bearbeiten",
     "entireBoard": "Gesamtes Board",
     "expires": "Läuft ab",
-    "exportToScriptStudio": "In Script Studio exportieren",
+    "exportToScriptStudio": "In Projekte exportieren",
     "focusSpecialistSkill": "Fokus & Spezialisten-Skill",
     "format": "Format:",
     "hey": "Hey",
@@ -790,9 +803,1586 @@
     "writeYourReusableAiPromptTemplate": "Erstelle deine wiederverwendbare KI-Prompt-Vorlage..."
   },
   "copilotSuggestions": {
+    "bds-clean": {
+      "prompt": "Ranke meine aktiven Strategy Boards nach dem ROI bis zur Veröffentlichung und sag mir, was ich diese Woche zuerst drehen soll.",
+      "subtitle": "Welches Board zuerst veröffentlichen",
+      "title": "Aktive Boards priorisieren"
+    },
+    "bds-hooks": {
+      "prompt": "Schlage 3 neue thematische Strategy Board-Konzepte vor, die {{v1}} als Nächstes in {{v2}} erstellen sollte.",
+      "subtitle": "Serien- & Funnel-Konzepte",
+      "title": "3 neue Board-Themen brainstormen"
+    },
+    "bds-new": {
+      "prompt": "Erstelle ein brandneues Strategy Board für {{v1}}s nächste {{v2}}-Kampagne mit klaren Kampagnenzielen und ersten Inspiration-Notizen.",
+      "subtitle": "Zugeschnitten auf {{v1}}",
+      "title": "Neues Kampagnen-Board erstellen"
+    },
+    "bds-synth": {
+      "prompt": "Analysiere alle meine gespeicherten Strategy Boards und hebe die stärksten wiederkehrenden Themen sowie ungenutzte Ideen mit hohem Potenzial hervor.",
+      "subtitle": "Verstreute Ideen verbinden",
+      "title": "Über alle Boards hinweg synthetisieren"
+    },
+    "bds-tpl": {
+      "prompt": "Verwandle mein stärkstes Strategy Board-Layout in eine wiederverwendbare Board-Vorlage für {{v1}}.",
+      "subtitle": "Erfolgreiches Layout wiederverwenden",
+      "title": "Bestes Layout als Vorlage speichern"
+    },
+    "bds-vault": {
+      "prompt": "Empfiehl 3 Elemente aus meinem Swipe Vault, die ich sofort auf mein aktives Strategy Board ziehen kann.",
+      "subtitle": "Schnelle Ideenfindung starten",
+      "title": "Vault-Swipes auf Board ziehen"
+    },
+    "brand-anti": {
+      "prompt": "Erstelle eine strikte Liste von Wörtern, Klischees und peinlichen Einstiegen, die {{v1}} in der Brand Voice DNA verbieten sollte.",
+      "subtitle": "Was AI niemals sagen darf",
+      "title": "Anti-Klischee-Regeln definieren"
+    },
+    "brand-audit": {
+      "prompt": "Prüfe {{v1}}s aktuelle Brand Voice DNA (Tonalität, Wortschatz, Kernangebot, Verbotsregeln) und sag mir, wie wir unsere Kommunikation unverwechselbarer machen können.",
+      "subtitle": "Schärfe & Differenzierung",
+      "title": "{{v1}} Voice DNA prüfen"
+    },
+    "brand-create": {
+      "prompt": "Schlage ein ergänzendes zweites Markenprofil in Brands & Voice DNA vor und erstelle es, zugeschnitten auf eine angrenzende Säule oder ein experimentelles Format in {{v1}}.",
+      "subtitle": "Neue Persona oder Säule",
+      "title": "Sub-Brand-Stimme erstellen"
+    },
+    "brand-ig-fit": {
+      "prompt": "Finde 3 herausragende Creator in {{v1}} und vergleiche ihre Voice DNA mit dem einzigartigen Vorteil von {{v2}}.",
+      "subtitle": "Stimmkalibrierung prüfen",
+      "title": "Stimme vs. Live-Reels vergleichen"
+    },
+    "brand-phrases": {
+      "prompt": "Schreibe 10 authentische Signatur-Phrasen, Übergangssätze und verbale Hooks, die exakt zur Persönlichkeit von {{v1}} passen.",
+      "subtitle": "10 wiedererkennbare verbale Signale",
+      "title": "Signatur-Phrasen entwickeln"
+    },
+    "brand-test-script": {
+      "prompt": "Schreibe ein 45-sekündiges Beispiel-Reel-Skript, das strikt der geschärften Voice DNA von {{v1}} folgt, damit ich den Rhythmus laut prüfen kann.",
+      "subtitle": "Die DNA in Aktion hören",
+      "title": "Stimme in 45s-Skript testen"
+    },
+    "brand-v1-carousel": {
+      "prompt": "Erstelle ein Carousel mit 7 Slides zur Gründer- / Handwerksphilosophie, angepasst an die Voice DNA von {{v1}}.",
+      "subtitle": "Positionierungs-Deck mit 7 Slides",
+      "title": "Gründer-Story-Carousel"
+    },
+    "brand-v1-hooks": {
+      "prompt": "Schreibe 5 gesprochene Cold Opens, die nur {{v1}} überzeugend in {{v2}} liefern könnte.",
+      "subtitle": "Keine generische AI-Stimme",
+      "title": "Markenspezifische 0-3s Cold Opens"
+    },
+    "brand-v1-offer": {
+      "prompt": "Zeige, wie {{v1}} den Beweis für unser Kernangebot in alltägliche Bildungs-Reels einweben kann, ohne werblich zu klingen.",
+      "subtitle": "Subtile Autoritäts-Rahmung",
+      "title": "Stimme auf Kernangebot ausrichten"
+    },
+    "brand-v1-skill": {
+      "prompt": "Aktiviere und trainiere eine benutzerdefinierte Spezialisten-Fähigkeit namens \"{{v1}} Voice Guardian\", die unser exaktes Tempo und unseren Ton durchsetzt.",
+      "subtitle": "Strengen Stimm-Modus sperren",
+      "title": "Voice Guardian Skill trainieren"
+    },
+    "brand-v1-studio": {
+      "prompt": "Schreibe einen überzeugenden Marken-Manifest-Post, der die Philosophie von {{v1}} vorstellt, und speichere ihn im Content Studio.",
+      "subtitle": "Im Content Studio speichern",
+      "title": "Marken-Manifest-Post entwerfen"
+    },
+    "brand-v1-visual": {
+      "prompt": "Übersetze die Voice DNA von {{v1}} in konkrete visuelle Regeln (Lichtkontrast, Farbpalette, Objektivwahl, Caption-Typografie).",
+      "subtitle": "Licht, Garderobe & Farbe",
+      "title": "Visuelle Ästhetik-DNA-Spezifikation"
+    },
+    "bs-3angles": {
+      "prompt": "Brainstorme 3 konträre Video-Ansätze mit hoher Bindungsrate für {{v1}} ({{v2}}), die {{v3}} beheben, und speichere sie.",
+      "subtitle": "Und im Workspace speichern",
+      "title": "3 konträre Videokonzepte"
+    },
+    "bs-board": {
+      "prompt": "Brainstorme ein 3-Beat-Videokonzept aus meiner letzten Brainstorm-Sitzung und lege es als Karte auf mein Strategy Board.",
+      "subtitle": "Zur Inspirationsgruppe hinzufügen",
+      "title": "Brainstorm auf Board ablegen"
+    },
+    "bs-reels": {
+      "prompt": "Finde 4 live abspielbare Instagram Reels in {{v1}}, die aktuell mutige Storytelling-Mechaniken demonstrieren.",
+      "subtitle": "Abspielbare Nischenbeispiele",
+      "title": "Live-Reels als Beweis scouten"
+    },
+    "bs-series": {
+      "prompt": "Verwandle 1 Kernthema in {{v1}} in einen 5-teiligen, zusammenhängenden Instagram Reels-Sprint für {{v2}}.",
+      "subtitle": "Tägliche Upload-Dynamik",
+      "title": "1 Gedanke -> 5-Tage-Serie"
+    },
+    "bs-v1-cal": {
+      "prompt": "Plane 2 Drehblöcke für diese Woche in meinem Kalender basierend auf meinen besten Brainstorm-Ideen.",
+      "subtitle": "Drehblöcke reservieren",
+      "title": "Brainstorm-Sprint planen"
+    },
+    "bs-v1-carousel": {
+      "prompt": "Verwandle unsere schärfste Brainstorm-Erkenntnis in einen 7-Slide Carousel-Entwurf im Carousel Studio.",
+      "subtitle": "Visuelles 7-Slide-Framework",
+      "title": "Brainstorm -> Carousel-Deck"
+    },
+    "bs-v1-cross": {
+      "prompt": "Leihe dir 3 virale Storytelling-Strukturen aus Film, Sport oder Architektur und adaptiere sie für {{v1}} in {{v2}}.",
+      "subtitle": "Frische Format-Kreuzbestäubung",
+      "title": "Von Nachbarnischen stehlen"
+    },
+    "bs-v1-pain": {
+      "prompt": "Liste 5 subtile Frustrationen auf, die meine Zielgruppe in {{v1}} empfindet, und mache aus jeder einen prägnanten Reel-Titel.",
+      "subtitle": "Womit Zuschauer wirklich kämpfen",
+      "title": "Zielgruppen-Reibung brainstormen"
+    },
+    "bs-v1-script": {
+      "prompt": "Wähle den stärksten Ansatz aus meiner Brainstorm-Historie und schreibe einen vollständigen 45-sekündigen Reel-Skript-Entwurf im Projekte.",
+      "subtitle": "Sofortiger Entwurf im Projekte",
+      "title": "Brainstorm -> 45s-Skript"
+    },
+    "bs-v1-studio": {
+      "prompt": "Verpacke unser bestes Brainstorm-Konzept als Content Studio-Post für {{v1}}.",
+      "subtitle": "Caption + Multi-Plattform bereit",
+      "title": "Konzept -> Content Studio"
+    },
+    "bs-vault": {
+      "prompt": "Nimm unser stärkstes Brainstorm-Konzept für {{v1}} und speichere eine strukturierte Aufschlüsselung im Swipe Vault.",
+      "subtitle": "Inspirationsbank aufbauen",
+      "title": "Beste Funken im Vault speichern"
+    },
+    "bs-visual-hooks": {
+      "prompt": "Gib mir 5 null-klischeehafte visuelle Frame-1-Hook-Setups für {{v1}}, bei denen die Kamera-Action die Zuschauer fesselt, bevor gesprochen wird.",
+      "subtitle": "Requisiten, Bewegung & Licht",
+      "title": "Visuelle Frame-1-Setups"
+    },
+    "cal-caption": {
+      "prompt": "Schreibe eine knackige Instagram-Caption und einen CTA für den angepinnten Kommentar für \"{{v1}}\".",
+      "subtitle": "Veröffentlichungsbereiter Text",
+      "title": "Caption & angepinnter CTA"
+    },
+    "cal-check": {
+      "prompt": "Gib mir eine präzise 5-Punkte-Checkliste vor der Veröffentlichung für \"{{v1}}\".",
+      "subtitle": "Nichts verpassen",
+      "title": "QA-Check vor Veröffentlichung"
+    },
+    "cal-hook": {
+      "prompt": "Schreibe 5 knackige Einstiegs-Hooks für meinen geplanten Beitrag „{{v1}}“, damit ich ihn sauber aufnehmen kann.",
+      "subtitle": "Bereit für schnelle Aufnahmen",
+      "title": "Hooks für diesen Slot vorbereiten"
+    },
+    "cal-next": {
+      "prompt": "Schlage den intelligentesten Folgebeitrag vor, den ich direkt nach „{{v1}}“ planen sollte.",
+      "subtitle": "Publikums-Momentum beibehalten",
+      "title": "Folgebeitrag für den nächsten Tag planen"
+    },
+    "cal-pack": {
+      "prompt": "Verwandle mein geplantes Element „{{v1}}“ in einen Reel-Entwurf plus einen passenden Carousel-Ansatz.",
+      "subtitle": "Reel + Karussell + CTA",
+      "title": "Über Formate hinweg vervielfältigen"
+    },
+    "cal-reels": {
+      "prompt": "Finde abspielbare Instagram Reels zum Thema „{{v1}}“, damit ich das Pacing vor der Aufnahme studieren kann.",
+      "subtitle": "Referenzen für diesen Beitrag",
+      "title": "Trendige Reels finden"
+    },
+    "can-card": {
+      "prompt": "Generiere 5 prägnante 0-3s Hook-Ansätze aus dem Kontext meines aktiven Strategy Board und erstelle eine neue Karte in meiner Inspiration- oder Hooks-Gruppe.",
+      "subtitle": "Direkt auf das Board ziehen",
+      "title": "Neue Hook- & Ansatz-Karte hinzufügen"
+    },
+    "can-carousel": {
+      "prompt": "Verwandle mein aktives Strategy Board-Konzept in einen 7-Slide Instagram Carousel-Entwurf.",
+      "subtitle": "Visuelle Aufschlüsselung in 7 Slides",
+      "title": "Board in Carousel umwandeln"
+    },
+    "can-reels": {
+      "prompt": "Finde 4 live abspielbare Instagram Reels, die zu meinem aktiven Strategy Board-Konzept für {{v1}} passen.",
+      "subtitle": "Abspielbare Referenzen auf das Board ziehen",
+      "title": "Passende IG Reels scouten"
+    },
+    "can-script": {
+      "prompt": "Fasse die Inspiration- und Brand-Gruppen auf meinem aktiven Board zu einem drehfertigen 45-Sekunden-Skript im Projekte zusammen.",
+      "subtitle": "Direkt im Projekte speichern",
+      "title": "Board in 45s-Skript verwandeln"
+    },
+    "can-studio": {
+      "prompt": "Erstelle einen veröffentlichungsreifen Content Studio-Beitrag (Hook, Hauptteil, Caption, CTA) aus meinem aktiven Strategy Board.",
+      "subtitle": "Veröffentlichungsreifes Beitragspaket",
+      "title": "Board an Content Studio senden"
+    },
+    "can-v1-contrarian": {
+      "prompt": "Gib mir 3 mutige, konträre Twists, um die Karten auf meinem aktiven Strategy Board aufzuwerten.",
+      "subtitle": "Im Feed hervorstechen",
+      "title": "3 konträre Twists einbauen"
+    },
+    "can-v1-creators": {
+      "prompt": "Welches visuelle Storytelling-Format aus einer anderen Nische könnte {{v1}} auf dieses konkrete Strategy Board adaptieren?",
+      "subtitle": "Unerwarteter Vorteil in {{v1}}",
+      "title": "Nischenformate kombinieren"
+    },
+    "can-v1-gap": {
+      "prompt": "Prüfe mein aktives Strategy Board wie ein Creative Director und weise auf fehlende Beweise, schwache Hooks oder unklare CTAs hin.",
+      "subtitle": "Funnel- & Retention-Lücken prüfen",
+      "title": "Schwache Punkte auf dem Board finden"
+    },
+    "can-v1-group": {
+      "prompt": "Erstelle eine neue Strategy Board-Gruppe namens „Production · Visuals & Sound“ mit einer konkreten Shot- & Audio-Inspirationskarte, die auf mein aktives Board zugeschnitten ist.",
+      "subtitle": "Produktionsebene zum Board hinzufügen",
+      "title": "B-Roll & Sound-Gruppe erstellen"
+    },
+    "can-v1-note": {
+      "prompt": "Verwandle meinen aktiven Strategy Board-Plan in eine prägnante, angepinnte Dreh-Checkliste in den Idea Notes.",
+      "subtitle": "In Idea Notes anpinnen",
+      "title": "Dreh-Checkliste als Notiz speichern"
+    },
+    "can-v1-vault": {
+      "prompt": "Extrahiere das schärfste wiederverwendbare Konzept aus meinem aktiven Strategy Board und speichere es in meinem Swipe Vault.",
+      "subtitle": "Gewinnbringenden Swipe speichern",
+      "title": "Beste Idee im Vault archivieren"
+    },
+    "can-v2-live": {
+      "prompt": "Suche live nach aktuellen Instagram Reels zum exakten Thema meines aktiven Boards und vergleiche die Hooks.",
+      "subtitle": "Frische Konkurrenz analysieren",
+      "title": "Live Reels-Benchmark-Check"
+    },
+    "can-v2-offer": {
+      "prompt": "Schreibe 3 subtile Video-End-CTAs, die die Story auf diesem Board mit der Kernzielgruppe & dem Angebot von {{v1}} verbinden.",
+      "subtitle": "Aufmerksamkeit zum Angebot führen",
+      "title": "CTA & Conversion-Brücke schärfen"
+    },
+    "can-v2-series": {
+      "prompt": "Unterteile mein aktives Strategy Board in einen 3-teiligen Reels-Handlungsbogen und plane Episode 1 in meinem Kalender.",
+      "subtitle": "1 Canvas in 3 Reels verwandeln",
+      "title": "Board in 3 Episoden aufteilen"
+    },
+    "can-v2-tele": {
+      "prompt": "Schreibe 4 konversationelle Teleprompter-Einstiegsabsätze, die aus den Notizen & Karten auf meinem aktiven Board abgeleitet sind.",
+      "subtitle": "Variationen zum Vorlesen",
+      "title": "Teleprompter-Einstiege"
+    },
+    "can-v2-template": {
+      "prompt": "Speichere eine saubere, wiederverwendbare benutzerdefinierte Board-Vorlage, die auf meinem aktuellen Strategy Board-Workflow basiert.",
+      "subtitle": "Dieses Layout für immer wiederverwenden",
+      "title": "Board als benutzerdefinierte Vorlage speichern"
+    },
+    "can-v2-visuals": {
+      "prompt": "Schreibe 5 mutige Frame-1-Text-Overlays mit maximal 6 Wörtern, die auf die Hauptkarte meines aktiven Strategy Boards zugeschnitten sind.",
+      "subtitle": "5 Cover-Titel mit max. 6 Wörtern",
+      "title": "Frame-1 visuelle Cover-Texte"
+    },
+    "can-wire": {
+      "prompt": "Verknüpfe alle Gruppen und Karten auf meinem aktiven Strategy Board mit dem YouTuMax AI Agent, synthetisiere die Strategie und empfehle die nächste zu erstellende Karte.",
+      "subtitle": "Jede Gruppe & Notiz verbinden",
+      "title": "Gesamtes Board verknüpfen & synthetisieren"
+    },
+    "car-caption": {
+      "prompt": "Schreibe eine Instagram-Caption und einen angepinnten ersten Kommentar für „{{v1}}“, um Saves und DMs für {{v2}} zu generieren.",
+      "subtitle": "Save- & Share-Trigger",
+      "title": "Caption + CTA schreiben"
+    },
+    "car-hook": {
+      "prompt": "Schreibe Slide 1 von „{{v1}}“ in 5 schärfere, scroll-stoppende Cover-Überschriften für {{v2}} um.",
+      "subtitle": "5 scroll-stoppende Cover-Bilder",
+      "title": "Slide 1 Hook optimieren"
+    },
+    "car-inspo": {
+      "prompt": "Finde live abspielbare Instagram Reels zum gleichen Thema wie „{{v1}}“ für Inspiration beim Pacing.",
+      "subtitle": "Live visuelle Referenzen",
+      "title": "Passende IG Reels finden"
+    },
+    "car-plan": {
+      "prompt": "Entwirf ein Konzept für einen Teil 2 und den Veröffentlichungszeitpunkt für „{{v1}}“.",
+      "subtitle": "Serien-Dynamik",
+      "title": "Teil 2 Fortsetzung erstellen"
+    },
+    "car-reel": {
+      "prompt": "Wandle das Carousel-Deck „{{v1}}“ in ein 45-sekündiges Instagram Reel-Skript mit hoher Zuschauerbindung um, inklusive visueller Hinweise für {{v2}}.",
+      "subtitle": "45s Hochformat-Adaption",
+      "title": "Deck in ein Reel umwandeln"
+    },
+    "car-tighten": {
+      "prompt": "Analysiere den Fluss von „{{v1}}“ Slide für Slide und straffe jede schwache Überleitung, damit Zuschauer bis zur letzten Slide wischen.",
+      "subtitle": "Füllmaterial kürzen & Saves steigern",
+      "title": "Slide-Fluss straffen"
+    },
+    "car-v1-dm": {
+      "prompt": "Schreibe 3 konversionsstarke DM- / Kommentar-Trigger für die letzte Slide, maßgeschneidert für „{{v1}}“.",
+      "subtitle": "Speicherungen in Leads verwandeln",
+      "title": "Keyword DM-Funnel CTA"
+    },
+    "car-v1-sched": {
+      "prompt": "Plane „{{v1}}“ in meinem Kalender für den besten Tag in der kommenden Woche.",
+      "subtitle": "Veröffentlichungsdatum festlegen",
+      "title": "Optimalen Slot planen"
+    },
+    "car-v1-studio": {
+      "prompt": "Wandle „{{v1}}“ in einen veröffentlichungsreifen Content Studio-Post mit Caption, Hashtags und CTA um.",
+      "subtitle": "Veröffentlichungsfertiges Post-Paket",
+      "title": "In Content Studio einreihen"
+    },
+    "car-v1-tension": {
+      "prompt": "Schreibe die Übergangszeilen zwischen Slide 2->6 von „{{v1}}“ um, sodass jede Slide einen offenen Loop zur nächsten erzeugt.",
+      "subtitle": "Abbruch mitten im Deck stoppen",
+      "title": "Neugier zwischen Slides wecken"
+    },
+    "car-v1-vault": {
+      "prompt": "Extrahiere das Kern-Swipe-Framework aus „{{v1}}“ und speichere es in meinem Swipe Vault.",
+      "subtitle": "Wiederverwendbaren Ansatz archivieren",
+      "title": "Hook im Swipe Vault speichern"
+    },
+    "car-v1-visuals": {
+      "prompt": "Definiere eine klare visuelle Hierarchie, Kontrastzonen und Foto-/Frame-Paarungen für jede Slide von „{{v1}}“.",
+      "subtitle": "Typografie & Kontrast-Hinweise",
+      "title": "Art Direction pro Slide"
+    },
+    "carsec-caption": {
+      "prompt": "Schreibe eine konversionsstarke Caption und einen angepinnten Kommentar-CTA für mein aktives Carousel-Deck.",
+      "subtitle": "Veröffentlichungsfertiger Text",
+      "title": "Caption + DM-Keyword CTA"
+    },
+    "carsec-cover": {
+      "prompt": "Analysiere mein aktives Deck im Carousel Studio und schreibe 5 schärfere Slide-1-Überschriften für {{v1}}.",
+      "subtitle": "Swipe-Through-Rate steigern",
+      "title": "5 Slide-1 Cover-Hooks"
+    },
+    "carsec-new": {
+      "prompt": "Erstelle und speichere einen vollständigen 7-Slide Instagram Carousel-Entwurf für {{v1}} in {{v2}}, fokussiert auf Saves & Shares.",
+      "subtitle": "Erstellt für {{v1}}",
+      "title": "7-Slide Carousel erstellen"
+    },
+    "carsec-reel": {
+      "prompt": "Wandle mein aktuelles Carousel-Deck in ein schnell getaktetes 45-sekündiges Instagram Reel-Skript im Projekte um.",
+      "subtitle": "Formatübergreifendes Skript",
+      "title": "Deck -> 45s Reel adaptieren"
+    },
+    "carsec-sched": {
+      "prompt": "Plane mein aktives Carousel-Deck für den optimalen Tag in der kommenden Woche.",
+      "subtitle": "Veröffentlichungstag festlegen",
+      "title": "Carousel-Upload planen"
+    },
+    "carsec-vault": {
+      "prompt": "Archiviere das stärkste Slide-für-Slide-Framework aus meinen Carousels im Swipe Vault.",
+      "subtitle": "Wiederverwendbare Deck-Vorlage",
+      "title": "Struktur -> Swipe Vault speichern"
+    },
+    "def-board": {
+      "prompt": "Gib mir eine kurze strategische Einschätzung meines aktuellen {{v1}}-Workspaces für {{v2}} ({{v3}}) und nenne mir den wichtigsten Inhalt, den ich als Nächstes erstellen sollte.",
+      "subtitle": "Kurze strategische Analyse",
+      "title": "Was ist in {{v1}}?"
+    },
+    "def-breakout": {
+      "prompt": "Finde 4 live abspielbare Instagram Reels für {{v1}}, fokussiert auf {{v2}} und Creator-Formate mit hoher Zuschauerbindung.",
+      "subtitle": "Live {{v1}}-Referenzen",
+      "title": "Erfolgreiche IG Reels finden"
+    },
+    "def-creators": {
+      "prompt": "Empfiehl 5 wiederholbare Short-Form-Storytelling-Frameworks und Pacing-Strukturen, die {{v1}} in {{v2}} testen sollte.",
+      "subtitle": "Erfolg in {{v1}}",
+      "title": "Formate zum Studieren"
+    },
+    "def-hook": {
+      "prompt_a": "Nutze meine bewährten Erkenntnisse zu viralen Videos und die {{v1}}-Positionierung, um mir 5 frische 0-3s Hooks zu geben, die auf dem aufbauen, was für {{v2}} bereits funktioniert hat.",
+      "prompt_b": "Analysiere meinen aktiven {{v1}}-Workspace ({{v2}}) und gib mir 5 starke 0-3s Hooks, die speziell darauf ausgelegt sind, {{v3}} zu überwinden.",
+      "subtitle_a": "Auf bewährten Erfolgen aufbauen",
+      "subtitle_b": "Fokus: {{v1}}",
+      "title_a": "Meine virale DNA remixen",
+      "title_b": "Mein größtes Hindernis beheben"
+    },
+    "def-reel": {
+      "prompt": "Schreibe ein 45-sekündiges Instagram Reel-Skript mit hoher Zuschauerbindung für {{v1}} ({{v2}}), maßgeschneidert auf mein aktives Wachstumsziel und meine Brand Voice DNA.",
+      "subtitle": "In deiner Brand Voice DNA",
+      "title": "45s Reel-Skript entwerfen"
+    },
+    "def-week": {
+      "prompt": "Erstelle einen straffen wöchentlichen Upload-Plan mit 3 Posts (2 Instagram Reels + 1 Carousel) für {{v1}} ({{v2}}) unter Verwendung meiner aktiven Studio-Assets.",
+      "subtitle": "Reels + Carousel-Kadenz",
+      "title": "Uploads für diese Woche planen"
+    },
+    "disc-carousel-trends": {
+      "prompt": "Analysiere 3 klare Storytelling-Strukturen für Instagram Carousels, die aktuell für viele Saves und Shares sorgen.",
+      "subtitle": "Klares Slide-für-Slide-Pacing",
+      "title": "Vorlagen für beliebte Carousels"
+    },
+    "disc-creators-study": {
+      "prompt": "Welche neuen Storytelling-Signaturen im Kurzformat gewinnen aktuell ohne Clickbait an Bedeutung?",
+      "subtitle": "Frische Format-Benchmarks",
+      "title": "Herausragende visuelle Storyteller"
+    },
+    "disc-hooks-03": {
+      "prompt": "Zeige 5 Formeln für 0-3s Hooks mit hoher Bindungsrate, die aktuell im Kurzvideo-Bereich funktionieren, inklusive gesprochener Beispiele.",
+      "subtitle": "Visuelle + auditive Musterbrüche",
+      "title": "5 virale 0-3s Hook-Formeln"
+    },
+    "disc-motion-broll": {
+      "prompt": "Analysiere, wie virale Kurzvideo-Creator Match Cuts, Speed Ramps und Lichtwechsel nutzen, um die Aufmerksamkeit zu halten.",
+      "subtitle": "Hochwertiges visuelles Pacing",
+      "title": "Cinematic B-Roll & Match Cuts"
+    },
+    "disc-reels-edits": {
+      "prompt": "Finde 4 abspielbare Instagram Reels mit trendigen Schnittstilen und analysiere deren Pacing.",
+      "subtitle": "Abspielbare visuelle Beispiele",
+      "title": "Trendige IG Reels Schnittstile"
+    },
+    "disc-tiktok-formats": {
+      "prompt": "Finde 4 abspielbare TikTok Videos mit herausragenden Storytelling-Strukturen und erkläre, warum Zuschauer bis zum Ende dranbleiben.",
+      "subtitle": "Live virale Format-Recherche",
+      "title": "Erfolgreiche TikTok Story-Formate"
+    },
+    "disc-v1-audio": {
+      "prompt": "Analysiere, wie virale Reels Stille, Foley-Effekte und Beat-Wechsel in den ersten 3 Sekunden nutzen.",
+      "subtitle": "Sounddesign & Stille-Momente",
+      "title": "Audio-geführte Hook-Übergänge"
+    },
+    "disc-v1-cross": {
+      "prompt": "Extrahiere 3 visuelle Storytelling-Mechaniken aus Film oder Sport-Edits, die in jeder Nische funktionieren.",
+      "subtitle": "Architektur, Food & Sport",
+      "title": "Branchenübergreifende virale Mechaniken"
+    },
+    "disc-v1-docu": {
+      "prompt": "Erstelle eine Struktur für eine 30-sekündige Mini-Dokumentation mit hoher Bindungsrate und exakten Beat-Timings.",
+      "subtitle": "Hook -> Spannung -> Auflösung",
+      "title": "30s Mini-Doku Pacing-Plan"
+    },
+    "disc-v1-framing": {
+      "prompt": "Nenne 6 prägnante Frame-1 Text-Formeln (max. 6 Wörter), die mobile Nutzer beim Scrollen stoppen.",
+      "subtitle": "Stoppt das Scrollen",
+      "title": "Frame-1 Neugier-Overlays"
+    },
+    "disc-v1-loop": {
+      "prompt": "Zeige 4 saubere audiovisuelle Loop-Techniken, die die Wiedergaberate erhöhen, ohne erzwungen zu wirken.",
+      "subtitle": "Wiedergaberate sauber steigern",
+      "title": "Nahtlose Loop-Tricks am Ende"
+    },
+    "disc-v1-ytshorts": {
+      "prompt": "Finde 4 abspielbare YouTube Shorts mit starkem erzählerischen Abschluss und analysiere deren Handlungsbogen.",
+      "subtitle": "Live-Retention-Benchmarks",
+      "title": "Erfolgreiche YouTube Shorts finden"
+    },
+    "disc-v2-aroll": {
+      "prompt": "Vergleiche 60/40 vs. schnelle B-Roll-Schnittverhältnisse in 25-sekündigen Bildungs-Reels und wann welche Methode gewinnt.",
+      "subtitle": "Optimaler Retention-Rhythmus",
+      "title": "A-Roll vs. B-Roll Schnittverhältnisse"
+    },
+    "disc-v2-contrarian": {
+      "prompt": "Analysiere 5 konträre Eröffnungssätze, die konventionelle Ratschläge hinterfragen, ohne nach Clickbait zu klingen.",
+      "subtitle": "In überfüllten Feeds auffallen",
+      "title": "Konträre Opener-Vorlagen"
+    },
+    "disc-v2-cta": {
+      "prompt": "Teile 4 subtile Call-to-Action-Sätze am Ende eines Videos, die organisch Saves und Shares generieren.",
+      "subtitle": "Natürliche Abschluss-Impulse",
+      "title": "Save-Trigger ohne Fremdscham"
+    },
+    "disc-v2-gym-broll": {
+      "prompt": "Finde 4 abspielbare Instagram Reels, die saubere Solo-B-Roll und dynamische Kamerabewegungen zeigen.",
+      "subtitle": "Abspielbare visuelle Referenzen",
+      "title": "Cinematische Solo B-Roll finden"
+    },
+    "disc-v2-lighting": {
+      "prompt": "Vergleiche 3 minimale Licht-Setups, die Talking-Head Reels sofort cinematisch wirken lassen.",
+      "subtitle": "Kontrastreiche Bildgestaltung",
+      "title": "Stimmungsvolle Licht-Setups"
+    },
+    "disc-v2-series": {
+      "prompt": "Analysiere, wie Top-Creator episodische Serien strukturieren, damit Zuschauer für Teil 2 abonnieren.",
+      "subtitle": "Binge-fähige Handlungsbögen",
+      "title": "Hooks für episodische Serien"
+    },
+    "hq-batch": {
+      "prompt": "Organisiere meine anstehenden Kalenderaufgaben und Skriptentwürfe in einen effizienten 2-Stunden-Drehplan.",
+      "subtitle": "3 Videos in 1 Setup drehen",
+      "title": "2-Stunden-Drehplan"
+    },
+    "hq-hooks": {
+      "prompt_a": "Nutze meine bewährten viralen Erkenntnisse und {{v1}}, um mir 5 frische 0-3s Hooks für die Uploads dieser Woche zu geben.",
+      "prompt_b": "Gib mir 5 kontrastreiche 0-3s Hooks für {{v1}}, die darauf ausgelegt sind, {{v2}} zu lösen.",
+      "subtitle_a": "Auf bewährten Erfolgen aufbauen",
+      "subtitle_b": "Fokus: {{v1}}",
+      "title_a": "Meine virale DNA remixen",
+      "title_b": "Mein größtes Hindernis beheben"
+    },
+    "hq-priority": {
+      "prompt": "Analysiere meinen Tagesplaner, gepinnte Notizen und aktive Skripte – sag mir, welches Projekt heute den höchsten ROI beim Dreh oder Abschluss verspricht und warum.",
+      "subtitle": "Höchster ROI-Dreh aus HQ",
+      "title": "Was sollte ich heute drehen?"
+    },
+    "hq-reels": {
+      "prompt": "Finde 4 abspielbare Instagram Reels in {{v1}}, um den heutigen Drehtag zu inspirieren.",
+      "subtitle": "Live in {{v1}}",
+      "title": "Frische IG Reels heute scouten"
+    },
+    "hq-studio": {
+      "prompt": "Verwandle meine wichtigste Notiz oder mein Skript aus Today HQ in einen veröffentlichungsreifen Content Studio-Beitrag.",
+      "subtitle": "Caption + CTA in die Warteschlange",
+      "title": "Fertige Arbeit -> Studio synchronisieren"
+    },
+    "hq-v1-car": {
+      "prompt": "Entwirf ein Instagram Carousel mit 7 Slides aus meiner wichtigsten aktiven Notiz oder meinem Board-Thema für {{v1}}.",
+      "subtitle": "Bildungsinhalt mit 7 Slides",
+      "title": "Schnelles Carousel aus HQ"
+    },
+    "hq-v1-creators": {
+      "prompt": "Teile 3 Storytelling-Techniken, die aktuell in {{v1}} erfolgreich sind und die {{v2}} heute alleine filmen kann.",
+      "subtitle": "Pacing- & Framing-Tipps",
+      "title": "3 Nischen-Highlights analysieren"
+    },
+    "hq-v1-note": {
+      "prompt": "Wähle meine beste angepinnte Ideen-Notiz aus und verwandle sie in einen 45-sekündigen Skriptentwurf im Projekte.",
+      "subtitle": "Idee in Produktion bringen",
+      "title": "Notiz -> Skript umwandeln"
+    },
+    "hq-v1-pulse": {
+      "prompt": "Fasse zusammen, was mein Workspace & meine IG-Metriken für die Content-Hooks dieser Woche empfehlen.",
+      "subtitle": "Aufrufe + Hook-Anpassungen",
+      "title": "Morgendlicher IG Pulse-Check"
+    },
+    "hq-v1-resched": {
+      "prompt": "Überprüfe meine unerledigten Kalenderaufgaben und hilf mir, das Hauptskript sauber auf den nächsten Montag zu verschieben.",
+      "subtitle": "Sauberer Wochenfluss",
+      "title": "Überfälligen Kalender neu planen"
+    },
+    "hq-v1-vault": {
+      "prompt": "Generiere 2 wirkungsvolle Hook-Vorlagen für diese Woche und speichere sie im Swipe Vault.",
+      "subtitle": "Im Swipe Vault archivieren",
+      "title": "Beste Erkenntnis des Tages speichern"
+    },
+    "hq-week": {
+      "prompt": "Überprüfe die Lücken in meinem Kalender für die kommende Woche und plane 2 Instagram Reels + 1 Carousel passend zu {{v1}} ({{v2}}).",
+      "subtitle": "3 ausgewogene Uploads",
+      "title": "Wochenplan sauber füllen"
+    },
+    "ig-bench": {
+      "prompt": "Finde 4 live abspielbare Reels in {{v1}} mit ähnlichen Themen wie mein Account und hebe Unterschiede im Pacing hervor.",
+      "subtitle": "Vergleich mit {{v1}}",
+      "title": "Nischen-IG Reels benchmarken"
+    },
+    "ig-board-drop": {
+      "prompt": "Erstelle eine Strategy Board-Inspirationskarte, die meine IG Pulse-Daten zusammenfasst, und leite sie an den AI Chat weiter.",
+      "subtitle": "Pulse in Strategie verwandeln",
+      "title": "IG-Erkenntnisse auf Board ablegen"
+    },
+    "ig-double-down": {
+      "prompt": "Analysiere mein Reel mit den meisten Aufrufen im Daily IG Pulse und entwirf ein vollständiges 45-sekündiges Teil 2-Skript im Projekte.",
+      "subtitle": "Sofort Teil 2 skripten",
+      "title": "Top-Reel-Erfolg klonen"
+    },
+    "ig-recovery": {
+      "prompt": "Nimm mein am schlechtesten performendes Reel-Thema aus dem Daily IG Pulse und schreibe 3 deutlich stärkere 0-3s Hooks + Cover-Overlays.",
+      "subtitle": "Konzepte mit wenig Views fixen",
+      "title": "3 Recovery-Hook-Rewrites"
+    },
+    "ig-schedule": {
+      "prompt": "Plane 3 konkrete Reel-Dreh-/Veröffentlichungsaufgaben in meinen Kalender basierend auf meinen Daily IG Pulse-Empfehlungen.",
+      "subtitle": "Recovery-Rhythmus festlegen",
+      "title": "3 Pulse-Drehs planen"
+    },
+    "ig-v1-carousel": {
+      "prompt": "Konvertiere mein bestes aktuelles IG Pulse-Reel-Konzept in ein 7-Slide Instagram Carousel, um die Speicherungen zu erhöhen.",
+      "subtitle": "Nicht-Video-Follower gewinnen",
+      "title": "Top-Reel -> Carousel"
+    },
+    "ig-v1-cover": {
+      "prompt": "Überprüfe die Cover-Texttitel meiner aktuellen Instagram Reels und schreibe 5 sauberere Cover-Überschriften mit <=6 Wörtern für mehr Klicks im /reels/ Raster.",
+      "subtitle": "Klickrate für /reels/ maximieren",
+      "title": "Reel-Raster-Covertext prüfen"
+    },
+    "ig-v1-cta": {
+      "prompt": "Gib mir 3 subtile Profil-/Follow-CTAs für {{v1}}s Reels, die die Follower-Conversion pro 1.000 Aufrufe steigern.",
+      "subtitle": "Profil-Funnel optimieren",
+      "title": "Aufrufe -> Follower konvertieren"
+    },
+    "ig-v1-next": {
+      "prompt": "Plane einen ausgewogenen 7-Tage Instagram Reels-Mix für {{v1}} basierend auf meinen aktuellen IG Pulse-Metriken.",
+      "subtitle": "Mix aus Reichweite & Autorität",
+      "title": "Nächste 7 IG-Uploads planen"
+    },
+    "ig-v1-series": {
+      "prompt": "Wie kann {{v1}} eine mehrtägige Reels-Serie (wie Tag 22/23) frisch halten, damit die Zuschauerbindung weiter steigt?",
+      "subtitle": "Ermüdung nach Tag 20 verhindern",
+      "title": "Tägliches 30-Tage-Serien-Tuning"
+    },
+    "ig-v1-vault": {
+      "prompt": "Speichere meine erfolgreichste IG Pulse-Reel-Struktur im Swipe Vault als wiederverwendbare persönliche Vorlage.",
+      "subtitle": "Persönlichen Ausreißer archivieren",
+      "title": "Erfolgsformel -> Vault speichern"
+    },
+    "ig-views-diag": {
+      "prompt": "Analysiere meine getrackten Instagram Pulse Reels und verifizierten Aufrufzahlen, erkläre, warum die Top-Reels besser abschnitten als die schwächsten, und nenne mir die wichtigste Änderung für meinen nächsten Upload.",
+      "subtitle": "Warum Top-Reels 2K–58K erreichen",
+      "title": "Reel-Aufrufspanne diagnostizieren"
+    },
+    "node-batch": {
+      "prompt": "Verwandle \"{{v1}}\" in einen 30-minütigen Drehplan mit 3 Hook-Variationen, die ich direkt hintereinander drehen kann.",
+      "subtitle": "Heute 3 Variationen aufnehmen",
+      "title": "Schnelle Dreh-Checkliste"
+    },
+    "node-broll": {
+      "prompt": "Generiere einen Plan für 6 vertikale B-Roll-Aufnahmen & Beleuchtung aus \"{{v1}}\" für {{v2}}.",
+      "subtitle": "Exakter Kamera- & Lichtplan",
+      "title": "B-Roll & Shot List erstellen"
+    },
+    "node-car": {
+      "prompt": "Transformiere \"{{v1}}\" in eine saubere 7-Slide Instagram Carousel-Gliederung für {{v2}}.",
+      "subtitle": "7-Slide Swipe-Struktur",
+      "title": "In ein Carousel verwandeln"
+    },
+    "node-contrarian": {
+      "prompt": "Gib mir 3 mutige, konträre Blickwinkel basierend auf \"{{v1}}\", zugeschnitten auf {{v2}}.",
+      "subtitle": "Nischen-Klischees hinterfragen",
+      "title": "Konträrer Standpunkt"
+    },
+    "node-creators": {
+      "prompt": "Welche erfolgreichen Instagram Reels-Formate sollte {{v1}} mit „{{v2}}“ kombinieren?",
+      "subtitle": "Erfolg in {{v1}}",
+      "title": "Formate zur Analyse"
+    },
+    "node-critique": {
+      "prompt": "Kritisiere „{{v1}}“ schonungslos und gib mir 5 spannungsgeladene 0-3s Opening Hooks.",
+      "subtitle": "Schwache 0-3s Drop-offs beheben",
+      "title": "Brutaler Hook-Stresstest"
+    },
+    "node-hook": {
+      "prompt": "Extrahiere 5 scroll-stoppende 0-3s Opening Hooks direkt aus „{{v1}}“, maßgeschneidert für {{v2}}.",
+      "subtitle": "Aus diesem Kontext",
+      "title": "Stärksten Hook finden"
+    },
+    "node-read": {
+      "prompt": "Fasse die prägnanteste kreative These aus „{{v1}}“ zusammen und schlage den effektivsten nächsten Schritt für {{v2}} vor.",
+      "subtitle": "Kernbotschaft & Takeaways",
+      "title": "Inhalt synthetisieren"
+    },
+    "node-reels": {
+      "prompt": "Analysiere „{{v1}}“ und finde echte, abspielbare Instagram Reels, die genau zu dieser Idee passen.",
+      "subtitle": "Live-Inspiration",
+      "title": "Passende IG Reels finden"
+    },
+    "node-script": {
+      "prompt": "Verwandle „{{v1}}“ in ein aufnahmebereites 45-Sekunden Instagram Reel-Skript in der Stimme von {{v2}}.",
+      "subtitle": "Schritt-für-Schritt-Blueprint",
+      "title": "45s Reel-Skript entwerfen"
+    },
+    "node-series": {
+      "prompt": "Verwandle „{{v1}}“ in eine zusammenhängende 3-teilige Reels-Serie, damit Zuschauer für Teil 2 & 3 dranbleiben.",
+      "subtitle": "Mehrteiliger Handlungsbogen",
+      "title": "In 3-Teiler umwandeln"
+    },
+    "node-sound": {
+      "prompt": "Empfiehl eine klangliche Atmosphäre, Musiktempo und Schnitt-Timing für „{{v1}}“, um {{v2}} aufzuwerten.",
+      "subtitle": "Audio-Mood & Schnitt-Hits",
+      "title": "Musik & Pacing anpassen"
+    },
+    "node-story": {
+      "prompt": "Strukturiere „{{v1}}“ in einen emotionalen Hook -> Reibung -> Wendepunkt -> Takeaway-Storybogen für {{v2}} um.",
+      "subtitle": "Spannung -> Payoff-Beats",
+      "title": "Storybogen vertiefen"
+    },
+    "node-studio": {
+      "prompt": "Verwandle „{{v1}}“ in einen veröffentlichungsreifen Content Studio-Post für {{v2}}.",
+      "subtitle": "Caption + CTA bereit",
+      "title": "Content Studio-Post erstellen"
+    },
+    "node-tele": {
+      "prompt": "Schreibe „{{v1}}“ als klare, gesprochene Teleprompter-Zeilen mit [BEAT] & [CUT]-Hinweisen für {{v2}} um.",
+      "subtitle": "Sprechfertiges Skript",
+      "title": "Teleprompter-Zeilen"
+    },
+    "node-vault": {
+      "prompt": "Verfeinere „{{v1}}“ und speichere es sauber in meinem Swipe Vault für {{v2}}.",
+      "subtitle": "Erfolgreichen Ansatz archivieren",
+      "title": "In Swipe Vault speichern"
+    },
+    "node-visual": {
+      "prompt": "Schreibe 5 prägnante Frame-1 Text-Overlays (<=6 Wörter) & Thumbnails passend zu „{{v1}}“.",
+      "subtitle": "5 Frame-1 Text-Overlays",
+      "title": "Thumb-stopping Cover-Text"
+    },
+    "node-wire": {
+      "prompt": "Verknüpfe „{{v1}}“ mit dem Rest meiner Strategy Board-Gruppen und schlage ein einheitliches Kampagnenkonzept vor.",
+      "subtitle": "Cross-Card-Synthese",
+      "title": "Mit Board verbinden"
+    },
+    "notes-board": {
+      "prompt": "Nimm meine stärkste Ideen-Notiz und verschiebe sie in die Inspiration-Gruppe meines aktiven Strategy Board.",
+      "subtitle": "Strategiekarte starten",
+      "title": "Beste Notiz an Board senden"
+    },
+    "notes-cluster": {
+      "prompt": "Analysiere alle meine geschriebenen Ideen-Notizen und gruppiere sie in 3 klare Content-Säulen mit empfohlenen #Hashtags und nächsten Schritten.",
+      "subtitle": "Gedanken + #Tags ordnen",
+      "title": "Notizen in 3 Säulen clustern"
+    },
+    "notes-hooks": {
+      "prompt": "Schreibe meine neuesten Ideen-Notizen in 5 prägnante 0-3s Hooks um, die bereit zum Filmen sind.",
+      "subtitle": "5 scroll-stoppende Einstiege",
+      "title": "Notizen in 0-3s Hooks umwandeln"
+    },
+    "notes-promote": {
+      "prompt": "Lies meine angepinnten und aktuellen Ideen-Notizen, wähle den vielversprechendsten Funken aus und entwirf ein vollständiges 45-Sekunden Reel-Skript im Projekte.",
+      "subtitle": "Direkt in Projekte speichern",
+      "title": "Top-Notiz -> Reel-Skript"
+    },
+    "notes-reels": {
+      "prompt": "Finde 4 live abspielbare Instagram Reels, die zu den Ideen in meinen aktuellen Ideen-Notizen passen.",
+      "subtitle": "Visuelle Pacing-Referenzen",
+      "title": "Passende IG Reels finden"
+    },
+    "notes-schedule": {
+      "prompt": "Wähle die 3 drehfertigsten Ideen-Notizen aus und plane sie für die kommende Woche in meinen Kalender ein.",
+      "subtitle": "3 Kalender-Slots buchen",
+      "title": "Notizen in Drehplan umwandeln"
+    },
+    "notes-v1-add": {
+      "prompt": "Generiere 3 frische, drehfertige Ideen-Notizen in {{v1}} für {{v2}} und speichere sie in den Ideen-Notizen.",
+      "subtitle": "Maßgeschneidert für {{v1}}",
+      "title": "3 neue Ideen-Notizen erfassen"
+    },
+    "notes-v1-carousel": {
+      "prompt": "Kombiniere verwandte Erkenntnisse aus meinen Ideen-Notizen zu einem sauberen 7-Slide Carousel-Entwurf im Carousel Studio.",
+      "subtitle": "7-Slide Framework-Deck",
+      "title": "3 Notizen -> Carousel"
+    },
+    "notes-v1-contrarian": {
+      "prompt": "Wähle die am wenigsten kontroverse Notiz aus meinen Ideen-Notizen und zeige 3 Wege auf, ihren Standpunkt zu schärfen.",
+      "subtitle": "Sichere Entwürfe hinterfragen",
+      "title": "Konträre Kante schärfen"
+    },
+    "notes-v1-live": {
+      "prompt": "Prüfe aktuelle Kurzvideo-Trends in {{v1}}, die sich mit meinen aktiven Ideen-Notizen überschneiden.",
+      "subtitle": "Zeitgemäße Blickwinkel validieren",
+      "title": "Live-Trendcheck für Notizen"
+    },
+    "notes-v1-studio": {
+      "prompt": "Verwandle meine wichtigste Ideen-Notiz in einen veröffentlichungsreifen Content Studio-Beitrag mit Caption & CTA.",
+      "subtitle": "Aus gepinnter Notiz + Hashtags",
+      "title": "Content Studio-Beitrag entwerfen"
+    },
+    "notes-v1-vault": {
+      "prompt": "Archiviere meine schärfste Hook-Ideen-Notiz im Swipe Vault, damit sie boardübergreifend wiederverwendbar bleibt.",
+      "subtitle": "Wiederverwendbares Hook-Asset speichern",
+      "title": "Notiz in Swipe Vault befördern"
+    },
+    "prm-board": {
+      "prompt": "Überprüfe gängige Creator-Workflows und nenne mir fehlende Prompt-Kategorien für {{v1}}.",
+      "subtitle": "Fehlende Workflows finden",
+      "title": "Prompt-Bibliothek prüfen"
+    },
+    "prm-build": {
+      "prompt": "Entwirf 4 wiederverwendbare /slash-Prompt-Befehle, die speziell auf den {{v2}}-Workflow von {{v1}} zugeschnitten sind (Hooks, visuelle Schnitte, Repurposing, Kritik).",
+      "subtitle": "Erstellt für {{v1}}",
+      "title": "4 benutzerdefinierte /slash-Prompts erstellen"
+    },
+    "prm-chain": {
+      "prompt": "Zeige mir die ideale 3-stufige /slash-Prompt-Sequenz auf einem Strategy Board, um von der rohen Idee zum veröffentlichungsreifen Content Studio-Beitrag zu gelangen.",
+      "subtitle": "Hook -> Skript -> Studio",
+      "title": "Prompts zu einem Ablauf verketten"
+    },
+    "prm-reels": {
+      "prompt": "Finde 4 abspielbare Instagram Reels in {{v1}} und analysiere deren erste 3 Sekunden.",
+      "subtitle": "Live-Nischenerkundung",
+      "title": "Prompt zur IG Reels-Recherche"
+    },
+    "prm-script": {
+      "prompt": "Führe jetzt eine vollständige filmische Skript-Analyse für ein neues {{v1}}-Video für {{v2}} durch, inklusive Kamera, Licht und gesprochenen Beats.",
+      "subtitle": "Im Live-Response testen",
+      "title": "Skript-Regisseur-Prompt ausführen"
+    },
+    "prm-skill": {
+      "prompt": "Trainiere eine Always-on-Spezialisten-Fähigkeit, die die besten Hook- und Storytelling-Regeln von {{v1}} kombiniert.",
+      "subtitle": "Always-on-Expertenmodus",
+      "title": "Prompt in Spezialisten-Fähigkeit umwandeln"
+    },
+    "prod-broll": {
+      "prompt": "Erstelle eine Checkliste für ein handwerklich hochwertiges Solo-Film-Setup mit minimalem Equipment für {{v1}}.",
+      "subtitle": "Schneller Solo-Dreh",
+      "title": "B-Roll-Liste für Solo-Drehs"
+    },
+    "prod-cal": {
+      "prompt": "Plane einen dedizierten Drehblock in meinem Kalender mit Standort- und Ausrüstungs-Erinnerungen.",
+      "subtitle": "Ort & Vorbereitung festlegen",
+      "title": "Drehblock im Kalender buchen"
+    },
+    "prod-open": {
+      "prompt": "Entwirf 3 markante visuelle Eröffnungs-Frames (Kamerabewegung + praktisches Licht + Handlungsaktion), zugeschnitten auf {{v1}}.",
+      "subtitle": "Hook vor dem Sprechen",
+      "title": "Regieanweisung für visuelle 0-3s Frame-1"
+    },
+    "prod-reels": {
+      "prompt": "Finde 4 live abspielbare Instagram Reels, die stimmungsvolle visuelle Rahmung oder knackiges Pacing in {{v1}} demonstrieren.",
+      "subtitle": "Abspielbare Kamera-Referenzen",
+      "title": "Visuelle IG Reels finden"
+    },
+    "prod-script": {
+      "prompt": "Verwandle meinen aktuellen Szenen- und Shot-Plan in einen abgestimmten Voiceover/Skript-Entwurf im Projekte.",
+      "subtitle": "Gesprochene Beats festlegen",
+      "title": "Szenen mit Projekte synchronisieren"
+    },
+    "prod-shots": {
+      "prompt": "Analysiere mein aktives {{v1}}-Setup und erstelle einen präzisen 6-Shot-Plan für vertikale Aufnahmen mit Licht- und Bewegungsanweisungen für {{v2}}.",
+      "subtitle": "Rahmung, Brennweite & Licht",
+      "title": "Shot-für-Shot-Kameraplan"
+    },
+    "qc-an-script": {
+      "label": "Erkenntnisse -> Skript",
+      "prompt": "Entwirf ein brandneues 45-sekündiges Reel-Skript unter Anwendung meiner neuesten gespeicherten Skript-Erkenntnisse."
+    },
+    "qc-an-vault": {
+      "label": "Analyse -> Vault",
+      "prompt": "Verwandle meine neuesten Erkenntnisse aus der Video-/Skript-Analyse in einen wiederverwendbaren Hook-Eintrag im Swipe Vault."
+    },
+    "qc-boards-new": {
+      "label": "+ Neues Kampagnen-Board",
+      "prompt": "Erstelle ein brandneues Strategy Board für die nächste Kampagne von {{v1}} mit Inspiration- und Execution-Karten."
+    },
+    "qc-boards-synth": {
+      "label": "Alle Boards zusammenführen",
+      "prompt": "Analysiere alle meine Strategy Boards und empfehle die Kampagne mit dem höchsten Potenzial für diese Woche."
+    },
+    "qc-brainstorm": {
+      "label": "Brainstorming & Speichern",
+      "prompt": "Brainstorme 3 Videoideen mit hoher Bindungsrate für {{v1}} basierend auf meinem Board und meinen Notizen und speichere sie."
+    },
+    "qc-brand-dna": {
+      "label": "🧬 Voice DNA schärfen",
+      "prompt": "Prüfe die Brand Voice DNA, die typischen Phrasen und die Ausschlussregeln von {{v1}} – hebe hervor, was unsere Stimme unverwechselbar macht."
+    },
+    "qc-brand-new": {
+      "label": "🏷️ Sub-Brand-Persona erstellen",
+      "prompt": "Erstelle ein ergänzendes Sub-Brand- / Serien-Persona-Profil in Brands & Voice DNA für eine neue Content-Säule."
+    },
+    "qc-bs-save": {
+      "label": "⚡ Brainstorming & Speichern",
+      "prompt": "Brainstorme 3 konträre Video-Blickwinkel mit hoher Bindungsrate für {{v1}} und speichere sie sauber in meinem Arbeitsbereich."
+    },
+    "qc-bs-vault": {
+      "label": "🗃️ Besten Blickwinkel im Vault speichern",
+      "prompt": "Nimm unseren stärksten brainstormten Blickwinkel und archiviere dessen Hook + Format in meinem Swipe Vault."
+    },
+    "qc-car-hooks": {
+      "label": "5 Slide-1-Schlagzeilen",
+      "prompt": "Schreibe 5 scroll-stoppende Slide-1-Cover-Schlagzeilen für mein aktives Carousel-Deck."
+    },
+    "qc-car-new": {
+      "label": "+ 7-Slide-Deck erstellen",
+      "prompt": "Erstelle und speichere einen vollständigen 7-Slide Instagram Carousel-Entwurf für {{v1}}, optimiert für Speicherungen."
+    },
+    "qc-disc-edits": {
+      "label": "🎞️ Edit-Stile entdecken",
+      "prompt": "Welche Schnittrhythmen, Sound-Cues und B-Roll-Übergänge sorgen aktuell für hohe Bindungsraten?"
+    },
+    "qc-disc-hooks": {
+      "label": "⚡ Virale 0-3s Hook-Muster",
+      "prompt": "Analysiere die 5 besten visuellen und gesprochenen 0-3s Hook-Formeln, die aktuell auf Instagram Reels und TikTok funktionieren."
+    },
+    "qc-disc-reels": {
+      "label": "🔎 Trending Reels scouten",
+      "prompt": "Finde 4 aktuell abspielbare, virale Instagram Reels mit starken visuellen Hooks und analysiere deren Pacing."
+    },
+    "qc-hq-fill": {
+      "label": "Wochenplan füllen",
+      "prompt": "Prüfe meinen Kalender auf Lücken in der kommenden Woche und plane 2 Reels + 1 Carousel für {{v1}} ein."
+    },
+    "qc-hq-today": {
+      "label": "Top-Dreh für heute",
+      "prompt": "Durchsuche meinen heutigen HQ-Kalender, meine angepinnten Notizen und aktiven Skripte – sag mir, was ich heute unbedingt drehen sollte."
+    },
+    "qc-ig-audit": {
+      "label": "📊 Reel-Views analysieren",
+      "prompt": "Vergleiche die Performance meiner getrackten Instagram Reels (inkl. verifizierter View-Zahlen) und identifiziere das Erfolgsmuster, auf das ich setzen sollte."
+    },
+    "qc-ig-hooks": {
+      "label": "🔥 3 Recovery-Hooks",
+      "prompt": "Schreibe 3 Hooks mit hoher Bindungsrate basierend auf meinen neuesten IG Pulse-Metriken und speichere sie als Board-Ideen."
+    },
+    "qc-lib-audit": {
+      "label": "Drehfertige Assets ranken",
+      "prompt": "Überprüfe meinen Library Vault & meine Pipeline und nenne mir die 2 Assets, die am ehesten veröffentlichungsbereit sind."
+    },
+    "qc-lib-studio": {
+      "label": "Gewinner an Studio senden",
+      "prompt": "Nimm mein stärkstes gespeichertes Library-Skript und erstelle daraus einen veröffentlichungsreifen Content Studio-Post."
+    },
+    "qc-next-monday": {
+      "label": "Auf nächsten Montag verschieben",
+      "prompt_a": "Verschiebe \"{{v1}}\" in meinem Kalender auf den nächsten Montag.",
+      "prompt_b": "Verschiebe mein neuestes Skript in meinem Kalender auf den nächsten Montag."
+    },
+    "qc-notes-promote": {
+      "label": "🎞️ Notiz → Skript-Entwurf",
+      "prompt_a": "Verwandle meine Notiz \"{{v1}}\" in einen vollständigen Reel-Skript-Entwurf.",
+      "prompt_b": "Wähle meine stärkste angepinnte Ideen-Notiz aus und mache sie zu einem vollständigen Reel-Skript-Entwurf."
+    },
+    "qc-notes-sprint": {
+      "label": "🗂️ Wochenthemen clustern",
+      "prompt": "Gruppiere meine verstreuten Ideen-Notizen in 3 prägnante wöchentliche Content-Säulen inklusive Hashtags."
+    },
+    "qc-prod-script": {
+      "label": "Plan → Skript synchronisieren",
+      "prompt": "Verwandle meinen aktiven Shot-Plan in ein passendes gesprochenes Skript im Projekte."
+    },
+    "qc-prod-shots": {
+      "label": "6-Shot Vertikal-Plan",
+      "prompt": "Erstelle einen präzisen vertikalen 6-Shot-Drehplan (Framing, Licht, Bewegung) für meine aktuelle Produktion."
+    },
+    "qc-prompts-gen": {
+      "label": "+ 3 /Slash-Prompts erstellen",
+      "prompt": "Entwirf 3 wiederverwendbare /slash-Prompt-Workflows, die speziell auf die Content-Pipeline von {{v1}} zugeschnitten sind."
+    },
+    "qc-prompts-skill": {
+      "label": "Spezial-Skill trainieren",
+      "prompt": "Aktiviere und trainiere einen benutzerdefinierten Spezial-Skill, der auf die Hooks und das Pacing von {{v1}} abgestimmt ist."
+    },
+    "qc-scr-hook": {
+      "label": "⚡ 3 stärkere Cold Opens",
+      "prompt_a": "Schreibe den 0-3s Cold Open von \"{{v1}}\" mit 3 schärferen gesprochenen + visuellen Hooks um.",
+      "prompt_b": "Analysiere mein aktives Skript im Projekte und schreibe 3 schärfere 0-3s gesprochene + visuelle Hooks."
+    },
+    "qc-scr-nextmon": {
+      "label": "📅 Auf nächsten Montag verschieben",
+      "prompt_a": "Verschiebe \"{{v1}}\" in meinem Kalender auf den nächsten Montag.",
+      "prompt_b": "Verschiebe mein neuestes Skript in meinem Kalender auf den nächsten Montag."
+    },
+    "qc-snd-cues": {
+      "label": "SFX & Pacing-Marker",
+      "prompt": "Annotiere mein aktives Skript mit exakten [SFX], Stille-Momenten und Musik-Tempo-Hinweisen."
+    },
+    "qc-snd-vault": {
+      "label": "Audio-Rezept → Vault speichern",
+      "prompt": "Speichere eine wiederverwendbare Checkliste für Sound-Design & Übergänge für {{v1}} im Swipe Vault."
+    },
+    "qc-studio-batch": {
+      "label": "🎬 3 Studio-Posts erstellen",
+      "prompt": "Entwirf 3 veröffentlichungsfertige Content Studio-Posts (Hook, Skript-Beats, Caption & CTA) für {{v1}} und füge sie dem Content Studio hinzu."
+    },
+    "qc-studio-sched": {
+      "label": "📅 Batch planen",
+      "prompt": "Plane meine fertigen Content Studio-Posts für die kommende Woche mit klaren Titeln und Zeitfenstern."
+    },
+    "qc-tpl-new": {
+      "label": "📐 Eigene Vorlage erstellen",
+      "prompt": "Entwirf und speichere eine wiederverwendbare Strategy Board-Vorlage, die speziell auf den Workflow von {{v1}} zugeschnitten ist."
+    },
+    "qc-tpl-pick": {
+      "label": "⚡ Beste Vorlage empfehlen",
+      "prompt": "Empfiehl die Board-Vorlage mit dem höchsten ROI für mein aktuelles Ziel und skizziere, welche Karten hineingehören."
+    },
+    "qc-vault-board": {
+      "label": "🧩 Vault in Board verwandeln",
+      "prompt": "Fasse meine besten Swipe Vault-Einträge zu einem neuen Kampagnen-Strategy Board für {{v1}} zusammen."
+    },
+    "qc-vault-gen": {
+      "label": "✨ 3 Vault-Swipes generieren",
+      "prompt": "Generiere 3 Hooks/Formate mit hoher Bindungsrate für den Swipe Vault, die auf die Nische von {{v1}} zugeschnitten sind, und speichere sie direkt."
+    },
+    "qc-vid-remix": {
+      "label": "🎥 Top-Video remixen",
+      "prompt_a": "Remixe \"{{v1}}\" zu einem originellen 45s-Skript in der Stimme von {{v2}}.",
+      "prompt_b": "Wähle die stärkste Hook-Struktur aus VideoRadar und entwirf ein originelles 45s-Skript für {{v1}}."
+    },
+    "qc-vid-scout": {
+      "label": "🔎 Reels mit 2K+ Views scouten",
+      "prompt": "Finde 4 echte Instagram Reels, die in der Nische von {{v1}} gut performen, und speichere die besten 2 direkt in meinen Swipe Vault."
+    },
+    "qc-wire-all": {
+      "label": "Alle Board-Gruppen verknüpfen",
+      "prompt": "Verknüpfe alle Gruppen und Karten auf meinem aktiven Strategy Board mit dem YouTuMax AI Agent und fasse zusammen, wie sie zusammenhängen."
+    },
+    "radar-board-card": {
+      "prompt": "Erstelle eine Inspiration-Karte auf meinem Strategy Board, die den besten Pacing-Trick aus VideoRadar für {{v1}} kombiniert.",
+      "subtitle": "In Inspiration-Gruppe ablegen",
+      "title": "Referenz an Agent Board senden"
+    },
+    "radar-creators": {
+      "prompt": "Welche aufstrebenden Creator in {{v1}} nutzen sauberes Pacing und hohe Bindung ohne Clickbait?",
+      "subtitle": "Neue Formatierungs-Benchmarks",
+      "title": "Unentdeckte Creator"
+    },
+    "radar-patterns": {
+      "prompt": "Analysiere die 0-3s Opening-Muster der Top-Videos in VideoRadar und zeige, was für {{v1}} am besten funktioniert.",
+      "subtitle": "Über Top-Radar-Videos hinweg",
+      "title": "Erfolgreiche Hook-Muster extrahieren"
+    },
+    "radar-remake": {
+      "prompt": "Nimm die stärkste Storytelling-Formel aus Video Radar und entwirf ein 45-sekündiges Reel-Skript, das auf {{v1}} zugeschnitten ist.",
+      "subtitle": "In der Voice DNA von {{v1}}",
+      "title": "Outlier in 45s-Skript verwandeln"
+    },
+    "radar-scout-2k": {
+      "prompt": "Suche live nach abspielbaren Instagram Reels in {{v1}} mit starken Hooks, erkläre deren visuelle Formeln und speichere die Top 2 in meinem Swipe Vault.",
+      "subtitle": "Live in {{v1}}",
+      "title": "Scoute IG Reels mit 2K+ Views"
+    },
+    "radar-v1-batch": {
+      "prompt": "Erstelle einen Drehplan für das Wochenende und adaptiere 3 bewährte Video Radar Formate für meinen Kalender.",
+      "subtitle": "3 bewährte Formate auf einmal",
+      "title": "Wochenend-Drehplan"
+    },
+    "radar-v1-carousel": {
+      "prompt": "Wandle ein erfolgreiches Video Radar Konzept in {{v1}} in einen speicherbaren Entwurf für ein Carousel mit 7 Slides um.",
+      "subtitle": "Visuelle 7-Slide-Struktur",
+      "title": "Reel-These in Carousel adaptieren"
+    },
+    "radar-v1-contrarian": {
+      "prompt": "Identifiziere aktuell überstrapazierte Klischees in {{v1}} Videos und schlage 3 frische Gegenpositionen für {{v2}} vor.",
+      "subtitle": "Gesättigte Trends umkehren",
+      "title": "Gegen-Programmierung"
+    },
+    "radar-v1-cut": {
+      "prompt": "Analysiere, wie Top-Reels in {{v1}} in den ersten 8 Sekunden A-Roll, B-Roll und Texteinblendungen kombinieren.",
+      "subtitle": "Retention alle 3 Sekunden",
+      "title": "Schnittfrequenz & B-Roll Analyse"
+    },
+    "radar-v1-lowview": {
+      "prompt": "Vergleiche die Verpackung von Reels mit vielen vs. wenigen Views in {{v1}}, damit {{v2}} schwache Frame-1-Thumbnails vermeidet.",
+      "subtitle": "Verpackungsfehler beheben",
+      "title": "Warum gute Videos floppen"
+    },
+    "radar-v1-studio": {
+      "prompt": "Erstelle einen fertigen Content Studio Beitrag, der einen bewährten Video Radar Ansatz in der Stimme von {{v1}} neu auflegt.",
+      "subtitle": "Vollständige Caption + Entwurf",
+      "title": "Remake in Studio planen"
+    },
+    "radar-v2-comments": {
+      "prompt": "Zeige, wie Top-Videos in {{v1}} in den letzten 5 Sekunden Saves vs. Shares steuern.",
+      "subtitle": "Algorithmus-Signal-Mix",
+      "title": "Comment-Bait vs. Save-Bait"
+    },
+    "radar-v2-cta": {
+      "prompt": "Schreibe 5 abschließende CTA-Zeilen, die sich natürlich in das Storytelling von {{v1}} einfügen, ohne werblich zu klingen.",
+      "subtitle": "Natürliche Story-Brücken",
+      "title": "5 authentische Abschluss-CTAs"
+    },
+    "radar-v2-hookdb": {
+      "prompt": "Erstelle 6 verschiedene visuelle Frame-1-Openings, die auf {{v1}} zugeschnitten sind, und speichere sie als Karte auf meinem aktiven Strategy Board.",
+      "subtitle": "6 Frame-1-Setups",
+      "title": "Visuelle Hook-Matrix erstellen"
+    },
+    "radar-v2-sound": {
+      "prompt": "Analysiere, wie Stimmkadenz und Sound-Übergänge die Abschlussraten bei Top-Reels in {{v1}} verdoppeln.",
+      "subtitle": "Audio-Shifts & VO",
+      "title": "Sound- & Pacing-Analyse"
+    },
+    "radar-v2-tele": {
+      "prompt": "Schreibe 3 kurze, gesprochene Reel-Openings, die auf Video Radar Hits mit hoher Retention basieren.",
+      "subtitle": "Gesprochene, atem-optimierte Entwürfe",
+      "title": "3 schnelle Teleprompter-Skripte"
+    },
+    "radar-v2-vault": {
+      "prompt": "Generiere 3 bewährte Video Radar Hook-Vorlagen für {{v1}} und speichere sie direkt in meinem Swipe Vault.",
+      "subtitle": "Sofortige Bibliotheks-Erweiterung",
+      "title": "3 Hooks im Vault speichern"
+    },
     "radarVaultSavePrompt": "Identifiziere 3 Durchbruch-Formate aus VideoRadar für {{niche}} und speichere deren Analysen in meinem Swipe-Tresor.",
     "radarVaultSaveSubtitle": "Wiederverwendbare Swipe-Bibliothek aufbauen",
-    "radarVaultSaveTitle": "3 Swipes im Tresor kuratieren"
+    "radarVaultSaveTitle": "3 Swipes im Tresor kuratieren",
+    "scr-audit": {
+      "prompt": "Analysiere \"{{v1}}\" auf Pacing-Löcher und schlage präzise Pattern Interrupts alle 4-6 Sekunden vor.",
+      "subtitle": "Abbruch-Momente finden",
+      "title": "Retention-Beat-Audit"
+    },
+    "scr-cal": {
+      "prompt": "Erstelle eine Checkliste für die Veröffentlichung, Cover-Text und Caption für den Start von \"{{v1}}\" auf Instagram Reels.",
+      "subtitle": "Caption & Veröffentlichungsplan",
+      "title": "Launch-Checkliste vorbereiten"
+    },
+    "scr-car": {
+      "prompt": "Verwandle mein Skript \"{{v1}}\" in eine prägnante Gliederung für ein Instagram Carousel mit 7 Slides.",
+      "subtitle": "Visuelle 7-Slide-Zusammenfassung",
+      "title": "In Carousel umwandeln"
+    },
+    "scr-hook": {
+      "prompt": "Schreibe die ersten 3 Sekunden von \"{{v1}}\" in 3 stärkere visuelle + gesprochene Openings für {{v2}} um.",
+      "subtitle": "3 stärkere Openings",
+      "title": "0-3s Hook verbessern"
+    },
+    "scr-reels": {
+      "prompt": "Finde 4 abspielbare Instagram Reels, die zum Thema und Pacing von \"{{v1}}\" in {{v2}} passen.",
+      "subtitle": "Live Pacing-Inspiration",
+      "title": "Visuelle IG Reels finden"
+    },
+    "scr-shoot": {
+      "prompt": "Erstelle eine schnelle, praktische Aufnahme-Checkliste mit visuellen Beweis-Cues und Text-Beats für \"{{v1}}\".",
+      "subtitle": "Requisiten, Visuals & Cues",
+      "title": "Aufnahme- & Visual-Plan"
+    },
+    "scr-v1-broll": {
+      "prompt": "Generiere eine Tabelle für B-Roll, Framing und Lichtanweisungen für \"{{v1}}\", Aufnahme für Aufnahme.",
+      "subtitle": "Exakte Shot List",
+      "title": "B-Roll & Licht-Cues"
+    },
+    "scr-v1-move": {
+      "prompt": "Verschiebe \"{{v1}}\" für nächsten Montag in meinen Kalender.",
+      "subtitle": "Drehtermin verschieben",
+      "title": "Auf nächsten Montag legen"
+    },
+    "scr-v1-punch": {
+      "prompt": "Straffe \"{{v1}}\" durch das Entfernen von Füllwörtern, während die authentische Stimme von {{v2}} erhalten bleibt.",
+      "subtitle": "Strafferes Pacing & Kadenz",
+      "title": "Skript um 20% kürzen"
+    },
+    "scr-v1-sequel": {
+      "prompt": "Schreibe einen natürlichen Cliffhanger-CTA und eine Skript-Prämisse für Teil 2 im Anschluss an \"{{v1}}\".",
+      "subtitle": "Kommentare für Fortsetzung",
+      "title": "Pitch für Teil 2"
+    },
+    "scr-v1-sound": {
+      "prompt": "Füge Musik-Tempowechsel, Beat-Pausen und SFX-Hinweise zu „{{v1}}“ hinzu.",
+      "subtitle": "Rhythmus alle 3 Sekunden",
+      "title": "SFX & Musik-Drop-Beats"
+    },
+    "scr-v1-studio": {
+      "prompt": "Erstelle ein Repurpose-Post-Paket (Instagram Reels-Bildunterschrift + YouTube Shorts-Titel + CTA) aus „{{v1}}“.",
+      "subtitle": "Multi-Plattform-Post erstellen",
+      "title": "An Repurpose senden"
+    },
+    "snd-card": {
+      "prompt": "Erstelle eine Sound-Inspirationskarte, die Sound- & Musik-Cues für mein aktives Strategie-Board zusammenfasst.",
+      "subtitle": "Zu Inspirationsgruppe hinzufügen",
+      "title": "Audio-Referenz speichern -> Board-Karte"
+    },
+    "snd-pacing": {
+      "prompt": "Empfiehl Musik-BPM-Bereiche, Ambient-Texturen und SFX-Übergänge, die auf den {{v2}}-Stil von {{v1}} zugeschnitten sind.",
+      "subtitle": "Schnitte auf Beats synchronisieren",
+      "title": "Musiktempo & Schnitt-Timing"
+    },
+    "snd-reels": {
+      "prompt": "Finde 4 abspielbare Instagram Reels in {{v1}}, die Sounddesign hervorragend einsetzen.",
+      "subtitle": "Audio-basiertes Pacing studieren",
+      "title": "Sound-orientierte Instagram Reels finden"
+    },
+    "snd-script": {
+      "prompt": "Annotiere mein neuestes Skript mit präzisen [SFX]- und Musik-Anschwell-Cues, um die Zuschauerbindung zu schärfen.",
+      "subtitle": "Teleprompter-Rhythmus",
+      "title": "SFX-Cues zum Skript hinzufügen"
+    },
+    "snd-silence": {
+      "prompt": "Gib mir 5 Audio-Übergangstricks (Riser, Stille-Drops, Raumklang-Wechsel) für die ersten 3 Sekunden eines Reels.",
+      "subtitle": "Hook durch Sound-Drop",
+      "title": "Pattern-Interrupt Audio-Cues"
+    },
+    "snd-vault": {
+      "prompt": "Speichere eine saubere Sounddesign-Checkliste für {{v1}} in meinem Swipe Vault.",
+      "subtitle": "Wiederverwendbares Audio-Rezept",
+      "title": "Sound-Guide archivieren -> Vault"
+    },
+    "st-scr-audit": {
+      "prompt": "Prüfe die Timeline-Beats meines aktiven Skripts, markiere Stellen, an denen Zuschauer abspringen könnten, und straffe den Dialog.",
+      "subtitle": "Füllwörter kürzen & Musterbrüche einbauen",
+      "title": "Zeile-für-Zeile Retention-Edit"
+    },
+    "st-scr-car": {
+      "prompt": "Wandle meinen aktiven Projekte-Entwurf in einen sauberen 7-Slide Instagram Carousel-Entwurf um.",
+      "subtitle": "Direkt in Carousels speichern",
+      "title": "Skript -> 7-Slide Carousel"
+    },
+    "st-scr-hook": {
+      "prompt": "Analysiere mein aktives Skript im Projekte und schreibe 5 stärkere visuelle + gesprochene 0-3s Cold Opens in der Stimme von {{v1}}.",
+      "subtitle": "Abbruchrate im Projekte beheben",
+      "title": "0-3s Cold Open 5x umschreiben"
+    },
+    "st-scr-reels": {
+      "prompt": "Finde 4 abspielbare Instagram Reels, die zum Thema & zur Energie meines aktuellen Skripts in {{v1}} passen.",
+      "subtitle": "Visuelle Shot-Referenzen",
+      "title": "Passende Pacing-Reels finden"
+    },
+    "st-scr-sched": {
+      "prompt": "Plane mein aktives Skript für den Kalender dieser Woche und bereite eine schnelle 5-Schritte-Dreh-Checkliste vor.",
+      "subtitle": "Dreh- & Upload-Slot fixieren",
+      "title": "Dreh im Kalender planen"
+    },
+    "st-scr-studio": {
+      "prompt": "Erstelle ein Content Studio-Post-Paket (Bildunterschrift, Cover-Überschrift, CTA) für mein aktives Skript.",
+      "subtitle": "Bildunterschrift + Hashtags + CTA",
+      "title": "Content Studio-Post vorbereiten"
+    },
+    "st-scr-v1-broll": {
+      "prompt": "Erstelle eine Tabelle für visuelle B-Roll, Framing und praktische Lichtanweisungen, passend zu jedem Beat meines aktiven Skripts.",
+      "subtitle": "Shot List für jeden Beat",
+      "title": "B-Roll & Licht-Tabelle generieren"
+    },
+    "st-scr-v1-new": {
+      "prompt": "Schreibe und speichere einen brandneuen 45-sekündigen Reel-Skriptentwurf im Projekte für {{v1}} ({{v2}}), der {{v3}} löst.",
+      "subtitle_a": "Basierend auf Viral DNA",
+      "subtitle_b": "Für {{v1}}",
+      "title": "Brandneues Reel-Skript entwerfen"
+    },
+    "st-scr-v1-part2": {
+      "prompt": "Entwirf eine natürliche Teil 2-Fortsetzung, die Kommentatoren meines aktuellen Skripts belohnt.",
+      "subtitle": "Wiederkehrende Zuschauer binden",
+      "title": "Pitch für Teil 2-Skript"
+    },
+    "st-scr-v1-pipe": {
+      "prompt": "Überprüfe alle meine gespeicherten Skripte in den Pipeline-Phasen und empfehle, welches Skript ich heute für maximale Dynamik drehen sollte.",
+      "subtitle": "Stockende Entwürfe auf Fertig setzen",
+      "title": "Skript-Pipeline-Status prüfen"
+    },
+    "st-scr-v1-sound": {
+      "prompt": "Füge [BEAT]-, [SFX]- und [VISUAL CUT]-Pacing-Marker zu meinem aktuellen Skript hinzu, damit es sich natürlich auf dem Teleprompter liest.",
+      "subtitle": "Atempausen & Musik-Drops",
+      "title": "SFX & Pacing-Marker hinzufügen"
+    },
+    "st-scr-v1-vault": {
+      "prompt": "Speichere die beste Hook-Struktur aus meiner Projekte-Bibliothek im Swipe Vault für zukünftige Verwendung.",
+      "subtitle": "Wiederholbaren Opener behalten",
+      "title": "Hook speichern -> Swipe Vault"
+    },
+    "studio-audit": {
+      "prompt": "Überprüfe meine aktuellen Content Studio-Posts, Skripte und Carousels und sage mir, welche Entwürfe kurz vor „Bereit zur Veröffentlichung“ stehen.",
+      "subtitle": "Engpässe beheben bis Fertig",
+      "title": "Content Studio-Pipeline prüfen"
+    },
+    "studio-captions": {
+      "prompt": "Schreibe schärfere Instagram- + YouTube Shorts-Bildunterschriften und angepinnte Kommentare für meine aktiven Content Studio-Entwürfe.",
+      "subtitle": "Saves, Shares & DMs steigern",
+      "title": "Bildunterschriften & CTAs verbessern"
+    },
+    "studio-gen-batch": {
+      "prompt": "Generiere 3 vollständige Content Studio-Post-Projekte (Titel, gesprochene Hook, Body, Bildunterschrift, CTA) für {{v1}} und speichere sie direkt im Content Studio.",
+      "subtitle": "Hook + Copy + Zielkanäle",
+      "title": "3 Studio-Post-Entwürfe erstellen"
+    },
+    "studio-repurpose": {
+      "prompt": "Nimm 1 Kernthema {{v1}} für {{v2}} und erstelle daraus angepasste Beiträge für Instagram, YouTube Shorts und LinkedIn im Content Studio.",
+      "subtitle": "IG, YT, TikTok und Threads",
+      "title": "1 Hero-Idee x4 vervielfältigen"
+    },
+    "studio-sched": {
+      "prompt": "Nimm meine besten Content Studio-Ideen und plane 3 konkrete Veröffentlichungs-Slots für die kommende Woche.",
+      "subtitle": "Optimale wöchentliche Frequenz",
+      "title": "Woche im Kalender planen"
+    },
+    "studio-script": {
+      "prompt": "Wähle meine stärkste Content Studio-Idee und generiere ein vollständiges Reel-Skript mit Beat-by-Beat-Anleitung im Projekte.",
+      "subtitle": "Vollständiges 45s-Beat-Sheet",
+      "title": "Studio-Entwurf zu Skript ausbauen"
+    },
+    "studio-v1-batch": {
+      "prompt": "Erstelle einen gruppierten 90-minütigen Drehplan für meine Content Studio-Entwürfe, sortiert nach Licht- und Kamera-Setup.",
+      "subtitle": "4 Beiträge in 90 Min. drehen",
+      "title": "Vorbereitungsblatt für Batch-Shoot"
+    },
+    "studio-v1-car": {
+      "prompt": "Wandle ein aktuelles Content Studio-Konzept in einen 7-Slide Carousel-Entwurf um, bereit für das Design.",
+      "subtitle": "Speicherbares 7-Slide-Format",
+      "title": "Studio-Entwurf zu Carousel machen"
+    },
+    "studio-v1-hooks": {
+      "prompt": "Schreibe 5 alternative Frame-1 Hooks für meine kommenden Content Studio-Beiträge in {{v1}}.",
+      "subtitle": "Höhere Thumbnail- & Hook-CTR",
+      "title": "5 Post-Opener A/B-testen"
+    },
+    "studio-v1-nextmon": {
+      "prompt": "Plane meinen besten Content Studio-Beitrag oder verschiebe ihn auf den nächsten Montag in meinem Kalender.",
+      "subtitle": "Sauberer Wochenwechsel",
+      "title": "Entwurf auf nächsten Montag legen"
+    },
+    "studio-v1-reels": {
+      "prompt": "Finde 4 live spielbare Reels in {{v1}}, um das Pacing für die Content Studio-Warteschlange dieser Woche zu kalibrieren.",
+      "subtitle": "Vor der Veröffentlichung diese Woche",
+      "title": "Visuelle Inspiration für Reels finden"
+    },
+    "studio-v1-vault": {
+      "prompt": "Speichere das leistungsstärkste Format aus meinem Content Studio-Backlog als wiederverwendbare Vorlage im Swipe Vault.",
+      "subtitle": "Wiederholbare Struktur speichern",
+      "title": "Gewinner im Swipe Vault archivieren"
+    },
+    "tpl-audit": {
+      "prompt": "Schlage vor, wie {{v1}} Content Growth, Storytelling und Funnel-Vorlagen für eine ausgewogene monatliche Reichweite und Conversions kombinieren sollte.",
+      "subtitle": "Funnel vs. Growth vs. Ads",
+      "title": "Vorlagenkategorien vergleichen"
+    },
+    "tpl-create-custom": {
+      "prompt": "Entwirf eine brandneue, wiederverwendbare Strategy Board-Vorlage (Titel, Kategorie, vorgefertigter Starter-Prompt und Workflow-Schritte), zugeschnitten auf {{v1}} ({{v2}}), und speichere sie in meinen Vorlagen.",
+      "subtitle": "Erstellt für {{v1}}",
+      "title": "Benutzerdefinierte Board-Vorlage generieren"
+    },
+    "tpl-hooks": {
+      "prompt": "Schreibe 5 hochwirksame Starter-Prompts, die auf die Nische von {{v1}} zugeschnitten sind, damit jede gestartete Vorlage sofort stärkere Skripte ausgibt.",
+      "subtitle": "Präzisere Agenten-Anweisungen",
+      "title": "5 Vorlagen-Starter-Prompts"
+    },
+    "tpl-recommend": {
+      "prompt": "Sieh dir meine aktuellen Boards und Ziele ({{v1}}) an und empfehle mir, welche Strategy Board-Vorlage ich jetzt starten sollte und warum.",
+      "subtitle": "Lösung: {{v1}}",
+      "title": "Beste Vorlage jetzt empfehlen"
+    },
+    "tpl-series": {
+      "prompt": "Erstelle und speichere eine benutzerdefinierte 3-Episoden-Reels-Serien-Board-Vorlage für {{v1}} in den Vorlagen.",
+      "subtitle": "3-Episoden-Funnel-Blueprint",
+      "title": "Serien-Engine-Vorlage erstellen"
+    },
+    "tpl-sop": {
+      "prompt": "Verwandle meine aktuell aktive Strategy Board-Struktur in eine saubere, wiederholbare benutzerdefinierte Board-Vorlage, die ich jede Woche verwenden kann.",
+      "subtitle": "Wiederholbare wöchentliche SOP",
+      "title": "Workflow in Vorlage verwandeln"
+    },
+    "tpl-v1-brand": {
+      "prompt": "Passe unsere Standard-Board-Vorlagenanweisungen speziell an die Brand Voice DNA & Ausschlussregeln von {{v1}} an.",
+      "subtitle": "Markenkonforme Ergebnisse",
+      "title": "Vorlagen an Voice DNA anpassen"
+    },
+    "tpl-v1-cadence": {
+      "prompt": "Erstelle eine 4-wöchige Content-Rotation, die verschiedene Strategy Board-Vorlagen mit meinem Wochenkalender kombiniert.",
+      "subtitle": "4-wöchiger Studio-Rhythmus",
+      "title": "Monatliche Vorlagen-Rotation"
+    },
+    "tpl-v1-launch": {
+      "prompt": "Erstelle ein brandneues Strategy Board in {{v1}}, das mit Inspirationen und Ausführungsnotizen für {{v2}} vorbefüllt ist.",
+      "subtitle": "Benutzerdefinierte Workflow-Canvas",
+      "title": "Neues Board jetzt starten"
+    },
+    "tpl-v1-prompts": {
+      "prompt": "Schlage 3 benutzerdefinierte /slash-Prompts vor, die direkt in einer neuen Strategy Board-Vorlage ausgeführt werden können.",
+      "subtitle": "Vorlagenausführung beschleunigen",
+      "title": "Slash-Prompt-Paar hinzufügen"
+    },
+    "tpl-v1-reels": {
+      "prompt": "Erstelle und speichere eine Dokumentar-Fallstudien-Reel-Board-Vorlage, die auf {{v1}} zugeschnitten ist, in meinen Vorlagen.",
+      "subtitle": "Dokumentar-Blueprint speichern",
+      "title": "Fallstudien-Reel-Vorlage"
+    },
+    "tpl-v1-vault": {
+      "prompt": "Zeige, wie ich meine Vorlagen mit meinen Swipe Vault-Elementen kombiniere, damit jedes neue Board mit erfolgreichen Referenzen geladen startet.",
+      "subtitle": "Kein Start bei Null",
+      "title": "Vorlage + Swipe Vault kombinieren"
+    },
+    "v1-batch": {
+      "prompt": "Erstelle einen 2-stündigen Studio-Batch-Drehplan, um diese Woche 3 Reels und 1 Carousel für {{v1}} zu produzieren.",
+      "subtitle": "4 Inhalte auf einmal drehen",
+      "title": "2-Stunden-Batch-Drehplan"
+    },
+    "v1-broll": {
+      "prompt": "Erstelle eine Checkliste für einen Solo-Dreh (Kamerawinkel, Hauptlicht, B-Roll-Einsätze) für mein nächstes {{v1}} Reel.",
+      "subtitle": "Schneller Solo-Dreh-Guide",
+      "title": "Shotliste + Beleuchtungsplan"
+    },
+    "v1-hooks": {
+      "prompt": "Schreibe 5 kontrastreiche 0-3s Cold Opens für {{v1}} ({{v2}}), die speziell auf {{v3}} zugeschnitten sind.",
+      "subtitle": "0-3s Scroll-Stopper",
+      "title": "5 neue Cold Opens prüfen"
+    },
+    "v1-live": {
+      "prompt": "Finde 4 live spielbare Reels in {{v1}} mit markanten Frame-1 visuellen Hooks, die {{v2}} adaptieren kann.",
+      "subtitle": "Live in {{v1}}",
+      "title": "Trendige visuelle Hooks finden"
+    },
+    "v1-story": {
+      "prompt": "Entwirf eine 3-teilige Instagram Reels Miniserie für {{v1}} in {{v2}}, bei der jedes Ende in den nächsten Upload überleitet.",
+      "subtitle": "Multi-Episoden-Retention",
+      "title": "3-teilige Miniserie erstellen"
+    },
+    "v1-vault": {
+      "prompt": "Generiere 2 Hook-/Format-Analysen mit hoher Retention für {{v1}} und speichere sie in meinem Swipe Vault.",
+      "subtitle": "Nischen-Referenzen speichern",
+      "title": "2 Swipe Vault-Elemente generieren"
+    },
+    "v2-board": {
+      "prompt": "Analysiere alles in meinem aktiven {{v1}} Workspace für {{v2}} und empfehle dann den Dreh mit der höchsten Erfolgsaussicht für heute.",
+      "subtitle": "Karten zu 1 Plan verbinden",
+      "title": "{{v1}} synthetisieren"
+    },
+    "v2-contrarian": {
+      "prompt": "Erstelle 4 konträre Mythen-Buster Reel-Konzepte für {{v1}} in {{v2}}, die zu durchdachten Kommentaren anregen.",
+      "subtitle": "Gängige Ratschläge hinterfragen",
+      "title": "Konträre Mythen-Buster"
+    },
+    "v2-cta": {
+      "prompt": "Schreibe 5 natürliche Video-End-CTAs und angepinnte Kommentare für {{v1}} ({{v2}}), die Saves und Follows generieren, ohne werblich zu klingen.",
+      "subtitle": "Zuschauer zu Fans machen",
+      "title": "DM- & Follower-Trigger"
+    },
+    "v2-repurpose": {
+      "prompt": "Zeige, wie {{v1}} eine {{v2}} Dreh-Session in 2 fertige Content Studio Posts verwandeln und speichern kann.",
+      "subtitle": "Content Studio Posts erstellen",
+      "title": "1 Hero-Dreh -> Studio-Batch"
+    },
+    "v2-sound": {
+      "prompt": "Entwirf einen Blueprint für Pacing und Sound-Cues (SFX, Musik-Drops, Stille-Beats) für ein 20-sekündiges cineastisches Reel für {{v1}}.",
+      "subtitle": "Rhythmus alle 2,5 Sekunden",
+      "title": "Sounddesign & Pacing-Mix"
+    },
+    "v2-trends": {
+      "prompt": "Suche live nach leistungsstarken Short-Form Storytelling-Beispielen in {{v1}} und erkläre, warum sie die Aufmerksamkeit halten.",
+      "subtitle": "Aktuelle Format-Gewinner",
+      "title": "Breakout-Reels live studieren"
+    },
+    "vault-gen-3": {
+      "prompt": "Generiere 3 frische, konversionsstarke Swipe Vault-Einträge (ein Hook, eine Video-Analyse und eine Carousel-Struktur) für {{v1}} in {{v2}} und speichere sie direkt in meinem Swipe Vault.",
+      "subtitle": "Angepasst an {{v1}}",
+      "title": "3 neue Vault-Swipes generieren"
+    },
+    "vault-hooks": {
+      "prompt": "Schreibe die Anfangszeilen aus meinem Swipe Vault in 10 originelle Hooks um, die strikt der Voice DNA von {{v1}} entsprechen.",
+      "subtitle": "In deiner Brand Voice DNA",
+      "title": "Vault-Hooks x10 remixen"
+    },
+    "vault-live-fill": {
+      "prompt": "Finde 4 echte, spielbare Instagram Reels in {{v1}}, die es wert sind, archiviert zu werden, und speichere die stärksten in meinem Swipe Vault.",
+      "subtitle": "Frische externe Benchmarks",
+      "title": "Live-Reels für Vault scouten"
+    },
+    "vault-patterns": {
+      "prompt": "Lies alle Elemente in meinem Swipe Vault, fasse die dominanten Storytelling-Muster zusammen und zeige fehlende Hook-Kategorien für {{v1}} auf.",
+      "subtitle": "Lücken in Referenzen finden",
+      "title": "Swipe Vault-Muster prüfen"
+    },
+    "vault-to-board": {
+      "prompt": "Synthetisiere meine stärksten Swipe Vault-Elemente in eine dedizierte neue Strategy Board-Kampagne für {{v1}}.",
+      "subtitle": "In 1 neues Board synthetisieren",
+      "title": "Kampagnen-Board aus Vault starten"
+    },
+    "vault-to-studio": {
+      "prompt": "Wähle 2 Swipes aus meinem Swipe Vault und mache daraus fertige Content Studio Posts für {{v1}}.",
+      "subtitle": "3 fertige Multi-Channel-Entwürfe",
+      "title": "Vault-Picks zu Studio-Posts"
+    },
+    "vault-v1-carousel-swipes": {
+      "prompt": "Generiere 2 bewährte 7-Slide Carousel-Swipe-Blueprints für {{v1}} und speichere sie in meinem Swipe Vault.",
+      "subtitle": "Strukturen mit vielen Saves",
+      "title": "2 Carousel-Swipes zum Vault hinzufügen"
+    },
+    "vault-v1-cluster": {
+      "prompt": "Organisiere alle meine gespeicherten Swipe Vault-Einträge in 3 wiederholbare wöchentliche Serien-Säulen für {{v1}}.",
+      "subtitle": "Serien-Architektur",
+      "title": "Swipes in 3 Säulen gruppieren"
+    },
+    "vault-v1-creators": {
+      "prompt": "Empfehle 2 herausragende Creator in {{v1}} und speichere deren Format-Analysen als Creator-Einträge in meinem Swipe Vault.",
+      "subtitle": "Vault-Creator-Profile",
+      "title": "2 Benchmark-Creator speichern"
+    },
+    "vault-v1-pack": {
+      "prompt": "Erstelle und speichere 4 konträre 0-3s Hook-Einträge direkt in meinem Swipe Vault für {{v1}} ({{v2}}).",
+      "subtitle": "4 konträre Hooks speichern",
+      "title": "Nischen-Hook-Vault-Paket bauen"
+    },
+    "vault-v1-schedule": {
+      "prompt": "Wähle 2 Ideen aus meinem Swipe Vault und plane sie diese Woche als Drehs in meinem Kalender ein.",
+      "subtitle": "Upload-Tage buchen",
+      "title": "2 Vault-Remakes planen"
+    },
+    "vault-v1-script": {
+      "prompt": "Wähle das Element mit dem höchsten Potenzial aus meinem Swipe Vault und schreibe einen vollständigen 45-sekündigen Reel-Skriptentwurf für {{v1}}.",
+      "subtitle": "Top-Swipe jetzt promoten",
+      "title": "Vault -> 45s Skript"
+    },
+    "vault-v2-audit": {
+      "prompt": "Überprüfe meinen Swipe Vault und bewerte die Top 3 Formate, die aktuell am relevantesten für das Wachstum auf Instagram Reels sind.",
+      "subtitle": "Was aktuell noch trendet",
+      "title": "Veraltete Swipes aussortieren"
+    },
+    "vault-v2-captions": {
+      "prompt": "Speichere 2 konversionsstarke Instagram-Caption-Strukturen, die auf {{v1}} zugeschnitten sind, direkt in meinem Swipe Vault.",
+      "subtitle": "Vorlagen für hohe Speicherzahlen",
+      "title": "Caption-Formeln -> Vault"
+    },
+    "vault-v2-card": {
+      "prompt": "Nimm meine beste Swipe Vault-Referenz und lege sie als Inspirationskarte auf mein aktives Strategy Board.",
+      "subtitle": "Mit YouTuMax AI Agent verknüpfen",
+      "title": "Top-Swipe an Board senden"
+    },
+    "vault-v2-deck": {
+      "prompt": "Verwandle eines meiner Swipe Vault-Konzepte in einen 7-Slide Carousel-Entwurf im Carousel Studio.",
+      "subtitle": "Sofortiges Swipe-Deck",
+      "title": "Vault -> Carousel-Entwurf"
+    },
+    "vault-v2-story": {
+      "prompt": "Generiere 2 narrative Storytelling-Aufschlüsselungen, die auf {{v1}} zugeschnitten sind, und speichere sie direkt in meinem Swipe Vault.",
+      "subtitle": "Strukturen für filmische Spannung",
+      "title": "Story-Arc-Swipes -> Vault"
+    },
+    "vault-v2-voice": {
+      "prompt": "Zeige, wie {{v1}} unser Pacing & Vokabular anpassen sollte, damit Swipe Vault-Ideen niemals kopiert wirken.",
+      "subtitle": "Filtern durch {{v1}}",
+      "title": "Vault an Voice DNA anpassen"
+    },
+    "vid-angle": {
+      "prompt": "Gib mir 3 stärkere, konträrere Story-Ansätze, inspiriert von „{{v1}}“ für {{v2}}, die generische Klischees vermeiden.",
+      "subtitle": "Im Feed hervorstechen",
+      "title": "3 konträre Ansätze"
+    },
+    "vid-carousel": {
+      "prompt": "Passe die Kernthese aus „{{v1}}“ an ein 7-Slide Instagram Carousel für {{v2}} an, das viele Speicherungen generiert.",
+      "subtitle": "Gliederung für 7-Slide Swipe-Deck",
+      "title": "In Carousel umwandeln"
+    },
+    "vid-creators": {
+      "prompt": "Welche Creator-Formate und Storytelling-Signaturen sollte {{v1}} als Nächstes in {{v2}} studieren, basierend auf „{{v3}}“?",
+      "subtitle": "Erfolgreich in {{v1}}",
+      "title": "Creator zum Studieren"
+    },
+    "vid-hook": {
+      "prompt": "Analysiere den exakten 0-3s Hook, das visuelle Pacing und die Retention-Beats von „{{v1}}“ und zeige, wie {{v2}} es für {{v3}} anpassen kann.",
+      "subtitle": "Erste 3 Sekunden & Pacing",
+      "title": "Diesen Hook dekonstruieren"
+    },
+    "vid-script": {
+      "prompt": "Verwandle „{{v1}}“ in ein originelles 45-sekündiges Instagram Reel-Skript in der Stimme von {{v2}} mit gesprochenem Hook + visuellen Hinweisen für {{v3}}.",
+      "subtitle": "Kurzes Skript Beat-für-Beat",
+      "title": "Remix für {{v1}}"
+    },
+    "vid-similar": {
+      "prompt": "Finde 4 abspielbare Instagram Reels, die in Stil und Konzept „{{v1}}“ ähneln und auf {{v2}} zugeschnitten sind.",
+      "subtitle": "Live abspielbare Referenzen",
+      "title": "Ähnliche IG Reels finden"
+    },
+    "vid-v1-contrarian": {
+      "prompt": "Gib mir 3 konträre Gegenargumente oder Plot-Twist-Einstiege, inspiriert von „{{v1}}“ für {{v2}}.",
+      "subtitle": "Gängige Ratschläge hinterfragen",
+      "title": "In konträre Sichtweise drehen"
+    },
+    "vid-v1-series": {
+      "prompt": "Erweitere die Prämisse von „{{v1}}“ zu einer 3-teiligen Reels-Miniserie für {{v2}}.",
+      "subtitle": "Konzepte für Teil 1, 2 & 3",
+      "title": "In 3-teilige Serie verwandeln"
+    },
+    "vid-v1-shots": {
+      "prompt": "Erstelle ein Mapping aller Kamerawinkel, Schnittzeiten und visuellen Übergänge in „{{v1}}“, damit {{v2}} ein sauberes Remake filmen kann.",
+      "subtitle": "Beleuchtung & Pacing-Rhythmus",
+      "title": "Shot-by-Shot Kamera-Analyse"
+    },
+    "vid-v1-sound": {
+      "prompt": "Analysiere, welches Musiktempo, welcher Raumklang und welche SFX-Akzente ein {{v1}}-Remake von „{{v2}}“ aufwerten würden.",
+      "subtitle": "Plan für Musik & SFX-Pacing",
+      "title": "Audio & Schnitt-Timing"
+    },
+    "vid-v1-studio": {
+      "prompt": "Verwandle „{{v1}}“ in einen originellen Content Studio-Post (Hook + Caption + CTA) für {{v2}} und speichere ihn im Content Studio.",
+      "subtitle": "Versandfertiges Remake",
+      "title": "Content Studio-Post erstellen"
+    },
+    "vid-v1-vault": {
+      "prompt": "Analysiere „{{v1}}“ und speichere die Hook-Formel, die visuelle Kadenz und die Remake-Notizen direkt in meinem Swipe Vault.",
+      "subtitle": "Strukturierte Analyse speichern",
+      "title": "Hook in Swipe Vault archivieren"
+    },
+    "vid-v2-board": {
+      "prompt": "Erstelle eine strukturierte Strategy Board-Inspirationskarte, die die Retention-Trigger von „{{v1}}“ in meiner Inspirationsgruppe zusammenfasst.",
+      "subtitle": "Zur Inspirationsgruppe hinzufügen",
+      "title": "Analyse-Karte an Board senden"
+    },
+    "vid-v2-car": {
+      "prompt": "Konvertiere „{{v1}}“ in ein 6-Slide Instagram Carousel und speichere es als Entwurf.",
+      "subtitle": "Carousel-Anpassung",
+      "title": "6-Slide Lern-Deck"
+    },
+    "vid-v2-coldopen": {
+      "prompt": "Schreibe 5 prägnante Frame-1 Bildschirmtext-Overlays (<=7 Wörter) für ein {{v1}}-Remake von „{{v2}}“.",
+      "subtitle": "Stoppe lautlose Scroller",
+      "title": "5 Frame-1 Overlays schreiben"
+    },
+    "vid-v2-cta": {
+      "prompt": "Schreibe eine Instagram-Caption mit hoher Speicherwahrscheinlichkeit + angepinntem Kommentar für ein Remake von „{{v1}}“ in {{v2}}.",
+      "subtitle": "Views in Follows verwandeln",
+      "title": "Caption & CTA für Speicherungen"
+    },
+    "vid-v2-live": {
+      "prompt": "Finde 4 live abspielbare Reels in {{v1}}, die die Energie von „{{v2}}“ mit stärkerem visuellen 0-3s Beweis kombinieren.",
+      "subtitle": "Live in {{v1}}",
+      "title": "4 Reels mit mehr Spannung finden"
+    },
+    "vid-v2-script": {
+      "prompt": "Entwirf ein extrem straffes 20-sekündiges Reel-Skript, inspiriert von „{{v1}}“, zugeschnitten auf {{v2}}.",
+      "subtitle": "Gesprochene Beats ohne Füllwörter",
+      "title": "20-sekündiges, straffes Remake"
+    }
   },
   "discoveryPanels": {
     "board": "Board",
@@ -810,12 +2400,24 @@
     "minViews": "Min. Views:",
     "noMatchingVaultItemsYetSelect": "Noch keine passenden Vault-Elemente. Wähle eine Karte oder Gruppe auf deinem Board und klicke auf „In Vault speichern“.",
     "openCreatorPostLink": "Creator-/Post-Link öffnen",
-    "post": "+ Post",
+    "post": "+ Beitrag",
     "saveTop4": "Top 4 speichern",
     "searchCreatorHandleTopicOrNiche": "Suche nach Creator-@handle, Thema oder Nische...",
     "searchOurAdsLibraryAds": "Ads-Bibliothek durchsuchen (ADS)",
     "searchSavedHooksVideosGroups": "Gespeicherte Hooks, Videos, Gruppen suchen...",
     "toggleModalSize": "Modal-Größe anpassen"
+  },
+  "focusOptions": {
+    "addNewSkill": "+ Neue Fähigkeit hinzufügen / recherchieren...",
+    "deep-strategist": "Deep Strategist",
+    "groupActions": "Aktionen",
+    "groupCore": "Kern-AI-Fokusmodi",
+    "groupSkills": "Recherchierte Spezialfähigkeiten",
+    "hook-specialist": "Hook-Spezialist",
+    "poppy-balanced": "Agent Ausgewogen",
+    "scopeExpert": "Experte",
+    "scopeToday": "Heute",
+    "voice-match": "Strikte Stimmanpassung"
   },
   "foldersWheel": {
     "boardFolders": "Board-Ordner",
@@ -1026,9 +2628,96 @@
     "prompts": "Prompts",
     "recentBoards": "Letzte Boards",
     "shrink": "Verkleinern",
-    "strategyBoard": "Strategy Board",
+    "strategyBoard": "Strategie-Board",
     "templates": "Vorlagen",
     "videoRadar": "VideoRadar"
+  },
+  "slashPrompts": {
+    "sp-ad-angles": {
+      "description": "Problem-Agitation-Beweis: Kurze Werbeskripte, bereit zum Filmen",
+      "label": "5 UGC / Angebot-Werbewinkel generieren",
+      "promptText": "Schreibe 5 verschiedene Direct-Response / UGC-Werbe-Hooks und 25-sekündige Skripte unter Verwendung meines Markenangebots und der recherchierten Notizen."
+    },
+    "sp-batch-week": {
+      "description": "3 Reels, 2 Carousels & 1 Story-Sequenz im Kalender planen",
+      "label": "7-Tage-Content-Sprint-Plan",
+      "promptText": "Erstelle einen ausgewogenen 7-Tage-Veröffentlichungsplan basierend auf meinem aktiven Board & Nischensäulen (3 Reels, 2 Carousels, 1 Story-Sequenz) mit klaren Tagesthemen und Hooks."
+    },
+    "sp-broll-shotlist": {
+      "description": "Sekundengenaue Kameraeinstellungen, Beleuchtung und Requisiten",
+      "label": "B-Roll & Beleuchtungs-Shotlist",
+      "promptText": "Verwandle dieses Konzept in eine praktische Shotlist für Solo-Creator: Eröffnungsbild, 4 schnelle B-Roll-Schnitte, Beleuchtungs-Cues, Tipps zu Objektiv/Framing und benötigte Requisiten."
+    },
+    "sp-carousel": {
+      "description": "Hook-Slide, Spannung, 4 Inhalts-Slides und CTA-Slide für hohe Speicherzahlen",
+      "label": "7-Slide Instagram Carousel erstellen",
+      "promptText": "Verwandle den recherchierten Kontext in einen prägnanten 7-Slide Instagram Carousel-Entwurf mit starken Überschriften (max. 7 Wörter), kurzem Text, visueller Regie und einer Instagram-Bildunterschrift."
+    },
+    "sp-hook-audit": {
+      "description": "Drop-off analysieren und 5 stärkere Cold-Opens schreiben",
+      "label": "Erste 3 Sekunden prüfen & schärfen",
+      "promptText": "Analysiere den aktuellen Hook hinsichtlich Retention, Neugier und visuellem Beweis. Schreibe dann 5 prägnantere Cold-Opens (unter 10 Wörter), die auf meine Zielgruppe zugeschnitten sind."
+    },
+    "sp-hooks-10": {
+      "description": "Konträre, Neugier-, negative, Story- und visuelle Beweis-Hooks",
+      "label": "10 virale Hook-Variationen generieren",
+      "promptText": "Generiere 10 scroll-stoppende Hooks basierend auf meinen recherchierten Karten: 2 Konträre, 2 Visuelle Beweise, 2 Neugier-Lücken, 2 Fehler/Warnungen und 2 persönliche Story-Hooks. Jeder unter 14 Wörtern."
+    },
+    "sp-mindmap": {
+      "description": "Videos oder Notizen in verzweigte Canvas-Knoten zerlegen",
+      "label": "In visuelle Mindmap zerlegen",
+      "promptText": "Zerlege die recherchierten Quellen in eine strukturierte Content-Mindmap: Kernthese, Hook-Mechanik, Hauptbeweise, Einwände der Zielgruppe und 3 originelle MR-Winkel."
+    },
+    "sp-newsletter": {
+      "description": "Hook-Betreffzeilen, persönliche Einblicke, taktische Analyse, CTA",
+      "label": "Story-getriebenen Newsletter entwerfen",
+      "promptText": "Schreibe einen ansprechenden Creator-Newsletter aus den recherchierten Quellen mit 3 Betreffzeilen mit hoher Öffnungsrate, einer starken Eröffnungsstory, 3 umsetzbaren Tipps und einem dezenten CTA."
+    },
+    "sp-outlier-remix": {
+      "description": "Erfolgsstruktur beibehalten, 100% durch originellen Markenwinkel ersetzen",
+      "label": "Viralen Outlier in meiner Stimme remixen",
+      "promptText": "Analysiere die Retention-Mechanik des recherchierten Referenzbeitrags und erstelle 3 komplett originelle MR-Remixe, die den bewährten psychologischen Trigger beibehalten, ohne Formulierungen zu kopieren."
+    },
+    "sp-reel-script": {
+      "description": "Recherchierte Quellen in ein prägnantes Hook-to-CTA Vertikal-Video-Skript verwandeln",
+      "label": "40s Reel / TikTok Skript schreiben",
+      "promptText": "Nutze alle Quellen und meine Brand Voice DNA, um ein 40-sekündiges Instagram Reel / TikTok Skript mit hoher Retention zu schreiben: inklusive visueller Cues, Text-Overlays (2-5 Wörter), gesprochenem Text und einem CTA, der zum Speichern anregt."
+    },
+    "sp-repurpose": {
+      "description": "1 Quelle -> Reels-Skript, Carousel, Newsletter und 5 Hooks",
+      "label": "In 4 Formate vervielfältigen",
+      "promptText": "Verwerte meine recherchierten Quellen in ein Multi-Plattform-Content-Paket in meiner Brand Voice: (1) Ein 35s Reel-Skript, (2) Ein 6-Slide Carousel-Entwurf, (3) Ein prägnanter Newsletter und (4) 5 frische Hooks."
+    },
+    "sp-ro-translate": {
+      "description": "Natürliches Creator-Rumänisch — keine steife Maschinenübersetzung",
+      "label": "Natürlich ins Rumänische (RO) adaptieren",
+      "promptText": "Adaptiere diesen Hook, das Skript und die Instagram-Bildunterschrift in natürliches, umgangssprachliches Rumänisch, das Rhythmus, Pointen und das Vertrauen der Zuschauer bewahrt."
+    },
+    "sp-sound-vibe": {
+      "description": "Cuts, SFX-Hits und Musikenergie an visuelle Beats anpassen",
+      "label": "Audio-Pacing & Musik-Vibe-Cue-Sheet",
+      "promptText": "Entwirf ein Sound- & Musik-Regieblatt für dieses Reel: idealer BPM/Vibe, exakte Beat-Drop-Zeitstempel für Schnitte, subtile Riser/Whoosh-Cues und Lautstärke-Balance zwischen Sprache und Musik."
+    },
+    "sp-story-arc": {
+      "description": "Strukturiere eine fesselnde 45s Story, die Speicherungen & Shares generiert",
+      "label": "Problem → Wendung → Payoff Story-Bogen",
+      "promptText": "Strukturiere meine Idee in einen 4-teiligen Story-Bogen: Nachvollziehbare Spannung (0-4s), Gescheiterter Versuch / Fehler (4-14s), Kontraintuitive Wendung (14-32s) und umsetzbarer Payoff + CTA (32-45s)."
+    },
+    "sp-teleprompter": {
+      "description": "Saubere, natürlich gesprochene Zeilen mit Pausen- & Betonungsmarkern",
+      "label": "Kamerabereites Teleprompter-Skript",
+      "promptText": "Schreibe das aktive Thema in ein natürliches, konversationelles Teleprompter-Skript (110–145 Wörter) mit [PAUSE] und **Betonungs**-Cues um, damit ich es mühelos in einem Take aufnehmen kann."
+    },
+    "sp-visual-concept": {
+      "description": "Generiere ein Studio-Konzept-Visual direkt auf dem Board",
+      "label": "Visuelles Cover / Thumbnail-Konzept erstellen",
+      "promptText": "Erstelle eine kontrastreiche visuelle Cover- & Thumbnail-Konzeptkarte für diesen Content-Winkel mit fetter Typografie und Anweisungen zur visuellen Komposition."
+    },
+    "sp-youtube": {
+      "description": "Thumbnail-/Titel-Paket, 30s Intro-Hook, 3 Kapitel und Payoff",
+      "label": "YouTube-Retention-Skript schreiben",
+      "promptText": "Entwirf einen YouTube-Video-Bauplan basierend auf den verknüpften Quellen: 5 klickstarke Titel- und Thumbnail-Konzepte, ein 30-sekündiger Retention-Hook, 3 eskalierende Kapitel mit visuellen Pattern-Interrupts und eine Outro-Überleitung."
+    }
   },
   "structuredMessage": {
     "copyLine": "Zeile kopieren",
@@ -1073,7 +2762,7 @@
     "saveWinningHooksFromYoutumaxAi": "Speichere erfolgreiche Hooks vom YouTuMax AI Agent, aus Board-Chat-Antworten oder füge oben deine eigene Referenz hinzu.",
     "searchSavedHooksVideosCarousels": "Suche in gespeicherten Hooks, Videos, Carousels...",
     "swipeTitleEG2Second": "Swipe-Titel (z. B. 2-Sekunden-Licht-Reveal-Hook)",
-    "swipeVault": "Swipe Vault",
+    "swipeVault": "Swipe-Archiv",
     "viewsCompact": "{{formatted}} {count, plural, one {Aufruf} other {Aufrufe}}",
     "whyItWorksRetentionTriggerPsychology": "Warum es funktioniert (Retention-Trigger / Psychologie)"
   },
@@ -1165,7 +2854,7 @@
     "interactiveWorkflows": "Interaktive Workflows)",
     "learnHowToUseYoutumaxAgent": "YouTuMax Agent Anleitung (",
     "libraryCategories": "Bibliothekskategorien",
-    "lightWhiteboard": "Light Whiteboard",
+    "lightWhiteboard": "Helles Whiteboard",
     "listView": "Listenansicht",
     "moreBoardOptions": "Mehr Optionen",
     "moveBoardToTrash": "In den Papierkorb",

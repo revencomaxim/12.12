@@ -300,8 +300,8 @@
         },
         "diff": {
           "clichesFlagged": "3 clișee AI semnalate",
-          "compareAria": "Compară draftul ChatGPT cu YouTuMax Creator DNA",
-          "youtumaxDna": "YouTuMax DNA"
+          "compareAria": "Compară draftul ChatGPT cu YouTuMax Creator ADN",
+          "youtumaxDna": "YouTuMax ADN"
         },
         "heroPreview": {
           "brollHeading": "B-ROLL ȘI TEXT",
@@ -361,7 +361,7 @@
         "s1Title": "1. Operatorul de Date",
         "s2Item1Body": "Adresa de email, numele afișat, furnizorul de autentificare (Email/Parolă sau Google OAuth) și token-urile de sesiune — pentru furnizarea contului tău (Art. 6(1)(b) GDPR).",
         "s2Item1Title": "Date de Cont și Autentificare:",
-        "s2Item2Body": "Scripturi, liste de cadre, storyboard-uri, preferințe Creator DNA, Reel-uri salvate, notițe și cadre generate opțional în studioul tău (Art. 6(1)(b) GDPR).",
+        "s2Item2Body": "Scripturi, liste de cadre, storyboard-uri, preferințe Creator ADN, Reel-uri salvate, notițe și cadre generate opțional în studioul tău (Art. 6(1)(b) GDPR).",
         "s2Item2Title": "Date ale Spațiului Creativ:",
         "s2Item3Body": "Clipurile importate în Editorul Video Local sunt procesate exclusiv local în browserul tău prin WebCodecs/Canvas și nu sunt încărcate pe serverele noastre decât dacă inițiezi explicit o acțiune AI.",
         "s2Item3Title": "Fișiere Media în Editorul Video Local:",
@@ -406,7 +406,7 @@
           },
           "supabase": {
             "basis": "Art. 6(1)(b) GDPR (executarea contractului)",
-            "purpose": "Autentificare (Email/Parolă și Google OAuth) și bază de date PostgreSQL pentru conturi, scripturi, profiluri Creator DNA și registrul de credite."
+            "purpose": "Autentificare (Email/Parolă și Google OAuth) și bază de date PostgreSQL pentru conturi, scripturi, profiluri Creator ADN și registrul de credite."
           },
           "vertex": {
             "basis": "Art. 6(1)(b) GDPR",
@@ -438,7 +438,7 @@
         "s4Item2Body": "Dacă o generare AI, randare de cadru sau scanare eșuează dintr-o eroare de sistem sau furnizor, {{brand}} rambursează automat exact suma dedusă în același sold lunar sau top-up.",
         "s4Item2Title": "Protecție cu Rambursare Automată:",
         "s4Title": "4. Compensare Analiză și Protecție cu Rambursare Automată",
-        "s5Body": "Păstrezi dreptul deplin de proprietate asupra tuturor scripturilor, listelor de cadre, storyboard-urilor, notițelor Creator DNA, descrierilor și videoclipurilor create în {{brand}}. Ești singurul responsabil ca materialele publicate să respecte drepturile de autor și legile aplicabile. Abuzul de scraping automat, partajarea credențialelor sau ocolirea contorizării sunt interzise.",
+        "s5Body": "Păstrezi dreptul deplin de proprietate asupra tuturor scripturilor, listelor de cadre, storyboard-urilor, notițelor Creator ADN, descrierilor și videoclipurilor create în {{brand}}. Ești singurul responsabil ca materialele publicate să respecte drepturile de autor și legile aplicabile. Abuzul de scraping automat, partajarea credențialelor sau ocolirea contorizării sunt interzise.",
         "s5Title": "5. Proprietatea Conținutului și Utilizare Acceptabilă",
         "s6Body": "Dacă ești consumator în Uniunea Europeană, beneficiezi în principiu de un drept legal de retragere de 14 zile pentru contractele la distanță. Pentru abonamente digitale și pachete de credite cu livrare instantanee unde soliciți executarea imediată înainte de expirarea termenului, dreptul de retragere încetează odată cu începerea livrării digitale cu acordul tău expres (§ 356 Abs. 5 BGB).",
         "s6Title": "6. Dreptul UE de Retragere pentru Conținut Digital",
@@ -524,7 +524,7 @@
         "confidenceLow": "scăzută",
         "confidenceMedium": "medie",
         "confirmAccurateBtn": "Da, este corect",
-        "confirmFooterNote": "Confirmarea salvează Creator DNA pe profilul activ și pornește analiza de nișă în fundal.",
+        "confirmFooterNote": "Confirmarea salvează Creator ADN pe profilul activ și pornește analiza de nișă în fundal.",
         "contentLangLabel": "Limba conținutului",
         "contentOutputLangLabel": "Limba conținutului (filtrează automat VideoRadar)",
         "creatorCalibration": "Calibrare Creator",
@@ -535,7 +535,7 @@
         "errors": {
           "enterHandleOrNote": "Introdu contul tău, site-ul sau o descriere într-o linie — ori apasă „Încep de la zero” mai jos.",
           "enterPrimaryNiche": "Te rugăm să introduci Nișa Principală înainte de a salva.",
-          "saveFailed": "Nu am putut salva Creator DNA. Încearcă din nou."
+          "saveFailed": "Nu am putut salva Creator ADN. Încearcă din nou."
         },
         "extraDetailsSub": "Tot ce urmează este opțional — poți intra direct sau adăuga context ca Proiectele și motorul de nișă să pornească mai precis.",
         "extraDetailsTitle": "Vrei să adaugi câteva detalii înainte să antrenăm AI?",
@@ -556,12 +556,12 @@
         "handlePlaceholderTt": "https://tiktok.com/@contultau",
         "handlePlaceholderWeb": "https://brandultau.ro",
         "handlePlaceholderYt": "https://youtube.com/@canaltau",
-        "headline": "Setează-ți Creator DNA și adaptează primul tău Reel viral în 60 de secunde",
+        "headline": "Setează-ți Creator ADN și adaptează primul tău Reel viral în 60 de secunde",
         "launchAsIsBtn": "Deschide Workspace și antrenează AI",
         "launchStarterWorkspace": "Deschide Starter Workspace",
         "launching": "Se lansează...",
         "learningSplitLabel": "Împărțire Învățare 30 Clipuri",
-        "manualStepEyebrow": "Pasul 2 · Personalizează Creator DNA",
+        "manualStepEyebrow": "Pasul 2 · Personalizează Creator ADN",
         "manualSub": "Fiecare câmp de aici calibrează direct învățarea pe 30 de clipuri, filtrul de limbă VideoRadar și vocea proiectelor.",
         "manualTitleEdit": "Editează detaliile de brand și nișă",
         "manualTitleFresh": "Configurează-ți brandul manual",
@@ -644,7 +644,7 @@
         "analyzeLinkBtn": "Analizează linkul",
         "analyzeSelectedBtn": "Analizează selecția ({{count}})",
         "analyzeUploadBtn": "Analizează clipul",
-        "analyzedTrayTitle": "Clipuri Câștigătoare Analizate ({{count}} / {{max}} salvate în Creator DNA)",
+        "analyzedTrayTitle": "Clipuri Câștigătoare Analizate ({{count}} / {{max}} salvate în Creator ADN)",
         "analyzingSelected": "Se analizează Reel-urile selectate...",
         "analyzingUpload": "Se analizează videoclipul încărcat...",
         "analyzingUploadBtn": "Se analizează...",
@@ -811,8 +811,8 @@
         "footer": {
           "enterDirect": "Intră direct în Workspace",
           "enterWorkspace": "Intră în YouTuMax Workspace",
-          "savingDna": "Se salvează Creator DNA...",
-          "savingShort": "Se salvează Creator DNA...",
+          "savingDna": "Se salvează Creator ADN...",
+          "savingShort": "Se salvează Creator ADN...",
           "skipCalibration": "Sari peste calibrare",
           "startTour": "Pornește Turul Interactiv (3 min)",
           "synthesizeEngine": "Sintetizează Motorul Meu"
@@ -827,7 +827,7 @@
           "eyebrow": "Pasul 1 din 2 · Nișă și Obiectiv Principal",
           "pickNicheLabel": "Alege nișa (sau scrie propria nișă mai jos)",
           "primaryGoalLabel": "Obiectivul principal acum",
-          "subtitle": "Alege nișa și obiectivul principal ca să adaptăm YouTuMax imediat. Poți rafina Voice DNA oricând în studio.",
+          "subtitle": "Alege nișa și obiectivul principal ca să adaptăm YouTuMax imediat. Poți rafina Voice ADN oricând în studio.",
           "title": "Ce creezi și la cine vrei să ajungi?"
         },
         "quickStep2": {
@@ -857,7 +857,7 @@
           "strategicSynthesis": "Sinteză Strategică",
           "title": "Sistemul tău pentru {{niche}} este gata",
           "visualLabel": "Vizual: {{idea}}",
-          "voiceDna": "Voice DNA"
+          "voiceDna": "Voice ADN"
         },
         "stepAria": "Pasul {{index}}: {{label}}",
         "stepProgress": "Pasul {{current}} din {{total}} · {{label}}",

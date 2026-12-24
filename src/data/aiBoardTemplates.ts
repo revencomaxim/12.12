@@ -1,3 +1,4 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 import type {
   AiBoard,
   BoardTemplate,
@@ -838,6 +839,23 @@ export const SLASH_PROMPTS: SlashPromptItem[] = [
     toolMode: 'chat',
   },
 ];
+
+export function getLocalizedSlashPrompts(): SlashPromptItem[] {
+  return SLASH_PROMPTS.map((item) => ({
+    ...item,
+    label: translateFromActiveLanguage(`board:slashPrompts.${item.id}.label`, undefined, item.label),
+    description: translateFromActiveLanguage(
+      `board:slashPrompts.${item.id}.description`,
+      undefined,
+      item.description
+    ),
+    promptText: translateFromActiveLanguage(
+      `board:slashPrompts.${item.id}.promptText`,
+      undefined,
+      item.promptText
+    ),
+  }));
+}
 
 export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
   'Creator Signature',

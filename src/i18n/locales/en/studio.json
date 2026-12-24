@@ -23,7 +23,15 @@
     "sourceDnaWithNiche": "DNA ({{niche}})",
     "sourceDna": "DNA",
     "sourceBrain": "Brain",
-    "sourceChannelPulse": "Channel Pulse"
+    "sourceChannelPulse": "Channel Pulse",
+    "modeExpress": "Express",
+    "modeAdvanced": "Advanced",
+    "starters": {
+      "ideas5": "Give me 5 ideas in my niche for this format",
+      "viralBreakdown": "Break down why this Reel went viral",
+      "realProof": "Help me write a real proof detail",
+      "honestCritique": "Critique honestly — why might this fail?"
+    }
   },
   "briefInterview": {
     "adaptWorkflowMode": "Adapt workflow mode",
@@ -169,7 +177,8 @@
     "yourVideoIdea": "Your Video Idea",
     "pickYourScriptDirection": "Pick Your Script Direction",
     "adaptThisFormat": "Adapt This Format",
-    "buildScriptBrief": "Build Script Brief"
+    "buildScriptBrief": "Build Script Brief",
+    "creditsCount": "{{count}} cr"
   },
   "captionToolbar": {
     "copiedForIg": "Copied for IG",
@@ -438,7 +447,17 @@
     "viralHookAngles": "Viral hook angles",
     "whatSpecificTipOrLessonAre": "What specific tip or lesson are you filming?",
     "whyItHeldViewers": "Why it held viewers:",
-    "yourTopicTwist": "Your topic twist"
+    "yourTopicTwist": "Your topic twist",
+    "shootStyles": {
+      "talking_head": "Talking Head",
+      "voiceover_broll": "Voiceover + B-Roll",
+      "hybrid": "Hybrid"
+    },
+    "genSteps": {
+      "step1": "Extracting viral hook & retention arc",
+      "step2": "Adapting angle to your Creator DNA",
+      "step3": "Writing shoot-ready beats & 3 viral hooks"
+    }
   },
   "filmingMode": {
     "addBRollDetailsOrVisual": "Add B-roll details or visual cues in the editor to build your shot list.",
@@ -839,7 +858,21 @@
     "shares": "Shares",
     "trainsAiPlaybook": "(trains AI Playbook)",
     "views": "Views",
-    "whatWorkedOrFellFlat": "What worked or fell flat?"
+    "whatWorkedOrFellFlat": "What worked or fell flat?",
+    "outcomes": {
+      "banger": {
+        "label": "Breakout",
+        "hint": "Beat your usual views or saves"
+      },
+      "solid": {
+        "label": "Solid",
+        "hint": "Hit normal baseline reach"
+      },
+      "flop": {
+        "label": "Underperformed",
+        "hint": "Hook or pacing dropped early"
+      }
+    }
   },
   "preflight": {
     "aiSlopLabel": "AI Slop",
@@ -2863,5 +2896,40 @@
     "fieldVideoGoal": "Video Goal",
     "completeFieldsToGenerate": "Complete {{fields}} to generate",
     "listAnd": " and "
+  },
+  "briefModal": {
+    "requestTimedOutSec": "Request timed out after {{seconds}}s.",
+    "slotSuggestionsTimedOut": "Slot suggestions took too long. Click Refresh to retry or type your own.",
+    "slotSuggestionsLoadFailed": "Could not load slot suggestions right now.",
+    "ideaFilledIntoBrief": "Idea filled into Brief",
+    "appliedToBrief": "Applied to Brief"
+  },
+  "quickRewrite": {
+    "punchier": "Punchier",
+    "shorter": "Shorter",
+    "raw": "More Raw / Honest",
+    "custom": "Custom..."
+  },
+  "scriptRedo": {
+    "sharperHook": {
+      "label": "Sharper Hook",
+      "instruction": "Make the first 4 seconds much bolder and more pattern-interrupting with a stronger visual split."
+    },
+    "tighterPacing": {
+      "label": "Tighter Pacing",
+      "instruction": "Cut all filler words and tighten every beat so it hits faster with higher retention."
+    },
+    "simplerLanguage": {
+      "label": "Simpler Language",
+      "instruction": "Rewrite in simpler, punchier everyday language without losing practical domain authority."
+    },
+    "moreSpecific": {
+      "label": "More Specific",
+      "instruction": "Add concrete numbers, real mechanisms, frameworks, or step-by-step domain proof into the beats."
+    },
+    "freshAngle": {
+      "label": "Fresh Angle",
+      "instruction": "Keep the core topic but approach it from a completely fresh contrarian angle and new B-roll proof."
+    }
   }
 }

@@ -21,7 +21,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { BOARD_TEMPLATES, SLASH_PROMPTS } from '../data/aiBoardTemplates';
+import { BOARD_TEMPLATES, getLocalizedSlashPrompts } from '../data/aiBoardTemplates';
 import type {
   AiBoard,
   AiBoardFolder,
@@ -212,7 +212,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
   // Filtered prompts
   const allPrompts = useMemo(() => {
     const customMarked = customPrompts.map((p) => ({ ...p, isCustom: true }));
-    return [...customMarked, ...SLASH_PROMPTS];
+    return [...customMarked, ...getLocalizedSlashPrompts()];
   }, [customPrompts]);
 
   const filteredPrompts = useMemo(() => {

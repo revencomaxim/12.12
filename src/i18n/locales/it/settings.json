@@ -132,7 +132,7 @@
       "systemStatusAdminBtn": "Stato del sistema (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Core Loop attivo: la navigazione e l'AI Agent restano focalizzati su Discover, Vault, Script Studio, On-Set Filming e Pipeline. Attivalo quando vuoi senza perdere dati.",
+      "advancedStudiosOffDesc": "Core Loop attivo: la navigazione e l'AI Agent restano focalizzati su Discover, Vault, Progetti, On-Set Filming e Pipeline. Attivalo in qualsiasi momento senza perdere dati.",
       "advancedStudiosOnDesc": "Tutti i 21 studi sono visibili nella navigazione e negli strumenti AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
       "advancedStudiosTitle": "Studi Avanzati",
       "autoReferencePulseBtn": "Auto-riferimento ai vincitori di My Channel Pulse nei brief e nelle bozze AI",
@@ -328,7 +328,7 @@
     },
     "dmInboxBtn": "DM Inbox",
     "duplicateBtn": "Duplica",
-    "eyebrow": "DNA CREATOR · MOTORE DI PERSONALIZZAZIONE",
+    "eyebrow": "CREATOR DNA · MOTORE DI PERSONALIZZAZIONE",
     "gearFormat": {
       "audioDownloadLabel": "Download audio preferito",
       "audioStandard": ".M4A (Standard)",
@@ -379,7 +379,7 @@
       "subtitle": "Gestisce i cue di ripresa, il ritmo di lettura in tempo reale, i template NLE e le preferenze audio.",
       "title": "Attrezzatura, Ritmo e Formati"
     },
-    "headerSubtitle": "Ogni blocco salvato qui adatta Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper e Instagram DM Auto-Pilot.",
+    "headerSubtitle": "Ogni blocco salvato qui adatta Progetti, Banca Hook, Caroselli, Suoni, Riuso, Assistente IA e Auto-Pilota DM Instagram.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# dislike} other {# dislike}} · {{taboo}} taboo",
       "dislikedArchetypesTitle": "Archetipi non graditi",

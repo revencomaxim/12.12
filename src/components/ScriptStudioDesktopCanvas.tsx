@@ -405,7 +405,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                 }}
                 className="w-full min-h-[44px] md:min-h-0 text-left px-3 md:px-2.5 py-2 md:py-1.5 text-xs text-[#E2EBEE] hover:bg-white/[0.07] rounded-md transition-colors cursor-pointer flex items-center justify-between"
               >
-                <span>{preset.label}</span>
+                <span>{t(`studio:quickRewrite.${preset.id}`)}</span>
               </button>
             ))}
           </div>

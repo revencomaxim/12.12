@@ -205,7 +205,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
     if (track.avg_reel_views && track.avg_reel_views > 0) {
       metaTokens.push({
         key: 'views',
-        text: `${formatCompactMetric(track.avg_reel_views)} avg views`,
+        text: t('explore:soundsLibrary.avgViews', { count: formatCompactMetric(track.avg_reel_views) }),
       });
     }
     if (durationStr && !isCatalogTrack) {
@@ -217,7 +217,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
     if (track.is_trending) {
       metaTokens.push({
         key: 'rising',
-        text: 'Rising',
+        text: t('explore:soundsLibrary.rising'),
         className: 'text-sky-400',
       });
     }

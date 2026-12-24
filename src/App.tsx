@@ -10632,7 +10632,7 @@ export default function App() {
           ? 'AI Agent Board'
           : `AI Agent Board · ${aiBoardSectionLabel}`
         : activeTab === 'videoradar'
-          ? 'VideoRadar · Discovery Feed'
+          ? appT('workspace:activeViews.videoRadarFeed')
           : activeTab === 'tracked'
             ? 'Tracked Creators'
             : activeTab === 'schedule' || activeTab === 'home'
@@ -16053,7 +16053,7 @@ export default function App() {
             ? 'AI Agent Board'
             : `AI Agent Board · ${aiBoardSectionLabel}`
         : activeTab === 'videoradar'
-          ? 'VideoRadar · Discovery Feed'
+          ? appT('workspace:activeViews.videoRadarFeed')
           : activeTab === 'tracked'
             ? 'Tracked Creators'
             : activeTab === 'schedule' || activeTab === 'home'

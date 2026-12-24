@@ -54,18 +54,42 @@ export const AutoResizeTextarea = forwardRef<HTMLTextAreaElement, AutoResizeText
       const el = innerRef.current;
       if (!el) return;
       el.style.height = 'auto';
+      let requiredMinHeight = effectiveMinHeight;
+      const currentVal = String(el.value ?? '');
+      const placeholderText = typeof rest.placeholder === 'string' ? rest.placeholder.trim() : '';
+      if (!currentVal && placeholderText && el.clientWidth > 40 && typeof window !== 'undefined') {
+        const cs = window.getComputedStyle(el);
+        const padLeft = parseFloat(cs.paddingLeft) || 0;
+        const padRight = parseFloat(cs.paddingRight) || 0;
+        const padTop = parseFloat(cs.paddingTop) || 0;
+        const padBottom = parseFloat(cs.paddingBottom) || 0;
+        const fontSize = parseFloat(cs.fontSize) || 14;
+        const parsedLineHeight = parseFloat(cs.lineHeight);
+        const lineHeight = Number.isFinite(parsedLineHeight) ? parsedLineHeight : fontSize * 1.4;
+        const innerWidth = Math.max(60, el.clientWidth - padLeft - padRight);
+        const avgCharWidth = fontSize * 0.56;
+        const charsPerLine = Math.max(8, Math.floor(innerWidth / avgCharWidth));
+        const wrappedLines = Math.max(
+          1,
+          placeholderText.split('\n').reduce((sum, seg) => sum + Math.max(1, Math.ceil(seg.length / charsPerLine)), 0)
+        );
+        const placeholderHeight = Math.ceil(wrappedLines * lineHeight + padTop + padBottom + 2);
+        if (placeholderHeight > requiredMinHeight) {
+          requiredMinHeight = Math.min(maxHeight, placeholderHeight);
+        }
+      }
       const { heightPx, overflowY } = computeAutoResizeHeight({
         scrollHeight: el.scrollHeight,
-        minHeight: effectiveMinHeight,
+        minHeight: requiredMinHeight,
         maxHeight,
       });
       el.style.height = `${heightPx}px`;
       el.style.overflowY = overflowY;
-    }, [effectiveMinHeight, maxHeight]);
+    }, [effectiveMinHeight, maxHeight, rest.placeholder]);
 
     useLayoutEffect(() => {
       syncHeight();
-    }, [value, defaultValue, syncHeight]);
+    }, [value, defaultValue, rest.placeholder, syncHeight]);
 
     useEffect(() => {
       const el = innerRef.current;

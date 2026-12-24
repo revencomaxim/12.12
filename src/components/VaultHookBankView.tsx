@@ -616,7 +616,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                       : 'border-white/[0.08] bg-[#0B0C0E] text-zinc-400 hover:border-white/[0.14] hover:text-zinc-200'
                   }`}
                 >
-                  {opt.label}
+                  {t(`explore:vaultHooks.formatFilters.${opt.id}`)}
                 </button>
               );
             })}
@@ -975,7 +975,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                               : 'border-white/[0.08] bg-[#0B0C0E] text-zinc-500'
                           }`}
                         >
-                          {fmt.label}
+                          {t(`explore:vaultHooks.adaptFormats.${fmt.id}.label`)}
                         </button>
                       );
                     })}
@@ -1152,9 +1152,9 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                               : 'border-white/[0.08] bg-[#0B0C0E] text-zinc-400 hover:border-white/[0.15]'
                           }`}
                         >
-                          <span className="text-xs font-semibold text-zinc-100">{fmt.label}</span>
+                          <span className="text-xs font-semibold text-zinc-100">{t(`explore:vaultHooks.adaptFormats.${fmt.id}.label`)}</span>
                           <span className="mt-1 text-[10px] leading-snug text-zinc-400">
-                            {fmt.subtitle}
+                            {t(`explore:vaultHooks.adaptFormats.${fmt.id}.subtitle`)}
                           </span>
                         </button>
                       );

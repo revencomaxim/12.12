@@ -263,7 +263,9 @@
       "color_grading": "Color Grading",
       "content_strategy": "Estratégia de Conteúdo",
       "creator_growth": "Crescimento de Criador",
+      "creator_strategy_systems": "Estratégia de Criador e Sistemas de Conteúdo",
       "entrepreneurship": "Empreendedorismo",
+      "founder_growth_public": "Crescimento de Fundador e Build in Public",
       "investing_finance": "Investimentos e Finanças",
       "mindset_discipline": "Mentalidade e Disciplina",
       "nutrition_recipes": "Nutrição e Receitas",
@@ -275,6 +277,7 @@
       "solo_filmmaking": "Filmmaking Solo",
       "storytelling": "Storytelling",
       "strength_hypertrophy": "Força e Hipertrofia",
+      "tech_tools_workflows": "Tecnologia, Ferramentas e Fluxos de Trabalho",
       "travel_videography": "Videografia de Viagem",
       "videography": "Videografia",
       "visual_storytelling": "Storytelling Visual"
@@ -399,7 +402,7 @@
       "englishOnlyLabel": "Somente inglês",
       "selectorHint": "Misture Reels no seu idioma com destaques globais em inglês ou filtre por um único idioma.",
       "selectorTitle": "Mix de idiomas do Feed",
-      "smartMixLabel": "Smart Mix ({{percent}}% {{language}} + Global)",
+      "smartMixLabel": "Mix inteligente ({{percent}}% {{language}} + Global)",
       "smartMixPill": "{{language}} + Global · {{percent}}%",
       "strictOnlyLabel": "Somente {{language}}"
     }

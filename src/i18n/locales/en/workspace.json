@@ -434,7 +434,16 @@
     "workflowProgression": "Workflow Progression",
     "writingFullBlueprint": "Writing Full Blueprint...",
     "yourNicheEGFitness": "Your niche (e.g. Fitness + Nutrition, SaaS Marketing, Education...)",
-    "yourRawIdeaHotTake": "Your raw idea, hot take, mistake you see creators making, or technique you want to teach"
+    "yourRawIdeaHotTake": "Your raw idea, hot take, mistake you see creators making, or technique you want to teach",
+    "tabs": {
+      "interview": "Interview & Sparks",
+      "bangerRemix": "Banger Remix",
+      "storyLocation": "Story + Location",
+      "flopRescue": "Flop Rescue",
+      "voiceClusterer": "Voice Clusterer",
+      "hookBattle": "Hook Battle",
+      "igStories": "IG Stories"
+    }
   },
   "brainstormToolkit": {
     "activeDistraction": "Active Distraction:",
@@ -697,7 +706,22 @@
     "weeklyAiBreakdownGroundedIn": "Weekly AI Breakdown · Grounded in observed metrics",
     "whatWorkedVsWhatFlopped": "What worked vs. what flopped across",
     "window": "window.",
-    "winnersOnly15x": "Winners Only (1.5x+)"
+    "winnersOnly15x": "Winners Only (1.5x+)",
+    "syncedHoursAgo": "Synced {{hours}}h ago",
+    "notSyncedYet": "Not synced yet",
+    "range": {
+      "7d": "7D",
+      "30d": "30D",
+      "last10": "Last 10",
+      "last25": "Last 25",
+      "all": "All"
+    },
+    "sort": {
+      "latest": "Latest",
+      "views": "Most Views",
+      "outlier": "Highest Outlier",
+      "likes": "Most Likes"
+    }
   },
   "director": {
     "formats": {
@@ -992,7 +1016,14 @@
     "source": "Source",
     "tagOptional": "Tag (optional)",
     "toBoard": "To Board",
-    "useInStudio": "Use in Studio"
+    "useInStudio": "Use in Studio",
+    "filters": {
+      "all": "All Hooks",
+      "pinned": "Pinned",
+      "winning": "Winning",
+      "dm": "From DMs",
+      "vault": "Hook Bank"
+    }
   },
   "dmInbox": {
     "ampOpen": "&amp; Open @",
@@ -1591,7 +1622,14 @@
     "strength": "% strength",
     "syncedReels": "Synced Reels",
     "topExamples": "Top Examples",
-    "verifiedPostPublishResultsInstagram": "Verified post-publish results, Instagram Pulse matches, and your script edits automatically sharpen future scripts, carousels, and brainstorm ideas."
+    "verifiedPostPublishResultsInstagram": "Verified post-publish results, Instagram Pulse matches, and your script edits automatically sharpen future scripts, carousels, and brainstorm ideas.",
+    "filterAll": "All Rules",
+    "filterWinning": "Winning Patterns",
+    "filterFlop": "Flop Guardrails",
+    "filterVoice": "Voice Habits",
+    "kindWinning": "Winning Pattern",
+    "kindFlop": "Flop Guardrail",
+    "kindVoice": "Voice Habit"
   },
   "helper": {
     "allClearToday": "All clear for today — no due reminders or open tasks.",
@@ -1827,7 +1865,19 @@
     "videoEditorTitle": "Video Editor"
   },
   "mobileQuickCreate": {
-    "quickCreate": "Quick Create"
+    "quickCreate": "Quick Create",
+    "quickNoteLabel": "Quick Note",
+    "quickNoteSub": "Save an idea, hook, or reminder",
+    "imageNoteLabel": "Photo / Image Note",
+    "imageNoteSub": "Snap or upload visual inspiration",
+    "igStoriesLabel": "Quick IG Stories",
+    "igStoriesSub": "Draft a daily story sequence",
+    "guidedScriptLabel": "New Guided Script",
+    "guidedScriptSub": "Write a beat-by-beat video script",
+    "videoEditorLabel": "Edit Video / Rough Cut",
+    "videoEditorSub": "Cut silence, add captions & export MP4",
+    "newBoardLabel": "New Strategy Board",
+    "newBoardSub": "Start a fresh visual campaign canvas"
   },
   "nav": {
     "pageGuides": {
@@ -2395,7 +2445,11 @@
     "unlimitedLocalVideoEditorAmp": "Unlimited local Video Editor &amp; cached VideoRadar included",
     "upgradePlan": "Upgrade Plan",
     "yearly": "Yearly",
-    "youtumaxCreditsEur": "YouTuMax Credits · EUR"
+    "youtumaxCreditsEur": "YouTuMax Credits · EUR",
+    "bestValueNeverExpires": "Best value · Never expires",
+    "neverExpires": "Never expires",
+    "topup600Desc": "High-volume production pack — drained only after monthly credits.",
+    "topup250Desc": "Great for extra scripts, deep Reel analyses & 1K visuals."
   },
   "usageCard": {
     "keepWorkspaceFree": "Keep Workspace Free",
@@ -2757,7 +2811,16 @@
     "hookRewrite": "Hook Rewrite",
     "directorAudit": "Director Audit",
     "recordingRecipe": "Recording Recipe",
-    "strategy": "Strategy"
+    "strategy": "Strategy",
+    "hookRewritePromptPinned": "Rewrite 3 high-retention opening hooks (0–3s) adapted from {{target}} in my creator voice.",
+    "hookRewritePromptGeneric": "Give me 3 scroll-stopping opening hooks (0–3s) for my niche that avoid generic cliches.",
+    "directorAuditPromptPinned": "Run a beat-by-beat Director Audit on {{target}} — what keeps retention high and what should I adapt?",
+    "directorAuditPromptOpenScript": "Audit my currently open script beat by beat and tell me where viewers might drop off and how to fix each beat.",
+    "directorAuditPromptGeneric": "Audit my latest content concept and point out the exact pacing and retention upgrades to make.",
+    "recordingRecipePromptPinned": "Create a practical Recording Recipe (framing, lighting, pacing, and delivery cues) to shoot my adaptation of {{target}}.",
+    "recordingRecipePromptGeneric": "Give me a fast, repeatable Recording Recipe (camera framing, pacing, and audio cues) for my next reel.",
+    "strategyPromptPinned": "Turn {{target}} into 3 high-conviction content angles tailored to my brand voice and audience.",
+    "strategyPromptGeneric": "Propose 3 high-conviction short-form content angles tailored to my creator DNA for this week."
   },
   "directorEngine": {
     "zeroScriptsHeadline": "Zero scripted videos in your pipeline yet",
@@ -2850,5 +2913,39 @@
     "hook2": "What actually worked in {{niche}} this week (real breakdown)",
     "hookSprintTitle": "Fix your 0–3s hook first",
     "hookSprintSubtitle": "Draft a Reel around your #1 {{niche}} scroll-stopping opener."
+  },
+  "nextMoveChips": {
+    "bpRemixLabel": "Remix to My Concept",
+    "bpRemixDesc": "Adapt all {{count}} scene cuts & camera setups to your own topic",
+    "bpVoiceScriptLabel": "Write Beat-Timed Script in Voice DNA",
+    "bpVoiceScriptDesc": "Draft a {{seconds}}s script matching these {{count}} cuts in your Voice DNA",
+    "bpVoiceScriptPrompt": "Write a {{seconds}}-second script matching these {{count}} Visual Blueprint cuts in my Voice DNA and send the shots to Filming Mode.",
+    "bpExportResolveFilmingLabel": "Export Resolve Markers + Open Filming Mode",
+    "bpOpenFilmingLabel": "Open Filming Mode",
+    "bpExportResolveFilmingDesc": "Download .EDL cut markers and load shots into Filming Mode",
+    "bpOpenFilmingDesc": "Load this scene breakdown directly into Filming Mode",
+    "buildCarouselLabel": "Build 7-Slide Carousel",
+    "buildCarouselDesc": "Turn \"{{title}}\" into a 7-slide swipeable Instagram Carousel",
+    "draftStoriesLabel": "Draft 3 Launch Stories",
+    "draftStoriesDesc": "Generate a 3-frame Instagram Story teaser sequence with poll/slider stickers",
+    "draftStoriesPrompt": "Draft a 3-frame Instagram Story launch sequence for my open script \"{{title}}\" with interactive sticker cues in my Voice DNA.",
+    "directorPolishLabel": "Run Director Polish",
+    "directorPolishDesc": "Run 2nd-pass Director Quality Gate for sharper hooks & spoken rhythm",
+    "dissectWinnerLabel": "Dissect Winner into New Script",
+    "runFlopRescueLabel": "Run Flop Rescue",
+    "sendShotsFilmingLabel": "Send Shots to Filming Mode",
+    "sendShotsFilmingPrompt": "Send the shots from this script directly to Filming Mode grouped by camera setup.",
+    "copilotTurnCarouselPrompt": "Turn this script into a 7-slide Instagram Carousel draft in my Voice DNA.",
+    "copilotTurnStoriesPrompt": "Draft a 3-frame Instagram Story launch sequence with interactive stickers for this script.",
+    "ctxCarouselPrompt": "Turn my open script \"{{title}}\" into a 7-slide Carousel draft.",
+    "ctxStoriesPrompt": "Draft 3 launch Instagram Stories for my open script \"{{title}}\".",
+    "ctxFilmingPrompt": "Send the shots from \"{{title}}\" to Filming Mode.",
+    "defaultScriptLabel": "Draft 30s Voice-DNA Script",
+    "defaultScriptPrompt": "Write a 30-second high-retention Reel script in my Voice DNA based on my proven patterns.",
+    "defaultCarouselLabel": "Generate 7-Slide Carousel",
+    "defaultCarouselPrompt": "Generate a 7-slide authority Carousel draft for my primary content pillar."
+  },
+  "activeViews": {
+    "videoRadarFeed": "VideoRadar · Discovery Feed"
   }
 }

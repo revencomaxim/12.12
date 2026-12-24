@@ -35,13 +35,13 @@
     "statusNeedsSetup": "Requiere ajuste",
     "statusStarter": "Inicial",
     "statusStudioReady": "Listo para estudio",
-    "studioReadyHint": "Tu DNA de creador está listo: cada guion, storyboard y resumen de Pulse coincidirá con tu voz.",
+    "studioReadyHint": "Tu ADN de creador está listo: cada guion, storyboard y resumen de Pulse coincidirá con tu voz.",
     "visualKit": {
       "hint": "Define tu estilo visual o marca de agua para mantener la coherencia en carousels y marcos.",
       "label": "Estilo Visual y Kit"
     },
     "voiceTone": {
-      "hint": "Describe tu tono al hablar o calibra tu DNA de voz a partir de guiones anteriores.",
+      "hint": "Describe tu tono al hablar o calibra tu ADN de voz a partir de guiones anteriores.",
       "label": "Voz y Tono"
     }
   },
@@ -135,7 +135,7 @@
       "advancedStudiosOffDesc": "Core Loop activo: la navegación y el agente de IA se mantienen enfocados en Descubrir, Bóveda, Estudio de guiones, Grabación y Pipeline. Puedes activarlo en cualquier momento sin perder datos.",
       "advancedStudiosOnDesc": "Los 21 estudios son visibles en la navegación y herramientas de IA (Tablero de estrategia, Carruseles, Estudio visual, Storyboard, Reutilización, Bandeja de entrada DM, Canales rastreados).",
       "advancedStudiosTitle": "Estudios avanzados",
-      "autoReferencePulseBtn": "Referenciar automáticamente los ganadores de My Channel Pulse en resúmenes y borradores de AI",
+      "autoReferencePulseBtn": "Referenciar automáticamente ganadores de Channel Pulse en briefs y borradores de AI",
       "coachingStyleLabel": "Estilo de coaching de IA",
       "coachingStyles": {
         "calm_strategist": "Estratega calmado",
@@ -379,13 +379,13 @@
       "subtitle": "Potencia las indicaciones de toma, el ritmo WPM, las plantillas NLE y las preferencias de sonido.",
       "title": "Equipo, ritmo y formatos predeterminados"
     },
-    "headerSubtitle": "Cada bloque guardado aquí adapta Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper y Instagram DM Auto-Pilot.",
+    "headerSubtitle": "Cada bloque guardado aquí adapta Proyectos, Banco de ganchos, Carruseles, Sonidos, Reutilización, Asistente IA e Instagram DM automático.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# no me gusta} other {# no me gusta}} · {{taboo}} tabú",
       "dislikedArchetypesTitle": "Arquetipos rechazados",
       "dislikedFormatsTitle": "Formatos rechazados",
       "dislikedStylesTitle": "Estilos visuales rechazados",
-      "footerNote": "Las palabras tabú confirmadas aparecen en la lista negra; las reglas creativas recurrentes aparecen en Voice DNA y Creator Memory.",
+      "footerNote": "Las palabras tabú confirmadas aparecen en la lista negra; las reglas creativas recurrentes aparecen en Voice ADN y Creator Memory.",
       "noneLearnedYet": "Aún no hay nada aprendido",
       "removeArchetypeAria": "Eliminar arquetipo rechazado {{label}}",
       "removeFormatAria": "Eliminar formato rechazado {{label}}",
@@ -684,7 +684,7 @@
       "integrations": "Integraciones",
       "personalApiKey": "Clave API personal",
       "sharedQuota": "Cuota compartida",
-      "voiceDna": "Voice DNA",
+      "voiceDna": "Voice ADN",
       "voiceDnaOff": "DESACTIVADO"
     },
     "tabsAria": "Secciones de ajustes",
@@ -705,10 +705,10 @@
     "addRuleBtn": "Añadir regla",
     "addRulePlaceholder": "Añadir regla personalizada (ej. \"No usar emojis\" o \"Sé directo y seco\")...",
     "aimDuration": "Intenta que dure 30–60s",
-    "analyzeVoiceBtn": "Analizar mi Voice DNA",
+    "analyzeVoiceBtn": "Analizar mi Voice ADN",
     "analyzingVoiceBtn": "Analizando cómo hablas...",
     "antiSlopLocked": "Anti-AI-slop bloqueado",
-    "applyGloballyLabel": "Aplicar Voice DNA globalmente",
+    "applyGloballyLabel": "Aplicar Voice ADN globalmente",
     "backToProfile": "Volver al perfil",
     "banWordPlaceholder": "Prohibir una palabra o cliché...",
     "bonusPrompts": {
@@ -732,8 +732,8 @@
     "clipsReadyStatus": "{count, plural, one {# clip de audio listo para análisis de voz multimodal} other {# clips de audio listos para análisis de voz multimodal}}",
     "deleteRuleAria": "Eliminar regla {{index}}",
     "errors": {
-      "analyzeFailed": "El análisis de Voice DNA falló.",
-      "analyzeFallbackError": "No se pudo analizar el Voice DNA en este momento.",
+      "analyzeFailed": "El análisis de Voice ADN falló.",
+      "analyzeFallbackError": "No se pudo analizar el Voice ADN en este momento.",
       "fileTooLarge": "Por favor, sube una nota de voz de menos de 16 MB (30–90 segundos es lo ideal).",
       "micBlocked": "El acceso al micrófono fue bloqueado. Permite el acceso al micrófono o usa la opción de subir/pegar texto hablado abajo.",
       "micUnavailable": "No se pudo acceder al micrófono. Puedes subir una nota de voz o pegar texto hablado natural abajo.",
@@ -802,8 +802,8 @@
     },
     "noneAddedYet": "Aún no se ha añadido nada.",
     "notices": {
-      "extractedFromText": "Voice DNA extraído de tu muestra de texto hablado y activado globalmente.",
-      "extractedFromVoice": "Voice DNA extraído directamente de tu muestra de voz y activado globalmente."
+      "extractedFromText": "Voice ADN extraído de tu muestra de texto hablado y activado globalmente.",
+      "extractedFromVoice": "Voice ADN extraído directamente de tu muestra de voz y activado globalmente."
     },
     "orTypeBelow": "O escribe/pega el discurso sin editar a continuación:",
     "paceNotMeasured": "Ritmo no medido (graba audio para obtener WPM exactas)",
@@ -824,9 +824,9 @@
     "sampleStoryHeader": "Ejemplo de secuencia de Instagram Story · {{title}}",
     "shufflePrompt": "Cambiar prompt",
     "startSpeakingTest": "Iniciar prueba de habla",
-    "statusActive": "Voice DNA activo globalmente",
+    "statusActive": "Voice ADN activo globalmente",
     "statusDesc": "Se aplica automáticamente al agente IA de YouTuMax, Instagram Stories, guiones, hooks, lluvias de ideas y carruseles.",
-    "statusPaused": "Voice DNA pausado",
+    "statusPaused": "Voice ADN pausado",
     "step1Badge": "Paso 1 · Requerido · 30–60s",
     "step1Label": "Paso 1 — Nota de voz cotidiana",
     "step1Prompts": {
@@ -842,7 +842,7 @@
     "targetSpeedLabel": "Velocidad objetivo (WPM)",
     "testMyVoiceBtn": "Probar mi voz",
     "testingVoiceBtn": "Probando tu voz...",
-    "textReadyStatus": "Muestra de texto hablado lista para el análisis de Voice DNA",
+    "textReadyStatus": "Muestra de texto hablado lista para el análisis de Voice ADN",
     "toneAndEnergyLabel": "Tono y energía",
     "uploadVoiceMemoBtn": "Subir nota de voz (.mp3 / .m4a / .wav)",
     "uploadedMemoStepLabel": "Nota de voz subida ({{fileName}})",

@@ -28,20 +28,20 @@
       "label": "Matériel et Éclairage"
     },
     "igHandle": {
-      "hint": "Associez votre @handle pour que Channel Pulse et le suivi des performances restent centrés sur vous.",
+      "hint": "Liez votre @handle pour que Channel Pulse et le suivi des outliers restent ciblés sur vous.",
       "label": "Identifiant Instagram"
     },
     "statusCalibrated": "Calibré",
     "statusNeedsSetup": "À configurer",
     "statusStarter": "Débutant",
     "statusStudioReady": "Prêt pour le studio",
-    "studioReadyHint": "Votre DNA de créateur est prêt : chaque script, storyboard et brief Pulse correspondra à votre voix.",
+    "studioReadyHint": "Votre ADN de créateur est prêt : chaque script, storyboard et brief Pulse correspondra à votre voix.",
     "visualKit": {
       "hint": "Définissez votre ambiance visuelle ou votre filigrane pour des carousels et des cadres cohérents.",
       "label": "Ambiance et Kit Visuel"
     },
     "voiceTone": {
-      "hint": "Décrivez votre ton ou calibrez votre DNA vocal à partir de vos anciens scripts.",
+      "hint": "Décrivez votre ton ou calibrez votre ADN vocal à partir de vos anciens scripts.",
       "label": "Voix et Ton"
     }
   },
@@ -132,7 +132,7 @@
       "systemStatusAdminBtn": "État du système (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Core Loop actif — la navigation et l'Agent AI restent concentrés sur Découverte, Coffre, Script Studio, Tournage et Pipeline. Activez à tout moment sans perte de données.",
+      "advancedStudiosOffDesc": "Core Loop actif — la navigation et l'agent AI restent concentrés sur Discover, Vault, Projets, On-Set Filming et Pipeline. Activez à tout moment sans perte de données.",
       "advancedStudiosOnDesc": "Les 21 studios sont visibles dans la navigation et les outils IA (Stratégie, Carrousels, Studio Visuel, Storyboard, Repurpose, DM, Chaînes suivies).",
       "advancedStudiosTitle": "Studios avancés",
       "autoReferencePulseBtn": "Auto-référencer les succès de ma chaîne dans les briefs & drafts",
@@ -328,7 +328,7 @@
     },
     "dmInboxBtn": "Boîte de réception DM",
     "duplicateBtn": "Dupliquer",
-    "eyebrow": "ADN DE CRÉATEUR · MOTEUR DE PERSONNALISATION",
+    "eyebrow": "ADN CRÉATEUR · MOTEUR DE PERSONNALISATION",
     "gearFormat": {
       "audioDownloadLabel": "Format audio préféré",
       "audioStandard": ".M4A (Standard)",
@@ -379,7 +379,7 @@
       "subtitle": "Alimente les indications de plans, le débit WPM, les templates NLE et les préférences audio.",
       "title": "Matériel, débit et formats par défaut"
     },
-    "headerSubtitle": "Chaque bloc enregistré ici adapte Script Studio, Banque d'accroches, Carousels, Sons, Repurpose, Assistant AI personnel et Pilote auto Instagram DM.",
+    "headerSubtitle": "Chaque bloc enregistré ici adapte Projets, Banque de hooks, Carrousels, Sons, Recyclage, Assistant IA et Auto-Pilote DM Instagram.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# rejet} other {# rejets}} · {{taboo}} tabous",
       "dislikedArchetypesTitle": "Archétypes rejetés",
@@ -684,7 +684,7 @@
       "integrations": "Intégrations",
       "personalApiKey": "Clé API perso",
       "sharedQuota": "Quota partagé",
-      "voiceDna": "Voice DNA",
+      "voiceDna": "Voice ADN",
       "voiceDnaOff": "DÉSACTIVÉ"
     },
     "tabsAria": "Sections des paramètres",
@@ -705,10 +705,10 @@
     "addRuleBtn": "Ajouter une règle",
     "addRulePlaceholder": "Ajouter une règle (ex: \"Pas d'emojis\" ou \"Style direct et sec\")...",
     "aimDuration": "Visez 30–60s",
-    "analyzeVoiceBtn": "Analyser mon Voice DNA",
+    "analyzeVoiceBtn": "Analyser mon Voice ADN",
     "analyzingVoiceBtn": "Analyse de votre élocution...",
     "antiSlopLocked": "Anti-AI-slop verrouillé",
-    "applyGloballyLabel": "Appliquer Voice DNA globalement",
+    "applyGloballyLabel": "Appliquer Voice ADN globalement",
     "backToProfile": "Retour au profil",
     "banWordPlaceholder": "Bannir un mot ou cliché...",
     "bonusPrompts": {
@@ -732,8 +732,8 @@
     "clipsReadyStatus": "{count, plural, one {# clip audio prêt pour l'analyse vocale multimodale} other {# clips audio prêts pour l'analyse vocale multimodale}}",
     "deleteRuleAria": "Supprimer la règle {{index}}",
     "errors": {
-      "analyzeFailed": "L'analyse Voice DNA a échoué.",
-      "analyzeFallbackError": "Impossible d'analyser le Voice DNA pour le moment.",
+      "analyzeFailed": "L'analyse Voice ADN a échoué.",
+      "analyzeFallbackError": "Impossible d'analyser le Voice ADN pour le moment.",
       "fileTooLarge": "Veuillez importer un mémo vocal de moins de 16 Mo (30–90 secondes idéalement).",
       "micBlocked": "Accès micro bloqué. Autorisez le micro ou utilisez l'import/texte ci-dessous.",
       "micUnavailable": "Accès micro impossible. Importez un mémo ou collez du texte parlé ci-dessous.",
@@ -802,8 +802,8 @@
     },
     "noneAddedYet": "Aucune ajoutée pour l'instant.",
     "notices": {
-      "extractedFromText": "Voice DNA extraite de votre échantillon de texte parlé et activée globalement.",
-      "extractedFromVoice": "Voice DNA extraite directement de votre échantillon vocal et activée globalement."
+      "extractedFromText": "Voice ADN extraite de votre échantillon de texte parlé et activée globalement.",
+      "extractedFromVoice": "Voice ADN extraite directement de votre échantillon vocal et activée globalement."
     },
     "orTypeBelow": "Ou tapez/collez votre texte brut ci-dessous :",
     "paceNotMeasured": "Rythme non mesuré (enregistrez de l'audio pour obtenir les mots/min)",
@@ -824,9 +824,9 @@
     "sampleStoryHeader": "Exemple de séquence Instagram Story · {{title}}",
     "shufflePrompt": "Changer de prompt",
     "startSpeakingTest": "Démarrer le test de parole",
-    "statusActive": "Voice DNA active globalement",
+    "statusActive": "Voice ADN active globalement",
     "statusDesc": "Appliquée automatiquement à l'agent YouTuMax AI, aux Instagram Stories, scripts, hooks, brainstorms et carrousels.",
-    "statusPaused": "Voice DNA en pause",
+    "statusPaused": "Voice ADN en pause",
     "step1Badge": "Étape 1 · Requis · 30–60s",
     "step1Label": "Étape 1 — Message vocal du quotidien",
     "step1Prompts": {
@@ -842,7 +842,7 @@
     "targetSpeedLabel": "Vitesse cible (mots/min)",
     "testMyVoiceBtn": "Tester ma voix",
     "testingVoiceBtn": "Test de votre voix en cours...",
-    "textReadyStatus": "Échantillon de texte parlé prêt pour l'analyse Voice DNA",
+    "textReadyStatus": "Échantillon de texte parlé prêt pour l'analyse Voice ADN",
     "toneAndEnergyLabel": "Ton et énergie",
     "uploadVoiceMemoBtn": "Importer un mémo vocal (.mp3 / .m4a / .wav)",
     "uploadedMemoStepLabel": "Mémo vocal importé ({{fileName}})",

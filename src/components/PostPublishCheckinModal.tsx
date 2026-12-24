@@ -338,10 +338,10 @@ export const PostPublishCheckinModal: React.FC<PostPublishCheckinModalProps> = (
                     >
                       <div className="inline-flex items-center gap-1.5 text-xs font-semibold">
                         <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{opt.label}</span>
+                        <span className="truncate">{t(`studio:postPublish.outcomes.${opt.id}.label`)}</span>
                       </div>
                       <span className="text-[10.5px] leading-snug opacity-80 line-clamp-2">
-                        {opt.hint}
+                        {t(`studio:postPublish.outcomes.${opt.id}.hint`)}
                       </span>
                     </button>
                   );

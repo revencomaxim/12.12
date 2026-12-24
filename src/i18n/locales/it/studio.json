@@ -348,7 +348,7 @@
         "2": "Walkthrough in camera + Cutaway",
         "3": "Demo rapida solo testo"
       },
-      "displayLabel": "Tutorial / Breakdown",
+      "displayLabel": "Tutorial / Analisi",
       "modeSelector": {
         "label": "Stile tutorial",
         "options": {
@@ -817,6 +817,8 @@
     "brainstormNicheSpecificIdeasBreakDown": "Brainstorming di idee specifiche per la tua nicchia, analisi del perché questo Reel ha funzionato e invio degli angoli vincenti direttamente nel tuo brief — gratis prima di consumare i crediti script.",
     "closeAskAiPanel": "Chiudi pannello Ask AI",
     "directBeforeYouGenerate": "Dirigi prima di generare",
+    "modeAdvanced": "Avanzato",
+    "modeExpress": "Express",
     "proofCue": "Cue di prova",
     "quickStarters": "Avvio rapido",
     "retry": "Riprova",
@@ -826,6 +828,12 @@
     "sourceChannelPulse": "Channel Pulse",
     "sourceDna": "DNA",
     "sourceDnaWithNiche": "DNA ({{niche}})",
+    "starters": {
+      "honestCritique": "Critica onesta: perché potrebbe fallire?",
+      "ideas5": "Dammi 5 idee nella mia nicchia per questo formato",
+      "realProof": "Aiutami a scrivere un dettaglio di prova reale",
+      "viralBreakdown": "Analizza perché questo Reel è diventato virale"
+    },
     "thinkingLikeADirector": "Pensando come un regista...",
     "undo": "Annulla",
     "used": "Utilizzato"
@@ -974,7 +982,15 @@
     "writingScript": "Scrittura script...",
     "yourInput": "Il tuo input:",
     "yourRealProofOrStoryDetail": "La tua prova reale o dettaglio della storia",
-    "yourVideoIdea": "La tua idea video"
+    "yourVideoIdea": "La tua idea video",
+    "creditsCount": "{{count}} cr"
+  },
+  "briefModal": {
+    "appliedToBrief": "Applicato al Brief",
+    "ideaFilledIntoBrief": "Idea inserita nel Brief",
+    "requestTimedOutSec": "Richiesta scaduta dopo {{seconds}}s.",
+    "slotSuggestionsLoadFailed": "Impossibile caricare i suggerimenti al momento.",
+    "slotSuggestionsTimedOut": "I suggerimenti hanno richiesto troppo tempo. Clicca su Aggiorna per riprovare o scrivine uno tu."
   },
   "briefOptions": {
     "angles": {
@@ -1087,14 +1103,14 @@
     "fieldIdea": "Idea",
     "fieldTargetLength": "Durata target",
     "fieldVideoGoal": "Obiettivo del video",
+    "listAnd": " e ",
     "subjectHelper": "Obbligatorio: conferisce allo script il tuo punto di vista preciso invece di riempitivi generici.",
     "subjectLabel": "Il tuo argomento / Concetto chiave",
     "subjectOpt0": "Il più grande errore da principiante da smettere di fare",
     "subjectOpt1": "Analisi del flusso di lavoro in 3 passaggi che uso quotidianamente",
     "subjectOpt2": "Prova del prima-e-dopo con una piccola modifica",
     "subjectPlaceholder": "es. Perché sovraesporre le luci principali appiattisce i toni della pelle nei talking-head",
-    "subjectPrompt": "Quale momento, intuizione o errore specifico stiamo trasformando in una storia oggi?",
-    "listAnd": " e "
+    "subjectPrompt": "Quale momento, intuizione o errore specifico stiamo trasformando in una storia oggi?"
   },
   "desktopCanvas": {
     "action": "& Azione",
@@ -1261,7 +1277,7 @@
     "productionFormat": "Formato di produzione",
     "scriptInspector": "Ispettore script",
     "scriptSettings": "Impostazioni script",
-    "scriptStudioInspector": "Inspector di Script Studio",
+    "scriptStudioInspector": "Inspector di Progetti",
     "scriptStyle": "Stile script",
     "socialCaption": "Caption social",
     "socialCaption2": "Caption social",
@@ -1373,6 +1389,11 @@
     "buildingScript": "Creazione script...",
     "closeReelToScriptExpress": "Chiudi Reel to Script Express",
     "fullBrief": "Brief completo",
+    "genSteps": {
+      "step1": "Estrazione hook virale e arco di retention",
+      "step2": "Adattamento dell'angolo al tuo Creator DNA",
+      "step3": "Scrittura di beat pronti per il set e 3 hook virali"
+    },
     "ldquo": "&ldquo;",
     "length": "Durata",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop attivo · Applicato automaticamente al prossimo script",
@@ -1382,6 +1403,11 @@
     "rdquo": "&rdquo;",
     "scriptVideoEditor": "Script → Editor Video",
     "shootFormat": "Formato riprese",
+    "shootStyles": {
+      "hybrid": "Ibrido",
+      "talking_head": "Parlato in camera",
+      "voiceover_broll": "Voiceover + B-Roll"
+    },
     "swappableAnytimeInStudio": "Modificabile in qualsiasi momento in Studio",
     "turnThisViralStructureIntoYour": "Trasforma questa struttura virale nel tuo script pronto per le riprese",
     "viralHookAngles": "Angolazioni hook virali",
@@ -1993,7 +2019,7 @@
   "learningAnalyzer": {
     "activeAiMemory": "Memoria AI attiva",
     "activeInAi": "Attivo nell'AI",
-    "activeVerifiedLearningsAutomaticallyGuideB": "Gli apprendimenti verificati guidano automaticamente Brainstorm, Script Studio, Hooks & Director",
+    "activeVerifiedLearningsAutomaticallyGuideB": "Gli apprendimenti verificati guidano automaticamente Brainstorm, Progetti, Hooks e Director",
     "aiLearningMemoryBank": "Banca memoria apprendimento AI (",
     "aiScriptPerformanceAnalyzerSelfLearning": "Analizzatore performance script AI · Database auto-apprendimento",
     "analyzeScriptSaveToAiMemory": "Analizza script e salva in memoria AI",
@@ -2237,6 +2263,20 @@
     "n10SecondPostPublishCheckIn": "Check-in di 10 secondi post-pubblicazione",
     "newFollowers": "Nuovi Follower",
     "optional": "(opzionale)",
+    "outcomes": {
+      "banger": {
+        "hint": "Supera le tue visualizzazioni o salvataggi abituali",
+        "label": "Successo"
+      },
+      "flop": {
+        "hint": "Hook o ritmo calati troppo presto",
+        "label": "Sotto la media"
+      },
+      "solid": {
+        "hint": "Raggiunta la copertura di base",
+        "label": "Solido"
+      }
+    },
     "postPublish10SecondCheckIn": "Check-in di 10 secondi post-pubblicazione",
     "rdquo": "&rdquo;",
     "saves": "Salvataggi",
@@ -2320,6 +2360,12 @@
     "searchProvenScriptBlueprints": "Cerca script blueprint comprovati",
     "showing": "Mostrando",
     "tryClearingYourSearchOrSwitching": "Prova a cancellare la ricerca o torna a Tutti gli obiettivi e formati."
+  },
+  "quickRewrite": {
+    "custom": "Personalizzato...",
+    "punchier": "Più incisivo",
+    "raw": "Più grezzo / Autentico",
+    "shorter": "Più breve"
   },
   "reviewShare": {
     "appendNoteToBeatDeliveryCue": "Aggiungi nota al cue di consegna del beat",
@@ -2454,10 +2500,32 @@
     "waveformCuts": "Forma d'onda e tagli",
     "zoomCutCadenceMode": "Modalità cadenza zoom"
   },
+  "scriptRedo": {
+    "freshAngle": {
+      "instruction": "Mantieni l'argomento principale ma affrontalo da un punto di vista controcorrente e con nuove prove B-Roll.",
+      "label": "Nuova prospettiva"
+    },
+    "moreSpecific": {
+      "instruction": "Aggiungi numeri concreti, meccanismi reali, framework o prove di settore passo dopo passo nei beat.",
+      "label": "Più specifico"
+    },
+    "sharperHook": {
+      "instruction": "Rendi i primi 4 secondi molto più audaci e capaci di interrompere lo schema con uno stacco visivo più forte.",
+      "label": "Hook più incisivo"
+    },
+    "simplerLanguage": {
+      "instruction": "Riscrivi con un linguaggio quotidiano più semplice e diretto, senza perdere l'autorità nel settore.",
+      "label": "Linguaggio semplice"
+    },
+    "tighterPacing": {
+      "instruction": "Taglia tutte le parole riempitive e stringi ogni beat affinché colpisca più velocemente con una retention maggiore.",
+      "label": "Ritmo serrato"
+    }
+  },
   "scriptStudio": {
     "acceptAll": "Accetta tutto",
     "active": "Attivo (",
-    "adaptAnyBreakoutReelIntoA": "Adatta qualsiasi Reel di successo in uno Script, Shot List, Storyboard o Skit pronto per le riprese in 3 clic — oppure scegli un formato da scrivere da zero.",
+    "adaptAnyBreakoutReelIntoA": "Adatta qualsiasi Reel di successo in uno Script, Shot List, Storyboard o Skit pronto per le riprese in 3 clic, oppure scegli un formato da scrivere da zero.",
     "ai": "AI",
     "aiPlaybook": "AI Playbook (",
     "aiScriptActions": "Azioni script AI",
@@ -2846,7 +2914,7 @@
     "linkScriptOptional": "Collega script (Opzionale)",
     "localRoughCutVoicePolishCaptions": "Rough cut locale, pulizia voce, captions & export MP4",
     "noSavedScriptsYetFreeformMode": "Nessuno script salvato — la modalità Freeform ha tutti gli strumenti pronti.",
-    "openLinkedScriptInScriptStudio": "Apri lo script collegato in Script Studio",
+    "openLinkedScriptInScriptStudio": "Apri lo script collegato in Progetti",
     "optional": "Opzionale",
     "savedScripts": "Script salvati (",
     "script": "Script",

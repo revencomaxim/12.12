@@ -1007,7 +1007,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
-              <span className="whitespace-nowrap">{adaptButtonLabel?.trim() || t('explore:reelPlayerModal.adaptScript')}</span>
+              <span className="truncate">{adaptButtonLabel?.trim() || t('explore:reelPlayerModal.adaptScript')}</span>
             </button>
 
             <button

@@ -35,7 +35,7 @@ import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
 import type { LibrarySubTab } from '../utils/mobileNavUtils';
 import type { VaultHookCategory } from '../data/vaultHookBank';
 import { filterScriptsByCategoryTag } from '../utils/vaultSubnavFilterUtils';
-import { useRequireNamespace } from '../i18n/LanguageContext';
+import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export type VaultTabId = 'reels' | 'hooks' | 'blueprints' | 'dm-inbox' | 'pipeline' | 'docs';
 
@@ -218,6 +218,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   onCategoryFilterChange,
 }) => {
   useRequireNamespace('explore');
+  const { t } = useLanguage();
   const [internalTab, setInternalTab] = useState<VaultTabId>(() => mapInitialTab(initialTab));
   const activeTab = controlledTab ?? internalTab;
   const filteredDocsSavedScripts = filterScriptsByCategoryTag(savedScripts, categoryFilter);
@@ -228,12 +229,12 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'reels', label: 'Saved Reels', icon: Bookmark },
-    { id: 'hooks', label: 'Hook Bank (210+)', icon: Zap },
-    { id: 'blueprints', label: `Reference Blueprints (${referenceScripts.length})`, icon: BookOpen },
-    { id: 'dm-inbox', label: 'DM Inbox', icon: Inbox },
-    { id: 'pipeline', label: 'Pipeline Board', icon: Kanban },
-    { id: 'docs', label: 'Google Docs', icon: FileText },
+    { id: 'reels', label: t('explore:vaultTabs.savedReels'), icon: Bookmark },
+    { id: 'hooks', label: t('explore:vaultTabs.hookBank'), icon: Zap },
+    { id: 'blueprints', label: t('explore:vaultTabs.referenceBlueprints', { count: referenceScripts.length }), icon: BookOpen },
+    { id: 'dm-inbox', label: t('explore:vaultTabs.dmInbox'), icon: Inbox },
+    { id: 'pipeline', label: t('explore:vaultTabs.pipelineBoard'), icon: Kanban },
+    { id: 'docs', label: t('explore:vaultTabs.googleDocs'), icon: FileText },
   ];
 
   return (

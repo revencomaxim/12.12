@@ -345,7 +345,7 @@
     "month": "Mês",
     "monthAmpPulse": "Mês &amp; Pulso",
     "myChannelPulse": "Pulso do meu canal",
-    "noScriptsDraftedYetCreate": "Nenhum roteiro criado ainda — crie um no Script Studio ou monte um storyboard em branco.",
+    "noScriptsDraftedYetCreate": "Nenhum script criado ainda — crie um no Projetos ou monte um storyboard em branco.",
     "noScriptsDraftedYetStart": "Nenhum roteiro criado ainda — comece um no Studio ou monte um quadro em branco abaixo.",
     "openScriptBoard": "Abrir Quadro de Roteiro",
     "productionBoard": "Quadro de Produção",
@@ -491,7 +491,7 @@
     "needs3Views": "Requer 3+ visualizações",
     "nextTip": "Próxima dica",
     "noDmReelsMatchYour": "Nenhum Reel na DM corresponde à sua busca ou filtro de modo",
-    "noLearnedPatternsYetLog": "Nenhum padrão aprendido ainda. Registre uma verificação pós-publicação, reescreva um rascunho no Script Studio ou sincronize seu Instagram Pulse para começar a construir seu playbook automaticamente.",
+    "noLearnedPatternsYetLog": "Nenhum padrão aprendido ainda. Registre um check-in pós-publicação, reescreva um rascunho no Projetos ou sincronize seu Instagram Pulse para começar a montar seu playbook automaticamente.",
     "noPaidSubscribersYetFree": "Sem assinantes pagos ainda · {{v1}} gratuitos",
     "noRecordedForThisProfile": "Nenhum {{v1}} registrado para este perfil ainda.",
     "noReelsHit15x": "Nenhum Reel atingiu 1,5x da mediana neste intervalo ainda.",
@@ -577,7 +577,7 @@
     "tailoredConceptsReady": "{{v1}} conceitos personalizados prontos",
     "target40Emerald": "Alvo >= 40% (esmeralda)",
     "thisActionWillModifyAn": "Esta ação modificará um documento existente na sua conta do Google Docs, inserindo uma nova página e anexando as tabelas do roteiro de produção selecionado ao final do arquivo.",
-    "thisWillReplaceTheContents": "Isso substituirá o conteúdo do Google Doc dedicado vinculado pelas suas edições mais recentes no Script Studio.",
+    "thisWillReplaceTheContents": "Isso substituirá o conteúdo do Google Docs vinculado pelas suas edições mais recentes no Projetos.",
     "thumbsMp4OnDemand": "{{v1}} miniaturas · MP4 sob demanda",
     "topPerformer": "Melhor Desempenho",
     "totalLoggedViews": "{{v1}} visualizações registradas no total",
@@ -596,7 +596,7 @@
     "verifyYourEmailToSpend": "Verifique seu e-mail{{v1}} para gastar seus 30 créditos gratuitos.",
     "visualPatternInterruptHook": "Hook de Interrupção de Padrão Visual",
     "voice": "Voz",
-    "whenTurnedOnEditsMade": "Quando ativado, as edições feitas no Script Studio substituirão automaticamente o corpo dos Google Docs dedicados criados a partir desses roteiros. Documentos de séries principais onde você adicionou episódios permanecem manuais e nunca serão sobrescritos.",
+    "whenTurnedOnEditsMade": "Quando ativado, as edições feitas no Projetos substituirão automaticamente o corpo dos Google Docs criados a partir desses scripts. Documentos de séries principais onde você adicionou episódios permanecem manuais e nunca serão sobrescritos.",
     "winningLesson": "Lição vencedora: {{v1}}",
     "wordsSentence": "· ~{{v1}} palavras/frase",
     "writing5AiHooks": "Escrevendo 5 AI Hooks...",
@@ -661,6 +661,15 @@
     "startFresh": "Começar do zero",
     "synthesize3OriginalEpisodePitches": "Sintetizar 3 Pitches de Episódios Originais",
     "synthesizingOriginalPitches": "Sintetizando Pitches Originais...",
+    "tabs": {
+      "bangerRemix": "Remix de Sucesso",
+      "flopRescue": "Resgate de Flop",
+      "hookBattle": "Batalha de Hook",
+      "igStories": "IG Stories",
+      "interview": "Entrevista & Sparks",
+      "storyLocation": "História + Local",
+      "voiceClusterer": "Clusterizador de Voz"
+    },
     "target": "· Alvo ~",
     "targetVideoLength": "Duração Alvo do Vídeo",
     "transcribing": "Transcrevendo...",
@@ -815,9 +824,18 @@
   },
   "copilotStarter": {
     "directorAudit": "Auditoria de Direção",
+    "directorAuditPromptGeneric": "Audite meu conceito de conteúdo mais recente e aponte as melhorias exatas de ritmo e retenção a serem feitas.",
+    "directorAuditPromptOpenScript": "Audite meu script aberto beat a beat e me diga onde os espectadores podem desistir e como corrigir cada beat.",
+    "directorAuditPromptPinned": "Faça uma Auditoria de Diretor beat a beat em {{target}} — o que mantém a retenção alta e o que devo adaptar?",
     "hookRewrite": "Reescrever Gancho",
+    "hookRewritePromptGeneric": "Me dê 3 hooks de abertura (0–3s) que interrompem o scroll para o meu nicho, evitando clichês genéricos.",
+    "hookRewritePromptPinned": "Reescreva 3 hooks de abertura de alta retenção (0–3s) adaptados de {{target}} na minha voz de criador.",
     "recordingRecipe": "Receita de Gravação",
-    "strategy": "Estratégia"
+    "recordingRecipePromptGeneric": "Me dê uma Receita de Gravação rápida e repetível (enquadramento de câmera, ritmo e dicas de áudio) para meu próximo reel.",
+    "recordingRecipePromptPinned": "Crie uma Receita de Gravação prática (enquadramento, iluminação, ritmo e dicas de entrega) para gravar minha adaptação de {{target}}.",
+    "strategy": "Estratégia",
+    "strategyPromptGeneric": "Proponha 3 ângulos de conteúdo de formato curto de alta convicção adaptados ao meu DNA de criador para esta semana.",
+    "strategyPromptPinned": "Transforme {{target}} em 3 ângulos de conteúdo de alta convicção adaptados à minha voz de marca e audiência."
   },
   "creditPill": {
     "cr": "cr",
@@ -872,7 +890,7 @@
     "closeImportDrawer": "Fechar importação",
     "comments": "comentários",
     "connectYourInstagramChannel": "Conecte seu canal do Instagram",
-    "creatorDna": "Creator DNA",
+    "creatorDna": "DNA de Criador",
     "dateRange": "Período",
     "discussionDriver": "Gerador de discussão",
     "dismissSyncNotice": "Dispensar aviso",
@@ -901,6 +919,7 @@
     "next3Moves": "Próximos 3 passos",
     "next3Moves2": "Próximos 3 Passos",
     "noReelsFoundInThe": "Nenhum Reel encontrado em",
+    "notSyncedYet": "Não sincronizado ainda",
     "onIg": "no IG",
     "open": "Abrir @",
     "openBoard": "Abrir Board →",
@@ -910,6 +929,13 @@
     "outlierSpotlight": "Destaque de performance",
     "performanceSignals": "Sinais de performance",
     "performanceSignals2": "Sinais de Performance",
+    "range": {
+      "30d": "30D",
+      "7d": "7D",
+      "all": "Tudo",
+      "last10": "Últimos 10",
+      "last25": "Últimos 25"
+    },
     "reAnalyze": "Reanalisar",
     "reAnalyzePatterns": "Reanalisar padrões",
     "readsExactNumbers2185": "Lê números exatos (2.185, 12,4K, 58,2K) e combina títulos de capa ou curtidas automaticamente.",
@@ -923,9 +949,16 @@
     "scheduled": "Agendado",
     "scriptLinked": "Script vinculado",
     "showAllReels": "Ver todos os Reels",
+    "sort": {
+      "latest": "Mais Recente",
+      "likes": "Mais Curtidas",
+      "outlier": "Maior Outlier",
+      "views": "Mais Visualizações"
+    },
     "sortReels": "Ordenar Reels",
     "switchToAll": "Mudar para Todos",
     "syncYourPublicReelsTo": "Sincronize seus Reels públicos para identificar vencedores, pontos ideais de duração, sinais em legendas e próximos passos prontos para o Studio.",
+    "syncedHoursAgo": "Sincronizado há {{hours}}h",
     "syncedOnDate": "Sincronizado em {{date}}",
     "syncingChannel": "Sincronizando canal...",
     "trackedReels": "Reels monitorados",
@@ -1003,7 +1036,7 @@
         "dnaWhy": {
           "developing_fading": "Seu DNA de Criador ainda está vazio, então os hooks e as sugestões do VideoRadar ficam genéricos. Defina seu nicho + estágio em 2 minutos para desbloquear briefings personalizados.",
           "mastered_shorthand": "DNA vazio. Defina nicho e estágio para calibrar hooks.",
-          "novice_full": "Definir seu nicho, público e janela de tempo diária permite que o YouTuMax adapte cada hook e lista de cenas à sua configuração real de câmera. Uma vez definido, o VideoRadar e o Adapt Script param de adivinhar e começam a combinar com sua voz exata. Leva menos de 2 minutos."
+          "novice_full": "Definir seu nicho, audiência e janela de tempo diária permite que o YouTuMax adapte cada hook e shot list à sua configuração de câmera real. Uma vez definido, o VideoRadar e o Adapt Script param de adivinhar e começam a combinar com sua voz exata. Leva menos de 2 minutos."
         },
         "scriptCta": "Criar Primeiro Script →",
         "scriptSeedPrompt": "Dê-me 3 ideias concretas e simples de vídeos talking-head de 30 segundos adaptadas ao meu nicho para que eu possa roteirizar e filmar minha primeira vitória hoje.",
@@ -1042,7 +1075,7 @@
         "seedPrompt": "O criador monitorado @{{handle}} acabou de postar um Reel outlier {{ratio}} (\"{{title}}\"). Analise por que essa estrutura de gancho superou a média e sugira 2 formas originais de adaptar o padrão para o meu nicho sem copiar.",
         "title": "Remixe o Reel outlier {{ratio}} de @{{handle}}",
         "why": {
-          "developing_fading": "@{{handle}} teve um breakout de {{ratio}} há menos de 48h. Abra o Tracked & Adapt Script para pegar emprestada a mecânica estrutural do hook para o seu próprio tópico.",
+          "developing_fading": "@{{handle}} atingiu um breakout de {{ratio}} há menos de 48h. Abra o Tracked & Adapt Script para pegar emprestada a mecânica estrutural do hook para o seu próprio tópico.",
           "mastered_shorthand": "Outlier {{ratio}} de @{{handle}} (<48h). Remixe a estrutura agora.",
           "novice_full": "Um criador na sua lista de monitoramento postou um outlier {{ratio}} nas últimas 48 horas (\"{{title}}\"). Adaptar a estrutura comprovada do gancho para sua própria voz permite que você aproveite um formato validado antes que todos copiem."
         }
@@ -1149,7 +1182,7 @@
     "developerModeEndToEnd": "Modo Desenvolvedor · Testes e Diagnósticos de Ponta a Ponta",
     "dmInbox": "Caixa de Entrada de DMs",
     "eaaUnifiedLoginOrIgaa": "EAA... (Login Unificado) ou IGAA...",
-    "estUsd": "Est. USD",
+    "estUsd": "USD est.",
     "estimatedUsd": "USD Estimado",
     "forwardAnyPublicReelVia": "Encaminhe qualquer Reel público via DM do Instagram para @",
     "generateCode": "Gerar Código",
@@ -1241,6 +1274,13 @@
     "clearHookSearch": "Limpar busca de hooks",
     "copied": "Copiado",
     "copyHook": "Copiar Hook",
+    "filters": {
+      "all": "Todos os Hooks",
+      "dm": "Das DMs",
+      "pinned": "Fixados",
+      "vault": "Banco de Hooks",
+      "winning": "Vencedores"
+    },
     "hookCategory": "Categoria de hook",
     "inVault": "No Cofre",
     "ldquo": "&ldquo;",
@@ -1631,7 +1671,7 @@
         "summary": "Revise os Reels que você encaminhou via DMs do Instagram e transforme-os em ativos salvos.",
         "tip1Detail": "Envie Reels inspiradores enquanto navega no Instagram para que eles cheguem aqui automaticamente.",
         "tip1Label": "Encaminhe Reels",
-        "tip2Detail": "Salve os vencedores na sua Biblioteca ou envie-os diretamente para o Video Analyzer.",
+        "tip2Detail": "Salve os vencedores na sua Biblioteca ou envie-os direto para o Video Analyzer.",
         "tip2Label": "Triagem Rápida",
         "tip3Detail": "Arquive itens processados para que apenas novas ideias criativas permaneçam.",
         "tip3Label": "Mantenha a Caixa Limpa",
@@ -1848,6 +1888,13 @@
     "avoid": "Evitar:",
     "confirmed": "Confirmado",
     "filterActiveBrainRules": "Filtrar regras ativas do Brain",
+    "filterAll": "Todas as Regras",
+    "filterFlop": "Prevenção de Flop",
+    "filterVoice": "Hábitos de Voz",
+    "filterWinning": "Padrões Vencedores",
+    "kindFlop": "Prevenção de Flop",
+    "kindVoice": "Hábito de Voz",
+    "kindWinning": "Padrão Vencedor",
     "learnedStylePlaybook": "Playbook de Estilo Aprendido",
     "patternsGuidingYourStudio": "Padrões que guiam seu Studio",
     "pinned": "Fixado",
@@ -2140,7 +2187,19 @@
     "videoEditorTitle": "Editor de Vídeo"
   },
   "mobileQuickCreate": {
-    "quickCreate": "Criação Rápida"
+    "guidedScriptLabel": "Novo Roteiro Guiado",
+    "guidedScriptSub": "Escreva um roteiro de vídeo batida a batida",
+    "igStoriesLabel": "Stories Rápidos",
+    "igStoriesSub": "Rascunhe uma sequência diária de stories",
+    "imageNoteLabel": "Nota de Foto / Imagem",
+    "imageNoteSub": "Tire ou envie inspirações visuais",
+    "newBoardLabel": "Novo Quadro de Estratégia",
+    "newBoardSub": "Inicie uma nova tela de campanha visual",
+    "quickCreate": "Criação Rápida",
+    "quickNoteLabel": "Nota Rápida",
+    "quickNoteSub": "Salve uma ideia, hook ou lembrete",
+    "videoEditorLabel": "Editar Vídeo / Rough Cut",
+    "videoEditorSub": "Corte silêncios, adicione legendas e exporte MP4"
   },
   "nav": {
     "pageGuides": {
@@ -2477,6 +2536,37 @@
       "workflowProgressAria": "Seu fluxo de conteúdo"
     }
   },
+  "nextMoveChips": {
+    "bpExportResolveFilmingDesc": "Baixe marcadores de corte .EDL e carregue as cenas no Modo de Filmagem",
+    "bpExportResolveFilmingLabel": "Exportar Marcadores Resolve + Abrir Modo de Filmagem",
+    "bpOpenFilmingDesc": "Carregue este detalhamento de cena diretamente no Modo de Filmagem",
+    "bpOpenFilmingLabel": "Abrir Modo de Filmagem",
+    "bpRemixDesc": "Adapte todos os {{count}} cortes de cena e ângulos de câmera para o seu tópico",
+    "bpRemixLabel": "Remixar para Meu Conceito",
+    "bpVoiceScriptDesc": "Crie um roteiro de {{seconds}}s combinando estes {{count}} cortes no seu Voice DNA",
+    "bpVoiceScriptLabel": "Escrever Roteiro Cronometrado no Voice DNA",
+    "bpVoiceScriptPrompt": "Escreva um roteiro de {{seconds}} segundos combinando estes {{count}} cortes do Visual Blueprint no meu Voice DNA e envie as cenas para o Modo de Filmagem.",
+    "buildCarouselDesc": "Transforme \"{{title}}\" em um Carrossel do Instagram de 7 slides",
+    "buildCarouselLabel": "Criar Carrossel de 7 Slides",
+    "copilotTurnCarouselPrompt": "Transforme este roteiro em um rascunho de Carrossel do Instagram de 7 slides no meu Voice DNA.",
+    "copilotTurnStoriesPrompt": "Crie uma sequência de lançamento de 3 quadros para Instagram Stories com adesivos interativos para este roteiro.",
+    "ctxCarouselPrompt": "Transforme meu roteiro aberto \"{{title}}\" em um rascunho de Carrossel de 7 slides.",
+    "ctxFilmingPrompt": "Envie as cenas de \"{{title}}\" para o Modo de Filmagem.",
+    "ctxStoriesPrompt": "Crie 3 Instagram Stories de lançamento para meu roteiro aberto \"{{title}}\".",
+    "defaultCarouselLabel": "Gerar Carrossel de 7 Slides",
+    "defaultCarouselPrompt": "Gere um rascunho de Carrossel de autoridade de 7 slides para meu pilar de conteúdo principal.",
+    "defaultScriptLabel": "Roteiro de 30s no Voice-DNA",
+    "defaultScriptPrompt": "Escreva um roteiro de Reel de alta retenção de 30 segundos no meu Voice DNA com base nos meus padrões comprovados.",
+    "directorPolishDesc": "Execute a 2ª etapa do Controle de Qualidade do Diretor para ganchos e ritmo de fala mais afiados",
+    "directorPolishLabel": "Executar Polimento do Diretor",
+    "dissectWinnerLabel": "Dissecar Vencedor em Novo Roteiro",
+    "draftStoriesDesc": "Gere uma sequência de teaser de 3 quadros para Instagram Stories com adesivos de enquete/cursor",
+    "draftStoriesLabel": "Rascunhar 3 Stories de Lançamento",
+    "draftStoriesPrompt": "Crie uma sequência de lançamento de 3 quadros para Instagram Stories para meu roteiro aberto \"{{title}}\" com sugestões de adesivos interativos no meu Voice DNA.",
+    "runFlopRescueLabel": "Executar Resgate de Flop",
+    "sendShotsFilmingLabel": "Enviar Cenas para Modo de Filmagem",
+    "sendShotsFilmingPrompt": "Envie as cenas deste roteiro diretamente para o Modo de Filmagem agrupadas por configuração de câmera."
+  },
   "onboardingPlan": {
     "hook0": "O erro nº 1 em {{niche}} que trava a maioria das pessoas",
     "hook1": "Meu método de 3 passos em {{niche}} que qualquer um copia em 5 minutos",
@@ -2558,7 +2648,7 @@
     "statAiBoards": "Painéis de IA",
     "statCarousels": "Carrosséis",
     "statQuickNotes": "Notas Rápidas",
-    "statScripts": "Scripts",
+    "statScripts": "Roteiros",
     "statusActive": "Ativo",
     "statusCanceled": "Cancelado",
     "statusFreePlan": "Plano Gratuito",
@@ -2631,7 +2721,7 @@
   },
   "plurals": {
     "guardrails": "{count, plural, one {# diretriz} other {# diretrizes}}",
-    "hooks": "{count, plural, one {# hook} other {# hooks}}",
+    "hooks": "{count, plural, one {# gancho} other {# ganchos}}",
     "pitches": "{count, plural, one {# pitch} other {# pitches}}",
     "posts": "{count, plural, one {# post} other {# posts}}",
     "results": "{count, plural, one {# resultado} other {# resultados}}",
@@ -2820,6 +2910,7 @@
   },
   "upgradeSheet": {
     "alreadySubscribedViewInvoicesOr": "Já é assinante? Veja faturas ou altere o ciclo de cobrança.",
+    "bestValueNeverExpires": "Melhor valor · Nunca expira",
     "billingOptions": "Opções de cobrança",
     "brainV2UpTo": "Brain V2 até",
     "closeUpgradeModal": "Fechar modal de upgrade",
@@ -2832,10 +2923,13 @@
     "manageSubscription": "Gerenciar Assinatura",
     "monthly": "Mensal",
     "needs": "Necessidades",
+    "neverExpires": "Nunca expira",
     "recommended": "Recomendado",
     "resets": "Reseta",
     "save": "Economize €",
     "stepsLiveVideoradar": "passos · VideoRadar ao vivo",
+    "topup250Desc": "Ótimo para roteiros extras, análises profundas de Reels e 1K visuais.",
+    "topup600Desc": "Pacote de produção de alto volume — consumido apenas após os créditos mensais.",
     "unlimitedLocalVideoEditorAmp": "Editor de vídeo local ilimitado e VideoRadar em cache incluídos",
     "upgradePlan": "Fazer Upgrade de Plano",
     "yearly": "Anual",
@@ -2850,5 +2944,8 @@
     "synced": "Sincronizado",
     "usageDetails": "Detalhes de uso",
     "workspacePlanAndDailyUsage": "Plano do workspace e uso diário"
+  },
+  "activeViews": {
+    "videoRadarFeed": "VideoRadar · Feed descoberta"
   }
 }

@@ -491,7 +491,7 @@
     "buildingTransformation": "Creando transformación...",
     "buildingTutorial": "Creando tutorial...",
     "bundlingZip": "Comprimiendo .zip...",
-    "calibrateDnaForSharperHooks": "Calibrar DNA para hooks más afilados",
+    "calibrateDnaForSharperHooks": "Calibrar ADN para hooks más afilados",
     "cameraDeliveryCue": "Indicación de cámara y entrega",
     "cameraShootStyle": "Estilo de cámara y rodaje",
     "cameraSpecsCutTrigger": "Especificaciones de cámara y disparador de corte",
@@ -689,7 +689,7 @@
     "referenceBlueprint": "Blueprint de referencia",
     "referenceFrameForScene": "Fotograma de referencia para la escena {{v1}}",
     "referenceVideo": "Video de referencia",
-    "refreshForUpdatedDna": "Actualizar para obtener el DNA actualizado",
+    "refreshForUpdatedDna": "Actualizar para obtener el ADN actualizado",
     "refreshSparks": "Actualizar Sparks",
     "regenerateCuts": "Regenerar cortes",
     "rehearsalTimer": "Temporizador de ensayo",
@@ -717,7 +717,7 @@
     "saveResultTrainPlaybook": "Guardar resultado y entrenar Playbook",
     "saved": "Guardado",
     "savedEdl": "· EDL guardado",
-    "savedLocallySignInTo": "Guardado localmente · Inicia sesión para sincronizar DNA de voz en la nube",
+    "savedLocallySignInTo": "Guardado localmente · Inicia sesión para sincronizar ADN de voz en la nube",
     "sayNextBeatTakeTwo": "Di \"next beat\", \"take two\" o \"check my frame\"",
     "scriptLinkedCut": "Corte vinculado al guion",
     "scroll": "Desplazar",
@@ -789,7 +789,7 @@
     "visualReference": "Referencia visual",
     "visualShotFor": "Plano visual para {{v1}}",
     "vocalCadenceFor": "Cadencia vocal para {{v1}}",
-    "voiceDnaPlaybookUpdated": "DNA de voz y Playbook actualizados",
+    "voiceDnaPlaybookUpdated": "ADN de voz y Playbook actualizados",
     "voiceOn": "Voz ACTIVADA",
     "voiceTrack": "Pista de voz",
     "voiceTrackOn": "Pista de voz ACTIVADA",
@@ -817,6 +817,8 @@
     "brainstormNicheSpecificIdeasBreakDown": "Haz brainstorming de ideas para tu nicho, analiza por qué funcionó este Reel y envía los mejores ángulos directamente a tu brief, gratis antes de gastar créditos de guion.",
     "closeAskAiPanel": "Cerrar panel de IA",
     "directBeforeYouGenerate": "Dirige antes de generar",
+    "modeAdvanced": "Avanzado",
+    "modeExpress": "Express",
     "proofCue": "Indicación de prueba",
     "quickStarters": "Inicios rápidos",
     "retry": "Reintentar",
@@ -824,8 +826,14 @@
     "sendMessageToAskAi": "Enviar mensaje a la IA",
     "sourceBrain": "Cerebro",
     "sourceChannelPulse": "Channel Pulse",
-    "sourceDna": "DNA",
-    "sourceDnaWithNiche": "DNA ({{niche}})",
+    "sourceDna": "ADN",
+    "sourceDnaWithNiche": "ADN ({{niche}})",
+    "starters": {
+      "honestCritique": "Haz una crítica honesta: ¿por qué podría fallar esto?",
+      "ideas5": "Dame 5 ideas en mi nicho para este formato",
+      "realProof": "Ayúdame a escribir un detalle de prueba real",
+      "viralBreakdown": "Analiza por qué este Reel se hizo viral"
+    },
     "thinkingLikeADirector": "Pensando como director...",
     "undo": "Deshacer",
     "used": "Usado"
@@ -974,7 +982,15 @@
     "writingScript": "Escribiendo guion...",
     "yourInput": "Tu aporte:",
     "yourRealProofOrStoryDetail": "Tu prueba real o detalle de la historia",
-    "yourVideoIdea": "Tu idea de video"
+    "yourVideoIdea": "Tu idea de video",
+    "creditsCount": "{{count}} cr"
+  },
+  "briefModal": {
+    "appliedToBrief": "Aplicado al Brief",
+    "ideaFilledIntoBrief": "Idea añadida al Brief",
+    "requestTimedOutSec": "La solicitud expiró tras {{seconds}}s.",
+    "slotSuggestionsLoadFailed": "No se pudieron cargar las sugerencias en este momento.",
+    "slotSuggestionsTimedOut": "Las sugerencias tardaron demasiado. Haz clic en Actualizar para reintentar o escribe la tuya."
   },
   "briefOptions": {
     "angles": {
@@ -1087,14 +1103,14 @@
     "fieldIdea": "Idea",
     "fieldTargetLength": "Duración objetivo",
     "fieldVideoGoal": "Objetivo del video",
+    "listAnd": " y ",
     "subjectHelper": "Obligatorio: le da al guion tu punto de vista exacto en lugar de relleno genérico.",
     "subjectLabel": "Tu tema / Conclusión principal",
     "subjectOpt0": "El mayor error de principiante que debes dejar de cometer",
     "subjectOpt1": "Desglose del flujo de trabajo de 3 pasos que uso a diario",
     "subjectOpt2": "Prueba de antes y después con un pequeño ajuste",
-    "subjectPlaceholder": "ej. Por qué sobreexponer las luces principales aplana los tonos de piel en los Talking Head",
-    "subjectPrompt": "¿Qué momento, revelación o error específico vamos a convertir en una historia hoy?",
-    "listAnd": " y "
+    "subjectPlaceholder": "ej., Por qué la sobreexposición de luces clave aplana los tonos de piel en Talking Head",
+    "subjectPrompt": "¿Qué momento, revelación o error específico vamos a convertir en una historia hoy?"
   },
   "desktopCanvas": {
     "action": "& Acción",
@@ -1261,7 +1277,7 @@
     "productionFormat": "Formato de producción",
     "scriptInspector": "Inspector de guion",
     "scriptSettings": "Ajustes del guion",
-    "scriptStudioInspector": "Inspector de Script Studio",
+    "scriptStudioInspector": "Inspector de Proyectos",
     "scriptStyle": "Estilo de guion",
     "socialCaption": "Caption para redes",
     "socialCaption2": "Caption para redes",
@@ -1373,6 +1389,11 @@
     "buildingScript": "Creando guion...",
     "closeReelToScriptExpress": "Cerrar Reel to Script Express",
     "fullBrief": "Brief completo",
+    "genSteps": {
+      "step1": "Extrayendo hook viral y arco de retención",
+      "step2": "Adaptando el ángulo a tu Creator ADN",
+      "step3": "Escribiendo beats listos para grabar y 3 hooks virales"
+    },
     "ldquo": "&ldquo;",
     "length": "Duración",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop activo · Aplicado al siguiente guion",
@@ -1382,6 +1403,11 @@
     "rdquo": "&rdquo;",
     "scriptVideoEditor": "Guion → Editor de video",
     "shootFormat": "Formato de grabación",
+    "shootStyles": {
+      "hybrid": "Híbrido",
+      "talking_head": "Hablando a cámara",
+      "voiceover_broll": "Voiceover + B-Roll"
+    },
     "swappableAnytimeInStudio": "Cambiable en cualquier momento en Studio",
     "turnThisViralStructureIntoYour": "Convierte esta estructura viral en tu guion listo para grabar",
     "viralHookAngles": "Ángulos de hook viral",
@@ -1611,7 +1637,7 @@
         },
         "dna_brief": {
           "detail": "Alineando el tono de voz, la duración objetivo y el nivel de complejidad elegido.",
-          "label": "Leyendo DNA y Brief del creador"
+          "label": "Leyendo ADN y Brief del creador"
         },
         "polish_pitches": {
           "detail": "Eliminando frases genéricas y finalizando los esquemas de beats.",
@@ -1633,7 +1659,7 @@
         },
         "map_dna": {
           "detail": "Traduciendo la estructura ganadora a tu nicho, tono y pruebas.",
-          "label": "Mapeando DNA del creador"
+          "label": "Mapeando ADN del creador"
         },
         "quality_pacing": {
           "detail": "Verificando el impacto del hook, el tiempo de los beats proporcional a las palabras y el payoff de los subtítulos.",
@@ -1852,7 +1878,7 @@
           "label": "Inspeccionando ritmo visual"
         },
         "map_vo_dna": {
-          "detail": "Alineando el DNA de la voz con tu actividad de grabación real y kit de lentes.",
+          "detail": "Alineando el ADN de la voz con tu actividad de grabación real y kit de lentes.",
           "label": "Alineando tono de VO y equipo"
         },
         "pair_vo_broll": {
@@ -1902,7 +1928,7 @@
         },
         "scan_script": {
           "detail": "Leyendo el contexto del Beat 1, tensión del tema y tono del creador.",
-          "label": "Escaneando ángulo y DNA del guion"
+          "label": "Escaneando ángulo y ADN del guion"
         }
       }
     }
@@ -1993,7 +2019,7 @@
   "learningAnalyzer": {
     "activeAiMemory": "Memoria de IA activa",
     "activeInAi": "Activo en IA",
-    "activeVerifiedLearningsAutomaticallyGuideB": "Los aprendizajes verificados guían automáticamente Brainstorm, Script Studio, Hooks y Director",
+    "activeVerifiedLearningsAutomaticallyGuideB": "Los aprendizajes verificados activos guían automáticamente Brainstorm, Proyectos, Hooks y Director",
     "aiLearningMemoryBank": "Banco de memoria de IA (",
     "aiScriptPerformanceAnalyzerSelfLearning": "Analizador de rendimiento de guiones IA · Base de datos de autoaprendizaje",
     "analyzeScriptSaveToAiMemory": "Analizar guion y guardar en memoria IA",
@@ -2237,6 +2263,20 @@
     "n10SecondPostPublishCheckIn": "Chequeo de 10 segundos tras publicar",
     "newFollowers": "Nuevos seguidores",
     "optional": "(opcional)",
+    "outcomes": {
+      "banger": {
+        "hint": "Supera tus visualizaciones o guardados habituales",
+        "label": "Éxito"
+      },
+      "flop": {
+        "hint": "El hook o el ritmo decayeron pronto",
+        "label": "Bajo rendimiento"
+      },
+      "solid": {
+        "hint": "Alcanzó el alcance base normal",
+        "label": "Sólido"
+      }
+    },
     "postPublish10SecondCheckIn": "Revisión de 10 segundos tras publicar",
     "rdquo": "&rdquo;",
     "saves": "Guardados",
@@ -2320,6 +2360,12 @@
     "searchProvenScriptBlueprints": "Buscar guiones probados",
     "showing": "Mostrando",
     "tryClearingYourSearchOrSwitching": "Intenta borrar tu búsqueda o volver a Todos los objetivos y formatos."
+  },
+  "quickRewrite": {
+    "custom": "Personalizado...",
+    "punchier": "Más impactante",
+    "raw": "Más crudo / honesto",
+    "shorter": "Más corto"
   },
   "reviewShare": {
     "appendNoteToBeatDeliveryCue": "Añadir nota a la señal de entrega",
@@ -2443,7 +2489,7 @@
     "tighter": "% más ajustado (",
     "timelineFrameRate": "Frame rate de la línea de tiempo",
     "timelineSegments": "Segmentos de línea de tiempo (",
-    "toPopulateTimedCreatorDnaCaptions": "para poblar subtítulos con Creator DNA.",
+    "toPopulateTimedCreatorDnaCaptions": "para poblar subtítulos con Creator ADN.",
     "trackStartOffset": "Desplazamiento de inicio de pista",
     "tryDemoClip": "Probar clip de demostración",
     "tune": "Ajustar",
@@ -2453,6 +2499,28 @@
     "voicePolish": "Pulido de voz",
     "waveformCuts": "Forma de onda y cortes",
     "zoomCutCadenceMode": "Modo de cadencia de corte"
+  },
+  "scriptRedo": {
+    "freshAngle": {
+      "instruction": "Mantén el tema central pero abórdalo desde un ángulo totalmente nuevo y contrario, con nuevas pruebas en B-Roll.",
+      "label": "Nuevo ángulo"
+    },
+    "moreSpecific": {
+      "instruction": "Añade números concretos, mecanismos reales, marcos de trabajo o pruebas paso a paso en los beats.",
+      "label": "Más específico"
+    },
+    "sharperHook": {
+      "instruction": "Haz que los primeros 4 segundos sean más audaces y rompan el patrón con una división visual más fuerte.",
+      "label": "Gancho más afilado"
+    },
+    "simplerLanguage": {
+      "instruction": "Reescribe con un lenguaje cotidiano más sencillo e impactante sin perder la autoridad práctica en el dominio.",
+      "label": "Lenguaje más simple"
+    },
+    "tighterPacing": {
+      "instruction": "Elimina todas las palabras de relleno y ajusta cada beat para que impacte más rápido con mayor retención.",
+      "label": "Ritmo más ajustado"
+    }
   },
   "scriptStudio": {
     "acceptAll": "Aceptar todo",
@@ -2673,8 +2741,8 @@
       "singular": "Lista de planos",
       "tabs": {
         "spoken": {
-          "label": "Shot List",
-          "title": "Shot List (Tarjetas y tabla)"
+          "label": "Lista de tomas",
+          "title": "Lista de tomas (Tarjetas y tabla)"
         },
         "teleprompter": {
           "label": "Hoja de cues",
@@ -2846,7 +2914,7 @@
     "linkScriptOptional": "Vincular guion (opcional)",
     "localRoughCutVoicePolishCaptions": "Corte inicial, pulido de voz, subtítulos y exportación MP4",
     "noSavedScriptsYetFreeformMode": "Aún no hay guiones guardados. El modo de forma libre tiene todas las herramientas de edición listas.",
-    "openLinkedScriptInScriptStudio": "Abrir guion vinculado en Script Studio",
+    "openLinkedScriptInScriptStudio": "Abrir guion vinculado en Proyectos",
     "optional": "Opcional",
     "savedScripts": "Guiones guardados (",
     "script": "Guion",

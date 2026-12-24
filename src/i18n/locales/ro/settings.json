@@ -35,13 +35,13 @@
     "statusNeedsSetup": "Necesită configurare",
     "statusStarter": "Începător",
     "statusStudioReady": "Pregătit pentru studio",
-    "studioReadyHint": "Creator DNA este gata de studio — fiecare script, storyboard și brief Pulse va reflecta vocea ta.",
+    "studioReadyHint": "Creator ADN este gata de studio — fiecare script, storyboard și brief Pulse va reflecta vocea ta.",
     "visualKit": {
       "hint": "Setează vibe-ul vizual sau handle-ul pentru watermark pentru carousels și cadre consistente.",
       "label": "Vibe și Kit vizual"
     },
     "voiceTone": {
-      "hint": "Descrie tonul vocii tale sau calibrează Voice DNA folosind scripturi anterioare.",
+      "hint": "Descrie tonul vocii tale sau calibrează Voice ADN folosind scripturi anterioare.",
       "label": "Voce și Ton"
     }
   },
@@ -192,7 +192,7 @@
       "startPages": {
         "brainstorm": "Laborator Idei",
         "discover": "01 Descoperă · VideoRadar",
-        "pipeline": "04 Pipeline",
+        "pipeline": "04 Flux de lucru",
         "pulse": "Pulsul canalului",
         "script-studio": "03 Studio · Proiecte",
         "studio": "03 Studio · Agent AI"
@@ -308,7 +308,7 @@
       "closeAria": "Închide fereastra pentru profil nou",
       "createBtn": "Creează profil",
       "dialogAria": "Creează profil creator",
-      "eyebrow": "DNA Creator",
+      "eyebrow": "ADN Creator",
       "handleLabel": "Handle Instagram",
       "handlePlaceholder": "@handle-ul-tău",
       "nameLabel": "Nume profil *",
@@ -328,7 +328,7 @@
     },
     "dmInboxBtn": "Inbox DM",
     "duplicateBtn": "Duplică",
-    "eyebrow": "CREATOR DNA · MOTOR DE PERSONALIZARE",
+    "eyebrow": "ADN DE CREATOR · MOTOR DE PERSONALIZARE",
     "gearFormat": {
       "audioDownloadLabel": "Format audio preferat",
       "audioStandard": ".M4A (Standard)",
@@ -379,13 +379,13 @@
       "subtitle": "Configurează indiciile de filmare, ritmul de citire, template-urile NLE și preferințele audio.",
       "title": "Echipament, Ritm și Formate"
     },
-    "headerSubtitle": "Fiecare bloc salvat aici adaptează Studio scenarii, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper și Instagram DM Auto-Pilot.",
+    "headerSubtitle": "Fiecare bloc salvat aici adaptează Proiectele, Biblioteca de hook-uri, Caruselurile, Sunetele, Agentul AI și automatizarea DM Instagram.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# dislike} few {# dislike-uri} other {# de dislike-uri}} · {{taboo}} tabu",
       "dislikedArchetypesTitle": "Arhetipuri evitate",
       "dislikedFormatsTitle": "Formate evitate",
       "dislikedStylesTitle": "Stiluri vizuale evitate",
-      "footerNote": "Cuvintele tabu apar în lista de mai sus; regulile creative recurente apar în Voice DNA.",
+      "footerNote": "Cuvintele tabu apar în lista de mai sus; regulile creative recurente apar în Voice ADN.",
       "noneLearnedYet": "Nicio preferință încă",
       "removeArchetypeAria": "Elimină arhetipul evitat {{label}}",
       "removeFormatAria": "Elimină formatul evitat {{label}}",
@@ -640,7 +640,7 @@
       "title": "DaVinci Resolve · Șablon Gravity Master"
     },
     "language": {
-      "description": "Controlează meniurile, coaching-ul și explicațiile AI în YouTuMax. Limba de ieșire a conținutului pentru scripturi și subtitrări se configurează separat în Creator DNA.",
+      "description": "Controlează meniurile, coaching-ul și explicațiile AI în YouTuMax. Limba de ieșire a conținutului pentru scripturi și subtitrări se configurează separat în Creator ADN.",
       "groupAria": "Limba interfeței",
       "title": "Limba interfeței"
     },
@@ -684,7 +684,7 @@
       "integrations": "Integrări",
       "personalApiKey": "Cheie API personală",
       "sharedQuota": "Cotă partajată",
-      "voiceDna": "Voice DNA",
+      "voiceDna": "Voice ADN",
       "voiceDnaOff": "DEZACTIVAT"
     },
     "tabsAria": "Secțiuni setări",
@@ -705,10 +705,10 @@
     "addRuleBtn": "Adaugă regulă",
     "addRulePlaceholder": "Adaugă regulă personalizată (ex: „Nu folosi emoji-uri” sau „Fii direct și concis”)...",
     "aimDuration": "Țintește spre 30–60s",
-    "analyzeVoiceBtn": "Analizează-mi Voice DNA",
+    "analyzeVoiceBtn": "Analizează-mi Voice ADN",
     "analyzingVoiceBtn": "Analizez cum vorbești...",
     "antiSlopLocked": "Anti-AI-slop blocat",
-    "applyGloballyLabel": "Aplică Voice DNA global",
+    "applyGloballyLabel": "Aplică Voice ADN global",
     "backToProfile": "Înapoi la profil",
     "banWordPlaceholder": "Interzice un cuvânt sau clișeu...",
     "bonusPrompts": {
@@ -732,8 +732,8 @@
     "clipsReadyStatus": "{count, plural, one {# clip audio pregătit pentru analiză vocală multimodală} few {# clipuri audio pregătite pentru analiză vocală multimodală} other {# de clipuri audio pregătite pentru analiză vocală multimodală}}",
     "deleteRuleAria": "Șterge regula {{index}}",
     "errors": {
-      "analyzeFailed": "Analiza Voice DNA a eșuat.",
-      "analyzeFallbackError": "Nu s-a putut analiza Voice DNA în acest moment.",
+      "analyzeFailed": "Analiza Voice ADN a eșuat.",
+      "analyzeFallbackError": "Nu s-a putut analiza Voice ADN în acest moment.",
       "fileTooLarge": "Te rugăm să încarci un memo vocal scurt sub 16 MB (30–90 secunde este ideal).",
       "micBlocked": "Accesul la microfon a fost blocat. Permite accesul la microfon sau folosește opțiunea de încărcare / lipire text vorbit de mai jos.",
       "micUnavailable": "Nu s-a putut accesa microfonul. Poți încărca un memo vocal scurt sau poți lipi text vorbit natural mai jos.",
@@ -802,8 +802,8 @@
     },
     "noneAddedYet": "Încă nu ai adăugat nimic.",
     "notices": {
-      "extractedFromText": "Voice DNA extras din eșantionul tău de text vorbit și activat global.",
-      "extractedFromVoice": "Voice DNA extras direct din eșantionul tău vocal și activat global."
+      "extractedFromText": "Voice ADN extras din eșantionul tău de text vorbit și activat global.",
+      "extractedFromVoice": "Voice ADN extras direct din eșantionul tău vocal și activat global."
     },
     "orTypeBelow": "Sau scrie/lipește textul vorbit needitat mai jos:",
     "paceNotMeasured": "Ritmul nu a fost măsurat (înregistrează audio pentru WPM exact)",
@@ -824,9 +824,9 @@
     "sampleStoryHeader": "Exemplu de secvență Instagram Story · {{title}}",
     "shufflePrompt": "Amestecă promptul",
     "startSpeakingTest": "Începe testul de vorbire",
-    "statusActive": "Voice DNA activ global",
+    "statusActive": "Voice ADN activ global",
     "statusDesc": "Aplicat automat pentru YouTuMax AI Agent, Instagram Stories, scripturi, hook-uri, brainstorming și caruseluri.",
-    "statusPaused": "Voice DNA întrerupt",
+    "statusPaused": "Voice ADN întrerupt",
     "step1Badge": "Pasul 1 · Obligatoriu · 30–60s",
     "step1Label": "Pasul 1 — Mesaj vocal cotidian",
     "step1Prompts": {
@@ -842,7 +842,7 @@
     "targetSpeedLabel": "Viteză țintă (WPM)",
     "testMyVoiceBtn": "Testează-mi vocea",
     "testingVoiceBtn": "Îți testăm vocea...",
-    "textReadyStatus": "Eșantion de text vorbit pregătit pentru analiza Voice DNA",
+    "textReadyStatus": "Eșantion de text vorbit pregătit pentru analiza Voice ADN",
     "toneAndEnergyLabel": "Ton și energie",
     "uploadVoiceMemoBtn": "Încarcă notă vocală (.mp3 / .m4a / .wav)",
     "uploadedMemoStepLabel": "Notă vocală încărcată ({{fileName}})",
