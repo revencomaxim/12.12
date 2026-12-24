@@ -20,6 +20,7 @@
     "allCategoriesCount": "Toate categoriile ({{v1}})",
     "allCategoriesPlain": "Toate categoriile",
     "allCount": "Toate ({{v1}})",
+    "allScrapeKeysExhausted": "Toate cheile API ScrapeCreators sunt epuizate momentan.",
     "analyzeVideoDissect": "Analizează video și disecă",
     "analyzingReel": "Se analizează Reel-ul...",
     "analyzingScriptStyle": "Se analizează stilul scenariului...",
@@ -38,15 +39,16 @@
     "autoTags": "Auto #tag-uri:",
     "autoVaultedBangerWinner": "Banger Winner salvat automat",
     "automaticallyPullingVerifiedCreatorsAnd": "Se extrag automat creatori verificați și Reel-uri cu performanță ridicată din nișa ta...",
-    "bangerWinner": "Banger Winner",
-    "bangerWinners": "Banger Winners ({{v1}})",
+    "bangerWinner": "Câștigător Banger",
+    "bangerWinners": "Câștigători Banger ({{v1}})",
+    "batchedFreshReelsFor": "Am colectat {{v1}} Reels noi pentru „{{v2}}”.",
     "batchingFreshHighViewReels": "Se procesează Reel-uri noi cu vizualizări mari pentru {{v1}}...",
     "board": "+ Panou",
     "browserAlertsOff": "Alerte browser oprite",
     "buildingYourDnaRadarScouting": "Se construiește DNA Radar — se caută creatori similari și videoclipuri noi de succes...",
     "captionOrNoteOptional": "Legendă sau notiță (opțional)",
     "capturedImage": "Imagine capturată",
-    "channelXRay": "Channel X-Ray",
+    "channelXRay": "Radiografie canal",
     "channelXRayAuditFor": "Audit Channel X-Ray pentru @{{v1}}",
     "checkWhenDone": "Bifează când e gata",
     "clearAllMemory": "Șterge toată memoria",
@@ -140,6 +142,7 @@
     "muteVideo": "Oprește sunetul videoclipului",
     "muted": "Sunet oprit",
     "myNicheScope": "Nișa mea",
+    "noAdditionalUnseenReels": "Nu am găsit alte Reels noi pentru „{{v1}}” momentan.",
     "noArchivedProjects": "Niciun proiect arhivat",
     "noBeatSheetExtractedYet": "Niciun Beat Sheet extras încă pentru acest Reel.",
     "noCaptionProvidedOnThis": "Nicio descriere furnizată pentru acest Reel.",
@@ -197,6 +200,7 @@
     "quickFilterByCategoryTag": "Filtrare rapidă după etichetă",
     "quickNotePhoto": "Notă rapidă foto",
     "quickNotePhotoPreview": "Previzualizare notă rapidă foto",
+    "radarLibraryReadyForNiche": "Biblioteca VideoRadar este gata pentru {{v1}}.",
     "readyToBuildYourCreator": "Ești gata să îți construiești mixul de Creator DNA",
     "reel": "Reel",
     "reel2": "Reel {{v1}}",
@@ -239,7 +243,7 @@
     "sound": "Sunet",
     "soundEffectsWillAppearHere": "Efectele sonore vor apărea aici imediat ce pachetele sunt adăugate în seif.",
     "startBuildingYourReelsResearch": "Începe să-ți construiești feed-ul de cercetare pentru Reels",
-    "statusActiveCount": "Active ({{v1}})",
+    "statusActiveCount": "Activ ({{v1}})",
     "statusBuiltCount": "Finalizate ({{v1}})",
     "statusDueCount": "Scadente ({{v1}})",
     "statusImportantCount": "Importante ({{v1}})",
@@ -288,6 +292,7 @@
     "wiredToAiAgent": "Conectat la agentul AI",
     "yourCurrentMinimumViewsFormat": "Filtrele tale actuale pentru vizualizări minime, format sau căutare sunt prea restrictive pentru setul de rezultate. Resetează filtrele sau încearcă Inspirație creativă.",
     "yourIdeaVaultIsReady": "Seiful tău de idei este pregătit pentru următoarea scânteie",
+    "yourNicheFallback": "nișa ta",
     "yourProductionBoardIsEmpty": "Panoul tău de producție este gol",
     "yourProfile": "profilul tău",
     "yourSfxVaultIsEmpty": "Seiful tău de SFX este gol",
@@ -431,8 +436,8 @@
     },
     "voiceover_broll": {
       "description": "VO narat suprapus peste imagini dinamice de lifestyle sau procese de lucru",
-      "label": "Voiceover + B-Roll",
-      "shortLabel": "Voiceover + B-Roll"
+      "label": "VO + B-Roll",
+      "shortLabel": "VO + B-Roll"
     }
   },
   "ideaNotes": {
@@ -812,6 +817,9 @@
     "onAnyWinningNoteBelowTo": "pe orice notă de succes de mai jos pentru a-i refolosi structura oricând.",
     "reusableTemplatesPatterns": "Șabloane și tipare reutilizabile",
     "saveAsTemplate": "Salvează ca șablon"
+  },
+  "radar": {
+    "generalTrendingSubtitle": "Tendințe generale · Setează-ți nișa în Creator DNA"
   },
   "reelContextAttach": {
     "attachReelContextBeforeDissecting": "Atașează contextul Reel înainte de analiză",
@@ -1330,6 +1338,14 @@
     "referenceBlueprintsCount": "Blueprints de referință ({{count}})"
   },
   "videoRadarCard": {
+    "age": {
+      "d": "acum {{count}}z",
+      "h": "acum {{count}}h",
+      "m": "acum {{count}}m",
+      "mo": "acum {{count}}l",
+      "w": "acum {{count}}s",
+      "y": "acum {{count}}a"
+    },
     "analysisPaused": "Analiză întreruptă",
     "analyzingSyncingToDna": "Se analizează și se sincronizează cu DNA...",
     "details": "Detalii",
@@ -1339,7 +1355,7 @@
     "moreActions": "Mai multe acțiuni",
     "new": "NOU",
     "openDetails": "Deschide detalii",
-    "outlier": "OUTLIER",
+    "outlier": "VIRAL",
     "pause": "Pauză",
     "pauseVideo": "Întrerupe video",
     "playVideo": "Redă video",
@@ -1356,6 +1372,7 @@
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Adaugă URL Reel",
+    "all": "Toate",
     "allFormats": "Toate formatele",
     "allLanguages": "Toate limbile",
     "allLibraryNiches": "Toate nișele",
@@ -1365,6 +1382,7 @@
     "captionTitleKeyword": "CUVÂNT CHEIE CAPTION / TITLU",
     "channels": "CANALE (",
     "clearFormat": "Șterge format",
+    "clearing": "Se șterge...",
     "closeFilters": "Închide filtre",
     "continueWatching": "Continuă vizionarea",
     "covers": "Coperti",
@@ -1397,14 +1415,30 @@
     "searchCaptionsTitles": "Caută în captions și titluri",
     "searchScope": "SCOP CĂUTARE",
     "searchScope2": "Scop căutare",
+    "searchScopeOpt": {
+      "audio": "Audio / Sunete",
+      "auto": "Auto",
+      "creator": "Creatori",
+      "hook": "Cârlige și transcrieri",
+      "topic": "Subiecte și branduri",
+      "hashtag": "Hashtag-uri"
+    },
     "setAsPrimaryNiche": "Setează ca nișă principală",
     "shuffleMix": "Mix aleatoriu",
     "smartMix": "Smart Mix (",
+    "sort": {
+      "engagement_rate": "Interacțiuni",
+      "fresh_mix": "Mix proaspăt",
+      "outlier_score": "Cel mai viral",
+      "posted_at": "Cele mai noi",
+      "views": "Cele mai vizionate"
+    },
     "sortOrder": "ORDINE SORTARE",
     "topicNiche": "SUBIECT / NIȘĂ",
     "unseenVideosReadyInYourLibrary": "clipuri noi gata în biblioteca ta",
     "videoFormat": "FORMAT VIDEO",
-    "videoradarLanguageMode": "Mod limbă VideoRadar"
+    "videoradarLanguageMode": "Mod limbă VideoRadar",
+    "langOnly": "Doar {{language}}"
   },
   "weeklyPlan": {
     "focus": {

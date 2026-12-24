@@ -278,7 +278,11 @@ export const STRICT_NON_TRANSLATABLE_BRANDS = new Set([
 export const MIXED_LANGUAGE_ENGLISH_UI_PHRASES: readonly RegExp[] = [
   /\bAdapt Script\b/,
   /\bBuild Shot List\b/,
+  /\bBuild Tutorial\b/,
+  /\bBuild Storyboard\b/,
+  /\bBuild Listicle\b/,
   /\bPull Fresh Videos?\b/,
+  /\bLoad Fresh Videos?\b/,
   /\bMore like this\b/i,
   /\bUse this idea\b/i,
   /\bFeed Memory\b/,
@@ -292,6 +296,11 @@ export const MIXED_LANGUAGE_ENGLISH_UI_PHRASES: readonly RegExp[] = [
   /\bBlueprints \/ Hooks\b/,
   /\bDM Inbox\b/,
   /\bMy Niche\b/,
+  /\bCreative Inspo\b/,
+  /\bQuick Notes\b/,
+  /\bAI Sound Lab\b/,
+  /\bFree Preview\b/,
+  /\bPro Preview\b/,
 ];
 
 export function isStrictBrandOrTechnicalToken(val: string): boolean {
@@ -405,7 +414,7 @@ function buildTranslationSystemPrompt(locale: TargetLocale): string {
     `Translate EVERY string value in the input JSON object from English into idiomatic, natural ${meta.englishName}. Avoid literal robotic translations.`,
     `Creator glossary rules:`,
     `- Keep ONLY strict brand/platform/acronym tokens untouched: "YouTuMax", "Instagram", "Instagram Reels", "TikTok", "YouTube", "YouTube Shorts", "VideoRadar", "DaVinci Resolve", "Stripe", "Supabase", "Cloudflare R2", "Google Docs", "CTA", "B-Roll", "AI", "DNA", "SFX", "POV", "VO", "FPS", "WPM", "LUT", "PDF", "PNG", "MP4", "CSV", "JSON", "URL", "API".`,
-    `- ALWAYS translate ALL generic UI, navigation, feature, format, and button labels into natural ${meta.englishName} — NEVER leave English phrases like "Video Editor", "Brainstorm", "Video Analyzer", "Carousels", "Repurpose", "Channel Pulse", "DM Inbox", "Script Studio", "Shot Lists", "Talking Head", "Blueprints / Hooks", "Feed Memory", "Adapt Script", "Pull Fresh Videos", "More like this", "Use this idea", "My Niche", "Draft", "Save", "Copy", or "Compact" untranslated or mixed inside ${meta.englishName} sentences!`,
+    `- ALWAYS translate ALL generic UI, navigation, feature, format, and button labels — including 1-to-3 word labels — into natural ${meta.englishName}. NEVER leave English words or phrases like "Video Editor", "Brainstorm", "Video Analyzer", "Carousels", "Repurpose", "Channel Pulse", "DM Inbox", "Script Studio", "Shot Lists", "Talking Head", "Blueprints / Hooks", "Feed Memory", "Adapt Script", "Build Shot List", "Build Tutorial", "Pull Fresh Videos", "Load Fresh Videos", "More like this", "Use this idea", "My Niche", "Creative Inspo", "Quick Notes", "Draft", "Save", "Change", "Dictate", "Copy", "Compact", "Outlier", "Voiceover", "Active", "Ready", "Shots", "Beats", "Slides", or "Visual Studio" untranslated or mixed inside ${meta.englishName} sentences!`,
     `- Keep short navigation tabs, badges, and pill labels concise (<= 16 characters where possible so 1024px desktop headers never overflow).`,
     `- Preserve EVERY {{placeholder}} variable token VERBATIM (exact spelling & braces, never translate variable names).`,
     `- ONLY use ICU plural blocks ({var, plural, ...}) when the English source value ALREADY contains ", plural,". NEVER convert a plain {{count}} placeholder into an ICU plural block.`,

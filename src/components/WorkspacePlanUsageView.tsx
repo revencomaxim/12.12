@@ -190,40 +190,44 @@ function mapLegacyTierToPlanTier(tier: SelectedPlanPayload['tier'] | undefined):
   return 'free';
 }
 
-function formatStatusBadge(status: LiveBillingWallet['subscriptionStatus'], isOwner: boolean): {
+function formatStatusBadge(
+  status: LiveBillingWallet['subscriptionStatus'],
+  isOwner: boolean,
+  t: (key: string) => string
+): {
   label: string;
   className: string;
 } {
   if (isOwner) {
     return {
-      label: 'Unlimited Owner',
+      label: t('workspace:planUsage.statusUnlimitedOwner'),
       className: 'border-[#22c55e]/35 bg-[#22c55e]/12 text-[#22c55e]',
     };
   }
   switch (status) {
     case 'active':
       return {
-        label: 'Active',
+        label: t('workspace:planUsage.statusActive'),
         className: 'border-[#22c55e]/35 bg-[#22c55e]/12 text-[#22c55e]',
       };
     case 'trialing':
       return {
-        label: 'Trialing',
+        label: t('workspace:planUsage.statusTrialing'),
         className: 'border-[#7c3aed]/40 bg-[#7c3aed]/15 text-[#e9d5ff]',
       };
     case 'past_due':
       return {
-        label: 'Payment Past Due',
+        label: t('workspace:planUsage.statusPastDue'),
         className: 'border-[#ef4444]/40 bg-[#ef4444]/15 text-[#fecaca]',
       };
     case 'canceled':
       return {
-        label: 'Canceled',
+        label: t('workspace:planUsage.statusCanceled'),
         className: 'border-white/[0.14] bg-[#191a1f] text-[#d0d6e0]',
       };
     default:
       return {
-        label: 'Free Plan',
+        label: t('workspace:planUsage.statusFreePlan'),
         className: 'border-white/[0.14] bg-[#191a1f] text-[#d0d6e0]',
       };
   }
@@ -423,22 +427,28 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
 
   const statusBadge = formatStatusBadge(
     wallet?.subscriptionStatus ?? 'none',
-    Boolean(wallet?.isUnlimitedOwner)
+    Boolean(wallet?.isUnlimitedOwner),
+    t
   );
 
   const activePriceSummary = useMemo(() => {
-    if (currentPlanSpec.tier === 'free') return '€0/mo';
+    const perMo = t('workspace:planUsage.perMonth');
+    const perYr = t('workspace:planUsage.perYear');
+    if (currentPlanSpec.tier === 'free') return `€0${perMo}`;
     if (wallet?.billingInterval === 'yearly') {
-      return `${formatEurFromCents(currentPlanSpec.yearlyEffectiveMonthlyCents)}/mo · billed ${formatEurFromCents(currentPlanSpec.yearlyPriceCents, true)}/yr`;
+      return t('workspace:planUsage.yearlyPriceSummary', {
+        monthly: `${formatEurFromCents(currentPlanSpec.yearlyEffectiveMonthlyCents)}${perMo}`,
+        yearly: `${formatEurFromCents(currentPlanSpec.yearlyPriceCents, true)}${perYr}`,
+      });
     }
-    return `${formatEurFromCents(currentPlanSpec.monthlyPriceCents)}/mo`;
-  }, [currentPlanSpec, wallet?.billingInterval]);
+    return `${formatEurFromCents(currentPlanSpec.monthlyPriceCents)}${perMo}`;
+  }, [currentPlanSpec, wallet?.billingInterval, t]);
 
   const usageStats = [
-    { label: 'Scripts', value: scriptsCount, icon: FileText },
-    { label: 'Carousels', value: carouselsCount, icon: Layers },
-    { label: 'Quick Notes', value: notesCount, icon: NotebookPen },
-    { label: 'AI Agent Boards', value: boardsCount, icon: Sparkles },
+    { label: t('workspace:planUsage.statScripts'), value: scriptsCount, icon: FileText },
+    { label: t('workspace:planUsage.statCarousels'), value: carouselsCount, icon: Layers },
+    { label: t('workspace:planUsage.statQuickNotes'), value: notesCount, icon: NotebookPen },
+    { label: t('workspace:planUsage.statAiBoards'), value: boardsCount, icon: Sparkles },
   ];
 
   return (
@@ -591,7 +601,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[#8a8f98] mt-1 leading-relaxed">
-                {currentPlanSpec.tagline}
+                {t(`workspace:planCatalog.${currentPlanSpec.tier}.tagline`)}
               </p>
             </div>
 
@@ -624,7 +634,8 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-[#8a8f98]">
                   <CalendarClock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
-                  <span className="truncate">{t('workspace:planUsage.nextReset')}{formatResetDate(wallet?.nextCreditResetAt ?? null)}
+                  <span className="truncate">
+                    {t('workspace:planUsage.nextReset')}{' '}{formatResetDate(wallet?.nextCreditResetAt ?? null)}
                   </span>
                 </div>
               </div>
@@ -639,16 +650,21 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   <span className="text-xs font-normal text-[#8a8f98]">{' '}{t('workspace:planUsage.cr')}</span>
                 </div>
                 <div className="text-[11px] text-[#22c55e]">{t('workspace:planUsage.neverExpireDrainedOnlyAfter')}</div>
-                <div className="text-[11px] font-mono tabular-nums text-[#8a8f98]">{t('workspace:planUsage.totalAvailable')}{totalCredits.toLocaleString()}{t('workspace:planUsage.cr')}</div>
+                <div className="text-[11px] font-mono tabular-nums text-[#8a8f98]">
+                  {t('workspace:planUsage.totalAvailable')}{' '}{totalCredits.toLocaleString()}{' '}{t('workspace:planUsage.cr')}
+                </div>
               </div>
             </div>
 
             <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#8a8f98]">
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <Sparkles className="w-3.5 h-3.5 text-[#7c3aed]" />{t('workspace:planUsage.brainV2Cap')}{wallet?.brainMaxToolSteps ?? currentPlanSpec.brainMaxToolSteps}{t('workspace:planUsage.toolStepsTurn')}</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#7c3aed]" />
+                {t('workspace:planUsage.brainV2Cap')}{' '}{wallet?.brainMaxToolSteps ?? currentPlanSpec.brainMaxToolSteps}{' '}{t('workspace:planUsage.toolStepsTurn')}
+              </span>
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#22c55e]" />
-                {blueprintsCount}{t('workspace:planUsage.referenceBlueprintsUnlocked')}</span>
+                {blueprintsCount}{' '}{t('workspace:planUsage.referenceBlueprintsUnlocked')}
+              </span>
             </div>
           </div>
 
@@ -711,8 +727,8 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <p className="text-xs text-[#8a8f98] mt-0.5 break-words">
                 {user?.email ||
                   (isGuestSession
-                    ? 'Sign in with Google or email to sync your credits, subscription, and Creator DNA across devices.'
-                    : 'Workspace is saved locally in your browser.')}
+                    ? t('workspace:planUsage.signInToSyncBody')
+                    : t('workspace:planUsage.workspaceSavedLocally'))}
               </p>
             </div>
 
@@ -735,7 +751,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                       className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.24] text-left flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#f7f8f8] flex items-center gap-1.5">
+                        <div className="text-xs font-semibold text-[#f7f8f8] flex items-center gap-1.5 whitespace-nowrap">
                           <PlusCircle className="w-3.5 h-3.5 text-[#22c55e] shrink-0" />
                           <span>+{pack.credits}{' '}{t('workspace:planUsage.cr')}</span>
                         </div>
@@ -878,7 +894,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                       <span className="text-2xl font-semibold font-mono tabular-nums text-[#f7f8f8]">
                         {formatEurFromCents(displayMonthlyCents, true)}
                       </span>
-                      <span className="text-xs text-[#8a8f98]">/mo</span>
+                      <span className="text-xs text-[#8a8f98]">{t('workspace:planUsage.perMonth')}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#8a8f98] mt-1">
                       <span>

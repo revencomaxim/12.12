@@ -186,11 +186,11 @@
     "jumpMonitorTo": "Monitor springt zu {{v1}}",
     "jumpToSlide": "Zu Slide {{v1}} springen",
     "k2dMonochromeBlueprint": "2D-Monochrom-Blueprint",
-    "k3dSceneDirector": "3D Scene Director",
+    "k3dSceneDirector": "3D-Szenenregisseur",
     "k3dSpaceMapDragTo": "3D-Raumkarte · Ziehen zum Drehen · Zone anklicken",
     "k3dSpaceView": "3D-Raumansicht",
     "k45Post": "4:5 Beitrag",
-    "k916Story": "9:16 Story",
+    "k916Story": "9:16-Story",
     "keepHolding3sForTools": "Zum Öffnen der Tools gedrückt halten (3s)",
     "leaveEmptyToAuditOr": "Leer lassen, um \"{{v1}}\" zu prüfen – oder füge hier einen rohen Hook / Untertitel ein...",
     "linkStickerLabelOptional": "Link-Sticker-Beschriftung (optional)",
@@ -216,7 +216,7 @@
     "noDecksYetGenerateA": "Noch keine Decks vorhanden. Generiere oben ein Carousel-Konzept oder klicke auf „Leeres Deck“.",
     "noFavoriteDecksYetStar": "Noch keine Favoriten. Markiere ein Deck mit einem Stern, um es hier anzuheften.",
     "off": "Aus",
-    "openAScriptInScript": "Öffne ein Skript im Script Studio oder starte den YouTuMax AI Agent für Hooks, Strategien und Drehpläne.",
+    "openAScriptInScript": "Öffne ein Skript im Script Studio oder starte den YouTuMax AI Agent für Hooks, Strategie und Drehrezepte.",
     "openReferenceFrameFor": "Referenz-Frame für {{v1}} öffnen",
     "optionalTopicVibeEG": "Optionales Thema/Vibe (z. B. Kundentransformation & Nischen-Mythen-Check)...",
     "optionalVisualMoodNoteFor": "Optionale visuelle Mood-Notiz für den bestehenden Deck-Text...",
@@ -280,7 +280,7 @@
     "shotdeckRef": "ShotDeck-Ref",
     "showBeats": "Beats anzeigen",
     "showingAllStoryBeatsOn": "Zeige alle Story-Beats auf dem Board. Wähle einen Beat, um Karten zu isolieren und neue Ergänzungen automatisch zu taggen.",
-    "slide": "Slide {{v1}}",
+    "slide": "Folie {{v1}}",
     "slideDragToReorder": "Slide {{v1}} — zum Sortieren ziehen",
     "slideHeadline": "Slide-Überschrift",
     "slidePanoramicPhoto": "Slide {{v1}} Panoramafoto",
@@ -367,6 +367,24 @@
     "whyItHolds": "Warum es hält:",
     "whyViewersDonAposT": "Warum Zuschauer nicht weiterswipen"
   },
+  "carouselFrameworks": {
+    "contrarian-myth": {
+      "label": "Häufiger Fehler → Lösung",
+      "tagline": "Benenne einen häufigen Fehler in deiner Nische und zeige Schritt für Schritt die Lösung auf"
+    },
+    "life-to-lesson": {
+      "label": "Persönliche Story → Praktische Lektion",
+      "tagline": "Ein echter Moment, Meilenstein oder Wendepunkt, umgewandelt in 3–5 praktische Erkenntnisse"
+    },
+    "moody-bts": {
+      "label": "Schritt-für-Schritt-Kurzanleitung",
+      "tagline": "Ergebnis → Roh vs. poliert → genaue Schritte, Tools & wiederholbarer Workflow"
+    },
+    "photo-dump-lessons": {
+      "label": "Visual Story Dump + Mikro-Lektionen",
+      "tagline": "Ehrliche 4:5-Aufnahmen aus dem Alltag, kombiniert mit einer prägnanten Handwerks- oder Mindset-Regel pro Folie"
+    }
+  },
   "carouselHookVariants": {
     "aiReadsYourDeckApos": "Die KI analysiert den Slide-Aufbau deines Decks und generiert Neugier-, Kontra- und Minimal-Hooks inklusive passender Instagram-Captions zum Speichern/Teilen.",
     "angle": "Winkel",
@@ -419,7 +437,7 @@
     "exportAspectRatio": "Export-Seitenverhältnis",
     "exportSlidePng": "Slide als PNG exportieren",
     "filmGrainStrength": "Filmkorn-Stärke",
-    "fix": "Fix (",
+    "fix": "Lösung (",
     "guides": "Hilfslinien",
     "history": "Verlauf (",
     "hookAB": "Hook A/B",
@@ -436,7 +454,7 @@
     "scrimOpacity": "Scrim-Deckkraft",
     "scrimStrength": "Scrim-Stärke",
     "smartLayoutDeck": "Smart Layout Deck",
-    "smartLayoutSlide": "Smart Layout Slide",
+    "smartLayoutSlide": "Smart Layout Folie",
     "styleVault": "Style Vault (",
     "textMaxWidth": "Max. Textbreite",
     "textRotation": "Textrotation",
@@ -614,7 +632,7 @@
     "useFont": "Schrift nutzen",
     "useVisual": "Visual nutzen",
     "vaultLibrary": "Vault-Bibliothek (",
-    "visualStyle": "Visual Style",
+    "visualStyle": "Visueller Stil",
     "withAny": "mit"
   },
   "carouselTypography": {
@@ -659,11 +677,11 @@
     "save": "Speichern",
     "saveKit": "Kit speichern",
     "size": "Größe",
-    "slide": "Slide",
+    "slide": "Folie",
     "strength": "Stärke",
     "styleDna": "Style DNA ·",
     "styleVault": "+ Stil-Tresor (",
-    "syncPlanner": "Sync Planner",
+    "syncPlanner": "Sync-Planer",
     "syncToAll": "Auf alle synchronisieren",
     "text": "Text",
     "textBackdrop": "Text-Hintergrund",
@@ -690,7 +708,7 @@
     "sampleFilmStill": "Beispiel-Filmstill",
     "sampledFilmStill": "Abtast-Filmstill",
     "sat": "% · Sättigung",
-    "slide": "Slide"
+    "slide": "Folie"
   },
   "directorToolkit": {
     "activeScriptContext": "Aktiver Skript-Kontext",
@@ -706,13 +724,18 @@
     "curiosityGap": "CURIOSITY GAP",
     "dpVerdict": "DP-URTEIL",
     "eGSonyZvE10": "z. B. Sony ZV-E10 + 16mm f/1.4 + Rode Wireless Pro oder DJI Osmo Pocket 3...",
-    "eGTalkingHeadAt": "z. B. Talking Head am Schreibtisch, Whiteboard-Erklärung, Kunden-Walkthrough, Produkt B-Roll...",
+    "eGTalkingHeadAt": "z. B. Talking Head am Schreibtisch, Whiteboard-Erklärung, Kunden-Walkthrough, Produkt-B-Roll...",
     "editRhythm": "SCHNITT-RHYTHMUS:",
     "editingColor": "SCHNITT / COLOR GRADING:",
     "exactCameraPlacement": "EXAKTE KAMERAPOSITION",
     "filmShotAOutFrame": "SHOT A (OUT-FRAME)",
     "filmShotBInFrame": "SHOT B (IN-FRAME)",
     "first3SecondsVerdict": "URTEIL: ERSTE 3 SEKUNDEN",
+    "groups": {
+      "cameraman": "Visuelles Setup",
+      "filmmaker": "Creator-Produktion",
+      "social": "Social-Strategie"
+    },
     "jpegPngOrWebpAuto": "JPEG, PNG oder WebP · Auto-komprimiert für sofortigen Mobile-Upload",
     "k1TapEmergencySituationsInstant": "1-Tap Notfall-Modus (sofortiger Schritt-für-Schritt-Plan)",
     "k3AngleRepurposePlays": "3-Winkel-Repurpose-Strategien",
@@ -747,6 +770,14 @@
     "readyToPostCaption": "POST-FERTIGE CAPTION",
     "removeTestFrame": "Test-Frame entfernen",
     "replacePhoto": "Foto ersetzen",
+    "rescuePresets": {
+      "echo-audio": "Audio hallt",
+      "flat-lighting": "Beleuchtung wirkt flach",
+      "forgot-lines": "Textpatzer",
+      "low-energy": "Energieverlust beim Dreh",
+      "messy-bg": "Unordentlicher Hintergrund",
+      "ten-minutes": "Nur noch 10 Min."
+    },
     "retentionGoal": "Retention-Ziel",
     "saveImportantNote": "Wichtige Notiz speichern",
     "saveToNotes": "In Notizen speichern",
@@ -811,7 +842,7 @@
     "overlayOriginDirection": "Overlay-Ursprungsrichtung",
     "resetEffects": "Effekte zurücksetzen",
     "resetEffectsToDefaultZero": "Effekte auf Standard-Nullwerte zurücksetzen",
-    "slide": "Slide",
+    "slide": "Folie",
     "verticalOverlayStretch": "Vertikale Overlay-Dehnung",
     "verticalStretchY": "Vertikale Dehnung (Y)",
     "visualDisplacementPresets": "Presets für visuelle Verschiebung"
@@ -983,7 +1014,7 @@
     "panY": "Verschieben Y",
     "photoAmpLayout": "Foto & Layout (",
     "pickFromImageNotes": "Aus Bildnotizen wählen",
-    "pill": "Pill",
+    "pill": "Pille",
     "pillBackground": "Pill-Hintergrund",
     "px": "px",
     "rotate": "Drehen",
@@ -992,13 +1023,19 @@
     "shadow": "Schatten",
     "size": "Größe",
     "stroke": "Strichstärke",
+    "tabs": {
+      "grade": "Color-Grading",
+      "graphics": "Grafiken",
+      "taste": "Stil",
+      "type": "Typ"
+    },
     "tapAnyOverlayAboveTo": "Tippe auf ein Overlay, um HUD-Klammern, Linien, Pfeile oder Filmränder hinzuzufügen.",
     "tapFrameToUploadOr": "Tippe auf Frame zum Hochladen oder Einfügen",
     "textColor": "Textfarbe",
     "textLayers": "Textebenen (",
     "toggleTextLayerVisibility": "Textebene ein-/ausblenden",
     "toggleVisibility": "Sichtbarkeit umschalten",
-    "track": "Track",
+    "track": "Spur",
     "visualStudioToolPillars": "Visual Studio Tool-Säulen",
     "zoom": "Zoom"
   },
@@ -1140,6 +1177,13 @@
     }
   },
   "quickIgStories": {
+    "angles": {
+      "behind-the-scenes": "Hinter den Kulissen",
+      "hot-take-myth": "Hot Take / Mythos",
+      "poll-engagement": "Umfrage / Engagement",
+      "proof-milestone": "Beleg / Meilenstein",
+      "soft-cta-offer": "Soft CTA / Angebot"
+    },
     "closeStoryStudio": "Story Studio schließen",
     "copiedAllFrames": "Alle Frames kopiert",
     "copyAllFrames": "Alle Frames kopieren",
@@ -1158,6 +1202,12 @@
     "postingCadence": "Posting-Frequenz:",
     "poweredByCreatorBrainGear": "Powered by Creator Brain · Gear & Tabu-Regeln aktiv",
     "pullingFromYourCreatorDna": "Basierend auf deinem Creator DNA CTA:",
+    "purposes": {
+      "break-down-lesson": "Lektion aufschlüsseln",
+      "dm-conversion": "DM-Keyword-Conversion",
+      "drive-views": "Aufrufe für neues Reel",
+      "tease-upcoming": "Vorschau auf Beitrag"
+    },
     "quickIgStories": "Quick IG Stories",
     "regenerateAll": "Alles neu generieren",
     "repurposeToStories": "Für Stories umwandeln",
@@ -1533,6 +1583,250 @@
   "storyboardVisual": {
     "reelsCaptionSafeZone": "Sicherer Bereich für Reels-Untertitel"
   },
+  "studioDock": {
+    "analyzer-dock": {
+      "adapt": {
+        "label": "Adaptieren",
+        "subtitle": "Erfolgsfaktoren für deine Marke angepasst"
+      },
+      "history": {
+        "label": "Gespeichert",
+        "subtitle": "Frühere Video-Analysen laden"
+      },
+      "hooks": {
+        "label": "Hooks",
+        "subtitle": "0-3s Visual-, Sprach-, Text- & Audio-Hooks"
+      },
+      "ideas": {
+        "label": "Ideen",
+        "subtitle": "3 markenoptimierte Pitches zum Skripten"
+      },
+      "pacing": {
+        "label": "Pacing",
+        "subtitle": "Schnittkadenz, Licht, Ton & Zuschauerbindung"
+      },
+      "setup": {
+        "label": "Upload",
+        "subtitle": "Referenzclip, Ziellänge & Notizen"
+      },
+      "shots": {
+        "label": "Shots",
+        "subtitle": "Sekundengenaue Analyse & Video-Suche"
+      }
+    },
+    "carousel-dock": {
+      "ai": {
+        "label": "AI",
+        "subtitle": "Auto-Design, Smart-Layout & Hooks"
+      },
+      "colors": {
+        "label": "Farben",
+        "subtitle": "Farbkombis, Style DNA & Text-FX"
+      },
+      "export": {
+        "label": "Export",
+        "subtitle": "Format, Instagram-Vorschau, Snapshots & ZIP"
+      },
+      "fonts": {
+        "label": "Schriftarten",
+        "subtitle": "Haupt- & Akzent-Typografie-Paare"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Folien-Layouts, Raster & Platzierung"
+      },
+      "slides": {
+        "label": "Slides",
+        "subtitle": "Filmstreifen, Reihenfolge, Upload & Übergänge"
+      },
+      "styles": {
+        "label": "Styles",
+        "subtitle": "Creator-Kits, Vorlagen & Folienrahmen"
+      },
+      "text": {
+        "label": "Text",
+        "subtitle": "Ebenen, Überschriften- & Fließtext-Steuerung"
+      },
+      "visual": {
+        "label": "Visual & Effekte",
+        "subtitle": "Zuschnitt, Zoom, Tonwert, LUT & Körnung"
+      }
+    },
+    "scene-dock": {
+      "ai": {
+        "label": "AI-Dreh",
+        "subtitle": "Push / Pull / Legs / Eigene Pläne generieren"
+      },
+      "director": {
+        "label": "Plan",
+        "subtitle": "Story-Bogen, Licht-Blueprint & gespeicherte Pläne"
+      },
+      "export": {
+        "label": "Export",
+        "subtitle": "Set-Checkliste, Storyboard & Skript-Sync"
+      },
+      "inspector": {
+        "label": "Frame",
+        "subtitle": "9:16-Framing, AI-Still & Kamera-Specs"
+      },
+      "location": {
+        "label": "Standort",
+        "subtitle": "Ort wechseln, Raum scannen & Zonen anspringen"
+      },
+      "shots": {
+        "label": "Shots",
+        "subtitle": "A-bis-Z-Sequenz, Filter & Drehfortschritt"
+      }
+    },
+    "shared": {
+      "adapt": {
+        "label": "Anpassen",
+        "subtitle": "Erfolgsfaktoren auf deine Marke übertragen"
+      },
+      "add": {
+        "label": "Hinzufügen",
+        "subtitle": "Memos, Shot-Cues, Listen & Fotos ablegen"
+      },
+      "ai": {
+        "label": "AI",
+        "subtitle": "Auto-Design, Smart-Layout & Hooks"
+      },
+      "beats": {
+        "label": "Beats",
+        "subtitle": "Karten nach Erzähl-Beat filtern"
+      },
+      "boards": {
+        "label": "Boards",
+        "subtitle": "Projekte wechseln oder aus Skript erstellen"
+      },
+      "card": {
+        "label": "Karte",
+        "subtitle": "Karten-Specs prüfen & bearbeiten"
+      },
+      "colors": {
+        "label": "Farben",
+        "subtitle": "Farbkombis, Style DNA & Text-FX"
+      },
+      "director": {
+        "label": "Plan",
+        "subtitle": "Story-Bogen, Licht-Blueprint & gespeicherte Pläne"
+      },
+      "draw": {
+        "label": "Zeichnen",
+        "subtitle": "Auswählen, schwenken, zeichnen & markieren"
+      },
+      "export": {
+        "label": "Export",
+        "subtitle": "Format, Instagram-Vorschau, Snapshots & ZIP"
+      },
+      "fonts": {
+        "label": "Schriftarten",
+        "subtitle": "Haupt- & Akzent-Typografie-Paare"
+      },
+      "history": {
+        "label": "Gespeichert",
+        "subtitle": "Vorherige Video-Analysen wechseln"
+      },
+      "hooks": {
+        "label": "Hooks",
+        "subtitle": "0-3s visuelle, gesprochene & Audio-Hooks"
+      },
+      "ideas": {
+        "label": "Ideen",
+        "subtitle": "3 markenoptimierte Pitches für dein Skript"
+      },
+      "inspector": {
+        "label": "Frame",
+        "subtitle": "9:16-Framing, AI-Still & Kamera-Specs"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Folien-Layouts, Raster & Platzierung"
+      },
+      "location": {
+        "label": "Standort",
+        "subtitle": "Ort wechseln, Raum scannen & Zonen anspringen"
+      },
+      "pacing": {
+        "label": "Pacing",
+        "subtitle": "Schnittrhythmus, Licht, Ton & Zuschauerbindung"
+      },
+      "refs": {
+        "label": "Referenzen",
+        "subtitle": "ShotDeck visuelle Look-Referenzen"
+      },
+      "setup": {
+        "label": "Upload",
+        "subtitle": "Referenzclip, Ziellänge & Notizen"
+      },
+      "shots": {
+        "label": "Shots",
+        "subtitle": "A-bis-Z Sequenz, Filter & Drehfortschritt"
+      },
+      "slides": {
+        "label": "Slides",
+        "subtitle": "Filmstreifen, Reihenfolge, Upload & Übergänge"
+      },
+      "styles": {
+        "label": "Styles",
+        "subtitle": "Creator-Kits, Vorlagen & Slide-Rahmen"
+      },
+      "text": {
+        "label": "Text",
+        "subtitle": "Ebenen, Überschriften & Fließtext-Steuerung"
+      },
+      "timeline": {
+        "label": "Timeline",
+        "subtitle": "Sequenz-Timing-Scrubber"
+      },
+      "view": {
+        "label": "Ansicht",
+        "subtitle": "Board-Oberfläche, Fokus-Modus & Export"
+      },
+      "visual": {
+        "label": "Visual & Effects",
+        "subtitle": "Zuschnitt, Zoom, Tonwert, Scrims, Versatz, LUT & Körnung"
+      }
+    },
+    "storyboard-dock": {
+      "add": {
+        "label": "Hinzufügen",
+        "subtitle": "Memos, Shot-Cues, Listen & Fotos ablegen"
+      },
+      "beats": {
+        "label": "Beats",
+        "subtitle": "Karten nach Erzähl-Beat filtern"
+      },
+      "boards": {
+        "label": "Boards",
+        "subtitle": "Projekte wechseln oder aus Skript erstellen"
+      },
+      "card": {
+        "label": "Karte",
+        "subtitle": "Kartenspezifikationen prüfen & bearbeiten"
+      },
+      "draw": {
+        "label": "Zeichnen",
+        "subtitle": "Auswählen, schwenken, zeichnen, Pfeile & Callouts"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Raster, AI-Organisation, Einrasten & Zoom"
+      },
+      "refs": {
+        "label": "Referenzen",
+        "subtitle": "ShotDeck visuelle Look-Referenzen"
+      },
+      "timeline": {
+        "label": "Timeline",
+        "subtitle": "Sequenz-Timing-Scrubber"
+      },
+      "view": {
+        "label": "Ansicht",
+        "subtitle": "Board-Oberfläche, Fokus-Modus & Export"
+      }
+    }
+  },
   "tastePacks": {
     "brand-kit": {
       "name": "Mein Brand Kit",
@@ -1743,9 +2037,11 @@
     "yourRecreationPlan": "Dein Umsetzungsplan"
   },
   "visualKitPreview": {
-    "body": "Body",
+    "body": "Fließtext",
     "builtAutomaticallyFromYourActive": "Automatisch erstellt aus deiner aktiven Schriftkombination, Scrim-Tiefe und Palette.",
     "headline": "Überschrift",
+    "headlineDefault": "Drei einfache Kniffe, die jede Woche Stunden sparen",
+    "headlineWithNiche": "Drei {{niche}}-Kniffe, die Stunden sparen",
     "k01CarouselCover": "01 · KARUSSELL-COVER",
     "liveCoverPreview": "Live-Vorschau",
     "scrim": "Verlauf",

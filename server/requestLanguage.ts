@@ -176,6 +176,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'AI Art Director timed out. Please try again.',
     PROMPT_REQUIRED: 'Provide a visual prompt to generate an image.',
     STORYBOARD_FIELDS_REQUIRED: 'Provide cameraAndFraming, actionAndLighting, or visualCue to generate a storyboard frame.',
+    AUTH_REQUIRED: 'Sign in or start a 30-minute guest session to use YouTuMax AI tools.',
   },
   de: {
     BILLING_UNAVAILABLE: 'Der Abrechnungsdienst ist vorübergehend nicht verfügbar. Bitte versuche es erneut.',
@@ -209,6 +210,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'Zeitüberschreitung beim AI Art Director. Bitte versuche es erneut.',
     PROMPT_REQUIRED: 'Gib einen visuellen Prompt ein, um ein Bild zu generieren.',
     STORYBOARD_FIELDS_REQUIRED: 'Gib Kamera/Framing, Aktion/Licht oder einen visuellen Hinweis an, um ein Storyboard-Frame zu generieren.',
+    AUTH_REQUIRED: 'Melde dich an oder starte eine 30-minütige Gast-Sitzung, um YouTuMax KI-Tools zu nutzen.',
   },
   ro: {
     BILLING_UNAVAILABLE: 'Serviciul de facturare este temporar indisponibil. Te rugăm să încerci din nou.',
@@ -242,6 +244,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'AI Art Director a expirat. Te rugăm să încerci din nou.',
     PROMPT_REQUIRED: 'Introdu un prompt vizual pentru a genera o imagine.',
     STORYBOARD_FIELDS_REQUIRED: 'Adaugă încadrare, acțiune/iluminare sau indicație vizuală pentru a genera un cadru de storyboard.',
+    AUTH_REQUIRED: 'Conectează-te sau pornește o sesiune de oaspete de 30 de minute pentru a folosi instrumentele AI YouTuMax.',
   },
   es: {
     BILLING_UNAVAILABLE: 'El servicio de facturación no está disponible temporalmente. Inténtalo de nuevo.',
@@ -275,6 +278,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'AI Art Director agotó el tiempo de espera. Inténtalo de nuevo.',
     PROMPT_REQUIRED: 'Escribe un prompt visual para generar una imagen.',
     STORYBOARD_FIELDS_REQUIRED: 'Indica encuadre, acción/iluminación o referencia visual para generar un fotograma de storyboard.',
+    AUTH_REQUIRED: 'Inicia sesión o comienza una sesión de invitado de 30 minutos para usar las herramientas IA de YouTuMax.',
   },
   fr: {
     BILLING_UNAVAILABLE: 'Le service de facturation est temporairement indisponible. Veuillez réessayer.',
@@ -308,6 +312,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'Délai dépassé pour AI Art Director. Veuillez réessayer.',
     PROMPT_REQUIRED: 'Saisissez un prompt visuel pour générer une image.',
     STORYBOARD_FIELDS_REQUIRED: 'Indiquez le cadrage, l’action/éclairage ou un repère visuel pour générer une vignette de storyboard.',
+    AUTH_REQUIRED: 'Connectez-vous ou lancez une session invité de 30 minutes pour utiliser les outils IA YouTuMax.',
   },
   it: {
     BILLING_UNAVAILABLE: 'Il servizio di fatturazione è temporaneamente non disponibile. Riprova.',
@@ -341,6 +346,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'Timeout di AI Art Director. Riprova.',
     PROMPT_REQUIRED: 'Inserisci un prompt visivo per generare un’immagine.',
     STORYBOARD_FIELDS_REQUIRED: 'Indica inquadratura, azione/luci o nota visiva per generare un fotogramma storyboard.',
+    AUTH_REQUIRED: 'Accedi o avvia una sessione ospite di 30 minuti per utilizzare gli strumenti IA di YouTuMax.',
   },
   pt: {
     BILLING_UNAVAILABLE: 'Serviço de cobrança temporariamente indisponível. Tente novamente.',
@@ -374,6 +380,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'O AI Art Director atingiu o tempo limite. Tente novamente.',
     PROMPT_REQUIRED: 'Informe um prompt visual para gerar uma imagem.',
     STORYBOARD_FIELDS_REQUIRED: 'Informe enquadramento, ação/iluminação ou referência visual para gerar um quadro de storyboard.',
+    AUTH_REQUIRED: 'Entre ou inicie uma sessão de convidado de 30 minutos para usar as ferramentas IA do YouTuMax.',
   },
   ru: {
     BILLING_UNAVAILABLE: 'Сервис оплаты временно недоступен. Попробуйте ещё раз.',
@@ -407,6 +414,7 @@ const SERVER_ONLY_ERROR_TEMPLATES: Readonly<
     AI_ART_DIRECTOR_TIMEOUT: 'Превышено время ожидания AI Art Director. Попробуйте ещё раз.',
     PROMPT_REQUIRED: 'Введите визуальный промпт для генерации изображения.',
     STORYBOARD_FIELDS_REQUIRED: 'Укажите ракурс/кадр, действие/свет или визуальную заметку для генерации кадра раскадровки.',
+    AUTH_REQUIRED: 'Войдите или запустите гостевую сессию на 30 минут, чтобы использовать ИИ-инструменты YouTuMax.',
   },
 };
 

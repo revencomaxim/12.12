@@ -1,6 +1,6 @@
 {
   "auto": {
-    "aiStudio": "AI Studio",
+    "aiStudio": "Estudio de AI",
     "missingGoogleCloudProjectLowercase": "[FALTA] GOOGLE_CLOUD_PROJECT (ID de proyecto en minúsculas, o project_id dentro de GOOGLE_VERTEX_CREDENTIALS_JSON)",
     "missingGoogleVertexCredentialsJson": "[FALTA] GOOGLE_VERTEX_CREDENTIALS_JSON o Cloud Run ADC",
     "okAuth": "[OK] Autenticación ({{v1}})",
@@ -28,9 +28,13 @@
       "label": "Equipo e Iluminación"
     },
     "igHandle": {
-      "hint": "Vincula tu @handle para que Channel Pulse y el seguimiento de resultados se centren en ti.",
+      "hint": "Vincula tu @handle para que Channel Pulse y el seguimiento de valores atípicos se mantengan enfocados en ti.",
       "label": "Usuario de Instagram"
     },
+    "statusCalibrated": "Calibrado",
+    "statusNeedsSetup": "Requiere ajuste",
+    "statusStarter": "Inicial",
+    "statusStudioReady": "Listo para estudio",
     "studioReadyHint": "Tu DNA de creador está listo: cada guion, storyboard y resumen de Pulse coincidirá con tu voz.",
     "visualKit": {
       "hint": "Define tu estilo visual o marca de agua para mantener la coherencia en carousels y marcos.",
@@ -131,7 +135,7 @@
       "advancedStudiosOffDesc": "Core Loop activo: la navegación y el agente de IA se mantienen enfocados en Descubrir, Bóveda, Estudio de guiones, Grabación y Pipeline. Puedes activarlo en cualquier momento sin perder datos.",
       "advancedStudiosOnDesc": "Los 21 estudios son visibles en la navegación y herramientas de IA (Tablero de estrategia, Carruseles, Estudio visual, Storyboard, Reutilización, Bandeja de entrada DM, Canales rastreados).",
       "advancedStudiosTitle": "Estudios avanzados",
-      "autoReferencePulseBtn": "Referenciar automáticamente los ganadores de Channel Pulse en briefs y borradores de IA",
+      "autoReferencePulseBtn": "Referenciar automáticamente los ganadores de My Channel Pulse en resúmenes y borradores de AI",
       "coachingStyleLabel": "Estilo de coaching de IA",
       "coachingStyles": {
         "calm_strategist": "Estratega calmado",
@@ -375,7 +379,7 @@
       "subtitle": "Potencia las indicaciones de toma, el ritmo WPM, las plantillas NLE y las preferencias de sonido.",
       "title": "Equipo, ritmo y formatos predeterminados"
     },
-    "headerSubtitle": "Cada bloque guardado aquí adapta Script Studio, Hook Bank, Carousels, sonidos, Repurpose, asistente personal de IA y el piloto automático de DM de Instagram.",
+    "headerSubtitle": "Cada bloque guardado aquí adapta Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper y Instagram DM Auto-Pilot.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# no me gusta} other {# no me gusta}} · {{taboo}} tabú",
       "dislikedArchetypesTitle": "Arquetipos rechazados",
@@ -426,7 +430,7 @@
         "dm_keyword": "Palabra clave DM",
         "follow": "Seguir / Guardar",
         "link": "Enlace en bio",
-        "newsletter": "Newsletter"
+        "newsletter": "Boletín"
       },
       "updateBtn": "Actualizar"
     },

@@ -344,7 +344,7 @@
     "loadingYoutumax": "Cargando YouTuMax...",
     "month": "Mes",
     "monthAmpPulse": "Mes &amp; Pulse",
-    "myChannelPulse": "My Channel Pulse",
+    "myChannelPulse": "Mi Channel Pulse",
     "noScriptsDraftedYetCreate": "Aún no hay guiones redactados: crea uno en Script Studio o construye un storyboard en blanco.",
     "noScriptsDraftedYetStart": "Aún no hay guiones — inicia uno en Studio o construye un tablero en blanco abajo.",
     "openScriptBoard": "Abrir tablero de guion",
@@ -491,7 +491,7 @@
     "needs3Views": "Necesita 3+ vistas",
     "nextTip": "Siguiente consejo",
     "noDmReelsMatchYour": "Ningún Reel de DM coincide con tu búsqueda o filtro de modo",
-    "noLearnedPatternsYetLog": "Aún no hay patrones aprendidos. Registra un control tras publicar, reescribe un borrador en Script Studio o sincroniza tu Instagram Pulse para empezar a construir tu playbook automáticamente.",
+    "noLearnedPatternsYetLog": "Aún no hay patrones aprendidos. Registra una verificación tras la publicación, reescribe un borrador en Script Studio o sincroniza tu Instagram Pulse para empezar a construir tu playbook automáticamente.",
     "noPaidSubscribersYetFree": "Sin suscriptores de pago aún · {{v1}} gratis",
     "noRecordedForThisProfile": "Aún no hay {{v1}} registrado para este perfil.",
     "noReelsHit15x": "Ningún Reel ha alcanzado 1.5x de mediana en este rango aún.",
@@ -577,7 +577,7 @@
     "tailoredConceptsReady": "{{v1}} conceptos personalizados listos",
     "target40Emerald": "Objetivo >= 40% (esmeralda)",
     "thisActionWillModifyAn": "Esta acción modificará un documento existente en tu cuenta de Google Docs insertando una nueva página y añadiendo las tablas de guion de producción seleccionadas al final del archivo.",
-    "thisWillReplaceTheContents": "Esto reemplazará el contenido del Google Doc vinculado con tus ediciones más recientes de Script Studio.",
+    "thisWillReplaceTheContents": "Esto reemplazará el contenido del Google Docs dedicado vinculado con tus ediciones más recientes de Script Studio.",
     "thumbsMp4OnDemand": "{{v1}} pulgares · MP4 bajo demanda",
     "topPerformer": "Mejor rendimiento",
     "totalLoggedViews": "{{v1}} vistas registradas en total",
@@ -1003,7 +1003,7 @@
         "dnaWhy": {
           "developing_fading": "Tu ADN de creador está vacío, por lo que los hooks y las coincidencias de VideoRadar son genéricos. Define tu nicho y etapa en 2 minutos para desbloquear briefs personalizados.",
           "mastered_shorthand": "ADN vacío. Define nicho y etapa para calibrar hooks.",
-          "novice_full": "Configurar tu nicho, audiencia y ventana de tiempo diaria permite a YouTuMax adaptar cada gancho y lista de tomas a tu configuración de cámara real. Una vez bloqueado, VideoRadar y Adapt Script dejan de adivinar y comienzan a coincidir con tu voz exacta. Toma menos de 2 minutos."
+          "novice_full": "Configurar tu nicho, audiencia y ventana de tiempo diaria permite a YouTuMax adaptar cada hook y lista de tomas a tu configuración de cámara real. Una vez bloqueado, VideoRadar y Adapt Script dejan de adivinar y empiezan a igualar tu voz exacta. Toma menos de 2 minutos."
         },
         "scriptCta": "Crear primer guion →",
         "scriptSeedPrompt": "Dame 3 ideas concretas y sencillas para videos de 30 segundos tipo talking-head adaptadas a mi nicho para poder escribir y grabar mi primera victoria hoy.",
@@ -1042,7 +1042,7 @@
         "seedPrompt": "El creador seguido @{{handle}} acaba de publicar un Reel outlier de {{ratio}} (\"{{title}}\"). Analiza por qué esta estructura de gancho funcionó mejor y propón 2 formas originales de adaptar el patrón a mi nicho sin copiar.",
         "title": "Remezcla el Reel outlier de {{ratio}} de @{{handle}}",
         "why": {
-          "developing_fading": "@{{handle}} logró un éxito de {{ratio}} hace menos de 48 horas. Abre Tracked & Adapt Script para tomar prestada la mecánica estructural del gancho para tu propio tema.",
+          "developing_fading": "@{{handle}} tuvo un éxito de {{ratio}} hace menos de 48h. Abre Tracked & Adapt Script para tomar prestada la mecánica estructural del hook para tu propio tema.",
           "mastered_shorthand": "Outlier {{ratio}} de @{{handle}} (<48h). Remezcla la estructura ahora.",
           "novice_full": "Un creador en tu lista de seguimiento acaba de publicar un outlier de {{ratio}} en las últimas 48 horas (\"{{title}}\"). Adaptar su estructura de gancho validada a tu propia voz te permite aprovechar un formato probado antes de que todos lo copien."
         }
@@ -1115,6 +1115,8 @@
   },
   "directorEngine": {
     "activePatternsWhy": "{{count}} patrón(es) aprendido(s) activo(s): registra nuevas publicaciones para perfeccionarlos.",
+    "contrastTopicGeneric": "Un análisis detrás de cámaras que la mayoría de los creadores omiten",
+    "contrastTopicNiche": "Un análisis detrás de cámaras de {{niche}} que la mayoría de los creadores ocultan",
     "focusLauncher": "Lanzador de enfoque",
     "launchFreshPackTitle": "Lanzar un nuevo paquete de producción de 4 tiempos",
     "launchNichePackTitle": "Lanzar un nuevo paquete de producción de {{niche}}",
@@ -1629,7 +1631,7 @@
         "summary": "Revisa los Reels que enviaste por DM de Instagram y conviértelos en recursos guardados.",
         "tip1Detail": "Envía Reels inspiradores mientras navegas por Instagram para que lleguen aquí automáticamente.",
         "tip1Label": "Reenvía Reels al instante",
-        "tip2Detail": "Guarda los ganadores en tu biblioteca o envíalos directamente a Video Analyzer.",
+        "tip2Detail": "Guarda los ganadores en tu Library o envíalos directamente a Video Analyzer.",
         "tip2Label": "Clasifica en segundos",
         "tip3Detail": "Archiva los elementos procesados para que solo queden ideas frescas.",
         "tip3Label": "Mantén tu bandeja limpia",
@@ -1695,7 +1697,7 @@
         "summary": "Transiciones, subidas, efectos y acentos seleccionados para una retención de formato corto.",
         "tip1Detail": "Filtra por efectos, golpes, clics o subidas para que coincidan con tus cortes visuales.",
         "tip1Label": "Prueba por categoría",
-        "tip2Detail": "Obtén archivos listos para usar en YouTuMax Video Editor o en tu línea de tiempo favorita.",
+        "tip2Detail": "Obtén archivos listos para usar en YouTuMax Video Editor o tu línea de tiempo favorita.",
         "tip2Label": "Descarga audio limpio",
         "tip3Detail": "Coloca los efectos 12-18 dB por debajo de la voz para que los subtítulos y el habla sean claros.",
         "tip3Label": "Mantén mezclas sutiles",
@@ -1759,7 +1761,7 @@
       "vault": {
         "proTip": "Revisa tu Biblioteca antes de cada sesión de grabación para elegir 3 ángulos probados en minutos.",
         "summary": "Todos tus Reels guardados, blueprints de hooks, proyectos, sonidos y notas rápidas en un solo lugar.",
-        "tip1Detail": "Salta entre proyectos, Blueprints / Hooks, sonidos guardados y notas rápidas en la parte superior.",
+        "tip1Detail": "Salta entre Projects, Blueprints / Hooks, Saved Sounds y Quick Notes en la parte superior.",
         "tip1Label": "Cambia de pestañas rápido",
         "tip2Detail": "Haz clic en Enlazar a IA en cualquier elemento guardado para que la IA lo use al escribir.",
         "tip2Label": "Enlaza activos a la IA",
@@ -2148,7 +2150,7 @@
       },
       "brainstorm": {
         "subtitle": "Convierte una idea en hooks potentes y ángulos frescos.",
-        "title": "Brainstorm"
+        "title": "Lluvia de ideas"
       },
       "calendar": {
         "subtitle": "Programa tus sesiones de grabación y días de publicación.",
@@ -2192,7 +2194,7 @@
       },
       "sound-lab": {
         "subtitle": "Crea música de fondo personalizada adaptada a tu ritmo.",
-        "title": "AI Sound Lab"
+        "title": "Laboratorio de sonido AI"
       },
       "sounds": {
         "subtitle": "Encuentra música en tendencia para tu próximo video.",
@@ -2307,7 +2309,7 @@
       "workspaceSettings": "Ajustes del espacio de trabajo"
     },
     "standalone": {
-      "brainstorm": "Brainstorm",
+      "brainstorm": "Lluvia de ideas",
       "carousels": "Carruseles",
       "dmInbox": "Bandeja de DM",
       "myChannelPulse": "Pulso de mi canal",
@@ -2349,7 +2351,7 @@
       },
       "brainstorm": {
         "desc": "Genera hooks y ángulos frescos",
-        "label": "Brainstorm"
+        "label": "Lluvia de ideas"
       },
       "calendar": {
         "desc": "Programa fechas de grabación y publicación",
@@ -2393,7 +2395,7 @@
       },
       "sound-lab": {
         "desc": "Genera música de fondo a medida",
-        "label": "AI Sound Lab"
+        "label": "Laboratorio de sonido AI"
       },
       "sounds": {
         "desc": "Encuentra música y audio en tendencia",
@@ -2475,6 +2477,13 @@
       "workflowProgressAria": "Tu flujo de trabajo de contenido"
     }
   },
+  "onboardingPlan": {
+    "hook0": "El error #1 en {{niche}} que frena a la mayoría",
+    "hook1": "Mi método de 3 pasos para {{niche}} que cualquiera puede copiar en 5 minutos",
+    "hook2": "Lo que realmente funcionó en {{niche}} esta semana (análisis real)",
+    "hookSprintSubtitle": "Redacta un Reel basado en tu gancho de {{niche}} #1 para detener el scroll.",
+    "hookSprintTitle": "Mejora primero tu gancho de 0–3s"
+  },
   "planCatalog": {
     "free": {
       "h0": "30 créditos iniciales únicos (no caducan)",
@@ -2535,6 +2544,8 @@
     "nextReset": "Próximo reinicio:",
     "oneTimePack": "Paquete único",
     "paymentConfirmedYourYoutumaxCredits": "¡Pago confirmado! Tus créditos y plan de YouTuMax se están sincronizando en tiempo real.",
+    "perMonth": "/mes",
+    "perYear": "/año",
     "planAmpUsage": "Plan y uso",
     "recentCreditActivity": "Actividad reciente de créditos",
     "recommended": "Recomendado",
@@ -2542,7 +2553,18 @@
     "refresh": "Actualizar",
     "refreshCreditWallet": "Actualizar monedero de créditos",
     "save": "Guardar",
+    "signInToSyncBody": "Inicia sesión con Google o correo electrónico para sincronizar tus créditos, suscripción y Creator DNA en todos tus dispositivos.",
     "signOut": "Cerrar sesión",
+    "statAiBoards": "Tableros de agentes AI",
+    "statCarousels": "Carruseles",
+    "statQuickNotes": "Notas rápidas",
+    "statScripts": "Guiones",
+    "statusActive": "Activo",
+    "statusCanceled": "Cancelado",
+    "statusFreePlan": "Plan gratuito",
+    "statusPastDue": "Pago pendiente",
+    "statusTrialing": "En periodo de prueba",
+    "statusUnlimitedOwner": "Propietario ilimitado",
     "studioSettings": "Ajustes de Studio",
     "toolStepsTurn": "pasos de herramienta/turno",
     "topUpCredits": "Recargar créditos",
@@ -2551,7 +2573,9 @@
     "upgradeYourMonthlyCreditAllowance": "Mejora tu asignación mensual de créditos",
     "viewSystemStatusAdmin": "Ver estado del sistema (Admin)",
     "workspaceInventory": "Inventario del espacio de trabajo",
-    "yearly2MonthsFree": "Anual (2 meses gratis)"
+    "workspaceSavedLocally": "El espacio de trabajo se guarda localmente en tu navegador.",
+    "yearly2MonthsFree": "Anual (2 meses gratis)",
+    "yearlyPriceSummary": "{{monthly}} · facturado {{yearly}}"
   },
   "playbookHub": {
     "activeAiPlaybookSignals": "Señales activas de AI Playbook",
@@ -2629,6 +2653,17 @@
     "sweetSpot": "Punto ideal",
     "targetRuntime": "Duración objetivo",
     "winningAngleReference": "Referencia de ángulo ganador"
+  },
+  "pulseSignals": {
+    "awaitingDurationData": "Esperando datos de duración",
+    "awaitingDurationDetail": "Sincroniza Instagram Reels con la duración y visualizaciones verificadas para desbloquear tu punto óptimo de ritmo.",
+    "durationLeadsBadge": "{{label}} lidera",
+    "durationMultDetail": "{{avg}} {{metric}} ({{count}} Instagram Reels). El más débil: {{worst}} con {{worstAvg}}.",
+    "durationMultHeadline": "{{label}} · {{mult}}x promedio",
+    "durationSingleDetail": "Promediando {{avg}} {{metric}}. Prueba una segunda duración de ritmo para comparar resultados.",
+    "durationSingleHeadline": "{{label}} ({{count}} Instagram Reels)",
+    "needReels": "Necesitas Instagram Reels",
+    "oneLengthBand": "1 banda de duración"
   },
   "quickJump": {
     "closeQuickJump": "Cerrar salto rápido",
@@ -2750,7 +2785,7 @@
       }
     },
     "lifecycle": {
-      "carousel": "Carousel",
+      "carousel": "Carrusel",
       "film": "Filmación",
       "idea": "Idea",
       "published": "Publicado",

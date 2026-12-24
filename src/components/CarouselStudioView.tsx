@@ -1570,9 +1570,11 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                           : 'bg-[#090F13] md:bg-white/[0.03] border-[#1E2E37] md:border-white/[0.07] hover:border-[#2C404C] md:hover:border-white/[0.16]'
                       }`}
                     >
-                      <div className="text-xs font-semibold text-[#F1F5F6]">{fw.label}</div>
+                      <div className="text-xs font-semibold text-[#F1F5F6]">
+                        {tVis(`visual:carouselFrameworks.${fw.id}.label`)}
+                      </div>
                       <div className="mt-1 text-[11px] text-[#8CA0AB] leading-snug">
-                        {fw.tagline}
+                        {tVis(`visual:carouselFrameworks.${fw.id}.tagline`)}
                       </div>
                     </button>
                   );

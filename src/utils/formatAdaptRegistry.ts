@@ -1,3 +1,5 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels.ts';
 import {
   classifyReelVideoFormat,
   isVideoRadarFormatId,
@@ -704,6 +706,64 @@ export function getFormatAdaptProfile(formatId?: string | null): FormatAdaptProf
   return FORMAT_ADAPT_REGISTRY.talking_head;
 }
 
+const DELIVERY_PRESET_KEY_BY_LOWER: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  for (const [fmtId, profile] of Object.entries(FORMAT_ADAPT_REGISTRY)) {
+    profile.deliveryPresets.forEach((preset, idx) => {
+      const k = preset.trim().toLowerCase();
+      if (!map[k]) map[k] = `studio:adaptFormats.${fmtId}.deliveryPresets.${idx}`;
+    });
+  }
+  return map;
+})();
+
+export function localizeFormatDeliveryPreset(preset: string): string {
+  const clean = String(preset || '').trim();
+  if (!clean) return '';
+  const key = DELIVERY_PRESET_KEY_BY_LOWER[clean.toLowerCase()];
+  return key ? translateFromActiveLanguage(key, undefined, clean) : clean;
+}
+
+export function getLocalizedFormatAdaptProfile(formatId?: string | null): FormatAdaptProfile {
+  const base = getFormatAdaptProfile(formatId);
+  const id = base.id;
+  const tr = (subKey: string, fallback: string) =>
+    translateFromActiveLanguage(`studio:adaptFormats.${id}.${subKey}`, undefined, fallback);
+
+  return {
+    ...base,
+    displayLabel: tr('displayLabel', base.displayLabel),
+    shortLabel: tr('shortLabel', base.shortLabel),
+    ctaVerb: tr('ctaVerb', base.ctaVerb),
+    settingsFormatSummary: tr('settingsFormatSummary', base.settingsFormatSummary),
+    primaryField: {
+      ...base.primaryField,
+      label: tr('primaryField.label', base.primaryField.label),
+      placeholder: tr('primaryField.placeholder', base.primaryField.placeholder),
+    },
+    secondaryField: {
+      ...base.secondaryField,
+      label: tr('secondaryField.label', base.secondaryField.label),
+      placeholder: tr('secondaryField.placeholder', base.secondaryField.placeholder),
+    },
+    modeSelector: base.modeSelector
+      ? {
+          ...base.modeSelector,
+          label: tr('modeSelector.label', base.modeSelector.label),
+          options: base.modeSelector.options.map((opt) => ({
+            ...opt,
+            label: tr(`modeSelector.options.${opt.value}.label`, opt.label),
+            shortLabel: tr(`modeSelector.options.${opt.value}.shortLabel`, opt.shortLabel),
+            description: tr(`modeSelector.options.${opt.value}.description`, opt.description),
+          })),
+        }
+      : undefined,
+    deliveryPresets: base.deliveryPresets.map((preset, idx) =>
+      tr(`deliveryPresets.${idx}`, preset)
+    ),
+  };
+}
+
 export function normalizeCinematicAudioMode(raw?: unknown): CinematicAudioMode {
   const val = String(raw ?? '')
     .trim()
@@ -912,7 +972,12 @@ export function isDeepVisualAdaptFormatId(formatId?: string | null): boolean {
 export function getCinematicAudioModeLabel(mode?: CinematicAudioMode | string | null): string {
   const normalized = normalizeCinematicAudioMode(mode);
   const found = CINEMATIC_AUDIO_MODE_OPTIONS.find((opt) => opt.value === normalized);
-  return found ? found.shortLabel : 'Music + SFX';
+  const fallback = found ? found.shortLabel : 'Music + SFX';
+  return translateFromActiveLanguage(
+    `studio:adaptFormats.cinematic_broll.modeSelector.options.${normalized}.shortLabel`,
+    undefined,
+    fallback
+  );
 }
 
 export function getFormatModeOptionLabel(
@@ -923,8 +988,13 @@ export function getFormatModeOptionLabel(
   const selector = profile.modeSelector;
   if (!selector) return '';
   const cleanVal = String(modeValue || selector.defaultValue).trim().toLowerCase();
-  const found = selector.options.find((opt) => opt.value === cleanVal);
-  return found ? found.shortLabel : selector.options[0]?.shortLabel || '';
+  const found = selector.options.find((opt) => opt.value === cleanVal) || selector.options[0];
+  if (!found) return '';
+  return translateFromActiveLanguage(
+    `studio:adaptFormats.${profile.id}.modeSelector.options.${found.value}.shortLabel`,
+    undefined,
+    found.shortLabel
+  );
 }
 
 type ResolvableReelLike =
@@ -1042,14 +1112,30 @@ export function buildCinematicScenePlaceholderChips(
   _referenceReel?: BriefReferenceReelInput | null
 ): string[] {
   const cleanPillars = pillars
-    .map((p) => String(p || '').replace(/\+/g, '').replace(/\s+/g, ' ').trim())
+    .map((p) =>
+      translateNicheFromActiveLanguage(
+        String(p || '').replace(/\+/g, '').replace(/\s+/g, ' ').trim()
+      )
+    )
     .filter((p) => p.length >= 2);
 
   if (cleanPillars.length === 0) {
     return [
-      'Golden hour street walk with slow detail cuts',
-      'Quiet morning desk ritual in warm window light',
-      'Late night city motion montage with macro details',
+      translateFromActiveLanguage(
+        'studio:formatChips.cinematic_broll.generic.0',
+        undefined,
+        'Golden hour street walk with slow detail cuts'
+      ),
+      translateFromActiveLanguage(
+        'studio:formatChips.cinematic_broll.generic.1',
+        undefined,
+        'Quiet morning desk ritual in warm window light'
+      ),
+      translateFromActiveLanguage(
+        'studio:formatChips.cinematic_broll.generic.2',
+        undefined,
+        'Late night city motion montage with macro details'
+      ),
     ];
   }
 
@@ -1058,9 +1144,21 @@ export function buildCinematicScenePlaceholderChips(
   const p3 = cleanPillars[2 % cleanPillars.length];
 
   const templates = [
-    `Golden hour ${p1} sequence in natural light`,
-    `Moody close-up ${p2} detail montage on location`,
-    `Blue hour ${p3} walk-through with kinetic cuts`,
+    translateFromActiveLanguage(
+      'studio:formatChips.cinematic_broll.pillar.0',
+      { p: p1 },
+      `Golden hour ${p1} sequence in natural light`
+    ),
+    translateFromActiveLanguage(
+      'studio:formatChips.cinematic_broll.pillar.1',
+      { p: p2 },
+      `Moody close-up ${p2} detail montage on location`
+    ),
+    translateFromActiveLanguage(
+      'studio:formatChips.cinematic_broll.pillar.2',
+      { p: p3 },
+      `Blue hour ${p3} walk-through with kinetic cuts`
+    ),
   ];
 
   return templates.map((t) => clampSceneChip(t, 54));
@@ -1076,7 +1174,11 @@ export function buildFormatPlaceholderChips(
   _referenceReel?: BriefReferenceReelInput | null
 ): string[] {
   const cleanPillars = pillars
-    .map((p) => String(p || '').replace(/\+/g, '').replace(/\s+/g, ' ').trim())
+    .map((p) =>
+      translateNicheFromActiveLanguage(
+        String(p || '').replace(/\+/g, '').replace(/\s+/g, ' ').trim()
+      )
+    )
     .filter((p) => p.length >= 2);
 
   if (formatId === 'cinematic_broll') {
@@ -1087,138 +1189,151 @@ export function buildFormatPlaceholderChips(
   const p2 = cleanPillars[1 % Math.max(1, cleanPillars.length)] || p1;
   const p3 = cleanPillars[2 % Math.max(1, cleanPillars.length)] || p1;
 
+  const trChip = (
+    fmt: string,
+    kind: 'generic' | 'pillar',
+    idx: number,
+    fallback: string,
+    pillar?: string
+  ) =>
+    translateFromActiveLanguage(
+      `studio:formatChips.${fmt}.${kind}.${idx}`,
+      pillar ? { p: pillar } : undefined,
+      fallback
+    );
+
   if (formatId === 'voiceover_broll') {
     if (!p1) {
       return [
-        'Why quiet consistency beats loud announcements',
-        'What nobody tells you about mastering a craft',
-        'How one daily habit rebuilt my creative focus',
+        trChip(formatId, 'generic', 0, 'Why quiet consistency beats loud announcements'),
+        trChip(formatId, 'generic', 1, 'What nobody tells you about mastering a craft'),
+        trChip(formatId, 'generic', 2, 'How one daily habit rebuilt my creative focus'),
       ];
     }
     return [
-      `Why quiet reps in ${p1} beat waiting for hype`,
-      `What nobody admits about learning ${p2} solo`,
-      `How simplifying my ${p3} routine changed everything`,
+      trChip(formatId, 'pillar', 0, `Why quiet reps in ${p1} beat waiting for hype`, p1),
+      trChip(formatId, 'pillar', 1, `What nobody admits about learning ${p2} solo`, p2),
+      trChip(formatId, 'pillar', 2, `How simplifying my ${p3} routine changed everything`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'before_after') {
     if (!p1) {
       return [
-        'Flat raw footage transformed into moody film look',
-        'Cluttered desk corner turned into clean studio set',
-        'Day 1 rough draft vs final polished result',
+        trChip(formatId, 'generic', 0, 'Flat raw footage transformed into moody film look'),
+        trChip(formatId, 'generic', 1, 'Cluttered desk corner turned into clean studio set'),
+        trChip(formatId, 'generic', 2, 'Day 1 rough draft vs final polished result'),
       ];
     }
     return [
-      `Raw ${p1} starting point vs finished polished result`,
-      `Plain ${p2} setup transformed with 1 key shift`,
-      `Before and after upgrading my ${p3} workflow`,
+      trChip(formatId, 'pillar', 0, `Raw ${p1} starting point vs finished polished result`, p1),
+      trChip(formatId, 'pillar', 1, `Plain ${p2} setup transformed with 1 key shift`, p2),
+      trChip(formatId, 'pillar', 2, `Before and after upgrading my ${p3} workflow`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'pov_day_in_life') {
     if (!p1) {
       return [
-        'Quiet early routine before a full workday starts',
-        'Late-night solo work session after a long shift',
-        'Full prep-to-finish POV of building something real',
+        trChip(formatId, 'generic', 0, 'Quiet early routine before a full workday starts'),
+        trChip(formatId, 'generic', 1, 'Late-night solo work session after a long shift'),
+        trChip(formatId, 'generic', 2, 'Full prep-to-finish POV of building something real'),
       ];
     }
     return [
-      `Early morning ${p1} session before the city wakes`,
-      `Real unglamorous day building my ${p2} craft`,
-      `After-hours ${p3} reps when energy is low`,
+      trChip(formatId, 'pillar', 0, `Early morning ${p1} session before the city wakes`, p1),
+      trChip(formatId, 'pillar', 1, `Real unglamorous day building my ${p2} craft`, p2),
+      trChip(formatId, 'pillar', 2, `After-hours ${p3} reps when energy is low`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'storytelling_minidoc') {
     if (!p1) {
       return [
-        'The setback that forced me to rebuild my system',
-        'How one honest project changed my whole direction',
-        'Almost quit until one late-night breakthrough',
+        trChip(formatId, 'generic', 0, 'The setback that forced me to rebuild my system'),
+        trChip(formatId, 'generic', 1, 'How one honest project changed my whole direction'),
+        trChip(formatId, 'generic', 2, 'Almost quit until one late-night breakthrough'),
       ];
     }
     return [
-      `How a failed ${p1} attempt changed everything`,
-      `The turning point behind my ${p2} breakthrough`,
-      `Why I almost quit ${p3} before it finally clicked`,
+      trChip(formatId, 'pillar', 0, `How a failed ${p1} attempt changed everything`, p1),
+      trChip(formatId, 'pillar', 1, `The turning point behind my ${p2} breakthrough`, p2),
+      trChip(formatId, 'pillar', 2, `Why I almost quit ${p3} before it finally clicked`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'tutorial_breakdown') {
     if (!p1) {
       return [
-        'My 4-step workflow to get clean results fast',
-        'Exact settings I use every single time on set',
-        'How to fix the most common beginner error fast',
+        trChip(formatId, 'generic', 0, 'My 4-step workflow to get clean results fast'),
+        trChip(formatId, 'generic', 1, 'Exact settings I use every single time on set'),
+        trChip(formatId, 'generic', 2, 'How to fix the most common beginner error fast'),
       ];
     }
     return [
-      `Exact 4-step ${p1} workflow in under 60 seconds`,
-      `My go-to ${p2} settings for clean results fast`,
-      `How to fix muddy ${p3} output in three steps`,
+      trChip(formatId, 'pillar', 0, `Exact 4-step ${p1} workflow in under 60 seconds`, p1),
+      trChip(formatId, 'pillar', 1, `My go-to ${p2} settings for clean results fast`, p2),
+      trChip(formatId, 'pillar', 2, `How to fix muddy ${p3} output in three steps`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'listicle_tips') {
     if (!p1) {
       return [
-        '3 quiet mistakes ruining your results right now',
-        '4 non-negotiable rules I follow on every project',
-        '3 simple upgrades that make an instant difference',
+        trChip(formatId, 'generic', 0, '3 quiet mistakes ruining your results right now'),
+        trChip(formatId, 'generic', 1, '4 non-negotiable rules I follow on every project'),
+        trChip(formatId, 'generic', 2, '3 simple upgrades that make an instant difference'),
       ];
     }
     return [
-      `3 ${p1} mistakes ruining your results right now`,
-      `4 ${p2} rules I follow on every single project`,
-      `3 quick ${p3} swaps for an instant quality jump`,
+      trChip(formatId, 'pillar', 0, `3 ${p1} mistakes ruining your results right now`, p1),
+      trChip(formatId, 'pillar', 1, `4 ${p2} rules I follow on every single project`, p2),
+      trChip(formatId, 'pillar', 2, `3 quick ${p3} swaps for an instant quality jump`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'split_screen_comparison') {
     if (!p1) {
       return [
-        'Zero-budget setup vs pro studio gear side by side',
-        'Beginner mistake vs pro fix tested in real time',
-        'Reacting to viral advice vs what actually works',
+        trChip(formatId, 'generic', 0, 'Zero-budget setup vs pro studio gear side by side'),
+        trChip(formatId, 'generic', 1, 'Beginner mistake vs pro fix tested in real time'),
+        trChip(formatId, 'generic', 2, 'Reacting to viral advice vs what actually works'),
       ];
     }
     return [
-      `Zero-budget ${p1} vs expensive setup side by side`,
-      `Amateur ${p2} habit vs pro tweak in real time`,
-      `Viral ${p3} hack vs my honest real-world test`,
+      trChip(formatId, 'pillar', 0, `Zero-budget ${p1} vs expensive setup side by side`, p1),
+      trChip(formatId, 'pillar', 1, `Amateur ${p2} habit vs pro tweak in real time`, p2),
+      trChip(formatId, 'pillar', 2, `Viral ${p3} hack vs my honest real-world test`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'street_interview') {
     if (!p1) {
       return [
-        'Asking pros the one popular habit they ditched',
-        'What beginners waste money on first in our field',
-        'Unpopular opinion most people are afraid to admit',
+        trChip(formatId, 'generic', 0, 'Asking pros the one popular habit they ditched'),
+        trChip(formatId, 'generic', 1, 'What beginners waste money on first in our field'),
+        trChip(formatId, 'generic', 2, 'Unpopular opinion most people are afraid to admit'),
       ];
     }
     return [
-      `Asking pros their biggest ${p1} gear regret`,
-      `Unpopular ${p2} opinion strangers actually agree on`,
-      `What ${p3} myth wastes beginners the most time`,
+      trChip(formatId, 'pillar', 0, `Asking pros their biggest ${p1} gear regret`, p1),
+      trChip(formatId, 'pillar', 1, `Unpopular ${p2} opinion strangers actually agree on`, p2),
+      trChip(formatId, 'pillar', 2, `What ${p3} myth wastes beginners the most time`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
   if (formatId === 'skit_character') {
     if (!p1) {
       return [
-        'Client asking for one tiny tweak vs tired creator',
-        'Day 1 beginner mindset vs year 3 realistic self',
-        'Perfectionist brain vs shipping on a tight deadline',
+        trChip(formatId, 'generic', 0, 'Client asking for one tiny tweak vs tired creator'),
+        trChip(formatId, 'generic', 1, 'Day 1 beginner mindset vs year 3 realistic self'),
+        trChip(formatId, 'generic', 2, 'Perfectionist brain vs shipping on a tight deadline'),
       ];
     }
     return [
-      `Client vs creator over one tiny ${p1} revision`,
-      `Beginner me vs experienced me doing ${p2} work`,
-      `My perfectionist brain vs my ${p3} deadline self`,
+      trChip(formatId, 'pillar', 0, `Client vs creator over one tiny ${p1} revision`, p1),
+      trChip(formatId, 'pillar', 1, `Beginner me vs experienced me doing ${p2} work`, p2),
+      trChip(formatId, 'pillar', 2, `My perfectionist brain vs my ${p3} deadline self`, p3),
     ].map((t) => clampSceneChip(t, 54));
   }
 
@@ -1228,5 +1343,6 @@ export function buildFormatPlaceholderChips(
 export function getAdaptFormatBadgeLabel(formatId?: string | null): string {
   const id: VideoRadarFormatId =
     formatId && isVideoRadarFormatId(formatId) ? formatId : 'talking_head';
-  return VIDEO_RADAR_FORMAT_BY_ID[id]?.label || FORMAT_ADAPT_REGISTRY[id].displayLabel;
+  const fallback = VIDEO_RADAR_FORMAT_BY_ID[id]?.label || FORMAT_ADAPT_REGISTRY[id].displayLabel;
+  return translateFromActiveLanguage(`studio:adaptFormats.${id}.displayLabel`, undefined, fallback);
 }

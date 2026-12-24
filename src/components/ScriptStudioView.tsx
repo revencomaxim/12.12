@@ -4505,13 +4505,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   >
                     {activeCanvasTabs.map((modeOption) => {
                       const isActive = desktopCanvasMode === modeOption.id;
+                      const tabShelf = activeScript ? activeShelfId : 'scripts';
+                      const tabLabel = t(`studio:shelves.${tabShelf}.tabs.${modeOption.id}.label`);
+                      const tabTitle = t(`studio:shelves.${tabShelf}.tabs.${modeOption.id}.title`);
                       return (
                         <button
                           key={modeOption.id}
                           type="button"
                           role="tab"
-                          title={modeOption.title}
-                          aria-label={modeOption.title}
+                          title={tabTitle}
+                          aria-label={tabTitle}
                           aria-selected={isActive}
                           data-testid={`desktop-view-tab-${modeOption.id}`}
                           onClick={() => setDesktopCanvasMode(modeOption.id)}
@@ -4521,7 +4524,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                               : 'text-[#8a8f98] hover:text-[#f7f8f8] font-medium'
                           }`}
                         >
-                          {modeOption.label}
+                          {tabLabel}
                         </button>
                       );
                     })}

@@ -3,6 +3,7 @@ import { Eye, Sparkles } from 'lucide-react';
 import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
 import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 interface CreatorVisualKitPreviewProps {
@@ -53,9 +54,12 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
     .split(/[+·,&/|]/)[0]
     ?.trim()
     .slice(0, 26);
-  const previewHeadline = cleanNicheSegment
-    ? `Three ${cleanNicheSegment} Shifts That Save Hours`
-    : 'Three Simple Shifts That Save Hours Every Week';
+  const localizedNicheSegment = cleanNicheSegment
+    ? translateNicheFromActiveLanguage(cleanNicheSegment)
+    : '';
+  const previewHeadline = localizedNicheSegment
+    ? t('visual:visualKitPreview.headlineWithNiche', { niche: localizedNicheSegment })
+    : t('visual:visualKitPreview.headlineDefault');
 
   return (
     <div

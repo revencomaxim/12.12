@@ -691,7 +691,7 @@
     "chatHistory": "Chat-Verlauf",
     "chatHistory2": "Chat-Verlauf",
     "chatOnly": "Nur Chat",
-    "chatOnlyDraftNothingSavedTo": "Nur Chat-Entwurf — noch nichts in Script Studio gespeichert",
+    "chatOnlyDraftNothingSavedTo": "Nur Chat-Entwurf – noch nichts in Script Studio gespeichert",
     "clearActiveSkill": "Aktive Skill löschen",
     "clearAllMemory": "Gesamten Speicher löschen",
     "clearAllRules": "Alle Regeln löschen?",
@@ -788,6 +788,11 @@
     "workspaceActions": "Workspace-Aktionen (",
     "workspaceChangesReverted": "Workspace-Änderungen verworfen",
     "writeYourReusableAiPromptTemplate": "Erstelle deine wiederverwendbare KI-Prompt-Vorlage..."
+  },
+  "copilotSuggestions": {
+    "radarVaultSavePrompt": "Identifiziere 3 Durchbruch-Formate aus VideoRadar für {{niche}} und speichere deren Analysen in meinem Swipe-Tresor.",
+    "radarVaultSaveSubtitle": "Wiederverwendbare Swipe-Bibliothek aufbauen",
+    "radarVaultSaveTitle": "3 Swipes im Tresor kuratieren"
   },
   "discoveryPanels": {
     "board": "Board",
@@ -932,6 +937,33 @@
       "tiktok": "On-Screen Cover-Hook",
       "x": "Thread-Einstieg / Hook-Tweet",
       "youtube": "YouTube Shorts-Titel"
+    },
+    "placeholders": {
+      "instagram": {
+        "caption": "Starte mit einem neugierig machenden Hook, unterteile Schritte in lesbare 1–2-zeilige Abschnitte und ende mit einem CTA zum Speichern...",
+        "coverTitle": "z. B. Der 3-Sekunden-Trick, der meine Wiedergabezeit verdoppelt hat",
+        "pinnedComment": "z. B. Kommentiere \"PACK\" und ich sende dir die vollständige Checkliste."
+      },
+      "linkedin": {
+        "caption": "Strukturiere mit viel Weißraum: starke Eröffnungsthese, 3–5 konkrete Lektionen und eine durchdachte Frage...",
+        "coverTitle": "z. B. Die meisten Anfänger verkomplizieren diesen Schritt. Hier ist die einfachere 3-Teile-Methode.",
+        "pinnedComment": "z. B. Nenne mir deinen aktuellen Engpass – ich gebe dir gerne einen Tipp."
+      },
+      "tiktok": {
+        "caption": "Schreibe eine prägnante, umgangssprachliche Bildunterschrift mit Suchbegriffen, die Zuschauer bei TikTok eingeben...",
+        "coverTitle": "z. B. Hör auf, das in den ersten 2 Sekunden zu tun",
+        "pinnedComment": "z. B. Teil 2 zeigt den genauen Schritt-für-Schritt-Workflow – willst du ihn sehen?"
+      },
+      "x": {
+        "caption": "Halte den Hauptpost unter 280 Zeichen – klare These, deutliche Erkenntnis, prägnanter Hook...",
+        "coverTitle": "z. B. Eine klare Erkenntnis kann zu 5 nützlichen Posts werden. Hier ist die kurze Zusammenfassung:",
+        "pinnedComment": "z. B. Speichere diesen Post als Lesezeichen, damit du später auf die Checkliste zurückgreifen kannst."
+      },
+      "youtube": {
+        "caption": "Füge eine suchbare 2–3-zeilige Beschreibung, die wichtigste Erkenntnis und einen Link zu deinem nächsten Video oder einer Ressource hinzu...",
+        "coverTitle": "z. B. 3 Fehler, die Anfänger machen (und wie man sie behebt)",
+        "pinnedComment": "z. B. Vollständige Analyse + Checkliste hier verlinkt. Welcher Schritt hat dir am meisten geholfen?"
+      }
     },
     "spacing": {
       "instagram": "IG-Zeilenumbrüche",

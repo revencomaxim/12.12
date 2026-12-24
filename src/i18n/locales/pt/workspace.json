@@ -245,7 +245,7 @@
       "clearThreadAria": "Limpar thread do Agente IA",
       "clearThreadTitle": "Limpar thread",
       "collapseAria": "Recolher painel do Agente IA",
-      "compactCardsCount": "{count, plural, one {# card} other {# cards}}",
+      "compactCardsCount": "{count, plural, one {# cartão} other {# cartões}}",
       "couldNotReach": "Não foi possível contatar o Agente IA no momento.",
       "defaultDropTitle": "Síntese do Agente IA",
       "dropToBoardBtn": "+ Adicionar ao Board",
@@ -345,7 +345,7 @@
     "month": "Mês",
     "monthAmpPulse": "Mês &amp; Pulso",
     "myChannelPulse": "Pulso do meu canal",
-    "noScriptsDraftedYetCreate": "Nenhum script criado ainda — crie um no Script Studio ou monte um storyboard em branco.",
+    "noScriptsDraftedYetCreate": "Nenhum roteiro criado ainda — crie um no Script Studio ou monte um storyboard em branco.",
     "noScriptsDraftedYetStart": "Nenhum roteiro criado ainda — comece um no Studio ou monte um quadro em branco abaixo.",
     "openScriptBoard": "Abrir Quadro de Roteiro",
     "productionBoard": "Quadro de Produção",
@@ -468,7 +468,7 @@
     "generatingAiRemixes": "Gerando remixes com AI...",
     "googleAccount": "Conta Google",
     "guestSession": "Sessão de convidado",
-    "headOnlyExactCount": "Contagem exata apenas de Talking Head",
+    "headOnlyExactCount": "Contagem exata apenas de cabeça",
     "hideQrCode": "Ocultar QR code",
     "highContrastOpeningProofBefore": "Prova de abertura de alto contraste antes do contexto verbal.",
     "importAllMissingPacks": "Importar todos os pacotes ausentes",
@@ -491,7 +491,7 @@
     "needs3Views": "Requer 3+ visualizações",
     "nextTip": "Próxima dica",
     "noDmReelsMatchYour": "Nenhum Reel na DM corresponde à sua busca ou filtro de modo",
-    "noLearnedPatternsYetLog": "Nenhum padrão aprendido ainda. Registre um check-in pós-publicação, reescreva um rascunho no Script Studio ou sincronize seu Instagram Pulse para começar a construir seu playbook automaticamente.",
+    "noLearnedPatternsYetLog": "Nenhum padrão aprendido ainda. Registre uma verificação pós-publicação, reescreva um rascunho no Script Studio ou sincronize seu Instagram Pulse para começar a construir seu playbook automaticamente.",
     "noPaidSubscribersYetFree": "Sem assinantes pagos ainda · {{v1}} gratuitos",
     "noRecordedForThisProfile": "Nenhum {{v1}} registrado para este perfil ainda.",
     "noReelsHit15x": "Nenhum Reel atingiu 1,5x da mediana neste intervalo ainda.",
@@ -528,7 +528,7 @@
     "regenerateInterviewQuestions": "Regenerar perguntas da entrevista",
     "remove": "Remover {{v1}}",
     "removeRule": "Remover regra: {{v1}}",
-    "requiresAtLeast2Ready": "Requer pelo menos 2 itens prontos na DM Inbox",
+    "requiresAtLeast2Ready": "Requer pelo menos 2 itens prontos no DM Inbox",
     "resendInS": "Reenviar em {{v1}}s",
     "resendVerificationEmail": "Reenviar e-mail de verificação",
     "resetsDailyCoversScriptsVoice": "Redefine diariamente · cobre scripts, passes de DNA de voz e execuções de agentes AI.",
@@ -577,7 +577,7 @@
     "tailoredConceptsReady": "{{v1}} conceitos personalizados prontos",
     "target40Emerald": "Alvo >= 40% (esmeralda)",
     "thisActionWillModifyAn": "Esta ação modificará um documento existente na sua conta do Google Docs, inserindo uma nova página e anexando as tabelas do roteiro de produção selecionado ao final do arquivo.",
-    "thisWillReplaceTheContents": "Isso substituirá o conteúdo do Google Doc vinculado dedicado pelas suas edições mais recentes no Script Studio.",
+    "thisWillReplaceTheContents": "Isso substituirá o conteúdo do Google Doc dedicado vinculado pelas suas edições mais recentes no Script Studio.",
     "thumbsMp4OnDemand": "{{v1}} miniaturas · MP4 sob demanda",
     "topPerformer": "Melhor Desempenho",
     "totalLoggedViews": "{{v1}} visualizações registradas no total",
@@ -596,7 +596,7 @@
     "verifyYourEmailToSpend": "Verifique seu e-mail{{v1}} para gastar seus 30 créditos gratuitos.",
     "visualPatternInterruptHook": "Hook de Interrupção de Padrão Visual",
     "voice": "Voz",
-    "whenTurnedOnEditsMade": "Quando ativado, as edições feitas no Script Studio substituirão automaticamente o corpo dos Google Docs dedicados criados a partir desses roteiros. Documentos de séries principais onde você anexou episódios permanecem manuais e nunca serão sobrescritos.",
+    "whenTurnedOnEditsMade": "Quando ativado, as edições feitas no Script Studio substituirão automaticamente o corpo dos Google Docs dedicados criados a partir desses roteiros. Documentos de séries principais onde você adicionou episódios permanecem manuais e nunca serão sobrescritos.",
     "winningLesson": "Lição vencedora: {{v1}}",
     "wordsSentence": "· ~{{v1}} palavras/frase",
     "writing5AiHooks": "Escrevendo 5 AI Hooks...",
@@ -1042,7 +1042,7 @@
         "seedPrompt": "O criador monitorado @{{handle}} acabou de postar um Reel outlier {{ratio}} (\"{{title}}\"). Analise por que essa estrutura de gancho superou a média e sugira 2 formas originais de adaptar o padrão para o meu nicho sem copiar.",
         "title": "Remixe o Reel outlier {{ratio}} de @{{handle}}",
         "why": {
-          "developing_fading": "@{{handle}} atingiu um breakout de {{ratio}} há menos de 48h. Abra o Tracked & Adapt Script para pegar emprestada a mecânica estrutural do hook para o seu próprio tópico.",
+          "developing_fading": "@{{handle}} teve um breakout de {{ratio}} há menos de 48h. Abra o Tracked & Adapt Script para pegar emprestada a mecânica estrutural do hook para o seu próprio tópico.",
           "mastered_shorthand": "Outlier {{ratio}} de @{{handle}} (<48h). Remixe a estrutura agora.",
           "novice_full": "Um criador na sua lista de monitoramento postou um outlier {{ratio}} nas últimas 48 horas (\"{{title}}\"). Adaptar a estrutura comprovada do gancho para sua própria voz permite que você aproveite um formato validado antes que todos copiem."
         }
@@ -1115,6 +1115,8 @@
   },
   "directorEngine": {
     "activePatternsWhy": "{{count}} padrão(ões) aprendido(s) ativo(s) — registre novas postagens para refiná-los ainda mais.",
+    "contrastTopicGeneric": "Um bastidor que a maioria dos criadores ignora",
+    "contrastTopicNiche": "Um bastidor de {{niche}} que a maioria dos criadores esconde",
     "focusLauncher": "Lançador de Foco",
     "launchFreshPackTitle": "Lançar um novo Pacote de Produção de 4 tempos",
     "launchNichePackTitle": "Lançar um novo Pacote de Produção de {{niche}}",
@@ -1695,7 +1697,7 @@
         "summary": "Transições, subidas, efeitos de impacto e acentos curados para retenção em vídeos curtos.",
         "tip1Detail": "Filtre por efeitos, impactos, cliques ou subidas para combinar com seus cortes visuais.",
         "tip1Label": "Ouça por Categoria",
-        "tip2Detail": "Obtenha arquivos prontos para usar no YouTuMax Video Editor ou na sua linha do tempo favorita.",
+        "tip2Detail": "Pegue arquivos prontos para o YouTuMax Video Editor ou sua timeline favorita.",
         "tip2Label": "Baixe Áudio Limpo",
         "tip3Detail": "Coloque os efeitos 12–18 dB abaixo da narração para que legendas e fala fiquem cristalinas.",
         "tip3Label": "Mantenha Mixagens Sutis",
@@ -2475,6 +2477,13 @@
       "workflowProgressAria": "Seu fluxo de conteúdo"
     }
   },
+  "onboardingPlan": {
+    "hook0": "O erro nº 1 em {{niche}} que trava a maioria das pessoas",
+    "hook1": "Meu método de 3 passos em {{niche}} que qualquer um copia em 5 minutos",
+    "hook2": "O que realmente funcionou em {{niche}} esta semana (análise real)",
+    "hookSprintSubtitle": "Crie um Reel em torno do seu gancho nº 1 de {{niche}} que para o scroll.",
+    "hookSprintTitle": "Ajuste seu gancho de 0–3s primeiro"
+  },
   "planCatalog": {
     "free": {
       "h0": "30 créditos iniciais únicos (nunca expiram)",
@@ -2500,7 +2509,7 @@
       "h3": "Express Adapt em todos os 11 formatos de vídeo",
       "h4": "Editor de Vídeo Local ilimitado (0 cr)",
       "h5": "Brain V2 com até 4 etapas de ferramenta / turno",
-      "tagline": "Para criadores solo que postam semanalmente — monitoramento ao vivo, roteiros e Shot Lists."
+      "tagline": "Para criadores solo que postam semanalmente — scouting ao vivo, roteiros e listas de cenas."
     },
     "studio": {
       "h0": "600 créditos mensais (~160 Reels completos/mês)",
@@ -2535,6 +2544,8 @@
     "nextReset": "Próximo reset:",
     "oneTimePack": "Pacote único",
     "paymentConfirmedYourYoutumaxCredits": "Pagamento confirmado! Seus créditos e plano YouTuMax estão sendo sincronizados.",
+    "perMonth": "/mês",
+    "perYear": "/ano",
     "planAmpUsage": "Plano & Uso",
     "recentCreditActivity": "Atividade Recente de Créditos",
     "recommended": "Recomendado",
@@ -2542,7 +2553,18 @@
     "refresh": "Atualizar",
     "refreshCreditWallet": "Atualizar carteira de créditos",
     "save": "Salvar",
+    "signInToSyncBody": "Faça login com Google ou e-mail para sincronizar seus créditos, assinatura e DNA do Criador entre dispositivos.",
     "signOut": "Sair",
+    "statAiBoards": "Painéis de IA",
+    "statCarousels": "Carrosséis",
+    "statQuickNotes": "Notas Rápidas",
+    "statScripts": "Scripts",
+    "statusActive": "Ativo",
+    "statusCanceled": "Cancelado",
+    "statusFreePlan": "Plano Gratuito",
+    "statusPastDue": "Pagamento Atrasado",
+    "statusTrialing": "Em Teste",
+    "statusUnlimitedOwner": "Proprietário Ilimitado",
     "studioSettings": "Configurações do Studio",
     "toolStepsTurn": "passos da ferramenta/turno",
     "topUpCredits": "Recarregar Créditos",
@@ -2551,7 +2573,9 @@
     "upgradeYourMonthlyCreditAllowance": "Aumente seu limite mensal de créditos",
     "viewSystemStatusAdmin": "Ver Status do Sistema (Admin)",
     "workspaceInventory": "Inventário do Workspace",
-    "yearly2MonthsFree": "Anual (2 meses grátis)"
+    "workspaceSavedLocally": "O espaço de trabalho está salvo localmente no seu navegador.",
+    "yearly2MonthsFree": "Anual (2 meses grátis)",
+    "yearlyPriceSummary": "{{monthly}} · cobrado {{yearly}}"
   },
   "playbookHub": {
     "activeAiPlaybookSignals": "Sinais do Playbook de IA Ativos",
@@ -2629,6 +2653,17 @@
     "sweetSpot": "Ponto Ideal",
     "targetRuntime": "Duração Alvo",
     "winningAngleReference": "Referência de Ângulo Vencedor"
+  },
+  "pulseSignals": {
+    "awaitingDurationData": "Aguardando dados de duração",
+    "awaitingDurationDetail": "Sincronize Reels com duração e visualizações verificadas para desbloquear seu ritmo ideal de sucesso.",
+    "durationLeadsBadge": "{{label}} lidera",
+    "durationMultDetail": "{{avg}} {{metric}} ({{count}} Reels). Mais fraco: {{worst}} com {{worstAvg}}.",
+    "durationMultHeadline": "{{label}} · {{mult}}x média",
+    "durationSingleDetail": "Média de {{avg}} {{metric}}. Teste um segundo ritmo de duração para comparar.",
+    "durationSingleHeadline": "{{label}} ({{count}} Reels)",
+    "needReels": "Precisa de Reels",
+    "oneLengthBand": "1 faixa de duração"
   },
   "quickJump": {
     "closeQuickJump": "Fechar Acesso Rápido",
@@ -2750,7 +2785,7 @@
       }
     },
     "lifecycle": {
-      "carousel": "Carousel",
+      "carousel": "Carrossel",
       "film": "Filmagem",
       "idea": "Ideia",
       "published": "Publicado",

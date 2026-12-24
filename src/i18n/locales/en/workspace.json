@@ -2203,7 +2203,22 @@
     "upgradeYourMonthlyCreditAllowance": "Upgrade Your Monthly Credit Allowance",
     "viewSystemStatusAdmin": "View System Status (Admin)",
     "workspaceInventory": "Workspace Inventory",
-    "yearly2MonthsFree": "Yearly (2 Months Free)"
+    "yearly2MonthsFree": "Yearly (2 Months Free)",
+    "statusUnlimitedOwner": "Unlimited Owner",
+    "statusActive": "Active",
+    "statusTrialing": "Trialing",
+    "statusPastDue": "Payment Past Due",
+    "statusCanceled": "Canceled",
+    "statusFreePlan": "Free Plan",
+    "perMonth": "/mo",
+    "perYear": "/yr",
+    "yearlyPriceSummary": "{{monthly}} · billed {{yearly}}",
+    "statScripts": "Scripts",
+    "statCarousels": "Carousels",
+    "statQuickNotes": "Quick Notes",
+    "statAiBoards": "AI Agent Boards",
+    "signInToSyncBody": "Sign in with Google or email to sync your credits, subscription, and Creator DNA across devices.",
+    "workspaceSavedLocally": "Workspace is saved locally in your browser."
   },
   "playbookHub": {
     "activeAiPlaybookSignals": "Active AI Playbook Signals",
@@ -2760,7 +2775,9 @@
     "reviewResultsTitle": "Review Results & Active Patterns",
     "activePatternsWhy": "{{count}} learned pattern(s) active — log new posts to sharpen them further.",
     "logNextReelWhy": "Log your next posted Reel in Results & Hooks to start building Winning Patterns and Top Examples.",
-    "openResults": "Open Results"
+    "openResults": "Open Results",
+    "contrastTopicNiche": "One behind-the-scenes {{niche}} breakdown most creators hide",
+    "contrastTopicGeneric": "One behind-the-scenes breakdown most creators skip"
   },
   "planCatalog": {
     "free": {
@@ -2815,5 +2832,23 @@
     "tieToASavedScript": "Tie to a saved script",
     "scriptStyleBlueprint": "Script Style Blueprint",
     "selectScriptBlueprint": "Select Script Blueprint"
+  },
+  "pulseSignals": {
+    "durationMultHeadline": "{{label}} · {{mult}}x avg",
+    "durationMultDetail": "{{avg}} {{metric}} ({{count}} Reels). Weakest: {{worst}} at {{worstAvg}}.",
+    "durationLeadsBadge": "{{label}} leads",
+    "durationSingleHeadline": "{{label}} ({{count}} Reels)",
+    "durationSingleDetail": "Averaging {{avg}} {{metric}}. Test a second pacing length to benchmark contrast.",
+    "oneLengthBand": "1 length band",
+    "awaitingDurationData": "Awaiting duration data",
+    "awaitingDurationDetail": "Sync Reels with duration & verified views to unlock your winning pacing sweet spot.",
+    "needReels": "Need Reels"
+  },
+  "onboardingPlan": {
+    "hook0": "The #1 {{niche}} mistake holding most people back",
+    "hook1": "My 3-step {{niche}} framework anyone can copy in 5 minutes",
+    "hook2": "What actually worked in {{niche}} this week (real breakdown)",
+    "hookSprintTitle": "Fix your 0–3s hook first",
+    "hookSprintSubtitle": "Draft a Reel around your #1 {{niche}} scroll-stopping opener."
   }
 }

@@ -29,8 +29,12 @@
     },
     "igHandle": {
       "hint": "Укажите свой @handle, чтобы Пульс канала и отслеживание трендов работали для вашего аккаунта.",
-      "label": "Instagram Handle"
+      "label": "Ник в Instagram"
     },
+    "statusCalibrated": "Калибровано",
+    "statusNeedsSetup": "Требует настройки",
+    "statusStarter": "Начальный",
+    "statusStudioReady": "Готово к студии",
     "studioReadyHint": "Creator DNA готов к работе: каждый сценарий, раскадровка и бриф Pulse будут соответствовать вашему стилю.",
     "visualKit": {
       "hint": "Настройте визуальный стиль или водяной знак для единообразия каруселей и кадров.",

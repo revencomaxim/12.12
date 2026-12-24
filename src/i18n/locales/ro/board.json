@@ -267,7 +267,7 @@
     "speakPromptDirectlyIntoAi": "Dictați promptul direct către AI Agent",
     "stopMic": "Oprește microfonul",
     "stopS": "Oprește ({{v1}}s)",
-    "studioBlueprint": "Studio Blueprint",
+    "studioBlueprint": "Plan Studio",
     "swipeVaultItem": "Glisează elementul din Vault",
     "switchBoardK": "Schimbă board (⌘K)",
     "switchToDarkBoard": "Treci la board întunecat",
@@ -437,7 +437,7 @@
     "justNow": "Chiar acum",
     "keyboardShortcuts": "Scurtături tastatură",
     "media": "Media",
-    "mindmap": "Mindmap",
+    "mindmap": "Hartă mentală",
     "more": "mai mult",
     "moreBoardTools": "Mai multe unelte board",
     "moreTools": "Mai multe unelte",
@@ -569,7 +569,7 @@
     "toggleConversationsList": "Comută lista conversații",
     "toggleFullscreenF": "Comută ecran complet (F)",
     "trainResearchACustomSpecialistSkill": "Antrenează și cercetează o abilitate de specialist personalizată",
-    "vault": "Vault",
+    "vault": "Seif",
     "viewTranscriptWhenRecording": "Vezi transcrierea în timpul înregistrării",
     "visualAttachmentOrGeneratedCover": "Atașament vizual sau copertă generată",
     "voicePromptDictation": "Dictare prompt vocal",
@@ -619,7 +619,7 @@
     "platformCaptionPostBody": "Descriere platformă / Corp postare",
     "preview": "Previzualizare:",
     "ready": "Gata",
-    "repurpose": "Repurpose",
+    "repurpose": "Reutilizare",
     "repurposePackage": "Repurpose & pachet",
     "repurposePostPackaging": "Repurpose & ambalare postare",
     "repurposeWorkspaceTabs": "Tab-uri workspace repurpose",
@@ -679,13 +679,13 @@
     "attachedVisual": "Vizual atașat",
     "auditScript": "Audit scenariu:",
     "back": "Înapoi",
-    "board": "Board",
+    "board": "Panou",
     "boardContextScope": "Context Board",
     "boardContextScope2": "Context board",
     "boardWorkspaceActions": "Acțiuni Board & Workspace",
     "brainstorm": "Brainstorm",
     "brainstormModeStrategyBrief": "Mod Brainstorm (Brief strategie)",
-    "brandPersona": "Brand / Persona",
+    "brandPersona": "Brand / Personă",
     "brief": "Brief:",
     "cancel": "Anulează",
     "chatHistory": "Istoric chat",
@@ -782,15 +782,20 @@
     "undone": "Anulat",
     "unifiedAgentMemory": "Memorie unificată Agent",
     "updated": "Actualizat (",
-    "vault": "Vault",
+    "vault": "Seif",
     "voiceDictation": "Dictare vocală",
     "watch": "Urmărește",
     "workspaceActions": "Acțiuni Workspace (",
     "workspaceChangesReverted": "Modificările din Workspace au fost anulate",
     "writeYourReusableAiPromptTemplate": "Scrie șablonul tău de prompt AI reutilizabil..."
   },
+  "copilotSuggestions": {
+    "radarVaultSavePrompt": "Identifică 3 formate de succes din VideoRadar pentru {{niche}} și salvează structura lor în Swipe Vault-ul meu.",
+    "radarVaultSaveSubtitle": "Construiește o bibliotecă reutilizabilă",
+    "radarVaultSaveTitle": "Curiază 3 idei în Vault"
+  },
   "discoveryPanels": {
-    "board": "Board",
+    "board": "Panou",
     "boardTop4": "+ Top 4 pe Board",
     "closeRightDockDrawer": "Închide panoul lateral drept",
     "creatorCard": "Card Creator",
@@ -857,7 +862,7 @@
     "deleteCustomPrompt": "Șterge promptul personalizat",
     "deleteCustomTemplate": "Șterge șablonul personalizat",
     "deletePermanently": "Șterge definitiv",
-    "folder": "Folder",
+    "folder": "Dosar",
     "launch5StepContentSystem": "Lansează sistemul de conținut în 5 pași",
     "moveToTrash": "Mută la coș",
     "n5Step": "5 Pași",
@@ -901,18 +906,18 @@
     "cardContent": "Conținut card",
     "cardTitle": "Titlu card",
     "cardsCount": "{count, plural, one {# card} few {# carduri} other {# de carduri}}",
-    "carousel": "Carousel",
+    "carousel": "Carusel",
     "geminiIsAnalyzingYourUploadedFile": "Gemini analizează fișierul încărcat (PDF, audio sau imagine)...",
     "group": "Grup",
     "groupTitle": "Titlu grup",
     "library": "+ Bibliotecă",
-    "mindmap": "Mindmap",
+    "mindmap": "Hartă mentală",
     "noAiChatOnThisBoard": "Niciun AI Chat pe acest board încă",
     "note": "Notiță",
     "orAddALinkVoiceSpark": "Sau adaugă un link, voice spark sau card media mai jos.",
     "pdfMedia": "PDF/Media",
     "playLive": "Redă Live",
-    "repurpose": "Repurpose",
+    "repurpose": "Reutilizare",
     "script": "Scenariu",
     "stopVideo": "Oprește video",
     "tabAiAgent": "Agent AI",
@@ -932,6 +937,33 @@
       "tiktok": "Hook pe ecran",
       "x": "Deschidere thread / Tweet hook",
       "youtube": "Titlu YouTube Shorts"
+    },
+    "placeholders": {
+      "instagram": {
+        "caption": "Începe cu un cârlig de curiozitate, împarte pașii în segmente ușor de scanat de 1-2 rânduri și încheie cu un CTA care merită salvat...",
+        "coverTitle": "ex: Remediul de 3 secunde care a dublat timpul de vizionare",
+        "pinnedComment": "ex: Comentează \"PACK\" și îți trimit lista completă."
+      },
+      "linkedin": {
+        "caption": "Structurează cu spații albe clare: o afirmație puternică la început, 3-5 lecții concrete și o întrebare care să pună pe gânduri...",
+        "coverTitle": "ex: Majoritatea începătorilor complică inutil acest pas. Iată metoda simplă în 3 părți.",
+        "pinnedComment": "ex: Scrie mai jos care este blocajul tău actual — cu drag îți ofer un sfat."
+      },
+      "tiktok": {
+        "caption": "Scrie o descriere scurtă și conversațională, folosind fraze de căutare exacte pe care utilizatorii le tastează în TikTok...",
+        "coverTitle": "ex: Nu mai face asta în primele 2 secunde",
+        "pinnedComment": "ex: Partea a 2-a detaliază fluxul de lucru pas cu pas — o vrei în continuare?"
+      },
+      "x": {
+        "caption": "Păstrează postarea principală sub 280 de caractere — o afirmație clară, o concluzie precisă, un cârlig atractiv...",
+        "coverTitle": "ex: O singură perspectivă clară poate deveni 5 postări utile. Iată rezumatul rapid:",
+        "pinnedComment": "ex: Salvează această postare pentru a reveni ulterior la listă."
+      },
+      "youtube": {
+        "caption": "Adaugă o descriere optimizată pentru căutare de 2-3 rânduri, concluzia principală și un link către următorul tău video sau resursă...",
+        "coverTitle": "ex: 3 greșeli pe care le fac începătorii (și cum să le repari)",
+        "pinnedComment": "ex: Analiza completă + lista de verificare sunt aici. Care pas te-a ajutat cel mai mult?"
+      }
     },
     "spacing": {
       "instagram": "Spațiere IG",
@@ -971,7 +1003,7 @@
     "searchCommandsOrPromptText": "Caută /comenzi sau text prompt...",
     "short1LineDescriptionOfWhat": "Descriere scurtă pe un rând despre ce generează acest prompt...",
     "slash": "/slash",
-    "slashCommand": "Slash Command",
+    "slashCommand": "Comandă Slash",
     "title": "Titlu",
     "writeTheExactReusablePromptInstructions": "Scrie instrucțiunile exacte pentru promptul reutilizabil..."
   },
@@ -994,7 +1026,7 @@
     "prompts": "Prompts",
     "recentBoards": "Board-uri recente",
     "shrink": "Restrânge",
-    "strategyBoard": "Strategy Board",
+    "strategyBoard": "Panou strategie",
     "templates": "Șabloane",
     "videoRadar": "VideoRadar"
   },
@@ -1041,7 +1073,7 @@
     "saveWinningHooksFromYoutumaxAi": "Salvează hook-uri câștigătoare de la YouTuMax AI Agent, răspunsuri din chat-ul panoului sau adaugă propria referință mai sus.",
     "searchSavedHooksVideosCarousels": "Caută hook-uri, videoclipuri, caruseluri salvate...",
     "swipeTitleEG2Second": "Titlu swipe (ex: Hook de 2 secunde cu dezvăluire luminoasă)",
-    "swipeVault": "Swipe Vault",
+    "swipeVault": "Seif Swipe",
     "viewsCompact": "{{formatted}} {count, plural, one {vizualizare} few {# vizualizări} other {# de vizualizări}}",
     "whyItWorksRetentionTriggerPsychology": "De ce funcționează (trigger de retenție / psihologie)"
   },

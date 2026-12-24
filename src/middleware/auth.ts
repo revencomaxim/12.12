@@ -8,6 +8,7 @@ import {
 import { isVerifiedAdminUser } from '../services/aiProviderConfig.ts';
 import { getPersistentAiCache, setPersistentAiCache } from '../db/aiCacheRepo.ts';
 import { setBoundedMapEntry } from '../utils/boundedMap.ts';
+import { getRequestUiLanguage, localizeServerError } from '../../server/requestLanguage.ts';
 
 export interface VerifiedActor {
   kind: 'supabase' | 'guest';
@@ -219,7 +220,11 @@ export const requireVerifiedUserOrGuest = async (
   }
 
   return res.status(401).json({
-    error: 'Sign in or start a 30-minute guest session to use YouTuMax AI tools.',
+    ...localizeServerError(
+      'AUTH_REQUIRED',
+      getRequestUiLanguage(req),
+      'Sign in or start a 30-minute guest session to use YouTuMax AI tools.'
+    ),
     code: 'AUTH_REQUIRED',
   });
 };

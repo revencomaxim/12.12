@@ -1231,7 +1231,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   {t('settings:profileDna.brandIdentity.targetAudienceLabel')}
                 </span>
                 <textarea
-                  rows={2}
+                  rows={3}
                   data-testid="brand-dna-audience-input"
                   value={draft.brandIdentity.targetAudience}
                   onChange={(e) =>
@@ -1633,7 +1633,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   {t('settings:profileDna.brandIdentity.toneOfVoiceLabel')}
                 </span>
                 <textarea
-                  rows={2}
+                  rows={3}
                   data-testid="brand-dna-tone-input"
                   value={draft.brandIdentity.toneOfVoice}
                   onChange={(e) =>

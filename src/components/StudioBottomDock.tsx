@@ -59,7 +59,26 @@ export function StudioBottomDock<TId extends string>({
   floatingMode = 'fixed',
 }: StudioBottomDockProps<TId>) {
   useRequireNamespace('workspace');
+  useRequireNamespace('visual');
   const { t } = useLanguage();
+  const localizeDockField = (
+    itemId: string,
+    field: 'label' | 'subtitle',
+    fallback: string
+  ): string => {
+    const cleanPrefix = testIdPrefix.replace(/[^a-zA-Z0-9_-]/g, '');
+    const specificKey = `visual:studioDock.${cleanPrefix}.${itemId}.${field}`;
+    const specific = t(specificKey);
+    if (specific !== specificKey && specific !== `${cleanPrefix}.${itemId}.${field}`) {
+      return specific;
+    }
+    const genericKey = `visual:studioDock.shared.${itemId}.${field}`;
+    const generic = t(genericKey);
+    if (generic !== genericKey && generic !== `shared.${itemId}.${field}`) {
+      return generic;
+    }
+    return fallback;
+  };
   const activeItem = activeGroup ? items.find((item) => item.id === activeGroup) ?? null : null;
   const isFloatingPill = variant === 'floating-pill';
   const isContainedFloating = isFloatingPill && floatingMode === 'contained';
@@ -119,14 +138,15 @@ export function StudioBottomDock<TId extends string>({
               </span>
               <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
                 <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F1F5F6] whitespace-nowrap shrink-0">
-                  {activeItem.label}
+                  {localizeDockField(activeItem.id, 'label', activeItem.label)}
                 </span>
                 {(traySubtitleOverride || activeItem.subtitle) && (
                   <span
                     data-testid={`${testIdPrefix}-tray-subtitle`}
                     className="text-[11px] text-[#7D94A1] md:text-[#9CA3AF] truncate"
                   >
-                    {traySubtitleOverride || activeItem.subtitle}
+                    {traySubtitleOverride ||
+                      localizeDockField(activeItem.id, 'subtitle', activeItem.subtitle)}
                   </span>
                 )}
               </div>
@@ -203,7 +223,7 @@ export function StudioBottomDock<TId extends string>({
               aria-selected={isActive}
               data-testid={`${testIdPrefix}-btn-${item.id}`}
               onClick={() => onSelectGroup(item.id)}
-              title={`${item.label} — ${item.subtitle}`}
+              title={`${localizeDockField(item.id, 'label', item.label)} — ${localizeDockField(item.id, 'subtitle', item.subtitle)}`}
               className={
                 isFloatingPill
                   ? `relative flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1 xl:gap-1.5 min-w-[58px] sm:min-w-[74px] md:min-w-0 min-h-[48px] sm:min-h-[54px] md:min-h-[36px] px-2 sm:px-2.5 md:px-2 lg:px-2.5 xl:px-3.5 py-1.5 sm:py-2 md:py-1.5 border-t-2 md:border-t md:border md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -234,7 +254,7 @@ export function StudioBottomDock<TId extends string>({
                 )}
               </span>
               <span className="text-[10px] sm:text-[11px] md:text-[11px] xl:text-xs font-medium tracking-[0.02em] leading-none whitespace-nowrap shrink-0">
-                {item.label}
+                {localizeDockField(item.id, 'label', item.label)}
               </span>
               {item.badge !== undefined && item.badge !== null && item.badge !== '' && (
                 <span

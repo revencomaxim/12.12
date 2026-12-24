@@ -443,7 +443,20 @@
     "whatShotIsThisOptional": "What shot is this? (optional)",
     "whyItHolds": "Why it holds:",
     "yourCameraGear": "Your Camera / Gear",
-    "youtumaxDirector": "· YouTuMax Director"
+    "youtumaxDirector": "· YouTuMax Director",
+    "groups": {
+      "cameraman": "Visual Setup",
+      "filmmaker": "Creator Production",
+      "social": "Social Strategist"
+    },
+    "rescuePresets": {
+      "flat-lighting": "Lighting looks flat",
+      "echo-audio": "Audio has echo",
+      "low-energy": "Lost energy mid-shoot",
+      "ten-minutes": "Only 10 min left",
+      "messy-bg": "Messy background",
+      "forgot-lines": "Stumbling on lines"
+    }
   },
   "dynamicTimeline": {
     "addAReferenceAboveOr": "Add a reference above, or ask AI Agent to save a Reel + transcript into this tab.",
@@ -676,7 +689,13 @@
     "toggleVisibility": "Toggle visibility",
     "track": "Track",
     "visualStudioToolPillars": "Visual Studio tool pillars",
-    "zoom": "Zoom"
+    "zoom": "Zoom",
+    "tabs": {
+      "taste": "Taste",
+      "grade": "Grade",
+      "graphics": "Graphics",
+      "type": "Type"
+    }
   },
   "lightingFloorplan": {
     "activeRig": "Active Rig:",
@@ -817,7 +836,20 @@
     "toneAmpPacing": "Tone &amp; Pacing",
     "visualMix": "Visual Mix",
     "visualMix2": "Visual mix",
-    "whatAreYouSharingToday": "What are you sharing today? (leave blank for an instant DNA-grounded arc)"
+    "whatAreYouSharingToday": "What are you sharing today? (leave blank for an instant DNA-grounded arc)",
+    "angles": {
+      "behind-the-scenes": "Behind the Scenes",
+      "poll-engagement": "Poll / Engagement",
+      "hot-take-myth": "Hot Take / Myth",
+      "proof-milestone": "Proof / Milestone",
+      "soft-cta-offer": "Soft CTA / Offer"
+    },
+    "purposes": {
+      "tease-upcoming": "Tease Upcoming Post",
+      "drive-views": "Drive Views to New Reel",
+      "break-down-lesson": "Break Down Key Lesson",
+      "dm-conversion": "DM Keyword Conversion"
+    }
   },
   "sceneDirector": {
     "aiShoot": "AI Shoot",
@@ -1358,7 +1390,9 @@
     "scrim": "Scrim",
     "slides": "slides",
     "swipe": "Swipe →",
-    "watermarkHidden": "Watermark hidden"
+    "watermarkHidden": "Watermark hidden",
+    "headlineWithNiche": "Three {{niche}} Shifts That Save Hours",
+    "headlineDefault": "Three Simple Shifts That Save Hours Every Week"
   },
   "auto": {
     "activeScriptLoadedBeatsAudit": "Active script loaded: \"{{v1}}\" ({{v2}} beats) — audit it or generate a recording recipe with full context.",
@@ -1752,5 +1786,267 @@
     "cueType": "Cue Type",
     "targetStrategyBoard": "Target Strategy Board",
     "specificGroupOrTabInsideBoard": "Specific Group or Tab Inside Board"
+  },
+  "studioDock": {
+    "carousel-dock": {
+      "slides": {
+        "label": "Slides",
+        "subtitle": "Filmstrip, order, upload & transitions"
+      },
+      "text": {
+        "label": "Text",
+        "subtitle": "Layers, headline & body copy controls"
+      },
+      "fonts": {
+        "label": "Fonts",
+        "subtitle": "Main & accent typography pairings"
+      },
+      "colors": {
+        "label": "Colors",
+        "subtitle": "Color combos, Style DNA & text FX"
+      },
+      "styles": {
+        "label": "Styles",
+        "subtitle": "Creator kits, templates & slide frames"
+      },
+      "visual": {
+        "label": "Visual & Effects",
+        "subtitle": "Crop, zoom, tone, scrims, displacement, LUT & grain"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Slide layouts, snap grid & placement"
+      },
+      "ai": {
+        "label": "AI",
+        "subtitle": "Auto-design, smart layout & hooks"
+      },
+      "export": {
+        "label": "Export",
+        "subtitle": "Ratio, IG preview, snapshots & ZIP"
+      }
+    },
+    "shared": {
+      "slides": {
+        "label": "Slides",
+        "subtitle": "Filmstrip, order, upload & transitions"
+      },
+      "text": {
+        "label": "Text",
+        "subtitle": "Layers, headline & body copy controls"
+      },
+      "fonts": {
+        "label": "Fonts",
+        "subtitle": "Main & accent typography pairings"
+      },
+      "colors": {
+        "label": "Colors",
+        "subtitle": "Color combos, Style DNA & text FX"
+      },
+      "styles": {
+        "label": "Styles",
+        "subtitle": "Creator kits, templates & slide frames"
+      },
+      "visual": {
+        "label": "Visual & Effects",
+        "subtitle": "Crop, zoom, tone, scrims, displacement, LUT & grain"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Slide layouts, snap grid & placement"
+      },
+      "ai": {
+        "label": "AI",
+        "subtitle": "Auto-design, smart layout & hooks"
+      },
+      "export": {
+        "label": "Export",
+        "subtitle": "Ratio, IG preview, snapshots & ZIP"
+      },
+      "boards": {
+        "label": "Boards",
+        "subtitle": "Switch projects or build from script"
+      },
+      "add": {
+        "label": "Add",
+        "subtitle": "Drop memos, shot cues, lists & photos"
+      },
+      "draw": {
+        "label": "Draw",
+        "subtitle": "Select, pan, ink, arrows & callouts"
+      },
+      "beats": {
+        "label": "Beats",
+        "subtitle": "Filter cards by narrative beat"
+      },
+      "card": {
+        "label": "Card",
+        "subtitle": "Inspect & edit selected card specs"
+      },
+      "refs": {
+        "label": "Refs",
+        "subtitle": "ShotDeck visual look references"
+      },
+      "timeline": {
+        "label": "Timeline",
+        "subtitle": "Sequenced cue timing scrubber"
+      },
+      "view": {
+        "label": "View",
+        "subtitle": "Board surface, focus mode & export"
+      },
+      "shots": {
+        "label": "Shots",
+        "subtitle": "A-to-Z sequence, filters & filmed progress"
+      },
+      "inspector": {
+        "label": "Frame",
+        "subtitle": "9:16 framing, AI still & camera specs"
+      },
+      "director": {
+        "label": "Plan",
+        "subtitle": "Story arc, lighting blueprint & saved plans"
+      },
+      "location": {
+        "label": "Location",
+        "subtitle": "Switch venue, scan space & jump to zones"
+      },
+      "setup": {
+        "label": "Upload",
+        "subtitle": "Reference clip, target length & notes"
+      },
+      "hooks": {
+        "label": "Hooks",
+        "subtitle": "0-3s visual, spoken, text & audio hooks"
+      },
+      "pacing": {
+        "label": "Pacing",
+        "subtitle": "Cut cadence, lighting, sound & retention"
+      },
+      "adapt": {
+        "label": "Adapt",
+        "subtitle": "Winning elements mapped to your brand"
+      },
+      "ideas": {
+        "label": "Ideas",
+        "subtitle": "3 brand-adapted pitches ready to script"
+      },
+      "history": {
+        "label": "Saved",
+        "subtitle": "Switch previous video breakdowns"
+      }
+    },
+    "storyboard-dock": {
+      "boards": {
+        "label": "Boards",
+        "subtitle": "Switch projects or build from script"
+      },
+      "add": {
+        "label": "Add",
+        "subtitle": "Drop memos, shot cues, lists & photos"
+      },
+      "draw": {
+        "label": "Draw",
+        "subtitle": "Select, pan, ink, arrows & callouts"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Tidy grid, AI organize, snap & zoom"
+      },
+      "beats": {
+        "label": "Beats",
+        "subtitle": "Filter cards by narrative beat"
+      },
+      "card": {
+        "label": "Card",
+        "subtitle": "Inspect & edit selected card specs"
+      },
+      "refs": {
+        "label": "Refs",
+        "subtitle": "ShotDeck visual look references"
+      },
+      "timeline": {
+        "label": "Timeline",
+        "subtitle": "Sequenced cue timing scrubber"
+      },
+      "view": {
+        "label": "View",
+        "subtitle": "Board surface, focus mode & export"
+      }
+    },
+    "scene-dock": {
+      "shots": {
+        "label": "Shots",
+        "subtitle": "A-to-Z sequence, filters & filmed progress"
+      },
+      "inspector": {
+        "label": "Frame",
+        "subtitle": "9:16 framing, AI still & camera specs"
+      },
+      "director": {
+        "label": "Plan",
+        "subtitle": "Story arc, lighting blueprint & saved plans"
+      },
+      "ai": {
+        "label": "AI Shoot",
+        "subtitle": "Generate Push / Pull / Legs / Custom plans"
+      },
+      "location": {
+        "label": "Location",
+        "subtitle": "Switch venue, scan space & jump to zones"
+      },
+      "export": {
+        "label": "Export",
+        "subtitle": "On-set checklist, Storyboard & Script sync"
+      }
+    },
+    "analyzer-dock": {
+      "setup": {
+        "label": "Upload",
+        "subtitle": "Reference clip, target length & notes"
+      },
+      "hooks": {
+        "label": "Hooks",
+        "subtitle": "0-3s visual, spoken, text & audio hooks"
+      },
+      "pacing": {
+        "label": "Pacing",
+        "subtitle": "Cut cadence, lighting, sound & retention"
+      },
+      "shots": {
+        "label": "Shots",
+        "subtitle": "Second-by-second breakdown & video seek"
+      },
+      "adapt": {
+        "label": "Adapt",
+        "subtitle": "Winning elements mapped to your brand"
+      },
+      "ideas": {
+        "label": "Ideas",
+        "subtitle": "3 brand-adapted pitches ready to script"
+      },
+      "history": {
+        "label": "Saved",
+        "subtitle": "Switch previous video breakdowns"
+      }
+    }
+  },
+  "carouselFrameworks": {
+    "life-to-lesson": {
+      "label": "Personal Story → Practical Lesson",
+      "tagline": "Real-life moment, milestone, or turning point turned into 3–5 practical takeaways"
+    },
+    "moody-bts": {
+      "label": "Step-by-Step Mini Guide",
+      "tagline": "Hero result → raw vs polished → exact steps, tools & repeatable workflow"
+    },
+    "contrarian-myth": {
+      "label": "Common Mistake → Fix",
+      "tagline": "Call out one common mistake in your niche and lay out the exact fix slide-by-slide"
+    },
+    "photo-dump-lessons": {
+      "label": "Visual Story Dump + Micro-Lessons",
+      "tagline": "Candid 4:5 real-life frames paired with one sharp craft or mindset line per slide"
+    }
   }
 }

@@ -20,6 +20,7 @@
     "allCategoriesCount": "Alle Kategorien ({{v1}})",
     "allCategoriesPlain": "Alle Kategorien",
     "allCount": "Alle ({{v1}})",
+    "allScrapeKeysExhausted": "Alle ScrapeCreators API-Keys sind derzeit erschöpft.",
     "analyzeVideoDissect": "Video analysieren & zerlegen",
     "analyzingReel": "Reel wird analysiert...",
     "analyzingScriptStyle": "Skript-Stil wird analysiert...",
@@ -40,6 +41,7 @@
     "automaticallyPullingVerifiedCreatorsAnd": "Verifizierte Creator und leistungsstarke Reels in deiner Nische werden automatisch geladen...",
     "bangerWinner": "Banger-Gewinner",
     "bangerWinners": "Banger-Gewinner ({{v1}})",
+    "batchedFreshReelsFor": "{{v1}} neue Reels für \"{{v2}}\" geladen.",
     "batchingFreshHighViewReels": "Neue Reels mit vielen Aufrufen für {{v1}} werden zusammengestellt...",
     "board": "+ Board",
     "browserAlertsOff": "Browser-Benachrichtigungen aus",
@@ -112,7 +114,7 @@
     "hideXRay": "X-Ray ausblenden",
     "hookStructures": "Hook-Strukturen",
     "immediateVisualPatternInterruptIn": "Sofortiger visueller Pattern Interrupt im ersten Frame.",
-    "inspectOrEditYourPermanent": "Prüfe oder bearbeite dein permanentes VideoRadar Feed Memory (65% Übereinstimmung / 35% neue Entdeckungen).",
+    "inspectOrEditYourPermanent": "Prüfe oder bearbeite dein permanentes VideoRadar Feed Memory (65% Match / 35% neue Entdeckung).",
     "inspectPhotoFor": "Foto prüfen auf {{v1}}",
     "k35sReelCueSheet": "35s-Reel-Cue-Sheet",
     "k90sMiniDocCueSheet": "90s-Mini-Doku-Cue-Sheet",
@@ -121,7 +123,7 @@
     "less": "Weniger",
     "liveDiscoveryTemporarilyUnavailable": "Live-Entdeckung vorübergehend nicht verfügbar",
     "liveInstagramPulsePersonalOutlier": "Live Instagram Pulse & persönliche Outlier-Erkennung strikt begrenzt auf @{{v1}}.",
-    "liveSearchHitATemporary": "Live-Suche hat ein temporäres Limit oder einen Fehler erreicht. Versuche es erneut oder wechsle zu Creative Inspo.",
+    "liveSearchHitATemporary": "Die Live-Suche hat ein temporäres Limit oder einen Fehler erreicht. Erneut versuchen oder zu Creative Inspo wechseln.",
     "loadMore0Cr": "Mehr laden (0 cr)",
     "loading": "Lädt…",
     "loadingMore": "Lade mehr...",
@@ -140,6 +142,7 @@
     "muteVideo": "Video stummschalten",
     "muted": "Stumm",
     "myNicheScope": "Meine Nische",
+    "noAdditionalUnseenReels": "Momentan keine weiteren ungesehenen Reels für \"{{v1}}\" gefunden.",
     "noArchivedProjects": "Keine archivierten Projekte",
     "noBeatSheetExtractedYet": "Noch kein Beat Sheet für dieses Reel extrahiert.",
     "noCaptionProvidedOnThis": "Keine Bildunterschrift für dieses Reel bereitgestellt.",
@@ -197,6 +200,7 @@
     "quickFilterByCategoryTag": "Schnellfilter nach Kategorie-Tag",
     "quickNotePhoto": "Quick Note Foto",
     "quickNotePhotoPreview": "Quick Note Fotovorschau",
+    "radarLibraryReadyForNiche": "VideoRadar-Bibliothek bereit für {{v1}}.",
     "readyToBuildYourCreator": "Bereit, deinen Creator DNA Mix zu erstellen",
     "reel": "Reel",
     "reel2": "Reel {{v1}}",
@@ -286,8 +290,9 @@
     "viewing": "Ansicht",
     "whatSTheIdea": "Was ist die Idee?",
     "wiredToAiAgent": "Mit AI Agent verbunden",
-    "yourCurrentMinimumViewsFormat": "Deine aktuellen Filter für Mindestaufrufe, Format oder Suche sind zu eng für den Pool ungesehener Inhalte. Setze die Filter zurück oder probiere Creative Inspo.",
+    "yourCurrentMinimumViewsFormat": "Deine aktuellen Filter für Mindestaufrufe, Format oder Suche sind zu eng für den Pool ungesehener Videos. Filter zurücksetzen oder Creative Inspo nutzen.",
     "yourIdeaVaultIsReady": "Dein Ideen-Vault ist bereit für deinen nächsten Geistesblitz",
+    "yourNicheFallback": "deine Nische",
     "yourProductionBoardIsEmpty": "Dein Produktions-Board ist leer",
     "yourProfile": "dein Profil",
     "yourSfxVaultIsEmpty": "Dein SFX Vault ist leer",
@@ -311,7 +316,7 @@
     "captureWindow": "Erfassungsfenster",
     "capturesTasksStartingFrom": "Erfasst Aufgaben ab",
     "day": "Tag +",
-    "dropAFreshHookOr3": "Ziehe einen neuen Hook oder ein 3-Beat-Konzept in die Quick Notes, um es direkt in deinen Kalender einzutragen.",
+    "dropAFreshHookOr3": "Füge einen neuen Hook oder ein 3-Beats-Konzept in Quick Notes ein, um es direkt in deinen Kalender zu planen.",
     "eGMyTueThuSun": "z. B. Meine Di-Do-So Reel-Woche",
     "edit": "editieren ·",
     "film": "drehen ·",
@@ -325,8 +330,8 @@
     "patternName": "Mustername",
     "post": "posten",
     "quickNote": "Kurze Notiz",
-    "reusableCadencePatternsAndQuickNotes": "Wiederverwendbare Kadenz-Muster und Quick Notes-Warteschlange",
-    "reusableCadencePatternsQuickNotesQueue": "Kadenz-Muster & Quick Notes",
+    "reusableCadencePatternsAndQuickNotes": "Wiederverwendbare Kadenzmuster und Quick Notes-Warteschlange",
+    "reusableCadencePatternsQuickNotesQueue": "Kadenzmuster & Quick Notes-Warteschlange",
     "savePattern": "Muster speichern",
     "saveYourCalendarStructureAsA": "Speichere deine Kalenderstruktur als wiederverwendbares Muster",
     "savedPattern": "Wiederverwendbares Muster „{{name}}“ ({{cadence}}) gespeichert.",
@@ -347,7 +352,7 @@
   },
   "feedMemory": {
     "pillCount": "Feed Memory · {{count}}",
-    "pillDefault": "Feed Memory",
+    "pillDefault": "Feed-Speicher",
     "pillOff": "Feed Memory · Aus",
     "pillPersona": "Feed Memory · {{persona}}"
   },
@@ -358,10 +363,10 @@
     "clearAllSavedItems": "Alle gespeicherten Elemente löschen?",
     "click": "Klicken",
     "closeFeedMemory": "Feed Memory schließen",
-    "feedMemory": "Feed Memory",
+    "feedMemory": "Feed-Speicher",
     "freshDiscoverySlots": "Neue Discovery-Slots:",
     "matchedSlots": "Passende Slots:",
-    "metricSortActiveSwitchToFresh": "Metrik-Sortierung aktiv · Zu Fresh Mix wechseln für 65/35 Feed Memory",
+    "metricSortActiveSwitchToFresh": "Metrik-Sortierung aktiv · Wechsle zum Fresh Mix für 65/35 Feed Memory",
     "moreLikeThis": "Mehr davon",
     "noKeywordsSavedYet": "Noch keine Keywords gespeichert.",
     "noNichesSavedYet": "Noch keine Nischen gespeichert.",
@@ -402,7 +407,7 @@
     "skit_character": {
       "description": "Unterhaltsame Sketche, Rollenspiel-Dialoge und schauspielerische Character-Hooks",
       "label": "Sketch / Rollen-Hook",
-      "shortLabel": "Skit / Character"
+      "shortLabel": "Skit / Charakter"
     },
     "split_screen_comparison": {
       "description": "Side-by-Side-Vergleiche, Green-Screen-Reaktionen und X-gegen-Y-Analysen",
@@ -499,7 +504,7 @@
     "pinned": "Angepinnt",
     "previousImage": "Vorheriges Bild",
     "quickNote": "Schnelle Notiz",
-    "quickNotesReusablePatterns": "Quick Notes & Erfolgsmuster",
+    "quickNotesReusablePatterns": "Quick Notes & wiederverwendbare Muster",
     "refreshAllActiveTags": "Alle aktiven Tags aktualisieren",
     "remind": "Erinnerung:",
     "remindTomorrow": "Morgen erinnern",
@@ -813,6 +818,9 @@
     "reusableTemplatesPatterns": "Wiederverwendbare Vorlagen & Muster",
     "saveAsTemplate": "Als Vorlage speichern"
   },
+  "radar": {
+    "generalTrendingSubtitle": "Allgemeine Trends · Lege deine Nische in Creator DNA fest"
+  },
   "reelContextAttach": {
     "attachReelContextBeforeDissecting": "Reel-Kontext vor Analyse hinzufügen",
     "cancel": "Abbrechen",
@@ -900,7 +908,7 @@
     "closeAddVideoUrlModal": "Modal für Video-URL schließen",
     "closeScoutTopicModal": "Modal für Themen-Scouting schließen",
     "closeTrackChannelModal": "Modal für Kanal-Tracking schließen",
-    "cooldown": "Cooldown (",
+    "cooldown": "Abklingzeit (",
     "cooldownActiveForThisNiche": "Cooldown aktiv für diese Nische (",
     "createFrom4Blueprints": "Aus 4 Blueprints erstellen",
     "creativeInspo": "Kreative Inspo",
@@ -1330,6 +1338,14 @@
     "referenceBlueprintsCount": "Referenz-Blueprints ({{count}})"
   },
   "videoRadarCard": {
+    "age": {
+      "d": "vor {{count}} T.",
+      "h": "vor {{count}} Std.",
+      "m": "vor {{count}} Min.",
+      "mo": "vor {{count}} Mon.",
+      "w": "vor {{count}} Wo.",
+      "y": "vor {{count}} J."
+    },
     "analysisPaused": "Analyse pausiert",
     "analyzingSyncingToDna": "Analysiere & synchronisiere mit DNA...",
     "details": "Details",
@@ -1356,6 +1372,7 @@
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Reel-URL hinzufügen",
+    "all": "Alle",
     "allFormats": "Alle Formate",
     "allLanguages": "Alle Sprachen",
     "allLibraryNiches": "Alle Nischen",
@@ -1365,6 +1382,7 @@
     "captionTitleKeyword": "CAPTION / TITEL-KEYWORD",
     "channels": "KANÄLE (",
     "clearFormat": "Format löschen",
+    "clearing": "Wird gelöscht...",
     "closeFilters": "Filter schließen",
     "continueWatching": "Weiter ansehen",
     "covers": "Cover",
@@ -1397,14 +1415,30 @@
     "searchCaptionsTitles": "Captions & Titel durchsuchen",
     "searchScope": "SUCHBEREICH",
     "searchScope2": "Suchbereich",
+    "searchScopeOpt": {
+      "audio": "Audio / Sounds",
+      "auto": "Auto",
+      "creator": "Creators",
+      "hook": "Hooks & Transkripte",
+      "topic": "Themen & Marken",
+      "hashtag": "Hashtags"
+    },
     "setAsPrimaryNiche": "Als Hauptnische festlegen",
     "shuffleMix": "Shuffle Mix",
     "smartMix": "Smart Mix (",
+    "sort": {
+      "engagement_rate": "Engagement",
+      "fresh_mix": "Fresh Mix",
+      "outlier_score": "Höchster Outlier",
+      "posted_at": "Neueste",
+      "views": "Meiste Aufrufe"
+    },
     "sortOrder": "SORTIERUNG",
     "topicNiche": "THEMA / NISCHE",
     "unseenVideosReadyInYourLibrary": "ungesehene Videos in deiner Library bereit",
     "videoFormat": "VIDEOFORMAT",
-    "videoradarLanguageMode": "VideoRadar Sprachmodus"
+    "videoradarLanguageMode": "VideoRadar Sprachmodus",
+    "langOnly": "Nur {{language}}"
   },
   "weeklyPlan": {
     "focus": {
@@ -1478,7 +1512,7 @@
     "optionalNoteEGShootNear": "Optionale Notiz (z. B. Dreh am Fenster um 10 Uhr)",
     "personalized7DayPlanReady": "Personalisierter 7-Tage-Plan bereit ·",
     "post": "Posten",
-    "posts": "Posts:",
+    "posts": "Beiträge:",
     "previousWeek": "Vorherige Woche",
     "readyToPutOnTheCalendar": "Bereit für den Kalender (",
     "saveToSchedule": "Im Plan speichern",

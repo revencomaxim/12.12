@@ -9,7 +9,7 @@
     "liveVoice": "Живой голос",
     "proToolkit": "Pro-инструментарий",
     "recordingRecipe": "Рецепт записи",
-    "youtumaxAiAgent": "YouTuMax AI Agent"
+    "youtumaxAiAgent": "AI-агент YouTuMax"
   },
   "ariaLabels": {
     "accentFont": "Акцентный шрифт",
@@ -99,7 +99,7 @@
     "color": "Цвет {{v1}}",
     "connectFromPortOf": "Подключить от порта {{v1}} устройства {{v2}}",
     "copyFrame": "Копировать кадр {{v1}}",
-    "creatorKit": "Creator Kit",
+    "creatorKit": "Набор креатора",
     "critiqueFrameLighting": "Критика кадра и освещения",
     "curatedReference": "· Курируемый эталон",
     "currentlyInShootBoard": "Сейчас в Shoot Board ({{v1}})",
@@ -347,14 +347,14 @@
     "fullOverview": "Полный обзор",
     "hydratesLengthFormatAngleAmp": "Задает длительность, формат, угол &amp;",
     "instantDnaCache": "Мгновенный кэш DNA",
-    "ldquo": "&ldquo;",
+    "ldquo": "«",
     "nextBeat": "Следующий бит",
     "of": "из",
     "originalExample": "Оригинальный пример",
     "previousBeat": "Предыдущий бит",
     "proportionalTimelineScrubber": "Пропорциональный скраббер таймлайна ·",
     "provenArchitecture": "ПРОВЕРЕННАЯ АРХИТЕКТУРА",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "runtime": "% времени выполнения)",
     "scriptPreviewSource": "Источник предпросмотра сценария",
     "scrubber": "Скраббер",
@@ -367,6 +367,24 @@
     "whyItHolds": "Почему это удерживает:",
     "whyViewersDonAposT": "Почему зрители не свайпают"
   },
+  "carouselFrameworks": {
+    "contrarian-myth": {
+      "label": "Типичная ошибка → Решение",
+      "tagline": "Разберите одну частую ошибку в вашей нише и покажите пошаговое решение"
+    },
+    "life-to-lesson": {
+      "label": "Личная история → Полезный урок",
+      "tagline": "Реальный случай, достижение или переломный момент, превращенный в 3–5 практических выводов"
+    },
+    "moody-bts": {
+      "label": "Пошаговый мини-гайд",
+      "tagline": "Результат → «до/после» → точные шаги, инструменты и повторяемый процесс"
+    },
+    "photo-dump-lessons": {
+      "label": "Визуальный сторителлинг + Микро-уроки",
+      "tagline": "Живые кадры 4:5 в сочетании с одной меткой фразой или инсайтом на слайд"
+    }
+  },
   "carouselHookVariants": {
     "aiReadsYourDeckApos": "AI анализирует структуру слайдов и создает хуки для обложек (любопытство, контрарность, минимализм) с готовыми подписями для Instagram.",
     "angle": "Угол",
@@ -377,7 +395,7 @@
     "generating": "Генерация...",
     "hookToSlide01Amp": "Хук для 1-го слайда &amp; подпись",
     "pairedInstagramCaption": "Парная подпись для Instagram",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "slide01HookAB": "Варианты хука для 1-го слайда A/B и подписи",
     "slide01HookLab": "Лаборатория хуков 1-го слайда",
     "slide01Preview": "Предпросмотр 1-го слайда (",
@@ -401,7 +419,7 @@
     "pauseReelPlay": "Пауза Reel",
     "previousPreviewSlide": "Предыдущий слайд",
     "reset": "Сбросить",
-    "yourhandle": "yourhandle"
+    "yourhandle": "ваш_ник"
   },
   "carouselMedia": {
     "aiCopySourceMode": "Режим ИИ-копирайтинга",
@@ -560,7 +578,7 @@
     "polishing": "Полировка...",
     "previousSlide": "Предыдущий слайд",
     "quickSlideCountPresets": "Быстрые пресеты слайдов",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "removeSlide": "Удалить слайд",
     "retryCleanly": "Попробовать заново",
     "reverseEngineerAnyCreatorApos": "Реверс-инжиниринг карусели любого автора",
@@ -713,6 +731,11 @@
     "filmShotAOutFrame": "СНИМОК А (ВНЕ КАДРА)",
     "filmShotBInFrame": "СНИМОК Б (В КАДРЕ)",
     "first3SecondsVerdict": "ВЕРДИКТ ПО ПЕРВЫМ 3 СЕКУНДАМ",
+    "groups": {
+      "cameraman": "Визуальная настройка",
+      "filmmaker": "Продакшн креатора",
+      "social": "Социальная стратегия"
+    },
     "jpegPngOrWebpAuto": "JPEG, PNG или WebP · Автосжатие для быстрой загрузки с телефона",
     "k1TapEmergencySituationsInstant": "Экстренные ситуации в 1 клик (мгновенный план действий)",
     "k3AngleRepurposePlays": "3 схемы адаптации контента",
@@ -721,7 +744,7 @@
     "k3ShotInstantMiniPlan": "Мини-план из 3 кадров",
     "k45GridSafeCover": "Концепты обложек (безопасная зона 4:5)",
     "k60SecondFallbackIfLow": "60-СЕКУНДНЫЙ ЗАПАСНОЙ ПЛАН (ПРИ НИЗКОЙ ЭНЕРГИИ)",
-    "ldquo": "&ldquo;",
+    "ldquo": "«",
     "light": "СВЕТ:",
     "lighting": "ОСВЕЩЕНИЕ",
     "lightingCondition": "Условия освещения",
@@ -743,10 +766,18 @@
     "predictedSwipePoint": "ПРОГНОЗ ТОЧКИ СВАЙПА",
     "proDirectorSuite": "Набор режиссера Pro",
     "quickLocationPresets": "Быстрые пресеты локаций",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "readyToPostCaption": "ГОТОВЫЙ ТЕКСТ ДЛЯ ПОСТА",
     "removeTestFrame": "Удалить тестовый кадр",
     "replacePhoto": "Заменить фото",
+    "rescuePresets": {
+      "echo-audio": "Эхо в звуке",
+      "flat-lighting": "Плоское освещение",
+      "forgot-lines": "Запинки в речи",
+      "low-energy": "Потеря энергии",
+      "messy-bg": "Беспорядок на фоне",
+      "ten-minutes": "Осталось 10 минут"
+    },
     "retentionGoal": "Цель по удержанию",
     "saveImportantNote": "Сохранить важную заметку",
     "saveToNotes": "Сохранить в Заметки",
@@ -992,6 +1023,12 @@
     "shadow": "Тень",
     "size": "Размер",
     "stroke": "Обводка",
+    "tabs": {
+      "grade": "Цветокор",
+      "graphics": "Графика",
+      "taste": "Стиль",
+      "type": "Тип"
+    },
     "tapAnyOverlayAboveTo": "Нажмите на любой оверлей выше, чтобы добавить четкие HUD-рамки, линии, стрелки или кино-рамки.",
     "tapFrameToUploadOr": "Нажмите на кадр для загрузки или вставки",
     "textColor": "Цвет текста",
@@ -1140,6 +1177,13 @@
     }
   },
   "quickIgStories": {
+    "angles": {
+      "behind-the-scenes": "За кадром",
+      "hot-take-myth": "Мнение / Миф",
+      "poll-engagement": "Опрос / Вовлечение",
+      "proof-milestone": "Доказательство / Успех",
+      "soft-cta-offer": "Мягкий CTA / Оффер"
+    },
     "closeStoryStudio": "Закрыть Story Studio",
     "copiedAllFrames": "Все кадры скопированы",
     "copyAllFrames": "Копировать все кадры",
@@ -1158,6 +1202,12 @@
     "postingCadence": "Частота постинга:",
     "poweredByCreatorBrainGear": "На базе Creator Brain · Gear & правила контента",
     "pullingFromYourCreatorDna": "CTA на основе вашего Creator DNA:",
+    "purposes": {
+      "break-down-lesson": "Разбор урока",
+      "dm-conversion": "Конверсия через DM",
+      "drive-views": "Просмотры на Reels",
+      "tease-upcoming": "Анонс поста"
+    },
     "quickIgStories": "Быстрые сторис",
     "regenerateAll": "Перегенерировать всё",
     "repurposeToStories": "Адаптировать в сторис",
@@ -1500,7 +1550,7 @@
     "openLinkedScriptInScript": "Открыть связанный сценарий в Студия сценариев",
     "planYourVisualStoryboardOn": "Планируйте раскадровку на одном удобном поле",
     "productionBoardTitle": "Название продакшн-борда",
-    "rdquo": "&rdquo;",
+    "rdquo": "»",
     "refs": "Рефы",
     "replaceExistingBeatSequence": "Заменить текущую последовательность битов?",
     "shotdeckRefs": "Рефы ShotDeck",
@@ -1532,6 +1582,250 @@
   },
   "storyboardVisual": {
     "reelsCaptionSafeZone": "Безопасная зона для текста Reels"
+  },
+  "studioDock": {
+    "analyzer-dock": {
+      "adapt": {
+        "label": "Адаптация",
+        "subtitle": "Элементы успеха под ваш бренд"
+      },
+      "history": {
+        "label": "Сохраненное",
+        "subtitle": "История разборов видео"
+      },
+      "hooks": {
+        "label": "Хуки",
+        "subtitle": "Визуальные, текстовые и аудио-хуки"
+      },
+      "ideas": {
+        "label": "Идеи",
+        "subtitle": "3 идеи под ваш бренд для сценария"
+      },
+      "pacing": {
+        "label": "Темп",
+        "subtitle": "Монтаж, свет, звук и удержание"
+      },
+      "setup": {
+        "label": "Загрузка",
+        "subtitle": "Референс, длительность и заметки"
+      },
+      "shots": {
+        "label": "Кадры",
+        "subtitle": "Посекундный разбор и поиск"
+      }
+    },
+    "carousel-dock": {
+      "ai": {
+        "label": "AI",
+        "subtitle": "Авто-дизайн и умные хуки"
+      },
+      "colors": {
+        "label": "Цвета",
+        "subtitle": "Палитры, Style DNA и эффекты"
+      },
+      "export": {
+        "label": "Экспорт",
+        "subtitle": "Формат, превью, снимки и ZIP"
+      },
+      "fonts": {
+        "label": "Шрифты",
+        "subtitle": "Сочетания основного и акцентного"
+      },
+      "layout": {
+        "label": "Макет",
+        "subtitle": "Сетка, слайды и расположение"
+      },
+      "slides": {
+        "label": "Слайды",
+        "subtitle": "Лента, порядок и переходы"
+      },
+      "styles": {
+        "label": "Стили",
+        "subtitle": "Наборы, шаблоны и рамки"
+      },
+      "text": {
+        "label": "Текст",
+        "subtitle": "Настройка слоев, заголовков и основного текста"
+      },
+      "visual": {
+        "label": "Визуал и эффекты",
+        "subtitle": "Кадрирование, зум, тон, затемнение, искажение, LUT и зернистость"
+      }
+    },
+    "scene-dock": {
+      "ai": {
+        "label": "AI-съемка",
+        "subtitle": "Генерация планов: Push, Pull, Legs и свои варианты"
+      },
+      "director": {
+        "label": "План",
+        "subtitle": "Сюжетная арка, схема освещения и сохраненные планы"
+      },
+      "export": {
+        "label": "Экспорт",
+        "subtitle": "Чек-лист съемок, раскадровка и синхронизация сценария"
+      },
+      "inspector": {
+        "label": "Кадр",
+        "subtitle": "Компоновка 9:16, AI-кадр и настройки камеры"
+      },
+      "location": {
+        "label": "Локация",
+        "subtitle": "Смена места, сканирование пространства и переход по зонам"
+      },
+      "shots": {
+        "label": "Шоты",
+        "subtitle": "Последовательность от А до Я, фильтры и прогресс съемок"
+      }
+    },
+    "shared": {
+      "adapt": {
+        "label": "Адаптация",
+        "subtitle": "Применение успешных элементов к вашему бренду"
+      },
+      "add": {
+        "label": "Добавить",
+        "subtitle": "Заметки, подсказки по кадрам, списки и фото"
+      },
+      "ai": {
+        "label": "AI",
+        "subtitle": "Автодизайн, умная верстка и хуки"
+      },
+      "beats": {
+        "label": "Ритм",
+        "subtitle": "Фильтр карточек по сюжетным этапам"
+      },
+      "boards": {
+        "label": "Доски",
+        "subtitle": "Смена проектов или создание из сценария"
+      },
+      "card": {
+        "label": "Карточка",
+        "subtitle": "Просмотр и правка параметров карточки"
+      },
+      "colors": {
+        "label": "Цвета",
+        "subtitle": "Цветовые сочетания, Style DNA и текстовые эффекты"
+      },
+      "director": {
+        "label": "План",
+        "subtitle": "Сюжетная арка, схема освещения и сохраненные планы"
+      },
+      "draw": {
+        "label": "Рисование",
+        "subtitle": "Выделение, панорама, линии, стрелки и выноски"
+      },
+      "export": {
+        "label": "Экспорт",
+        "subtitle": "Соотношение сторон, превью Instagram, снимки и ZIP"
+      },
+      "fonts": {
+        "label": "Шрифты",
+        "subtitle": "Сочетания основного и акцентного шрифтов"
+      },
+      "history": {
+        "label": "Сохраненное",
+        "subtitle": "Переключение между прошлыми разборами видео"
+      },
+      "hooks": {
+        "label": "Хуки",
+        "subtitle": "Визуальные, речевые, текстовые и аудио-хуки (0-3 сек)"
+      },
+      "ideas": {
+        "label": "Идеи",
+        "subtitle": "3 идеи для бренда, готовые к написанию сценария"
+      },
+      "inspector": {
+        "label": "Кадр",
+        "subtitle": "Компоновка 9:16, AI-кадр и настройки камеры"
+      },
+      "layout": {
+        "label": "Верстка",
+        "subtitle": "Макеты слайдов, сетка привязки и размещение"
+      },
+      "location": {
+        "label": "Локация",
+        "subtitle": "Смена места, сканирование пространства и переход по зонам"
+      },
+      "pacing": {
+        "label": "Темп",
+        "subtitle": "Частота склеек, свет, звук и удержание внимания"
+      },
+      "refs": {
+        "label": "Рефы",
+        "subtitle": "Визуальные референсы из ShotDeck"
+      },
+      "setup": {
+        "label": "Загрузка",
+        "subtitle": "Референсное видео, целевая длительность и заметки"
+      },
+      "shots": {
+        "label": "Шоты",
+        "subtitle": "Последовательность от А до Я, фильтры и прогресс съемок"
+      },
+      "slides": {
+        "label": "Слайды",
+        "subtitle": "Кинолента, порядок, загрузка и переходы"
+      },
+      "styles": {
+        "label": "Стили",
+        "subtitle": "Наборы креатора, шаблоны и рамки слайдов"
+      },
+      "text": {
+        "label": "Текст",
+        "subtitle": "Настройка слоев, заголовков и основного текста"
+      },
+      "timeline": {
+        "label": "Таймлайн",
+        "subtitle": "Скраббер тайминга последовательности"
+      },
+      "view": {
+        "label": "Вид",
+        "subtitle": "Рабочая область, режим фокуса и экспорт"
+      },
+      "visual": {
+        "label": "Визуал и эффекты",
+        "subtitle": "Кадрирование, зум, тон, затемнение, искажение, LUT и зернистость"
+      }
+    },
+    "storyboard-dock": {
+      "add": {
+        "label": "Добавить",
+        "subtitle": "Добавляйте заметки, списки и фото"
+      },
+      "beats": {
+        "label": "Ритм",
+        "subtitle": "Фильтр по этапам повествования"
+      },
+      "boards": {
+        "label": "Доски",
+        "subtitle": "Смена проектов или создание из сценария"
+      },
+      "card": {
+        "label": "Карточка",
+        "subtitle": "Просмотр и правка параметров"
+      },
+      "draw": {
+        "label": "Рисование",
+        "subtitle": "Выделение, стрелки и выноски"
+      },
+      "layout": {
+        "label": "Макет",
+        "subtitle": "Сетка, AI-сортировка и зум"
+      },
+      "refs": {
+        "label": "Референсы",
+        "subtitle": "Визуальные референсы ShotDeck"
+      },
+      "timeline": {
+        "label": "Таймлайн",
+        "subtitle": "Управление таймингом сцен"
+      },
+      "view": {
+        "label": "Вид",
+        "subtitle": "Настройка отображения и экспорт"
+      }
+    }
   },
   "tastePacks": {
     "brand-kit": {
@@ -1746,6 +2040,8 @@
     "body": "Основной текст",
     "builtAutomaticallyFromYourActive": "Создано автоматически на основе ваших шрифтов, глубины и палитры.",
     "headline": "Заголовок",
+    "headlineDefault": "Три простых приема, экономящих часы каждую неделю",
+    "headlineWithNiche": "Три приема в нише {{niche}}, экономящих часы",
     "k01CarouselCover": "01 · ОБЛОЖКА КАРУСЕЛИ",
     "liveCoverPreview": "Предпросмотр обложки",
     "scrim": "Затемнение",

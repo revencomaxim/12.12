@@ -491,7 +491,7 @@
     "needs3Views": "Nécessite 3+ vues",
     "nextTip": "Astuce suivante",
     "noDmReelsMatchYour": "Aucun Reel en DM ne correspond à votre recherche ou filtre",
-    "noLearnedPatternsYetLog": "Aucun modèle appris. Enregistrez un suivi post-publication, réécrivez un brouillon dans le Script Studio ou synchronisez votre Instagram Pulse pour commencer à construire votre playbook automatiquement.",
+    "noLearnedPatternsYetLog": "Aucun modèle appris pour le moment. Enregistrez un check-in après publication, réécrivez un brouillon dans Script Studio ou synchronisez votre Instagram Pulse pour commencer à construire votre playbook automatiquement.",
     "noPaidSubscribersYetFree": "Aucun abonné payant · {{v1}} gratuit",
     "noRecordedForThisProfile": "Aucun {{v1}} enregistré pour ce profil pour le moment.",
     "noReelsHit15x": "Aucun Reel n'a atteint 1,5x la médiane dans cette plage pour l'instant.",
@@ -577,7 +577,7 @@
     "tailoredConceptsReady": "{{v1}} concepts personnalisés prêts",
     "target40Emerald": "Cible >= 40% (émeraude)",
     "thisActionWillModifyAn": "Cette action modifiera un document existant dans votre compte Google Docs en insérant une nouvelle page et en ajoutant les tableaux de script de production sélectionnés à la fin du fichier.",
-    "thisWillReplaceTheContents": "Ceci remplacera le contenu du Google Doc lié dédié par vos dernières modifications dans Script Studio.",
+    "thisWillReplaceTheContents": "Ceci remplacera le contenu du Google Docs dédié lié par vos dernières modifications dans Script Studio.",
     "thumbsMp4OnDemand": "{{v1}} miniatures · MP4 à la demande",
     "topPerformer": "Top performer",
     "totalLoggedViews": "{{v1}} vues totales enregistrées",
@@ -596,7 +596,7 @@
     "verifyYourEmailToSpend": "Vérifiez votre e-mail{{v1}} pour utiliser vos 30 crédits gratuits.",
     "visualPatternInterruptHook": "Accroche de rupture de motif visuel",
     "voice": "Voix",
-    "whenTurnedOnEditsMade": "Une fois activé, les modifications apportées dans Script Studio remplaceront automatiquement le corps des Google Docs dédiés créés à partir de ces scripts. Les documents de série principale où vous avez ajouté des épisodes restent manuels et ne seront jamais écrasés.",
+    "whenTurnedOnEditsMade": "Une fois activé, les modifications effectuées dans Script Studio remplaceront automatiquement le corps des Google Docs dédiés créés à partir de ces scripts. Les documents de série principale où vous avez ajouté des épisodes restent manuels et ne seront jamais écrasés.",
     "winningLesson": "Leçon gagnante : {{v1}}",
     "wordsSentence": "· ~{{v1}} mots/phrase",
     "writing5AiHooks": "Rédaction de 5 accroches par IA...",
@@ -1003,7 +1003,7 @@
         "dnaWhy": {
           "developing_fading": "Votre ADN Créateur est vide, donc les hooks et les correspondances VideoRadar sont génériques. Définissez votre niche et votre stade en 2 minutes pour débloquer des briefs sur mesure.",
           "mastered_shorthand": "ADN vide. Définissez votre niche pour calibrer vos hooks.",
-          "novice_full": "Définir votre niche, votre audience et votre créneau horaire quotidien permet à YouTuMax d'adapter chaque accroche et liste de plans à votre configuration réelle. Une fois verrouillé, VideoRadar et Adapt Script arrêtent de deviner et commencent à correspondre exactement à votre voix. Cela prend moins de 2 minutes."
+          "novice_full": "Définir votre niche, votre audience et votre créneau horaire quotidien permet à YouTuMax d'adapter chaque hook et shot list à votre configuration caméra réelle. Une fois verrouillé, VideoRadar et Adapt Script arrêtent de deviner et commencent à correspondre exactement à votre voix. Cela prend moins de 2 minutes."
         },
         "scriptCta": "Créer le premier script →",
         "scriptSeedPrompt": "Donnez-moi 3 idées de vidéos face caméra concrètes et simples de 30 secondes adaptées à ma niche pour que je puisse scripter et filmer ma première victoire aujourd'hui.",
@@ -1115,6 +1115,8 @@
   },
   "directorEngine": {
     "activePatternsWhy": "{{count}} modèle(s) appris actif(s) — enregistrez de nouvelles publications pour les affiner.",
+    "contrastTopicGeneric": "Une analyse des coulisses que la plupart des créateurs ignorent",
+    "contrastTopicNiche": "Une analyse des coulisses {{niche}} que la plupart des créateurs cachent",
     "focusLauncher": "Lanceur de focus",
     "launchFreshPackTitle": "Lancer un pack de production 4 temps",
     "launchNichePackTitle": "Lancer un nouveau pack de production {{niche}}",
@@ -2127,7 +2129,7 @@
     "proPowerStudios": "Studios Pro",
     "quickCalendar": "Calendrier",
     "quickPulse": "Pulse de chaîne",
-    "roughCutStudioBadge": "Rough Cut Studio",
+    "roughCutStudioBadge": "Studio de montage",
     "searchAria": "Filtrer les espaces et outils",
     "searchPlaceholder": "Rechercher des outils…",
     "subtitle": "Chaque studio YouTuMax organisé par étape",
@@ -2148,7 +2150,7 @@
       },
       "brainstorm": {
         "subtitle": "Transformez une idée brute en hooks percutants et angles de vidéo originaux.",
-        "title": "Brainstorm"
+        "title": "Brainstorming"
       },
       "calendar": {
         "subtitle": "Planifiez vos sessions de tournage et vos jours de publication.",
@@ -2307,7 +2309,7 @@
       "workspaceSettings": "Paramètres de l'espace"
     },
     "standalone": {
-      "brainstorm": "Brainstorm",
+      "brainstorm": "Brainstorming",
       "carousels": "Carrousels",
       "dmInbox": "Boîte de réception DM",
       "myChannelPulse": "Pulse de ma chaîne",
@@ -2349,7 +2351,7 @@
       },
       "brainstorm": {
         "desc": "Générez des hooks et angles originaux",
-        "label": "Brainstorm"
+        "label": "Brainstorming"
       },
       "calendar": {
         "desc": "Planifiez vos tournages et publications",
@@ -2475,6 +2477,13 @@
       "workflowProgressAria": "Votre workflow de contenu"
     }
   },
+  "onboardingPlan": {
+    "hook0": "L'erreur {{niche}} n°1 qui freine la plupart des gens",
+    "hook1": "Ma méthode {{niche}} en 3 étapes que tout le monde peut copier en 5 minutes",
+    "hook2": "Ce qui a vraiment fonctionné dans {{niche}} cette semaine (analyse réelle)",
+    "hookSprintSubtitle": "Rédigez un Reel autour de votre accroche {{niche}} irrésistible.",
+    "hookSprintTitle": "Soignez d'abord vos 3 premières secondes"
+  },
   "planCatalog": {
     "free": {
       "h0": "30 crédits de démarrage uniques (sans expiration)",
@@ -2535,6 +2544,8 @@
     "nextReset": "Prochaine réinitialisation :",
     "oneTimePack": "Pack unique",
     "paymentConfirmedYourYoutumaxCredits": "Paiement confirmé ! Vos crédits YouTuMax et votre plan sont synchronisés.",
+    "perMonth": "/mois",
+    "perYear": "/an",
     "planAmpUsage": "Plan & Utilisation",
     "recentCreditActivity": "Activité récente des crédits",
     "recommended": "Recommandé",
@@ -2542,7 +2553,18 @@
     "refresh": "Actualiser",
     "refreshCreditWallet": "Actualiser le portefeuille",
     "save": "Enregistrer",
+    "signInToSyncBody": "Connectez-vous avec Google ou par e-mail pour synchroniser vos crédits, votre abonnement et votre Creator DNA sur tous vos appareils.",
     "signOut": "Déconnexion",
+    "statAiBoards": "Tableaux d'agents AI",
+    "statCarousels": "Carrousels",
+    "statQuickNotes": "Notes rapides",
+    "statScripts": "Scripts",
+    "statusActive": "Actif",
+    "statusCanceled": "Annulé",
+    "statusFreePlan": "Forfait gratuit",
+    "statusPastDue": "Paiement en retard",
+    "statusTrialing": "En essai",
+    "statusUnlimitedOwner": "Propriétaire illimité",
     "studioSettings": "Paramètres du Studio",
     "toolStepsTurn": "étapes d'outil/tour",
     "topUpCredits": "Recharger des crédits",
@@ -2551,7 +2573,9 @@
     "upgradeYourMonthlyCreditAllowance": "Augmenter votre quota de crédits mensuels",
     "viewSystemStatusAdmin": "Voir l'état du système (Admin)",
     "workspaceInventory": "Inventaire de l'espace de travail",
-    "yearly2MonthsFree": "Annuel (2 mois offerts)"
+    "workspaceSavedLocally": "L'espace de travail est enregistré localement dans votre navigateur.",
+    "yearly2MonthsFree": "Annuel (2 mois offerts)",
+    "yearlyPriceSummary": "{{monthly}} · facturé {{yearly}}"
   },
   "playbookHub": {
     "activeAiPlaybookSignals": "Signaux AI Playbook actifs",
@@ -2629,6 +2653,17 @@
     "sweetSpot": "Zone idéale",
     "targetRuntime": "Durée cible",
     "winningAngleReference": "Référence d'angle gagnant"
+  },
+  "pulseSignals": {
+    "awaitingDurationData": "En attente de données",
+    "awaitingDurationDetail": "Synchronisez vos Reels avec la durée et les vues vérifiées pour découvrir votre rythme idéal.",
+    "durationLeadsBadge": "{{label}} en tête",
+    "durationMultDetail": "{{avg}} {{metric}} ({{count}} Reels). Plus faible : {{worst}} à {{worstAvg}}.",
+    "durationMultHeadline": "{{label}} · {{mult}}x moy.",
+    "durationSingleDetail": "Moyenne de {{avg}} {{metric}}. Testez une autre durée pour comparer.",
+    "durationSingleHeadline": "{{label}} ({{count}} Reels)",
+    "needReels": "Reels requis",
+    "oneLengthBand": "1 plage de durée"
   },
   "quickJump": {
     "closeQuickJump": "Fermer Quick Jump",

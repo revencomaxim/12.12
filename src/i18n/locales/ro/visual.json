@@ -367,6 +367,24 @@
     "whyItHolds": "De ce reține atenția:",
     "whyViewersDonAposT": "De ce spectatorii nu dau swipe"
   },
+  "carouselFrameworks": {
+    "contrarian-myth": {
+      "label": "Greșeală comună → Soluție",
+      "tagline": "Scoate în evidență o greșeală comună din nișa ta și prezintă soluția exactă, slide cu slide"
+    },
+    "life-to-lesson": {
+      "label": "Poveste personală → Lecție practică",
+      "tagline": "Un moment real, un punct de cotitură sau o realizare transformate în 3–5 lecții practice"
+    },
+    "moody-bts": {
+      "label": "Ghid rapid pas cu pas",
+      "tagline": "Rezultat final → brut vs. editat → pași exacți, instrumente și flux de lucru repetabil"
+    },
+    "photo-dump-lessons": {
+      "label": "Poveste vizuală + Micro-lecții",
+      "tagline": "Cadre candid 4:5 din viața reală, însoțite de o idee clară sau un sfat pe fiecare slide"
+    }
+  },
   "carouselHookVariants": {
     "aiReadsYourDeckApos": "AI-ul citește structura slide-urilor tale și generează hook-uri de tip Curiozitate, Contrarian și Minimal, cu subtitrări pentru Instagram potrivite pentru save/share.",
     "angle": "Unghi",
@@ -713,6 +731,11 @@
     "filmShotAOutFrame": "FILMEAZĂ CADRUL A (OUT-FRAME)",
     "filmShotBInFrame": "FILMEAZĂ CADRUL B (IN-FRAME)",
     "first3SecondsVerdict": "VERDICT PRIMELE 3 SECUNDE",
+    "groups": {
+      "cameraman": "Configurare vizuală",
+      "filmmaker": "Producție creator",
+      "social": "Strateg social"
+    },
     "jpegPngOrWebpAuto": "JPEG, PNG sau WebP · Auto-comprimat pentru upload instant de pe mobil",
     "k1TapEmergencySituationsInstant": "Situații de urgență cu 1 atingere (plan instant)",
     "k3AngleRepurposePlays": "3 Strategii de repurpose pe unghiuri",
@@ -747,6 +770,14 @@
     "readyToPostCaption": "DESCRIERE GATA DE POSTARE",
     "removeTestFrame": "Elimină cadrul de test",
     "replacePhoto": "Înlocuiește fotografia",
+    "rescuePresets": {
+      "echo-audio": "Sunet cu ecou",
+      "flat-lighting": "Lumină plată",
+      "forgot-lines": "Mă încurc în replici",
+      "low-energy": "Energie scăzută",
+      "messy-bg": "Fundal dezordonat",
+      "ten-minutes": "Doar 10 min rămase"
+    },
     "retentionGoal": "Obiectiv retenție",
     "saveImportantNote": "Salvează notă importantă",
     "saveToNotes": "Salvează în Notițe",
@@ -973,7 +1004,7 @@
     "frame": "Cadru",
     "k6UniversalTastePacks": "6 Pachete stil universal",
     "label": "Etichetă",
-    "lead": "Lead",
+    "lead": "Spațiere",
     "metricFill": "Umplere metrică",
     "neutral": "Neutru",
     "notes": "Note",
@@ -992,6 +1023,12 @@
     "shadow": "Umbră",
     "size": "Dimensiune",
     "stroke": "Contur",
+    "tabs": {
+      "grade": "Calibrare",
+      "graphics": "Grafică",
+      "taste": "Stil",
+      "type": "Tip"
+    },
     "tapAnyOverlayAboveTo": "Apasă pe orice overlay de mai sus pentru a adăuga cadre HUD, linii, săgeți sau margini de film.",
     "tapFrameToUploadOr": "Apasă pe Cadru pentru a încărca sau lipi",
     "textColor": "Culoare text",
@@ -1088,7 +1125,7 @@
     "guides": "Ghidaje",
     "igSwipeAmpGridPreview": "Previzualizare IG Swipe & Grid",
     "increaseSelectedTextSize": "Mărește textul selectat",
-    "keyVisual": "Key Visual:",
+    "keyVisual": "Vizual cheie:",
     "margin": "% margine)",
     "new": "Nou",
     "newCarouselDeck": "Carousel nou",
@@ -1128,23 +1165,30 @@
     },
     "editorial-hook": {
       "hint": "Titlu îndrăzneț în treimea inferioară + fundal cu lizibilitate ridicată",
-      "label": "Editorial Hook"
+      "label": "Hook editorial"
     },
     "minimal-quote": {
       "hint": "Aranjament editorial central curat cu vignetă fină",
-      "label": "Centered Statement"
+      "label": "Declarație centrată"
     },
     "split-proof": {
       "hint": "Comparație în 2 cadre cu cârlig superior clar",
-      "label": "Before / After Split"
+      "label": "Split Înainte / După"
     }
   },
   "quickIgStories": {
+    "angles": {
+      "behind-the-scenes": "Behind the Scenes",
+      "hot-take-myth": "Opinie / Mit",
+      "poll-engagement": "Sondaj / Interacțiune",
+      "proof-milestone": "Dovadă / Etapă",
+      "soft-cta-offer": "CTA subtil / Ofertă"
+    },
     "closeStoryStudio": "Închide Story Studio",
     "copiedAllFrames": "Toate cadrele copiate",
     "copyAllFrames": "Copiază toate cadrele",
     "ctaMode": "Mod CTA",
-    "dailyStorySparks": "Daily Story Sparks",
+    "dailyStorySparks": "Idei zilnice pentru Story",
     "frames": "Cadre",
     "frames2": "cadre",
     "mobileStoryFrameCount": "Număr cadre Story mobil",
@@ -1158,6 +1202,12 @@
     "postingCadence": "Frecvență postare:",
     "poweredByCreatorBrainGear": "Powered by Creator Brain · Reguli de echipament & tabu aplicate",
     "pullingFromYourCreatorDna": "Extras din CTA-ul tău Creator DNA:",
+    "purposes": {
+      "break-down-lesson": "Explică o lecție cheie",
+      "dm-conversion": "Conversie prin cuvânt cheie în DM",
+      "drive-views": "Atrage vizualizări către un Reel nou",
+      "tease-upcoming": "Anticipează o postare viitoare"
+    },
     "quickIgStories": "Quick IG Stories",
     "regenerateAll": "Regenerează tot",
     "repurposeToStories": "Repurpose în Stories",
@@ -1322,7 +1372,7 @@
   },
   "storyStudio": {
     "actions": "Acțiuni",
-    "aiArtDirector": "AI Art Director",
+    "aiArtDirector": "Director artistic AI",
     "aiArtDirectorVertexAi": "AI Art Director · Direcție Vertex AI",
     "applyPack": "Aplică pachet (",
     "backToCarouselStudio": "Înapoi la Carousel Studio",
@@ -1419,7 +1469,7 @@
     "undoCanvasChange": "Anulează modificarea canvasului",
     "uploadStill": "Încarcă imagine",
     "zoomIn": "Zoom în",
-    "zoomOut": "Zoom out"
+    "zoomOut": "Micșorează"
   },
   "storyboardGrid": {
     "addBeat": "Adaugă beat",
@@ -1533,6 +1583,250 @@
   "storyboardVisual": {
     "reelsCaptionSafeZone": "Zonă sigură subtitrare Reels"
   },
+  "studioDock": {
+    "analyzer-dock": {
+      "adapt": {
+        "label": "Adaptare",
+        "subtitle": "Elemente câștigătoare adaptate brandului tău"
+      },
+      "history": {
+        "label": "Salvate",
+        "subtitle": "Comută între analizele video anterioare"
+      },
+      "hooks": {
+        "label": "Hook-uri",
+        "subtitle": "Hook-uri vizuale, verbale, text și audio (0-3s)"
+      },
+      "ideas": {
+        "label": "Idei",
+        "subtitle": "3 idei adaptate brandului, gata de scris"
+      },
+      "pacing": {
+        "label": "Ritm",
+        "subtitle": "Cadenta tăierilor, lumina, sunetul și retenția"
+      },
+      "setup": {
+        "label": "Încarcă",
+        "subtitle": "Clip de referință, durată țintă și notițe"
+      },
+      "shots": {
+        "label": "Cadre",
+        "subtitle": "Analiză secundă cu secundă și căutare video"
+      }
+    },
+    "carousel-dock": {
+      "ai": {
+        "label": "AI",
+        "subtitle": "Design automat, layout inteligent și hook-uri"
+      },
+      "colors": {
+        "label": "Culori",
+        "subtitle": "Combinații de culori, Style DNA și efecte text"
+      },
+      "export": {
+        "label": "Export",
+        "subtitle": "Raport, previzualizare IG, capturi și ZIP"
+      },
+      "fonts": {
+        "label": "Fonturi",
+        "subtitle": "Combinații de tipografie principală și accent"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Aranjare slide-uri, grilă și plasare"
+      },
+      "slides": {
+        "label": "Slide-uri",
+        "subtitle": "Filmstrip, ordine, încărcare și tranziții"
+      },
+      "styles": {
+        "label": "Stiluri",
+        "subtitle": "Kituri de creator, șabloane și rame"
+      },
+      "text": {
+        "label": "Text",
+        "subtitle": "Control straturi, titluri și corp de text"
+      },
+      "visual": {
+        "label": "Vizual și Efecte",
+        "subtitle": "Decupare, zoom, ton, scrim-uri, LUT și granulație"
+      }
+    },
+    "scene-dock": {
+      "ai": {
+        "label": "Filmări AI",
+        "subtitle": "Generează planuri Push / Pull / Legs / Custom"
+      },
+      "director": {
+        "label": "Plan",
+        "subtitle": "Arc narativ, plan de iluminare și planuri salvate"
+      },
+      "export": {
+        "label": "Exportă",
+        "subtitle": "Listă de verificare, Storyboard și sincronizare script"
+      },
+      "inspector": {
+        "label": "Cadru",
+        "subtitle": "Încadrare 9:16, AI still și specificații cameră"
+      },
+      "location": {
+        "label": "Locație",
+        "subtitle": "Schimbă locația, scanează spațiul și sari la zone"
+      },
+      "shots": {
+        "label": "Cadre",
+        "subtitle": "Secvență A-Z, filtre și progres filmare"
+      }
+    },
+    "shared": {
+      "adapt": {
+        "label": "Adaptează",
+        "subtitle": "Elemente de succes adaptate brandului tău"
+      },
+      "add": {
+        "label": "Adaugă",
+        "subtitle": "Adaugă memo-uri, indicii, liste și fotografii"
+      },
+      "ai": {
+        "label": "AI",
+        "subtitle": "Design auto, layout inteligent și hook-uri"
+      },
+      "beats": {
+        "label": "Momente",
+        "subtitle": "Filtrează cardurile după momentul narativ"
+      },
+      "boards": {
+        "label": "Panouri",
+        "subtitle": "Schimbă proiectele sau construiește din script"
+      },
+      "card": {
+        "label": "Card",
+        "subtitle": "Inspectează și editează specificațiile cardului"
+      },
+      "colors": {
+        "label": "Culori",
+        "subtitle": "Combinații, Style DNA și text FX"
+      },
+      "director": {
+        "label": "Plan",
+        "subtitle": "Arc narativ, plan de iluminare și planuri salvate"
+      },
+      "draw": {
+        "label": "Desenează",
+        "subtitle": "Selectează, panorează, trasează, săgeți și note"
+      },
+      "export": {
+        "label": "Exportă",
+        "subtitle": "Raport, previzualizare IG, capturi și ZIP"
+      },
+      "fonts": {
+        "label": "Fonturi",
+        "subtitle": "Combinații de tipografie principală și accent"
+      },
+      "history": {
+        "label": "Salvate",
+        "subtitle": "Schimbă analizele video anterioare"
+      },
+      "hooks": {
+        "label": "Hook-uri",
+        "subtitle": "Hook-uri vizuale, verbale, text și audio 0-3s"
+      },
+      "ideas": {
+        "label": "Idei",
+        "subtitle": "3 propuneri adaptate brandului, gata de script"
+      },
+      "inspector": {
+        "label": "Cadru",
+        "subtitle": "Încadrare 9:16, AI still și specificații cameră"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Layout slide-uri, grilă și plasare"
+      },
+      "location": {
+        "label": "Locație",
+        "subtitle": "Schimbă locația, scanează spațiul și sari la zone"
+      },
+      "pacing": {
+        "label": "Ritm",
+        "subtitle": "Cadența tăierilor, iluminare, sunet și retenție"
+      },
+      "refs": {
+        "label": "Referințe",
+        "subtitle": "Referințe vizuale ShotDeck"
+      },
+      "setup": {
+        "label": "Încarcă",
+        "subtitle": "Clip de referință, durată țintă și notițe"
+      },
+      "shots": {
+        "label": "Cadre",
+        "subtitle": "Secvență A-Z, filtre și progres filmare"
+      },
+      "slides": {
+        "label": "Slide-uri",
+        "subtitle": "Filmstrip, ordine, încărcare și tranziții"
+      },
+      "styles": {
+        "label": "Stiluri",
+        "subtitle": "Kituri creator, șabloane și cadre slide"
+      },
+      "text": {
+        "label": "Text",
+        "subtitle": "Straturi, titluri și control corp text"
+      },
+      "timeline": {
+        "label": "Timeline",
+        "subtitle": "Indicator de sincronizare a secvențelor"
+      },
+      "view": {
+        "label": "Vizualizare",
+        "subtitle": "Suprafață panou, mod focus și export"
+      },
+      "visual": {
+        "label": "Vizual și Efecte",
+        "subtitle": "Crop, zoom, ton, scrims, LUT și granulație"
+      }
+    },
+    "storyboard-dock": {
+      "add": {
+        "label": "Adaugă",
+        "subtitle": "Adaugă memo-uri, indicii, liste și fotografii"
+      },
+      "beats": {
+        "label": "Momente",
+        "subtitle": "Filtrează cardurile după momentul narativ"
+      },
+      "boards": {
+        "label": "Panouri",
+        "subtitle": "Schimbă proiectele sau construiește din script"
+      },
+      "card": {
+        "label": "Card",
+        "subtitle": "Inspectă și editează specificațiile cardului selectat"
+      },
+      "draw": {
+        "label": "Desen",
+        "subtitle": "Selectare, panoramare, tuș, săgeți și adnotări"
+      },
+      "layout": {
+        "label": "Aspect",
+        "subtitle": "Grilă, organizare AI, aliniere și zoom"
+      },
+      "refs": {
+        "label": "Referințe",
+        "subtitle": "Referințe vizuale ShotDeck"
+      },
+      "timeline": {
+        "label": "Cronologie",
+        "subtitle": "Indicator de sincronizare a secvențelor"
+      },
+      "view": {
+        "label": "Vizualizare",
+        "subtitle": "Suprafață de lucru, mod focus și export"
+      }
+    }
+  },
   "tastePacks": {
     "brand-kit": {
       "name": "Kit-ul meu de brand",
@@ -1550,7 +1844,7 @@
       "tagline": "Ierarhie serif rafinată, încadrare fină și ton gata de tipar"
     },
     "night-cinema": {
-      "name": "Night Cinema",
+      "name": "Cinematografie de noapte",
       "tagline": "Contrast profund de studio, halou subtil și HUD clar de 24fps"
     },
     "raw-documentary": {
@@ -1602,8 +1896,8 @@
     "recentAnalyses": "Analize recente",
     "replace": "Înlocuiește",
     "sLongClipsUseSignificantly": "s). Clipuri lungi consumă semnificativ mai mult din cotă—încearcă să le scurtezi mai întâi la lungimea dorită pentru Reel sau clip.",
-    "scriptLab": "Script Lab",
-    "scriptLearningLab": "Script Learning Lab",
+    "scriptLab": "Laborator de scenarii",
+    "scriptLearningLab": "Laborator de învățare scenarii",
     "send": "Trimite",
     "sendToBoard": "Trimite pe Board",
     "specificGroupTabInsideBoard": "Grup / Tab specific în Board",
@@ -1642,12 +1936,12 @@
     "eGStudyTheFirst": "ex: Analizează primele 3 tăieturi și ritmul, adaptează pentru nișa & audiența mea...",
     "edl": ".edl",
     "enableTextHeavyHighDetail": "Activează Video cu Text Dens / Detalii Mari (MEDIA_RESOLUTION_HIGH) pentru text dens pe ecran. Opțiunea OFF implicită economisește ~60% din cotă.",
-    "hook": "Hook:",
+    "hook": "Cârlig:",
     "hookCutsLt3s": "tăieturi hook (&lt;3s)",
     "k01VisualHook": "01 · Hook Vizual",
     "k02SpokenHook": "02 · Hook Vorbit",
     "k03OnScreenText": "03 · Text pe Ecran",
-    "k04AudioAmpSfx": "04 · Audio &amp; SFX",
+    "k04AudioAmpSfx": "04 · Audio și SFX",
     "noBreakdownLoadedYetUpload": "Nicio analiză încărcată. Încarcă un clip de succes sau alege o analiză salvată pentru a inspecta acest compartiment.",
     "noSavedAnalysesMatchLdquo": "Nicio analiză salvată nu se potrivește cu &ldquo;",
     "noSavedVideoBreakdownsYet": "Nicio analiză video salvată încă. Încarcă un clip sau lipește un URL de Reel pentru a-ți construi istoricul de analize.",
@@ -1733,7 +2027,7 @@
     "tightExecutionReRunFresh": "Execuție strânsă — rulează din nou pe tăieturi mai lungi pentru a identifica punctele de fricțiune.",
     "toggleFilmingOrderChronological1": "Comută ordinea filmării: cronologic 1→N vs grupat pe setup de cameră",
     "transcript": "Transcriere:",
-    "visualBlueprint": "Visual Blueprint",
+    "visualBlueprint": "Plan vizual",
     "voLdquo": "VO: &ldquo;",
     "whatAposSNotWorking": "Ce nu funcționează",
     "whatAposSWorking": "Ce funcționează",
@@ -1746,6 +2040,8 @@
     "body": "Corp",
     "builtAutomaticallyFromYourActive": "Construit automat din combinația ta activă de fonturi, profunzimea scrim-ului și paleta de culori.",
     "headline": "Titlu",
+    "headlineDefault": "Trei schimbări simple care economisesc ore în fiecare săptămână",
+    "headlineWithNiche": "Trei schimbări {{niche}} care economisesc ore",
     "k01CarouselCover": "01 · COPERTĂ CARUSEL",
     "liveCoverPreview": "Previzualizare copertă",
     "scrim": "Scrim",

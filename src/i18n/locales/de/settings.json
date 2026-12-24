@@ -28,9 +28,13 @@
       "label": "Ausrüstung & Licht"
     },
     "igHandle": {
-      "hint": "Verknüpfe dein @handle, damit Channel Pulse und das Outlier-Tracking auf dich zugeschnitten bleiben.",
+      "hint": "Verknüpfe dein @handle, damit Channel Pulse und Outlier-Tracking auf dich zugeschnitten bleiben.",
       "label": "Instagram Handle"
     },
+    "statusCalibrated": "Kalibriert",
+    "statusNeedsSetup": "Einrichtung nötig",
+    "statusStarter": "Starter",
+    "statusStudioReady": "Studio-bereit",
     "studioReadyHint": "Deine Creator DNA ist einsatzbereit – jedes Skript, Storyboard und Pulse-Briefing wird perfekt auf deine Stimme abgestimmt.",
     "visualKit": {
       "hint": "Lege den visuellen Vibe oder das Wasserzeichen-Handle für konsistente Carousels und Frames fest.",
@@ -128,10 +132,10 @@
       "systemStatusAdminBtn": "Systemstatus (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Core Loop aktiv — Navigation und AI Agent konzentrieren sich auf Discover, Vault, Script Studio, On-Set Filming und Pipeline. Jederzeit einschaltbar, ohne Daten zu verlieren.",
-      "advancedStudiosOnDesc": "Alle 21 Studios sind in der Navigation und den AI Agent Tools sichtbar (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
+      "advancedStudiosOffDesc": "Core Loop aktiv – Navigation und AI Agent konzentrieren sich auf Discover, Vault, Script Studio, On-Set Filming und Pipeline. Jederzeit wieder einschaltbar, ohne Datenverlust.",
+      "advancedStudiosOnDesc": "Alle 21 Studios sind in der Navigation und den AI Agent-Tools sichtbar (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
       "advancedStudiosTitle": "Erweiterte Studios",
-      "autoReferencePulseBtn": "My Channel Pulse-Gewinner automatisch in AI-Briefings & Entwürfen referenzieren",
+      "autoReferencePulseBtn": "My Channel Pulse-Erfolge automatisch in AI-Briefings & Entwürfen referenzieren",
       "coachingStyleLabel": "AI-Coaching-Stil",
       "coachingStyles": {
         "calm_strategist": "Ruhiger Stratege",
@@ -372,7 +376,7 @@
       "runtimeNote": "Gilt automatisch für neue Skripte, Hook Bank-Adaptionen und KI-Entwürfe, ohne bestehende Skripte zu ändern.",
       "secondsShort": "{{sec}}s",
       "speakingPaceLabel": "Sprechtempo (Lesezeit)",
-      "subtitle": "Steuert Script Studio Shot-Cues, Live-WPM-Pacing, Edit Prompt NLE-Vorlagen und Sounds-Formatpräferenzen.",
+      "subtitle": "Steuert Script Studio-Shot-Cues, Live-WPM-Pacing, Edit Prompt NLE-Vorlagen und Sounds-Format-Einstellungen.",
       "title": "Ausrüstung, Sprechtempo & Format-Defaults"
     },
     "headerSubtitle": "Jeder hier gespeicherte Block passt Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper und Instagram DM Auto-Pilot an.",

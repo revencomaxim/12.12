@@ -447,21 +447,21 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
     () => [
       {
         id: 'cameraman',
-        label: 'Visual Setup',
+        label: tVis('visual:directorToolkit.groups.cameraman'),
         tools: DIRECTOR_TOOLS_META.filter((t) => t.group === 'cameraman'),
       },
       {
         id: 'filmmaker',
-        label: 'Creator Production',
+        label: tVis('visual:directorToolkit.groups.filmmaker'),
         tools: DIRECTOR_TOOLS_META.filter((t) => t.group === 'filmmaker'),
       },
       {
         id: 'social',
-        label: 'Social Strategist',
+        label: tVis('visual:directorToolkit.groups.social'),
         tools: DIRECTOR_TOOLS_META.filter((t) => t.group === 'social'),
       },
     ],
-    []
+    [tVis]
   );
 
   const isRunning = loadingTool === activeTool;
@@ -1261,7 +1261,7 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                         : 'bg-[#090F13] border-[#24353F] text-[#D7E2E7] hover:border-[#38bdf8]'
                     }`}
                   >
-                    {preset.label}
+                    {tVis(`visual:directorToolkit.rescuePresets.${preset.id}`)}
                   </button>
                 ))}
               </div>

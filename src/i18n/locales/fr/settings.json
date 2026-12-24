@@ -1,6 +1,6 @@
 {
   "auto": {
-    "aiStudio": "AI Studio",
+    "aiStudio": "Studio AI",
     "missingGoogleCloudProjectLowercase": "[MANQUANT] GOOGLE_CLOUD_PROJECT (ID de projet en minuscules, ou project_id dans GOOGLE_VERTEX_CREDENTIALS_JSON)",
     "missingGoogleVertexCredentialsJson": "[MANQUANT] GOOGLE_VERTEX_CREDENTIALS_JSON ou Cloud Run ADC",
     "okAuth": "[OK] Auth ({{v1}})",
@@ -28,9 +28,13 @@
       "label": "Matériel et Éclairage"
     },
     "igHandle": {
-      "hint": "Liez votre @handle pour que Channel Pulse et le suivi des performances soient personnalisés.",
+      "hint": "Associez votre @handle pour que Channel Pulse et le suivi des performances restent centrés sur vous.",
       "label": "Identifiant Instagram"
     },
+    "statusCalibrated": "Calibré",
+    "statusNeedsSetup": "À configurer",
+    "statusStarter": "Débutant",
+    "statusStudioReady": "Prêt pour le studio",
     "studioReadyHint": "Votre DNA de créateur est prêt : chaque script, storyboard et brief Pulse correspondra à votre voix.",
     "visualKit": {
       "hint": "Définissez votre ambiance visuelle ou votre filigrane pour des carousels et des cadres cohérents.",
@@ -128,7 +132,7 @@
       "systemStatusAdminBtn": "État du système (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Boucle principale active — la navigation et l'Agent IA restent concentrés sur Découverte, Coffre, Script Studio, Tournage et Pipeline. Activez-le à tout moment sans perte de données.",
+      "advancedStudiosOffDesc": "Core Loop actif — la navigation et l'Agent AI restent concentrés sur Découverte, Coffre, Script Studio, Tournage et Pipeline. Activez à tout moment sans perte de données.",
       "advancedStudiosOnDesc": "Les 21 studios sont visibles dans la navigation et les outils IA (Stratégie, Carrousels, Studio Visuel, Storyboard, Repurpose, DM, Chaînes suivies).",
       "advancedStudiosTitle": "Studios avancés",
       "autoReferencePulseBtn": "Auto-référencer les succès de ma chaîne dans les briefs & drafts",
@@ -375,7 +379,7 @@
       "subtitle": "Alimente les indications de plans, le débit WPM, les templates NLE et les préférences audio.",
       "title": "Matériel, débit et formats par défaut"
     },
-    "headerSubtitle": "Chaque bloc enregistré ici adapte Script Studio, Banque d'accroches, Carousels, Sons, Repurpose, Assistant IA personnel et Pilote auto Instagram DM.",
+    "headerSubtitle": "Chaque bloc enregistré ici adapte Script Studio, Banque d'accroches, Carousels, Sons, Repurpose, Assistant AI personnel et Pilote auto Instagram DM.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# rejet} other {# rejets}} · {{taboo}} tabous",
       "dislikedArchetypesTitle": "Archétypes rejetés",

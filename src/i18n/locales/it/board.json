@@ -267,7 +267,7 @@
     "speakPromptDirectlyIntoAi": "Dettare il prompt direttamente all'AI Agent",
     "stopMic": "Ferma microfono",
     "stopS": "Ferma ({{v1}}s)",
-    "studioBlueprint": "Studio Blueprint",
+    "studioBlueprint": "Blueprint Studio",
     "swipeVaultItem": "Swipe elemento Vault",
     "switchBoardK": "Cambia board (⌘K)",
     "switchToDarkBoard": "Passa a board scura",
@@ -691,7 +691,7 @@
     "chatHistory": "Cronologia chat",
     "chatHistory2": "Cronologia chat",
     "chatOnly": "Solo chat",
-    "chatOnlyDraftNothingSavedTo": "Bozza solo chat — nulla ancora salvato in Script Studio",
+    "chatOnlyDraftNothingSavedTo": "Bozza chat — nulla ancora salvato in Script Studio",
     "clearActiveSkill": "Rimuovi skill attiva",
     "clearAllMemory": "Cancella tutta la memoria",
     "clearAllRules": "Cancellare tutte le regole?",
@@ -789,11 +789,16 @@
     "workspaceChangesReverted": "Modifiche al workspace ripristinate",
     "writeYourReusableAiPromptTemplate": "Scrivi il tuo template di prompt AI riutilizzabile..."
   },
+  "copilotSuggestions": {
+    "radarVaultSavePrompt": "Identifica 3 formati di successo da VideoRadar per {{niche}} e salva le loro analisi nel mio Swipe Vault.",
+    "radarVaultSaveSubtitle": "Crea una libreria di ispirazioni riutilizzabile",
+    "radarVaultSaveTitle": "Salva 3 ispirazioni nel Vault"
+  },
   "discoveryPanels": {
     "board": "Board",
     "boardTop4": "+ Top 4 su Board",
     "closeRightDockDrawer": "Chiudi pannello destro",
-    "creatorCard": "Creator Card",
+    "creatorCard": "Scheda Creator",
     "crossBoardVaultDrawerV": "Vault Cross-Board (V)",
     "cta": "CTA:",
     "dActive": "d attivo",
@@ -932,6 +937,33 @@
       "tiktok": "Hook a video",
       "x": "Apertura thread / Tweet hook",
       "youtube": "Titolo YouTube Shorts"
+    },
+    "placeholders": {
+      "instagram": {
+        "caption": "Inizia con un gancio che susciti curiosità, dividi i passaggi in brevi blocchi leggibili di 1-2 righe e chiudi con una CTA che invogli al salvataggio...",
+        "coverTitle": "es. La soluzione da 3 secondi che ha raddoppiato il tempo di visione",
+        "pinnedComment": "es. Commenta \"PACK\" e ti invierò la checklist completa."
+      },
+      "linkedin": {
+        "caption": "Struttura con spazi bianchi ben definiti: un'affermazione iniziale forte, 3-5 lezioni concrete e una domanda stimolante...",
+        "coverTitle": "es. Molti principianti complicano troppo questo passaggio. Ecco il metodo semplice in 3 parti.",
+        "pinnedComment": "es. Scrivi qui sotto il tuo ostacolo principale: sarò felice di darti un consiglio."
+      },
+      "tiktok": {
+        "caption": "Scrivi una didascalia incisiva e colloquiale usando le esatte frasi di ricerca che gli utenti digitano su TikTok...",
+        "coverTitle": "es. Smetti di fare questo nei primi 2 secondi",
+        "pinnedComment": "es. La parte 2 analizza il flusso di lavoro passo dopo passo: la vuoi nel prossimo video?"
+      },
+      "x": {
+        "caption": "Mantieni il post principale sotto i 280 caratteri: affermazione incisiva, lezione chiara, gancio efficace...",
+        "coverTitle": "es. Un'intuizione chiara può diventare 5 post utili. Ecco una rapida analisi:",
+        "pinnedComment": "es. Salva questo post nei preferiti per consultare la checklist in seguito."
+      },
+      "youtube": {
+        "caption": "Aggiungi una descrizione ricercabile di 2-3 righe, il concetto chiave e il link al tuo prossimo video o risorsa...",
+        "coverTitle": "es. 3 errori che i principianti commettono (e come risolverli)",
+        "pinnedComment": "es. Analisi completa + checklist al link qui sotto. Quale passaggio ti è stato più utile?"
+      }
     },
     "spacing": {
       "instagram": "Formato interruzioni IG",

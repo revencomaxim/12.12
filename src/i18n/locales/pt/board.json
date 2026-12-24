@@ -471,7 +471,7 @@
     "selected": "selecionado",
     "sendToCarouselDesigner": "Enviar para Carousel Designer",
     "sendToRepurpose": "Enviar para Repurpose",
-    "sendToScriptStudio": "Enviar para Script Studio",
+    "sendToScriptStudio": "Enviar ao Script Studio",
     "stopVideo": "Parar vídeo",
     "sync": "Sincronizar",
     "text": "Texto:",
@@ -716,7 +716,7 @@
     "editMemoryRule": "Editar regra de memória",
     "entireBoard": "Board inteiro",
     "expires": "Expira em",
-    "exportToScriptStudio": "Exportar para Script Studio",
+    "exportToScriptStudio": "Exportar ao Script Studio",
     "focusSpecialistSkill": "Foco e Habilidade Especialista",
     "format": "Formato:",
     "hey": "Ei",
@@ -788,6 +788,11 @@
     "workspaceActions": "Ações do Workspace (",
     "workspaceChangesReverted": "Alterações do workspace revertidas",
     "writeYourReusableAiPromptTemplate": "Escreva seu template de prompt de IA reutilizável..."
+  },
+  "copilotSuggestions": {
+    "radarVaultSavePrompt": "Identifique 3 formatos de destaque do VideoRadar para {{niche}} e salve suas análises no meu Swipe Vault.",
+    "radarVaultSaveSubtitle": "Crie uma biblioteca de referências reutilizável",
+    "radarVaultSaveTitle": "Curar 3 referências para o Vault"
   },
   "discoveryPanels": {
     "board": "Quadro",
@@ -932,6 +937,33 @@
       "tiktok": "Gancho na Tela",
       "x": "Abertura de Thread / Gancho",
       "youtube": "Título do YouTube Shorts"
+    },
+    "placeholders": {
+      "instagram": {
+        "caption": "Comece com um gancho de curiosidade, divida os passos em tópicos de 1 a 2 linhas e termine com uma CTA que incentive o salvamento...",
+        "coverTitle": "ex: A correção de 3 segundos que dobrou o tempo de exibição",
+        "pinnedComment": "ex: Comente \"PACK\" e eu enviarei a lista de verificação completa."
+      },
+      "linkedin": {
+        "caption": "Estruture com espaços em branco: uma afirmação inicial forte, 3 a 5 lições concretas e uma pergunta reflexiva...",
+        "coverTitle": "ex: A maioria dos iniciantes complica este passo. Aqui está o método simples de 3 partes.",
+        "pinnedComment": "ex: Deixe seu gargalo atual abaixo — ficarei feliz em compartilhar uma dica."
+      },
+      "tiktok": {
+        "caption": "Escreva uma legenda direta e coloquial usando termos de busca exatos que os espectadores digitam no TikTok...",
+        "coverTitle": "ex: Pare de fazer isso nos primeiros 2 segundos",
+        "pinnedComment": "ex: A parte 2 detalha o fluxo de trabalho passo a passo — quer ver a seguir?"
+      },
+      "x": {
+        "caption": "Mantenha o post principal com menos de 280 caracteres — afirmação direta, conclusão clara, gancho limpo...",
+        "coverTitle": "ex: Um insight claro pode virar 5 posts úteis. Aqui está o resumo rápido:",
+        "pinnedComment": "ex: Salve este post nos favoritos para consultar a lista de verificação mais tarde."
+      },
+      "youtube": {
+        "caption": "Adicione uma descrição pesquisável de 2 a 3 linhas, a lição principal e um link para seu próximo vídeo ou recurso...",
+        "coverTitle": "ex: 3 erros que iniciantes cometem (e como corrigi-los)",
+        "pinnedComment": "ex: Resumo completo + lista de verificação linkados aqui. Qual passo ajudou mais?"
+      }
     },
     "spacing": {
       "instagram": "Formatar Quebras IG",

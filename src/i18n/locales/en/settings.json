@@ -852,6 +852,10 @@
       "label": "Cadence & Filming Days",
       "hint": "Choose your weekly posting goal and preferred filming days."
     },
-    "studioReadyHint": "Creator DNA is studio-ready — every script, storyboard, and Pulse brief will match your voice."
+    "studioReadyHint": "Creator DNA is studio-ready — every script, storyboard, and Pulse brief will match your voice.",
+    "statusNeedsSetup": "Needs Setup",
+    "statusStarter": "Starter",
+    "statusCalibrated": "Calibrated",
+    "statusStudioReady": "Studio-Ready"
   }
 }

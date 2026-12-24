@@ -87,62 +87,210 @@
       }
     },
     "quickStart": {
-      "fitness": { "label": "Fitness & Nutrition", "primaryNiche": "Fitness & Strength" },
-      "business": { "label": "Business & Marketing", "primaryNiche": "Business & Marketing" },
-      "tech-ai": { "label": "AI & Tech", "primaryNiche": "AI & Tech" },
-      "cooking": { "label": "Cooking & Food", "primaryNiche": "Cooking & Recipes" },
-      "beauty": { "label": "Beauty & Skincare", "primaryNiche": "Beauty & Skincare" },
-      "travel": { "label": "Travel & Lifestyle", "primaryNiche": "Travel & Lifestyle" },
-      "finance": { "label": "Personal Finance", "primaryNiche": "Personal Finance" },
-      "filmmaking": { "label": "Filmmaking & Video", "primaryNiche": "Filmmaking & Video" }
+      "fitness": {
+        "label": "Fitness & Nutrition",
+        "primaryNiche": "Fitness & Strength"
+      },
+      "business": {
+        "label": "Business & Marketing",
+        "primaryNiche": "Business & Marketing"
+      },
+      "tech-ai": {
+        "label": "AI & Tech",
+        "primaryNiche": "AI & Tech"
+      },
+      "cooking": {
+        "label": "Cooking & Food",
+        "primaryNiche": "Cooking & Recipes"
+      },
+      "beauty": {
+        "label": "Beauty & Skincare",
+        "primaryNiche": "Beauty & Skincare"
+      },
+      "travel": {
+        "label": "Travel & Lifestyle",
+        "primaryNiche": "Travel & Lifestyle"
+      },
+      "finance": {
+        "label": "Personal Finance",
+        "primaryNiche": "Personal Finance"
+      },
+      "filmmaking": {
+        "label": "Filmmaking & Video",
+        "primaryNiche": "Filmmaking & Video"
+      }
     },
     "formats": {
-      "talking_head": { "label": "Talking Head", "shortDesc": "Direct-to-camera script + teleprompter" },
-      "cinematic_broll": { "label": "Cinematic B-Roll", "shortDesc": "Visual shot list & beat-by-beat framing" },
-      "voiceover_broll": { "label": "VO + B-Roll", "shortDesc": "Narrated voiceover paired with visual scenes" },
-      "skit_character": { "label": "Skits", "shortDesc": "Character dialogue & cue cards" },
-      "first_person_pov": { "label": "First-Person POV", "shortDesc": "Immersive creator perspective" },
-      "faceless_broll_text": { "label": "Faceless / B-Roll + Text", "shortDesc": "Visual scenes with kinetic text" },
-      "screen_recording": { "label": "Screen Recording / Walkthrough", "shortDesc": "Live demo and UI breakdown" },
-      "green_screen": { "label": "Green Screen / Reaction", "shortDesc": "Commentary over reference media" },
-      "split_screen": { "label": "Split-Screen", "shortDesc": "Side-by-side visual contrast" },
-      "handheld_vlog": { "label": "Handheld Vlog", "shortDesc": "Natural movement and story pacing" },
-      "before_after": { "label": "Before & After Reveal", "shortDesc": "Transformation proof structure" },
-      "skit_roleplay": { "label": "Skit / Roleplay", "shortDesc": "Multi-character scenario dialogue" },
-      "street_interview": { "label": "Street Interview", "shortDesc": "Fast public Q&A pacing" },
-      "silent_text_loop": { "label": "Silent Text Loop", "shortDesc": "Visual hook with looping caption" },
-      "episodic_series": { "label": "Episodic Series", "shortDesc": "Recurring multi-part story arc" },
-      "broll_voiceover": { "label": "B-Roll + Voiceover", "shortDesc": "Voiceover over curated footage" },
-      "demo_tutorial": { "label": "Demo / Tutorial", "shortDesc": "Step-by-step demonstration" },
-      "pov_story": { "label": "POV / Story", "shortDesc": "First-person narrative hook" }
+      "talking_head": {
+        "label": "Talking Head",
+        "shortDesc": "Direct-to-camera script + teleprompter"
+      },
+      "cinematic_broll": {
+        "label": "Cinematic B-Roll",
+        "shortDesc": "Visual shot list & beat-by-beat framing"
+      },
+      "voiceover_broll": {
+        "label": "VO + B-Roll",
+        "shortDesc": "Narrated voiceover paired with visual scenes"
+      },
+      "skit_character": {
+        "label": "Skits",
+        "shortDesc": "Character dialogue & cue cards"
+      },
+      "first_person_pov": {
+        "label": "First-Person POV",
+        "shortDesc": "Immersive creator perspective"
+      },
+      "faceless_broll_text": {
+        "label": "Faceless / B-Roll + Text",
+        "shortDesc": "Visual scenes with kinetic text"
+      },
+      "screen_recording": {
+        "label": "Screen Recording / Walkthrough",
+        "shortDesc": "Live demo and UI breakdown"
+      },
+      "green_screen": {
+        "label": "Green Screen / Reaction",
+        "shortDesc": "Commentary over reference media"
+      },
+      "split_screen": {
+        "label": "Split-Screen",
+        "shortDesc": "Side-by-side visual contrast"
+      },
+      "handheld_vlog": {
+        "label": "Handheld Vlog",
+        "shortDesc": "Natural movement and story pacing"
+      },
+      "before_after": {
+        "label": "Before & After Reveal",
+        "shortDesc": "Transformation proof structure"
+      },
+      "skit_roleplay": {
+        "label": "Skit / Roleplay",
+        "shortDesc": "Multi-character scenario dialogue"
+      },
+      "street_interview": {
+        "label": "Street Interview",
+        "shortDesc": "Fast public Q&A pacing"
+      },
+      "silent_text_loop": {
+        "label": "Silent Text Loop",
+        "shortDesc": "Visual hook with looping caption"
+      },
+      "episodic_series": {
+        "label": "Episodic Series",
+        "shortDesc": "Recurring multi-part story arc"
+      },
+      "broll_voiceover": {
+        "label": "B-Roll + Voiceover",
+        "shortDesc": "Voiceover over curated footage"
+      },
+      "demo_tutorial": {
+        "label": "Demo / Tutorial",
+        "shortDesc": "Step-by-step demonstration"
+      },
+      "pov_story": {
+        "label": "POV / Story",
+        "shortDesc": "First-person narrative hook"
+      }
     },
     "businessTypes": {
-      "solo-creator": { "label": "Personal Brand / Creator", "description": "Growing audience, authority, and sponsorships" },
-      "coach-consultant": { "label": "Coach / Consultant", "description": "Attracting inbound DMs and high-ticket clients" },
-      "agency-studio": { "label": "Agency / Studio", "description": "Showcasing proof, case studies, and retainers" },
-      "saas-product": { "label": "SaaS / Digital Product", "description": "Driving signups, demos, and product demand" },
-      "educator-course": { "label": "Educator / Course Creator", "description": "Teaching complex topics and filling cohorts" },
-      "ecommerce-brand": { "label": "E-Commerce / Local Brand", "description": "Turning short-form reach into direct sales" }
+      "solo-creator": {
+        "label": "Personal Brand / Creator",
+        "description": "Growing audience, authority, and sponsorships"
+      },
+      "coach-consultant": {
+        "label": "Coach / Consultant",
+        "description": "Attracting inbound DMs and high-ticket clients"
+      },
+      "agency-studio": {
+        "label": "Agency / Studio",
+        "description": "Showcasing proof, case studies, and retainers"
+      },
+      "saas-product": {
+        "label": "SaaS / Digital Product",
+        "description": "Driving signups, demos, and product demand"
+      },
+      "educator-course": {
+        "label": "Educator / Course Creator",
+        "description": "Teaching complex topics and filling cohorts"
+      },
+      "ecommerce-brand": {
+        "label": "E-Commerce / Local Brand",
+        "description": "Turning short-form reach into direct sales"
+      }
     },
     "growthObjectives": {
-      "viral-views": { "label": "Viral Views & Reach", "shortLabel": "Viral Views", "description": "Maximize non-follower reach, shares, and breakout Reels." },
-      "followers-subscribers": { "label": "Followers & Subscribers", "shortLabel": "Followers", "description": "Convert curious viewers into loyal repeat followers." },
-      "high-ticket-clients": { "label": "High-Ticket Clients & Sales", "shortLabel": "Clients & Sales", "description": "Turn niche authority into qualified DMs and booked calls." },
-      "watch-time-retention": { "label": "Watch-Time & Retention", "shortLabel": "Retention", "description": "Hold 70%+ past second 3 and maximize full-video replays." },
-      "stronger-ctas": { "label": "Stronger CTAs & Conversion", "shortLabel": "CTAs & Conversion", "description": "Upgrade passive views into saves, clicks, and lead actions." }
+      "viral-views": {
+        "label": "Viral Views & Reach",
+        "shortLabel": "Viral Views",
+        "description": "Maximize non-follower reach, shares, and breakout Reels."
+      },
+      "followers-subscribers": {
+        "label": "Followers & Subscribers",
+        "shortLabel": "Followers",
+        "description": "Convert curious viewers into loyal repeat followers."
+      },
+      "high-ticket-clients": {
+        "label": "High-Ticket Clients & Sales",
+        "shortLabel": "Clients & Sales",
+        "description": "Turn niche authority into qualified DMs and booked calls."
+      },
+      "watch-time-retention": {
+        "label": "Watch-Time & Retention",
+        "shortLabel": "Retention",
+        "description": "Hold 70%+ past second 3 and maximize full-video replays."
+      },
+      "stronger-ctas": {
+        "label": "Stronger CTAs & Conversion",
+        "shortLabel": "CTAs & Conversion",
+        "description": "Upgrade passive views into saves, clicks, and lead actions."
+      }
     },
     "bottlenecks": {
-      "opening-hooks": { "label": "0–3s Hooks", "shortLabel": "0–3s Hooks", "description": "Viewers swipe away before the core point lands." },
-      "mid-retention-drop": { "label": "Mid-Video Retention Drop", "shortLabel": "Mid Retention", "description": "Strong start, but viewers leave halfway through." },
-      "idea-drought": { "label": "Idea Drought", "shortLabel": "Idea Drought", "description": "Hard to consistently find fresh, non-generic topics." },
-      "weak-ctas": { "label": "Weak Conversion CTAs", "shortLabel": "Weak CTAs", "description": "People watch and like, but rarely follow, save, or DM." },
-      "publishing-consistency": { "label": "Publishing Consistency", "shortLabel": "Consistency", "description": "Too much friction between raw idea and finished post." }
+      "opening-hooks": {
+        "label": "0–3s Hooks",
+        "shortLabel": "0–3s Hooks",
+        "description": "Viewers swipe away before the core point lands."
+      },
+      "mid-retention-drop": {
+        "label": "Mid-Video Retention Drop",
+        "shortLabel": "Mid Retention",
+        "description": "Strong start, but viewers leave halfway through."
+      },
+      "idea-drought": {
+        "label": "Idea Drought",
+        "shortLabel": "Idea Drought",
+        "description": "Hard to consistently find fresh, non-generic topics."
+      },
+      "weak-ctas": {
+        "label": "Weak Conversion CTAs",
+        "shortLabel": "Weak CTAs",
+        "description": "People watch and like, but rarely follow, save, or DM."
+      },
+      "publishing-consistency": {
+        "label": "Publishing Consistency",
+        "shortLabel": "Consistency",
+        "description": "Too much friction between raw idea and finished post."
+      }
     },
     "speakingCadence": {
-      "punchy-short": { "label": "Punchy & Rapid (8–12 words/line)", "description": "Fast spoken sentences, crisp visual cuts every 2–3 seconds." },
-      "clear-explainer": { "label": "Clear Visual Explainer (12–16 words/line)", "description": "Structured step-by-step clarity with strong visual analogies." },
-      "intimate-story": { "label": "Intimate Storyteller (conversational rhythm)", "description": "Calm pacing, deliberate pauses before key insights, personal tone." },
-      "bold-authority": { "label": "Bold Authority & Teardown", "description": "Confident claims backed immediately by real proof and examples." }
+      "punchy-short": {
+        "label": "Punchy & Rapid (8–12 words/line)",
+        "description": "Fast spoken sentences, crisp visual cuts every 2–3 seconds."
+      },
+      "clear-explainer": {
+        "label": "Clear Visual Explainer (12–16 words/line)",
+        "description": "Structured step-by-step clarity with strong visual analogies."
+      },
+      "intimate-story": {
+        "label": "Intimate Storyteller (conversational rhythm)",
+        "description": "Calm pacing, deliberate pauses before key insights, personal tone."
+      },
+      "bold-authority": {
+        "label": "Bold Authority & Teardown",
+        "description": "Confident claims backed immediately by real proof and examples."
+      }
     },
     "tones": {
       "direct_zero_fluff": "Direct & Zero-Fluff",
@@ -194,6 +342,29 @@
       "arabic": "Arabic",
       "japanese": "Japanese",
       "korean": "Korean"
+    },
+    "pillars": {
+      "cinematic_filmmaking": "Cinematic Filmmaking",
+      "visual_storytelling": "Visual Storytelling",
+      "travel_videography": "Travel Videography",
+      "short_form_filmmaking": "Short-Form Filmmaking",
+      "camera_gear_lighting": "Camera Gear & Lighting",
+      "color_grading": "Color Grading",
+      "solo_filmmaking": "Solo Filmmaking",
+      "content_strategy": "Content Strategy",
+      "personal_branding": "Personal Branding",
+      "ai_automation": "AI & Automation",
+      "strength_hypertrophy": "Strength & Hypertrophy",
+      "nutrition_recipes": "Nutrition & Recipes",
+      "skincare_beauty": "Skincare & Beauty",
+      "mindset_discipline": "Mindset & Discipline",
+      "productivity_systems": "Productivity & Systems",
+      "entrepreneurship": "Entrepreneurship",
+      "investing_finance": "Investing & Finance",
+      "photography": "Photography",
+      "videography": "Videography",
+      "storytelling": "Storytelling",
+      "creator_growth": "Creator Growth"
     }
   },
   "errors": {

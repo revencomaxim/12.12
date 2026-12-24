@@ -1,3 +1,4 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 import type {
   InstagramBoardSuggestion,
   InstagramPulseAnalysis,
@@ -598,9 +599,27 @@ export function computePulseSignals(
     const worst = populatedBuckets[populatedBuckets.length - 1];
     const mult = overallAvg > 0 ? best.avg / overallAvg : 1;
     durationSweetSpot = {
-      headline: `${best.label} · ${mult.toFixed(1)}x avg`,
-      detail: `${fmtCompact(best.avg)} ${metricLabel} (${best.values.length} Reels). Weakest: ${worst.label} at ${fmtCompact(worst.avg)}.`,
-      badge: `${best.label} leads`,
+      headline: translateFromActiveLanguage(
+        'workspace:pulseSignals.durationMultHeadline',
+        { label: best.label, mult: mult.toFixed(1) },
+        `${best.label} · ${mult.toFixed(1)}x avg`
+      ),
+      detail: translateFromActiveLanguage(
+        'workspace:pulseSignals.durationMultDetail',
+        {
+          avg: fmtCompact(best.avg),
+          metric: metricLabel,
+          count: best.values.length,
+          worst: worst.label,
+          worstAvg: fmtCompact(worst.avg),
+        },
+        `${fmtCompact(best.avg)} ${metricLabel} (${best.values.length} Reels). Weakest: ${worst.label} at ${fmtCompact(worst.avg)}.`
+      ),
+      badge: translateFromActiveLanguage(
+        'workspace:pulseSignals.durationLeadsBadge',
+        { label: best.label },
+        `${best.label} leads`
+      ),
       accent: 'amber',
       winningBucket: best.label,
       weakestBucket: worst.label,
@@ -608,18 +627,42 @@ export function computePulseSignals(
   } else if (populatedBuckets.length === 1) {
     const only = populatedBuckets[0];
     durationSweetSpot = {
-      headline: `${only.label} (${only.values.length} Reels)`,
-      detail: `Averaging ${fmtCompact(only.avg)} ${metricLabel}. Test a second pacing length to benchmark contrast.`,
-      badge: '1 length band',
+      headline: translateFromActiveLanguage(
+        'workspace:pulseSignals.durationSingleHeadline',
+        { label: only.label, count: only.values.length },
+        `${only.label} (${only.values.length} Reels)`
+      ),
+      detail: translateFromActiveLanguage(
+        'workspace:pulseSignals.durationSingleDetail',
+        { avg: fmtCompact(only.avg), metric: metricLabel },
+        `Averaging ${fmtCompact(only.avg)} ${metricLabel}. Test a second pacing length to benchmark contrast.`
+      ),
+      badge: translateFromActiveLanguage(
+        'workspace:pulseSignals.oneLengthBand',
+        undefined,
+        '1 length band'
+      ),
       accent: 'zinc',
       winningBucket: only.label,
       weakestBucket: null,
     };
   } else {
     durationSweetSpot = {
-      headline: 'Awaiting duration data',
-      detail: 'Sync Reels with duration & verified views to unlock your winning pacing sweet spot.',
-      badge: 'Need Reels',
+      headline: translateFromActiveLanguage(
+        'workspace:pulseSignals.awaitingDurationData',
+        undefined,
+        'Awaiting duration data'
+      ),
+      detail: translateFromActiveLanguage(
+        'workspace:pulseSignals.awaitingDurationDetail',
+        undefined,
+        'Sync Reels with duration & verified views to unlock your winning pacing sweet spot.'
+      ),
+      badge: translateFromActiveLanguage(
+        'workspace:pulseSignals.needReels',
+        undefined,
+        'Need Reels'
+      ),
       accent: 'zinc',
       winningBucket: null,
       weakestBucket: null,

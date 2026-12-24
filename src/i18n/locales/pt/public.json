@@ -140,7 +140,7 @@
             "caption": "Gere listas de planos 9:16",
             "metricLabel": "Planos 9:16",
             "pillLabel": "4. Planos",
-            "title": "Visual Studio"
+            "title": "Estúdio Visual"
           }
         },
         "nextAria": "Próximo recurso",
@@ -263,7 +263,7 @@
             "inc2": "Remixer de ganchos Pergunte à IA",
             "inc3": "Estúdio de Roteiros",
             "inc4": "1 canal acompanhado",
-            "name": "Starter",
+            "name": "Iniciante",
             "outputHint": "~30 roteiros completos"
           },
           "studio": {
@@ -857,7 +857,7 @@
           "strategicSynthesis": "Síntese Estratégica",
           "title": "Seu sistema de {{niche}} está pronto",
           "visualLabel": "Visual: {{idea}}",
-          "voiceDna": "Voice DNA"
+          "voiceDna": "DNA de Voz"
         },
         "stepAria": "Passo {{index}}: {{label}}",
         "stepProgress": "Passo {{current}} de {{total}} · {{label}}",

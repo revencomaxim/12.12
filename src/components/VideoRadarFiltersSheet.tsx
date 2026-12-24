@@ -546,7 +546,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                             : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
                         }`}
                       >
-                        {resolvedNativeLabel}{' '}{t('explore:videoRadarFilters.only')}{' '}</button>
+                        {t('explore:videoRadarFilters.langOnly', { language: resolvedNativeLabel })}
+                      </button>
                     )}
                     <button
                       type="button"
@@ -598,7 +599,9 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                             : 'border border-transparent text-[#8a8f98] hover:text-[#f7f8f8]'
                         }`}
                       >
-                        {opt.label}
+                        {opt.id === 'my_niche'
+                          ? t('explore:auto.myNicheScope')
+                          : t('explore:auto.creativeInspoScope')}
                       </button>
                     );
                   })}
@@ -685,7 +688,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                     ) : (
                       <RotateCcw className="w-3 h-3" />
                     )}
-                    <span>{isResettingTaste ? 'Clearing...' : t('explore:auto.clearMemory')}</span>
+                    <span>{isResettingTaste ? t('explore:videoRadarFilters.clearing') : t('explore:auto.clearMemory')}</span>
                   </button>
                 </div>
 
@@ -746,7 +749,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                           : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                       }`}
                     >
-                      {pill.label}
+                      {pill.value === '' ? t('explore:videoRadarFilters.all') : pill.label}
                     </button>
                   );
                 })}
@@ -815,7 +818,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                       {opt.value === 'fresh_mix' && (
                         <Sparkles className={`w-3 h-3 ${isSelected ? 'text-[#08090a]' : 'text-[#8a8f98]'}`} />
                       )}
-                      <span>{opt.label}</span>
+                      <span>{t(`explore:videoRadarFilters.sort.${opt.value}`)}</span>
                     </button>
                   );
                 })}
@@ -943,7 +946,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                           : 'bg-[#191a1f] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                       }`}
                     >
-                      {s.label}
+                      {t(`explore:videoRadarFilters.searchScopeOpt.${s.id}`)}
                     </button>
                   );
                 })}

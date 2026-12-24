@@ -156,7 +156,7 @@
         "shortDesc": "Poveste recurentă în mai multe părți"
       },
       "faceless_broll_text": {
-        "label": "Faceless / B-Roll + Text",
+        "label": "Fără chip / B-Roll + Text",
         "shortDesc": "Scene vizuale cu text dinamic"
       },
       "first_person_pov": {
@@ -255,6 +255,29 @@
       "researcher_scientist": "Cercetător / Om de știință",
       "software_engineer": "Inginer Software / Builder",
       "storyteller_host": "Storyteller / Prezentator"
+    },
+    "pillars": {
+      "ai_automation": "AI și Automatizare",
+      "camera_gear_lighting": "Echipament foto-video și iluminare",
+      "cinematic_filmmaking": "Cinematografie",
+      "color_grading": "Color Grading",
+      "content_strategy": "Strategie de conținut",
+      "creator_growth": "Dezvoltarea creatorilor",
+      "entrepreneurship": "Antreprenoriat",
+      "investing_finance": "Investiții și Finanțe",
+      "mindset_discipline": "Mentalitate și Disciplină",
+      "nutrition_recipes": "Nutriție și Rețete",
+      "personal_branding": "Personal Branding",
+      "photography": "Fotografie",
+      "productivity_systems": "Productivitate și Sisteme",
+      "short_form_filmmaking": "Producție video scurtă",
+      "skincare_beauty": "Îngrijirea pielii și Frumusețe",
+      "solo_filmmaking": "Solo Filmmaking",
+      "storytelling": "Storytelling",
+      "strength_hypertrophy": "Forță și Hipertrofie",
+      "travel_videography": "Videografie de călătorie",
+      "videography": "Videografie",
+      "visual_storytelling": "Storytelling vizual"
     },
     "presets": {
       "biology": {
@@ -376,7 +399,7 @@
       "englishOnlyLabel": "Doar Engleză",
       "selectorHint": "Combină clipuri locale cu outlier-uri globale în engleză sau filtrează pe o singură limbă.",
       "selectorTitle": "Mix de limbi în Feed",
-      "smartMixLabel": "Smart Mix ({{percent}}% {{language}} + Global)",
+      "smartMixLabel": "Mix inteligent ({{percent}}% {{language}} + Global)",
       "smartMixPill": "{{language}} + Global · {{percent}}%",
       "strictOnlyLabel": "Doar {{language}}"
     }

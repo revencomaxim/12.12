@@ -1543,7 +1543,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       data-testid="packaging-cover-title-input"
                       value={activeDeskFields.coverTitle}
                       onChange={(e) => updateActiveDeskField('coverTitle', e.target.value)}
-                      placeholder={activePlatformMeta.coverTitlePlaceholder}
+                      placeholder={t(`board:packaging.placeholders.${deskPlatform}.coverTitle`)}
                       className={`w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors ${
                         coverTitleOverLimit
                           ? 'border-red-500/60 focus:border-red-500'
@@ -1593,7 +1593,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       data-testid="packaging-caption-textarea"
                       value={activeDeskFields.caption}
                       onChange={(e) => updateActiveDeskField('caption', e.target.value)}
-                      placeholder={activePlatformMeta.captionPlaceholder}
+                      placeholder={t(`board:packaging.placeholders.${deskPlatform}.caption`)}
                       rows={7}
                       maxHeight={360}
                       className={`w-full px-3.5 py-3 rounded-xl bg-[#0B0D11] border text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed focus:outline-none transition-colors ${
@@ -1622,7 +1622,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                         data-testid="packaging-pinned-comment-input"
                         value={activeDeskFields.pinnedComment}
                         onChange={(e) => updateActiveDeskField('pinnedComment', e.target.value)}
-                        placeholder={activePlatformMeta.pinnedCommentPlaceholder}
+                        placeholder={t(`board:packaging.placeholders.${deskPlatform}.pinnedComment`)}
                         rows={2}
                         maxHeight={140}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#38bdf8]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"

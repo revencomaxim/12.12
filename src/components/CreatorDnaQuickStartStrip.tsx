@@ -38,13 +38,14 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
   onOpenScriptStudio,
 }) => {
   useRequireNamespace('workspace');
-  const { t } = useLanguage();
+  useRequireNamespace('settings');
+  const { t, language } = useLanguage();
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [applyMode, setApplyMode] = useState<'fill-missing' | 'replace'>('fill-missing');
   const [appliedPresetId, setAppliedPresetId] = useState<CreatorDnaPresetId | null>(null);
   const [copiedBrief, setCopiedBrief] = useState(false);
 
-  const readiness = useMemo(() => computeCreatorDnaReadiness(record), [record]);
+  const readiness = useMemo(() => computeCreatorDnaReadiness(record), [record, language, t]);
 
   const handleCopyBrief = async () => {
     const text = buildCreatorDnaBriefText(record);
@@ -108,7 +109,7 @@ export const CreatorDnaQuickStartStrip: React.FC<CreatorDnaQuickStartStripProps>
               <span>{readiness.statusLabel}</span>
             </span>
             <span className="text-[11px] text-[#64748B] font-mono tabular-nums">
-              {readiness.completedCount}/{readiness.totalCount}{t('workspace:dnaQuickStart.blocksCalibrated')}</span>
+              {readiness.completedCount}/{readiness.totalCount}{' '}{t('workspace:dnaQuickStart.blocksCalibrated')}</span>
           </div>
 
           <div className="w-full max-w-md h-1.5 rounded-full bg-white/[0.06] overflow-hidden">

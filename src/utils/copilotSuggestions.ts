@@ -1,3 +1,5 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels.ts';
 import type { CopilotSelectedContext } from '../types/aiBoard';
 import type { CreatorProfile } from './onboardingUtils';
 
@@ -1233,9 +1235,13 @@ export function buildAdaptiveCopilotSuggestions(
           },
           {
             id: 'radar-vault-save',
-            title: 'Curate 3 Swipes to Vault',
-            subtitle: 'Build reusable swipe library',
-            prompt: `Identify 3 breakout formats from Video Radar for ${nicheLabel} and save their breakdowns into my Swipe Vault.`,
+            title: translateFromActiveLanguage('board:copilotSuggestions.radarVaultSaveTitle', undefined, 'Curate 3 Swipes to Vault'),
+            subtitle: translateFromActiveLanguage('board:copilotSuggestions.radarVaultSaveSubtitle', undefined, 'Build reusable swipe library'),
+            prompt: translateFromActiveLanguage(
+              'board:copilotSuggestions.radarVaultSavePrompt',
+              { niche: translateNicheFromActiveLanguage(nicheLabel) },
+              `Identify 3 breakout formats from Video Radar for ${nicheLabel} and save their breakdowns into my Swipe Vault.`
+            ),
             iconKey: 'layers',
           },
           {

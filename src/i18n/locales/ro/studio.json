@@ -1,4 +1,426 @@
 {
+  "adaptFormats": {
+    "before_after": {
+      "ctaVerb": "Creează transformarea",
+      "deliveryPresets": {
+        "0": "Dezvăluire prin tăietură fixă",
+        "1": "Tranziție rapidă (Snap / Whip-Pan)",
+        "2": "Secvență de progres pe mai multe zile",
+        "3": "Dezvăluire: Brut vs. Colorizat"
+      },
+      "displayLabel": "Dezvăluire Înainte / După",
+      "modeSelector": {
+        "label": "Stil de dezvăluire",
+        "options": {
+          "narrated_vo": {
+            "description": "VO concis care ghidează privitorul prin etapele Înainte, Momentul Cheie și După.",
+            "label": "Transformare narată (VO)",
+            "shortLabel": "VO narat"
+          },
+          "split_comparison": {
+            "description": "Comparație vizuală side-by-side sau prin wipe-cut, cu etichete minime și SFX.",
+            "label": "Comparație brută split",
+            "shortLabel": "Comparație split"
+          },
+          "visual_reveal": {
+            "description": "Fără dialog — contrast pur prin match-cut, SFX și etichete clare pe ecran.",
+            "label": "Dezvăluire vizuală (Muzică + Text)",
+            "shortLabel": "Dezvăluire vizuală"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Care este starea 'Înainte' vs. rezultatul 'După'?",
+        "placeholder": "ex. Clip S-Log gri plat -> colorizare moody de noapte în DaVinci"
+      },
+      "secondaryField": {
+        "label": "Pași cheie, instrumente sau interval de timp (opțional)",
+        "placeholder": "ex. Grade cu 6 noduri contrast/lift/halftime + Black Mist 1/4 în 2 minute"
+      },
+      "settingsFormatSummary": "Dezvăluire transformare",
+      "shortLabel": "Înainte / După"
+    },
+    "cinematic_broll": {
+      "ctaVerb": "Creează lista de cadre",
+      "deliveryPresets": {
+        "0": "Cinematic handheld / gimbal",
+        "1": "Static moody pe trepied",
+        "2": "Montaj rapid / speed-ramp",
+        "3": "Secvență POV macro / detalii"
+      },
+      "displayLabel": "B-Roll cinematic",
+      "modeSelector": {
+        "label": "Stil audio",
+        "options": {
+          "minimal_text": {
+            "description": "Muzică + SFX cu titluri intenționate și rare pe ecran.",
+            "label": "Suprapunere text minimă",
+            "shortLabel": "Text minim"
+          },
+          "music_sfx": {
+            "description": "Fără dialog — tăieturi vizuale pure, design sonor și sincronizare pe beat.",
+            "label": "Doar muzică + SFX",
+            "shortLabel": "Muzică + SFX"
+          },
+          "short_vo": {
+            "description": "Listă de cadre axată pe vizual, însoțită de linii scurte de VO poetic sau ancorat în realitate.",
+            "label": "Voiceover scurt",
+            "shortLabel": "VO scurt"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Ce filmezi și unde?",
+        "placeholder": "ex. Turnarea unui espresso la răsărit pe o străduță încețoșată din Kyoto pe 35mm..."
+      },
+      "secondaryField": {
+        "label": "Stare, sentiment sau moment narativ (opțional)",
+        "placeholder": "ex. Disciplină liniștită la ora 4 dimineața..."
+      },
+      "settingsFormatSummary": "Listă cadre cinematic",
+      "shortLabel": "B-Roll cinematic"
+    },
+    "listicle_tips": {
+      "ctaVerb": "Creează listă",
+      "deliveryPresets": {
+        "0": "B-Roll numerotat cu tăieturi rapide",
+        "1": "Jump-cut energic la cameră",
+        "2": "Checklist cu text peste filmare",
+        "3": "Cheat sheet vizual salvabil"
+      },
+      "displayLabel": "Listă / Sfaturi rapide",
+      "modeSelector": {
+        "label": "Stil listă",
+        "options": {
+          "punchy_camera_list": {
+            "description": "Prezentare energică la cameră întreruptă de B-roll numerotat sau dovezi vizuale.",
+            "label": "Listă cu tăieturi rapide",
+            "shortLabel": "Listă cameră"
+          },
+          "rapid_spoken_broll": {
+            "description": "Numărătoare inversă rapidă prin VO, însoțită de resetări vizuale și insigne numerotate.",
+            "label": "Vorbire rapidă + B-Roll",
+            "shortLabel": "VO rapid"
+          },
+          "text_over_visuals": {
+            "description": "Fără dialog — checklist vizual sincronizat pe beat cu carduri numerotate pe ecran.",
+            "label": "Muzică + Checklist text",
+            "shortLabel": "Checklist text"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Despre ce sunt sfaturile, greșelile sau regulile tale?",
+        "placeholder": "ex. 3 greșeli de filmare nocturnă care fac imaginea să pară murdară"
+      },
+      "secondaryField": {
+        "label": "Elemente specifice de inclus (opțional)",
+        "placeholder": "ex. 1. Shutter speed greșit, 2. Negru prea intens, 3. Ignorarea luminilor practice"
+      },
+      "settingsFormatSummary": "Listă rapidă",
+      "shortLabel": "Listă / Sfaturi"
+    },
+    "pov_day_in_life": {
+      "ctaVerb": "Creează storyboard POV",
+      "deliveryPresets": {
+        "0": "POV persoana întâi (Ochelari / Handheld)",
+        "1": "Rutină cu cameră fixă (Trepied)",
+        "2": "ASMR ambient: O zi din viață",
+        "3": "Mini-vlog de tip „Walk & Talk”"
+      },
+      "displayLabel": "POV / O zi din viață",
+      "modeSelector": {
+        "label": "Stil POV",
+        "options": {
+          "asmr_text": {
+            "description": "Fără dialog rostit — design sonor diegetic bogat și text minimalist integrat.",
+            "label": "ASMR / Ambiental + Text",
+            "shortLabel": "ASMR + Text"
+          },
+          "candid_vo": {
+            "description": "Gânduri sincere la persoana întâi, suprapuse natural peste scene din rutina zilnică.",
+            "label": "Vlog cu VO candid",
+            "shortLabel": "VO candid"
+          },
+          "pov_action": {
+            "description": "Imersiune fizică pură din perspectivă first-person cu sunet ambiental live.",
+            "label": "Acțiune POV First-Person",
+            "shortLabel": "Acțiune POV"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Ce zi, rutină sau moment POV documentezi?",
+        "placeholder": "ex: O tură de 10 ore, urmată de filmări și studiu după muncă"
+      },
+      "secondaryField": {
+        "label": "Tensiunea, obiectivul sau concluzia sinceră a acestei zile (opțional)",
+        "placeholder": "ex: Obosit, necosmetizat, fără scuze — continui să lucrez în liniște"
+      },
+      "settingsFormatSummary": "Storyboard POV",
+      "shortLabel": "POV / DITL"
+    },
+    "skit_character": {
+      "ctaVerb": "Creează scenariu de scheci",
+      "deliveryPresets": {
+        "0": "Solo cu 2 roluri și priviri opuse",
+        "1": "POV direct cu un singur personaj",
+        "2": "Schimb rapid de replici între 2 persoane",
+        "3": "Scheci comic cu regula de 3"
+      },
+      "displayLabel": "Scheci / Interpretare personaje",
+      "modeSelector": {
+        "label": "Configurare scheci",
+        "options": {
+          "duo_dialogue": {
+            "description": "Doi actori care schimbă replici rapide cu un timing precis pentru cadrele de tip shot/reverse-shot.",
+            "label": "Scheci cu 2 persoane",
+            "shortLabel": "Scheci 2 persoane"
+          },
+          "pov_character_rant": {
+            "description": "Un personaj distinct care vorbește direct la cameră cu momente comice progresive.",
+            "label": "POV cu un singur personaj",
+            "shortLabel": "POV personaj"
+          },
+          "solo_two_roles": {
+            "description": "Un creator care joacă ambele personaje folosind direcții opuse ale privirii și recuzită.",
+            "label": "Creator solo (2 roluri)",
+            "shortLabel": "Solo 2 roluri"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Ce tensiune de nișă sau scenariu cu două personaje interpretezi?",
+        "placeholder": "ex: Clientul care cere „o modificare mică” vs editorul epuizat la ora 23:00"
+      },
+      "secondaryField": {
+        "label": "Cele două roluri sau poanta de la final (opțional)",
+        "placeholder": "ex: CLIENT vs EDITOR — clientul alege oricum Varianta 1"
+      },
+      "settingsFormatSummary": "Scenariu de scheci cu mai multe roluri",
+      "shortLabel": "Scheci / Personaj"
+    },
+    "split_screen_comparison": {
+      "ctaVerb": "Creează comparație",
+      "deliveryPresets": {
+        "0": "Ecran divizat sus / jos",
+        "1": "Comparație A vs B stânga / dreapta",
+        "2": "Suprapunere reacție cu Green-Screen",
+        "3": "Comparație laterală silențioasă cu text"
+      },
+      "displayLabel": "Ecran divizat / Comparație",
+      "modeSelector": {
+        "label": "Stil comparație",
+        "options": {
+          "green_screen_reaction": {
+            "description": "Creatorul apare într-o fereastră mică, reacționând cu comentarii incisive peste filmări de referință.",
+            "label": "Reacție cu Green-Screen",
+            "shortLabel": "Green-Screen"
+          },
+          "side_by_side_vs": {
+            "description": "Ecran divizat cu contrast A vs B, verdict rostit și etichete comparative.",
+            "label": "Față în față (X vs Y)",
+            "shortLabel": "Side-by-Side"
+          },
+          "silent_visual_vs": {
+            "description": "Fără dialog rostit — dovadă vizuală pură cu etichete comparative clare.",
+            "label": "Ecran divizat vizual + Text",
+            "shortLabel": "Ecran divizat silențios"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Ce compari (sau la ce reacționezi)?",
+        "placeholder": "ex: Setup de lumină naturală de 0 € vs lumină de studio de 150 € la apus"
+      },
+      "secondaryField": {
+        "label": "Câștigătorul surprinzător sau concluzia clară (opțional)",
+        "placeholder": "ex: Lumina naturală bate echipamentul scump dacă adaugi umplere negativă"
+      },
+      "settingsFormatSummary": "Fișă de comparație / Reacție",
+      "shortLabel": "Ecran divizat"
+    },
+    "storytelling_minidoc": {
+      "ctaVerb": "Creează storyboard",
+      "deliveryPresets": {
+        "0": "Mini-documentar narat + B-Roll",
+        "1": "Povestire la cameră + dovezi vizuale",
+        "2": "Povestea originii + clipuri de arhivă",
+        "3": "Studiu de caz + dovezi pe ecran"
+      },
+      "displayLabel": "Storytelling / Mini-documentar",
+      "modeSelector": {
+        "label": "Stil storytelling",
+        "options": {
+          "case_study": {
+            "description": "Analiză narativă structurată, susținută de dovezi pe ecran, metrici și momente cheie.",
+            "label": "Analiză de studiu de caz",
+            "shortLabel": "Studiu de caz"
+          },
+          "direct_storytime": {
+            "description": "Povestire direct la cameră, tăiată strâns cu dovezi vizuale, clipuri și schimbări de sunet.",
+            "label": "Povestire la cameră + Dovezi",
+            "shortLabel": "Povestire"
+          },
+          "narrated_minidoc": {
+            "description": "Arc documentar narat in-medias-res, combinat cu arhivă și B-Roll de reconstituire.",
+            "label": "Mini-Doc (VO + Vizual)",
+            "shortLabel": "Mini-Doc"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Care este povestea, punctul de cotitură sau studiul de caz?",
+        "placeholder": "ex. Cum turele de 10 ore m-au forțat să construiesc un sistem real de conținut"
+      },
+      "secondaryField": {
+        "label": "Punct culminant, dovadă sau lecție învățată (opțional)",
+        "placeholder": "ex. Aproape am renunțat în luna a 2-a până când un video brut a atins 90K vizualizări"
+      },
+      "settingsFormatSummary": "Storyboard Mini-Doc",
+      "shortLabel": "Storytelling"
+    },
+    "street_interview": {
+      "ctaVerb": "Creează ghid de interviu",
+      "deliveryPresets": {
+        "0": "Interviu rapid pe stradă",
+        "1": "Discuție la pas cu 2 persoane",
+        "2": "Podcast cu 2 camere peste umăr",
+        "3": "Q&A cu microfon de mână"
+      },
+      "displayLabel": "Interviu stradal / Podcast",
+      "modeSelector": {
+        "label": "Stil de interviu",
+        "options": {
+          "podcast_clip": {
+            "description": "Clip de podcast cu două camere, început în mijlocul dezbaterii cu tăieturi precise.",
+            "label": "Clip Podcast / Interviu",
+            "shortLabel": "Clip Podcast"
+          },
+          "street_rapid_fire": {
+            "description": "Întrebare stradală polarizantă cu treceri rapide de microfon și reacții spontane.",
+            "label": "Interviu rapid pe stradă",
+            "shortLabel": "Q&A stradal"
+          },
+          "two_person_convo": {
+            "description": "Dialog sincer între doi vorbitori cu întrebări de urmărire și replici.",
+            "label": "Conversație cu 2 persoane",
+            "shortLabel": "Conversație"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Ce întrebare îndrăzneață sau dezbatere pui în fața invitaților?",
+        "placeholder": "ex. Întreb fotografii de stradă ce obiectiv scump regretă cel mai mult că l-au cumpărat"
+      },
+      "secondaryField": {
+        "label": "Vibe-ul invitatului, decorul sau întorsătura de situație (opțional)",
+        "placeholder": "ex. Întreabă ce singur kit ar alege dacă ar începe azi cu 500 €"
+      },
+      "settingsFormatSummary": "Fișă de interviu / conversație",
+      "shortLabel": "Interviu"
+    },
+    "talking_head": {
+      "ctaVerb": "Adaptează scenariul",
+      "deliveryPresets": {
+        "0": "Vorbit la cameră + B-Roll",
+        "1": "Voce off + B-Roll",
+        "2": "POV / La pas",
+        "3": "Brut, o singură dublă"
+      },
+      "displayLabel": "Vorbit la cameră",
+      "primaryField": {
+        "label": "Despre ce este videoclipul tău?",
+        "placeholder": "ex. De ce să împachetezi 1 obiectiv e mai bine decât 3 pentru călătorii solo..."
+      },
+      "secondaryField": {
+        "label": "Dovada ta reală sau detaliul poveștii (opțional)",
+        "placeholder": "ex. Filmarea mea de 12 zile în Kyoto cu un singur obiectiv de 35mm..."
+      },
+      "settingsFormatSummary": "Vorbit la cameră + B-Roll",
+      "shortLabel": "Vorbit la cameră"
+    },
+    "tutorial_breakdown": {
+      "ctaVerb": "Creează tutorial",
+      "deliveryPresets": {
+        "0": "Înregistrare ecran + Zoom",
+        "1": "Demo overhead / practic",
+        "2": "Walkthrough la cameră + Cutaways",
+        "3": "Demo rapid doar cu text"
+      },
+      "displayLabel": "Tutorial / Breakdown",
+      "modeSelector": {
+        "label": "Stil tutorial",
+        "options": {
+          "camera_demo": {
+            "description": "Walkthrough la cameră cu rezultatul final, alternând cu demonstrații pas cu pas.",
+            "label": "Demo la cameră",
+            "shortLabel": "Demo Cameră"
+          },
+          "silent_text_demo": {
+            "description": "Fără dialog — demonstrație vizuală pură cu text numerotat clar.",
+            "label": "Vizual silențios + Pași text",
+            "shortLabel": "Pași silențioși"
+          },
+          "step_by_step_vo": {
+            "description": "Voiceover imperativ sincronizat exact cu pașii de pe ecran sau cei practici.",
+            "label": "Demo cu Voiceover",
+            "shortLabel": "Demo VO"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Ce abilitate, flux de lucru sau setare predai?",
+        "placeholder": "ex. Colorizarea mea de noapte în 6 setări în DaVinci în sub 60 de secunde"
+      },
+      "secondaryField": {
+        "label": "Pași exacți, valori sau greșeli comune de evitat (opțional)",
+        "placeholder": "ex. Contrast, Temp, Lift, Shadows, Light, Radius — evită LUT-urile grele"
+      },
+      "settingsFormatSummary": "Walkthrough tutorial",
+      "shortLabel": "Tutorial"
+    },
+    "voiceover_broll": {
+      "ctaVerb": "Construiește VO + B-Roll",
+      "deliveryPresets": {
+        "0": "Proces continuu B-Roll + VO",
+        "1": "Montaj lifestyle multi-locație + VO",
+        "2": "Detalii birou / meșteșug + VO",
+        "3": "Cadre nocturne atmosferice + VO"
+      },
+      "displayLabel": "Voce off + B-Roll",
+      "modeSelector": {
+        "label": "Ton voiceover",
+        "options": {
+          "raw_reflection": {
+            "description": "Voce interioară sinceră și ancorată, dublată de imagini reale.",
+            "label": "Reflecție brută",
+            "shortLabel": "Reflecție brută"
+          },
+          "story_narration": {
+            "description": "Arc narativ de voiceover care se desfășoară fluid peste cadre vizuale sugestive.",
+            "label": "Narațiune",
+            "shortLabel": "Narațiune"
+          },
+          "tactical_essay": {
+            "description": "Lecție structurată și incisivă, narată peste B-roll de proces/meșteșug.",
+            "label": "Eseu tactic",
+            "shortLabel": "Eseu tactic"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Despre ce reflectezi sau ce predai în voiceover?",
+        "placeholder": "ex: De ce disciplina construită în liniște la 4 dimineața bate anunțarea obiectivelor"
+      },
+      "secondaryField": {
+        "label": "Ce activitate sau proces fizic filmezi dedesubt? (opțional)",
+        "placeholder": "ex: Prepararea cafelei, legarea șireturilor, mersul pe întuneric înainte de muncă"
+      },
+      "settingsFormatSummary": "Storyboard VO + B-Roll",
+      "shortLabel": "Voce off + B-Roll"
+    }
+  },
   "ariaLabels": {
     "contentArchetype": "Arhetip conținut",
     "directorTtsVoice": "Voce TTS regizor",
@@ -268,7 +690,7 @@
     "referenceFrameForScene": "Cadru de referință pentru scena {{v1}}",
     "referenceVideo": "Video de referință",
     "refreshForUpdatedDna": "Reîmprospătează pentru DNA actualizat",
-    "refreshSparks": "Reîmprospătează Sparks",
+    "refreshSparks": "Idei noi",
     "regenerateCuts": "Regenerează tăieturile",
     "rehearsalTimer": "Cronometru repetiție",
     "remove": "Elimină {{v1}}",
@@ -288,7 +710,7 @@
     "restoreScriptToActive": "Restaurează scenariul la Activ",
     "restoreScriptToActive2": "Restaurează scenariul {{v1}} la activ",
     "restoredToActiveScripts": "Am restaurat „{{v1}}” la Scenarii Active.",
-    "retake": "Retake!",
+    "retake": "Refă!",
     "review": "Revizuire",
     "rulesInjectedIntoFutureAi": "Reguli injectate în viitoarele scripturi AI (structură pe 6 timpi păstrată)",
     "runningPrePublishCheck": "Rulez verificarea pre-publicare...",
@@ -400,11 +822,16 @@
     "retry": "Reîncearcă",
     "reverted": "Revenit la varianta anterioară",
     "sendMessageToAskAi": "Trimite mesaj către Ask AI",
+    "sourceBrain": "Brain",
+    "sourceChannelPulse": "Pulsul canalului",
+    "sourceDna": "DNA",
+    "sourceDnaWithNiche": "DNA ({{niche}})",
     "thinkingLikeADirector": "Gândesc ca un regizor...",
     "undo": "Anulează",
     "used": "Utilizat"
   },
   "briefInterview": {
+    "adaptThisFormat": "Adaptează formatul",
     "adaptWorkflowMode": "Mod adaptare flux de lucru",
     "adaptsIntakeOutputStructure": "Adaptează structura de input și output",
     "add": "Adaugă",
@@ -428,6 +855,7 @@
     "brief": "Brief",
     "briefAndAskAiTabs": "Tab-uri Brief și Ask AI",
     "briefSteps": "Pași brief",
+    "buildScriptBrief": "Creează brief script",
     "cancel": "Anulează",
     "chooseAdaptationFormat": "Alege formatul de adaptare",
     "clear": "Șterge",
@@ -497,6 +925,7 @@
     "pickAHookAboveOrWrite": "Alege un hook de mai sus sau scrie-l pe al tău...",
     "pickASparkAboveOrWrite": "— alege o idee de mai sus sau scrie-o pe a ta",
     "pickOrWriteYourOpeningHook": "— alege sau scrie hook-ul de deschidere și unghiul poveștii, sau sari direct la 3 idei.",
+    "pickYourScriptDirection": "Alege direcția scriptului",
     "pitchingIdeas": "Generez idei...",
     "polishAndFootageControls": "Controale finisare și cadre",
     "polishFootageControls": "Finisare și controale cadre",
@@ -547,6 +976,59 @@
     "yourRealProofOrStoryDetail": "Dovada ta reală sau detaliul poveștii",
     "yourVideoIdea": "Ideea ta video"
   },
+  "briefOptions": {
+    "angles": {
+      "debatable_take": {
+        "label": "Opinia controversată",
+        "placeholder": "ex: Itinerariile rapide strică călătoriile solo—cadrele lente câștigă mereu.",
+        "question": "Ce opinie de aici va face jumătate din comentarii să fie de acord și jumătate să contrazică?"
+      },
+      "friction_mistake": {
+        "label": "Fricțiune / Greșeală onestă",
+        "placeholder": "ex: Am împachetat 8kg de echipament și am ratat singurul moment de golden-hour.",
+        "question": "Ce a mers prost, a fost stânjenitor sau ce înțeleg majoritatea oamenilor greșit aici?"
+      },
+      "turning_point": {
+        "label": "Punctul de cotitură / Rezultat",
+        "placeholder": "ex: În secunda în care am încetat să forțez 5 opriri pe zi, fiecare clip a devenit cinematic.",
+        "question": "Ce te-a făcut să te răzgândești—sau care este regula cu care rămâne privitorul?"
+      },
+      "visual_proof": {
+        "label": "Dovada vizuală / Confirmare",
+        "placeholder": "ex: Timeline comparativ între cadre brute și pacing editat.",
+        "question": "Ce clip real, timeline sau înainte/după îți demonstrează punctul pe ecran?"
+      }
+    },
+    "ending": {
+      "clean_cut": "Fără CTA (Tăiere curată)",
+      "comment_debate": "Dezbatere în comentarii",
+      "dm_keyword": "Cuvânt cheie DM",
+      "loop_to_hook": "Buclă la hook",
+      "soft_follow": "Follow discret"
+    },
+    "footage": {
+      "existing_broll": "Am deja B-Roll",
+      "image_notes": "Din notițe imagine",
+      "screen_timeline": "Ecran / Timeline",
+      "shooting_fresh": "Filmez acum"
+    },
+    "goal": {
+      "attractReach": "Atrage / Reach",
+      "buildTrust": "Construiește încredere",
+      "growFollowers": "Crește urmăritori",
+      "matchReelCta": "Potrivește CTA Reel",
+      "nurtureTrust": "Hrănește / Construiește încredere",
+      "positionExpertise": "Poziționează / Arată expertiza",
+      "showExpertise": "Arată expertiza",
+      "sparkDiscussion": "Stârnește discuții"
+    },
+    "tone": {
+      "cinematic_calm": "Cinematic & Calm",
+      "raw_unfiltered": "Brut și nefiltrat",
+      "sharp_contrarian": "Tăios și contrarian",
+      "tactical_fast": "Tactic și rapid"
+    }
+  },
   "captionToolbar": {
     "copiedForIg": "Copiat pentru IG",
     "copyForIg": "Copiază pentru IG",
@@ -596,6 +1078,23 @@
     "outlierBadge": "outlier {{multiplier}}x",
     "untitledScript": "Scenariu fără titlu",
     "viewsCount": "{{count}} vizionări"
+  },
+  "defaultQuestions": {
+    "adaptPromptGeneric": "Ce subiect, opinie sau lecție specifică filmezi pentru nișa ta?",
+    "adaptPromptWithHandle": "Împrumutând structura de ritm a @{{handle}} — ce subiect, unghi sau sfat din nișa ta adaptăm aici?",
+    "completeFieldsToGenerate": "Completează {{fields}} pentru a genera",
+    "fieldDeliveryFormat": "Format de livrare",
+    "fieldIdea": "Idee",
+    "fieldTargetLength": "Durată vizată",
+    "fieldVideoGoal": "Obiectiv video",
+    "subjectHelper": "Obligatoriu — oferă scenariului punctul tău de vedere exact, în loc de umplutură generică.",
+    "subjectLabel": "Subiectul tău / Ideea principală",
+    "subjectOpt0": "Cea mai mare greșeală a începătorilor la care să renunți",
+    "subjectOpt1": "Defalcarea fluxului de lucru în 3 pași pe care îl folosesc zilnic",
+    "subjectOpt2": "Dovada înainte și după cu o singură modificare",
+    "subjectPlaceholder": "ex: De ce supraexpunerea luminilor principale aplatizează tonurile pielii la filmarea directă",
+    "subjectPrompt": "Ce moment, realizare sau greșeală specifică transformăm astăzi într-o poveste?",
+    "listAnd": " și "
   },
   "desktopCanvas": {
     "action": "& Acțiune",
@@ -794,6 +1293,80 @@
     "nextSuggestion": "Sugestia următoare",
     "previousSuggestion": "Sugestia anterioară"
   },
+  "expressChips": {
+    "contrarian_tutorial": {
+      "generic": {
+        "0": "Nu mai face acest obicei de începător",
+        "1": "De ce sfaturile populare eșuează în practică",
+        "2": "Schimbarea simplă care mi-a îmbunătățit rezultatele"
+      },
+      "pillar": {
+        "0": "Oprește azi această greșeală de {{p}}",
+        "1": "De ce sfaturile comune despre {{p}} eșuează",
+        "2": "Schimbarea în {{p}} care a funcționat rapid"
+      }
+    },
+    "default": {
+      "generic": {
+        "0": "O greșeală de începător pe care mi-aș fi dorit să o știu mai devreme",
+        "1": "Analiza fluxului meu de lucru în 3 pași",
+        "2": "Adevărul sincer pe care l-am învățat pe calea grea"
+      },
+      "pillar": {
+        "0": "O greșeală de {{p}} la care să renunți",
+        "1": "Analiza mea de {{p}} în 3 pași",
+        "2": "Adevărul sincer despre {{p}}"
+      }
+    },
+    "experiment_challenge": {
+      "generic": {
+        "0": "Am testat un obicei nou timp de 7 zile",
+        "1": "Ce s-a întâmplat când am eliminat asta",
+        "2": "Rezultatele sincere ale experimentului meu de 30 de zile"
+      },
+      "pillar": {
+        "0": "Am testat {{p}} timp de 7 zile la rând",
+        "1": "30 de zile de schimbare a {{p}}",
+        "2": "Ce s-a întâmplat când am urmărit {{p}}"
+      }
+    },
+    "numbered_steps": {
+      "generic": {
+        "0": "3 pași care rezolvă asta rapid",
+        "1": "4 reguli pe care le urmez în fiecare proiect",
+        "2": "5 lecții învățate pe calea grea"
+      },
+      "pillar": {
+        "0": "3 pași de {{p}} pe care îi folosesc mereu",
+        "1": "Cadrul meu de {{p}} în 4 pași",
+        "2": "3 reguli de {{p}} pe care nu le încalc niciodată"
+      }
+    },
+    "paradox_manifesto": {
+      "generic": {
+        "0": "De ce efortul excesiv te încetinește",
+        "1": "Obiceiul discret care bate sfaturile ostentative",
+        "2": "Ce refuză majoritatea profesioniștilor să admită la început"
+      },
+      "pillar": {
+        "0": "De ce mai puțin efort câștigă în {{p}}",
+        "1": "Adevărul discret despre {{p}}",
+        "2": "De ce am renunțat să mă grăbesc cu {{p}}"
+      }
+    },
+    "story_confession": {
+      "generic": {
+        "0": "Greșeala care aproape m-a făcut să renunț",
+        "1": "Ce mi-aș fi dorit să știu în prima zi",
+        "2": "Momentul în care întreaga mea abordare s-a schimbat"
+      },
+      "pillar": {
+        "0": "Cea mai mare greșeală de {{p}} de la început",
+        "1": "Ce am înțeles greșit despre {{p}}",
+        "2": "De ce aproape am renunțat la {{p}}"
+      }
+    }
+  },
   "expressModal": {
     "autoFilledEditIfYouWant": "(completat automat — editează dacă dorești)",
     "autoGeneratingYourReadyToFilm": "Generez automat scenariul tău gata de filmare...",
@@ -815,6 +1388,33 @@
     "whatSpecificTipOrLessonAre": "Ce sfat sau lecție specifică filmezi?",
     "whyItHeldViewers": "De ce a reținut privitorii:",
     "yourTopicTwist": "Twist-ul tău pe subiect"
+  },
+  "expressModel": {
+    "adaptForNiche": "Adaptează „{{title}}” pentru {{niche}}",
+    "adaptForNicheAudience": "Adaptează „{{title}}” pentru {{niche}} ({{audience}})",
+    "angleContrarian": "Abordare contrariană",
+    "angleCuriosity": "Gap de curiozitate",
+    "angleStoryProof": "Poveste și dovezi",
+    "defaultAudience": "creatori",
+    "highImpactLesson": "O lecție de impact despre {{niche}} folosind structura de hook viral a @{{handle}}",
+    "onScreenContrarian": "NU MAI FACE {{niche}} AȘA",
+    "onScreenCuriosity": "SCHIMBAREA DE 3 SECUNDE ÎN {{niche}}",
+    "onScreenStoryProof": "CE A FUNCȚIONAT EFECTIV SĂPTĂMÂNA ASTA",
+    "spokenContrarian": "Nu mai copia sfaturile generice despre {{niche}} — iată mișcarea mai simplă la care {{audience}} răspund cu adevărat.",
+    "spokenCuriosity": "Majoritatea oamenilor din {{focus}} ratează această schimbare de 3 secunde — privește ce se schimbă când o aplici.",
+    "spokenStoryProof": "Am testat această analiză exactă de {{niche}} săptămâna aceasta, iar un mic detaliu a dublat timpul de vizionare.",
+    "whyContrarian": "Contestă direct un obicei familiar pentru a declanșa comentarii, salvări și revizionări instantanee.",
+    "whyCuriosity": "Deschide o buclă de curiozitate imediată care forțează privitorii să treacă de pragul de 3 secunde.",
+    "whyStoryProof": "Ancorează autoritatea în dovezi din lumea reală, astfel încât privitorii să rămână pentru concluzia specifică."
+  },
+  "expressRef": {
+    "depthAutoExtract": "Auto-extragere la generare",
+    "depthCaptionOnly": "Doar subtitrare",
+    "depthFullMultimodal": "Blueprint multimodal",
+    "depthTranscriptBlueprint": "Blueprint din transcriere",
+    "durationAuto": "Potrivește Reel · Auto",
+    "durationSec": "Se potrivește cu Reel · ~{{sec}}s",
+    "passiveAutoExtractNote": "Transcrierea și formula de ritm vor fi extrase automat"
   },
   "filmingMode": {
     "addBRollDetailsOrVisual": "Adaugă detalii B-roll sau indicii vizuale în editor pentru a crea lista de cadre.",
@@ -878,6 +1478,128 @@
     "visualShotFollowCameraFramingAnd": "(Cadru vizual — urmează încadrarea camerei și indicațiile de acțiune de mai jos.)",
     "vo": "VO: „",
     "wpm": "Cuvinte/min"
+  },
+  "formatChips": {
+    "before_after": {
+      "generic": {
+        "0": "Material brut transformat într-un look cinematografic",
+        "1": "Birou dezordonat transformat într-un studio curat",
+        "2": "Ciornă brută din ziua 1 vs rezultat final finisat"
+      },
+      "pillar": {
+        "0": "Punct de plecare brut {{p}} vs rezultat final finisat",
+        "1": "Configurație {{p}} simplă transformată cu o singură modificare",
+        "2": "Înainte și după îmbunătățirea fluxului meu de lucru {{p}}"
+      }
+    },
+    "cinematic_broll": {
+      "generic": {
+        "0": "Plimbare pe stradă la ora de aur cu detalii lente",
+        "1": "Ritual matinal la birou în lumina caldă a ferestrei",
+        "2": "Montaj nocturn cu mișcări urbane și detalii macro"
+      },
+      "pillar": {
+        "0": "Secvență {{p}} la ora de aur în lumină naturală",
+        "1": "Montaj cu detalii {{p}} în prim-plan, la locație",
+        "2": "Tur {{p}} la ora albastră cu tăieturi kinetice"
+      }
+    },
+    "listicle_tips": {
+      "generic": {
+        "0": "3 greșeli silențioase care îți strică rezultatele acum",
+        "1": "4 reguli obligatorii pe care le urmez la orice proiect",
+        "2": "3 îmbunătățiri simple care fac o diferență imediată"
+      },
+      "pillar": {
+        "0": "3 greșeli {{p}} care îți strică rezultatele acum",
+        "1": "4 reguli {{p}} pe care le urmez la fiecare proiect",
+        "2": "3 schimbări rapide {{p}} pentru un salt de calitate"
+      }
+    },
+    "pov_day_in_life": {
+      "generic": {
+        "0": "Rutină matinală liniștită înainte de ziua de lucru",
+        "1": "Sesiune de lucru solitară târziu după o tură lungă",
+        "2": "POV complet de la pregătire la final pentru ceva real"
+      },
+      "pillar": {
+        "0": "Sesiune {{p}} matinală înainte ca orașul să se trezească",
+        "1": "Zi reală, fără filtre, construindu-mi meșteșugul {{p}}",
+        "2": "Repetiții {{p}} după program când energia e scăzută"
+      }
+    },
+    "skit_character": {
+      "generic": {
+        "0": "Client care cere o modificare mică vs creator obosit",
+        "1": "Mentalitate de începător vs sinele realist din anul 3",
+        "2": "Creier perfecționist vs livrare la termen limită"
+      },
+      "pillar": {
+        "0": "Client vs creator pentru o mică revizuire {{p}}",
+        "1": "Eu începător vs eu experimentat făcând muncă {{p}}",
+        "2": "Creierul meu perfecționist vs termenul limită {{p}}"
+      }
+    },
+    "split_screen_comparison": {
+      "generic": {
+        "0": "Configurație zero-buget vs studio pro, comparate",
+        "1": "Greșeală de începător vs soluție pro testată live",
+        "2": "Reacție la sfaturi virale vs ce funcționează real"
+      },
+      "pillar": {
+        "0": "Configurație {{p}} zero-buget vs scumpă, comparate",
+        "1": "Obicei {{p}} amator vs ajustare pro în timp real",
+        "2": "Hack {{p}} viral vs testul meu onest în realitate"
+      }
+    },
+    "storytelling_minidoc": {
+      "generic": {
+        "0": "Obstacolul care m-a forțat să-mi refac sistemul",
+        "1": "Cum un proiect onest mi-a schimbat direcția",
+        "2": "Aproape am renunțat până la o revelație nocturnă"
+      },
+      "pillar": {
+        "0": "Cum o încercare {{p}} eșuată a schimbat totul",
+        "1": "Momentul de cotitură din spatele succesului {{p}}",
+        "2": "De ce aproape am renunțat la {{p}} înainte să reușesc"
+      }
+    },
+    "street_interview": {
+      "generic": {
+        "0": "Întreb profesioniștii ce obicei popular au abandonat",
+        "1": "Pe ce aruncă banii începătorii în domeniul nostru",
+        "2": "Opinie nepopulară pe care mulți se tem să o spună"
+      },
+      "pillar": {
+        "0": "Întreb profesioniștii despre cel mai mare regret {{p}}",
+        "1": "Opinie {{p}} nepopulară cu care străinii sunt de acord",
+        "2": "Ce mit {{p}} consumă cel mai mult timp începătorilor"
+      }
+    },
+    "tutorial_breakdown": {
+      "generic": {
+        "0": "Fluxul meu de 4 pași pentru rezultate rapide",
+        "1": "Setările exacte pe care le folosesc mereu pe set",
+        "2": "Cum să repari rapid cea mai comună eroare"
+      },
+      "pillar": {
+        "0": "Flux {{p}} de 4 pași în sub 60 de secunde",
+        "1": "Setările mele {{p}} pentru rezultate rapide și curate",
+        "2": "Cum să repari output-ul {{p}} neclar în trei pași"
+      }
+    },
+    "voiceover_broll": {
+      "generic": {
+        "0": "De ce consistența discretă bate anunțurile zgomotoase",
+        "1": "Ce nu îți spune nimeni despre stăpânirea unui meșteșug",
+        "2": "Cum un obicei zilnic mi-a reconstruit focusul"
+      },
+      "pillar": {
+        "0": "De ce repetițiile {{p}} bat așteptarea hype-ului",
+        "1": "Ce nu recunoaște nimeni despre învățarea {{p}} solo",
+        "2": "Cum simplificarea rutinei {{p}} a schimbat totul"
+      }
+    }
   },
   "genSteps": {
     "brief_concepts": {
@@ -1278,7 +2000,7 @@
     "analyzed": "analizat",
     "avgViews": "vizualizări medii",
     "avoid": "Evită:",
-    "banger": "Banger",
+    "banger": "Hit",
     "eG1850": "ex. 1850",
     "eGViewersRewatchedTheOpening": "ex. Spectatorii au revăzut dezvăluirea de la început și au cerut pașii exacți",
     "eGWhy90OfBeginners": "ex. De ce 90% dintre începători își irosesc prima lună (140K vizualizări)",
@@ -1311,7 +2033,7 @@
     "reRunFreshAnalysisBypassCached": "Rulează o analiză nouă (sari peste analiza stocată)",
     "reRunFreshScriptAnalysis": "Rulează din nou analiza scriptului",
     "reels": "Reels",
-    "ret": "% ret.",
+    "ret": "% retenție",
     "ret2": "Ret. %",
     "retention": "% retenție",
     "runAPrePublishHypothesisCheck": "Rulează o verificare a ipotezei pre-publicare pe o ciornă nepublicată sau introdu metricele reale de după publicare pentru a extrage reguli dovedite în baza ta de date.",
@@ -1664,7 +2386,7 @@
     "exportReady": "Export gata",
     "exportResolution": "Rezoluție export",
     "exportSrt": "Exportă .SRT",
-    "fps": "fps",
+    "fps": "FPS",
     "framingGuides": "Încadrare și ghidaje",
     "freeformModeNoScriptRequired": "Mod Freeform · Nu necesită script",
     "generateFromTakes": "Generează din duble",
@@ -1911,22 +2633,194 @@
     "dialogue_skits": {
       "label": "Dialoguri și scenete",
       "singular": "Scenariu de dialog",
+      "tabs": {
+        "spoken": {
+          "label": "Dialog",
+          "title": "Configurare dialog și roluri"
+        },
+        "teleprompter": {
+          "label": "Cartonașe",
+          "title": "Cartonașe pentru vorbitor"
+        },
+        "two_column": {
+          "label": "Filmări",
+          "title": "Listă verificare filmare"
+        }
+      },
       "tagline": "Scenarii cu mai mulți vorbitori, linii vizuale opuse și filtre pentru filmări în serie"
     },
     "scripts": {
       "label": "Scenarii",
       "singular": "Scenariu",
+      "tabs": {
+        "spoken": {
+          "label": "Scriere",
+          "title": "Scrie scenariul"
+        },
+        "teleprompter": {
+          "label": "Teleprompter",
+          "title": "Citire / Teleprompter"
+        },
+        "two_column": {
+          "label": "Filmări",
+          "title": "Fișă producție"
+        }
+      },
       "tagline": "Cârlige verbale, livrare directă la cameră și ritm pentru teleprompter"
     },
     "shot_lists": {
       "label": "Liste de cadre",
       "singular": "Listă de cadre",
+      "tabs": {
+        "spoken": {
+          "label": "Listă cadre",
+          "title": "Listă cadre (tabel)"
+        },
+        "teleprompter": {
+          "label": "Fișă cue",
+          "title": "Fișă cue și cronometru"
+        },
+        "two_column": {
+          "label": "Pe platou",
+          "title": "Listă verificare filmare"
+        }
+      },
       "tagline": "Planuri vizuale, tabele de încadrare și iluminare, plus liste de verificare pe platou"
     },
     "storyboards": {
       "label": "Storyboards",
       "singular": "Storyboard",
+      "tabs": {
+        "spoken": {
+          "label": "Storyboard",
+          "title": "Storyboard VO + B-Roll"
+        },
+        "teleprompter": {
+          "label": "Cabină VO",
+          "title": "Cabină VO (Audio)"
+        },
+        "two_column": {
+          "label": "Filmări",
+          "title": "Listă verificare B-Roll"
+        }
+      },
       "tagline": "Storyboards cu VO și B-Roll alăturate, cu cabină audio VO Booth"
+    }
+  },
+  "taxonomy": {
+    "archetypes": {
+      "behind_the_scenes": {
+        "desc": "Proces brut, flux de lucru sau anti-haul",
+        "label": "Proces din culise"
+      },
+      "case_study": {
+        "desc": "Exemplu real disecat pas cu pas",
+        "label": "Studiu de caz / Analiză"
+      },
+      "challenge_experiment": {
+        "desc": "Ipoteză -> test -> rezultat real",
+        "label": "Provocare / Experiment"
+      },
+      "listicle_ranking": {
+        "desc": "3–5 puncte esențiale sau comparație pe niveluri",
+        "label": "Listă / Clasament"
+      },
+      "micro_tutorial": {
+        "desc": "Execuție clară, numerotată",
+        "label": "Micro-tutorial pas cu pas"
+      },
+      "myth_busting": {
+        "desc": "Contrazice o credință comună cu dovezi",
+        "label": "Demontarea miturilor / Opinie tranșantă"
+      },
+      "quick_fix": {
+        "desc": "O singură problemă -> soluție imediată",
+        "label": "Soluție rapidă în 30 de secunde"
+      }
+    },
+    "autoArchetypeDesc": "Alege automat cel mai puternic unghi narativ",
+    "autoFormatDesc": "Lasă Creator Brain să aleagă din playbook-ul tău",
+    "autoLabel": "Auto (Cel mai bun din playbook)",
+    "autoStyleDesc": "Potrivește ritmul salvat și succesele din playbook",
+    "formats": {
+      "before_after": {
+        "desc": "Structură bazată pe transformare",
+        "label": "Dezvăluire Înainte și După"
+      },
+      "episodic_series": {
+        "desc": "\"Ziua X din...\" sau arc narativ în mai multe părți",
+        "label": "Serie episodică"
+      },
+      "faceless_broll_text": {
+        "desc": "Povestire vizuală pentru vizionare fără sunet",
+        "label": "Fără chip / B-Roll + Text minim"
+      },
+      "first_person_pov": {
+        "desc": "POV cu mâini, spațiu de lucru sau ochelari",
+        "label": "POV la persoana întâi"
+      },
+      "green_screen": {
+        "desc": "Creator suprapus peste conținut de referință",
+        "label": "Green Screen / Comentariu reacție"
+      },
+      "handheld_vlog": {
+        "desc": "Mișcare casual, cu aspect neprelucrat",
+        "label": "Vlog din mână / Stil de viață"
+      },
+      "screen_recording": {
+        "desc": "Software, tutoriale, analize",
+        "label": "Înregistrare ecran / Ghid"
+      },
+      "silent_text_loop": {
+        "desc": "Vizual scurt pe buclă + text de mare valoare",
+        "label": "Buclă text silențioasă"
+      },
+      "skit_roleplay": {
+        "desc": "Scenariu cu mai multe personaje sau situații relatabile",
+        "label": "Schiță comedie / Roluri"
+      },
+      "split_screen": {
+        "desc": "\"Mod greșit vs. Mod corect\" sau comparație laterală",
+        "label": "Ecran divizat"
+      },
+      "street_interview": {
+        "desc": "Întrebări și răspunsuri cu oameni reali",
+        "label": "Interviu stradal / Vox Pop"
+      },
+      "talking_head": {
+        "desc": "Prezentare direct la cameră",
+        "label": "Vorbit la cameră"
+      }
+    },
+    "styles": {
+      "aesthetic_montage": {
+        "desc": "Tăieturi B-Roll bazate pe ritm",
+        "label": "Tranziții estetice / Montaj"
+      },
+      "fast_cut_retention": {
+        "desc": "Ritm alert, resetări vizuale frecvente",
+        "label": "Editare rapidă pentru retenție"
+      },
+      "mini_doc": {
+        "desc": "Arc narativ, VO + context vizual",
+        "label": "Documentar / Mini-Doc"
+      },
+      "night_moody": {
+        "desc": "Iluminare practică, umbre atmosferice",
+        "label": "Contrast ridicat / Moody"
+      },
+      "quiet_minimalist": {
+        "desc": "Spațiu aerisit, încadrare curată, fără dezordine",
+        "label": "Vizual liniștit / Minimalist"
+      },
+      "raw_native_phone": {
+        "desc": "Lo-fi, autentic, fără supra-producție",
+        "label": "Telefon nativ / Brut"
+      },
+      "whiteboard_explainer": {
+        "desc": "Schițe, recuzită sau diagrame pe ecran",
+        "label": "Whiteboard / Explicație vizuală"
+      }
     }
   },
   "taxonomyBar": {

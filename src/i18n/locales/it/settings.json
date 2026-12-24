@@ -28,9 +28,13 @@
       "label": "Attrezzatura e Luci"
     },
     "igHandle": {
-      "hint": "Collega il tuo @handle affinché Channel Pulse e il monitoraggio dei trend siano mirati su di te.",
+      "hint": "Collega il tuo @handle affinché Channel Pulse e il monitoraggio degli outlier rimangano focalizzati su di te.",
       "label": "Handle Instagram"
     },
+    "statusCalibrated": "Calibrato",
+    "statusNeedsSetup": "Da configurare",
+    "statusStarter": "Iniziale",
+    "statusStudioReady": "Pronto per lo studio",
     "studioReadyHint": "Il DNA del creator è pronto per lo studio: ogni script, storyboard e brief di Pulse rispecchierà la tua voce.",
     "visualKit": {
       "hint": "Imposta il Vibe visivo o l'handle del watermark per caroselli e frame coerenti.",
@@ -128,7 +132,7 @@
       "systemStatusAdminBtn": "Stato del sistema (Admin)"
     },
     "aiWorkspace": {
-      "advancedStudiosOffDesc": "Core Loop attivo: la navigazione e l'AI Agent restano focalizzati su Discover, Vault, Script Studio, On-Set Filming e Pipeline. Puoi attivare l'opzione in qualsiasi momento senza perdere dati.",
+      "advancedStudiosOffDesc": "Core Loop attivo: la navigazione e l'AI Agent restano focalizzati su Discover, Vault, Script Studio, On-Set Filming e Pipeline. Attivalo quando vuoi senza perdere dati.",
       "advancedStudiosOnDesc": "Tutti i 21 studi sono visibili nella navigazione e negli strumenti AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
       "advancedStudiosTitle": "Studi Avanzati",
       "autoReferencePulseBtn": "Auto-riferimento ai vincitori di My Channel Pulse nei brief e nelle bozze AI",
@@ -186,7 +190,7 @@
         "visualPrefix": "Visual: {{text}}"
       },
       "startPages": {
-        "brainstorm": "Brainstorm Lab",
+        "brainstorm": "Laboratorio Brainstorm",
         "discover": "01 Scopri · VideoRadar",
         "pipeline": "04 Pipeline",
         "pulse": "Pulse Canale",

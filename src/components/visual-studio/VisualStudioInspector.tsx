@@ -138,10 +138,10 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
     slide.texts.find((t) => t.id === activeLayerId) || slide.texts[0] || null;
 
   const tabs: Array<{ id: InspectorTab; label: string; icon: React.ReactNode }> = [
-    { id: 'taste', label: 'Taste', icon: <Palette className="w-3.5 h-3.5" /> },
-    { id: 'grade', label: 'Grade', icon: <Sliders className="w-3.5 h-3.5" /> },
-    { id: 'graphics', label: 'Graphics', icon: <Layers className="w-3.5 h-3.5" /> },
-    { id: 'type', label: 'Type', icon: <Type className="w-3.5 h-3.5" /> },
+    { id: 'taste', label: tVis('visual:inspector.tabs.taste'), icon: <Palette className="w-3.5 h-3.5" /> },
+    { id: 'grade', label: tVis('visual:inspector.tabs.grade'), icon: <Sliders className="w-3.5 h-3.5" /> },
+    { id: 'graphics', label: tVis('visual:inspector.tabs.graphics'), icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'type', label: tVis('visual:inspector.tabs.type'), icon: <Type className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -229,7 +229,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-2.5 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono text-[#9FB0BF] truncate">{tVis('visual:inspector.frame')}{idx + 1}
+                        <span className="text-[11px] font-mono text-[#9FB0BF] truncate">{tVis('visual:inspector.frame')}{' '}{idx + 1}
                           {slot?.label ? ` · ${slot.label}` : ''}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">

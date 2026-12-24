@@ -810,7 +810,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                             : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1]'
                         }`}
                       >
-                        {angle.label}
+                        {tVis(`visual:quickIgStories.angles.${angle.id}`)}
                       </button>
                     );
                   })}
@@ -894,7 +894,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                             : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1]'
                         }`}
                       >
-                        {purpose.label}
+                        {tVis(`visual:quickIgStories.purposes.${purpose.id}`)}
                       </button>
                     );
                   })}

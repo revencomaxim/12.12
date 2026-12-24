@@ -256,6 +256,29 @@
       "software_engineer": "Разработчик / Инженер",
       "storyteller_host": "Сторителлер / Ведущий"
     },
+    "pillars": {
+      "ai_automation": "AI и автоматизация",
+      "camera_gear_lighting": "Техника и свет",
+      "cinematic_filmmaking": "Кинопроизводство",
+      "color_grading": "Цветокоррекция",
+      "content_strategy": "Контент-стратегия",
+      "creator_growth": "Рост креатора",
+      "entrepreneurship": "Предпринимательство",
+      "investing_finance": "Инвестиции и финансы",
+      "mindset_discipline": "Мышление и дисциплина",
+      "nutrition_recipes": "Питание и рецепты",
+      "personal_branding": "Личный бренд",
+      "photography": "Фотография",
+      "productivity_systems": "Продуктивность и системы",
+      "short_form_filmmaking": "Короткие видео",
+      "skincare_beauty": "Уход и красота",
+      "solo_filmmaking": "Соло-съемка",
+      "storytelling": "Сторителлинг",
+      "strength_hypertrophy": "Сила и гипертрофия",
+      "travel_videography": "Тревел-видеография",
+      "videography": "Видеосъемка",
+      "visual_storytelling": "Визуальный сторителлинг"
+    },
     "presets": {
       "biology": {
         "description": "Физиология, нейробиология, экология, эксперименты и научпоп.",

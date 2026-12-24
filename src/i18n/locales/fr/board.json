@@ -267,7 +267,7 @@
     "speakPromptDirectlyIntoAi": "Dicter le prompt directement à l'AI Agent",
     "stopMic": "Arrêter le micro",
     "stopS": "Arrêter ({{v1}}s)",
-    "studioBlueprint": "Studio Blueprint",
+    "studioBlueprint": "Blueprint Studio",
     "swipeVaultItem": "Balayer l'élément du Vault",
     "switchBoardK": "Changer de tableau (⌘K)",
     "switchToDarkBoard": "Passer au tableau sombre",
@@ -691,7 +691,7 @@
     "chatHistory": "Historique",
     "chatHistory2": "Historique du chat",
     "chatOnly": "Chat uniquement",
-    "chatOnlyDraftNothingSavedTo": "Brouillon de chat uniquement — rien n'est encore enregistré dans Script Studio",
+    "chatOnlyDraftNothingSavedTo": "Brouillon chat uniquement — rien n'est encore enregistré dans Script Studio",
     "clearActiveSkill": "Effacer la compétence active",
     "clearAllMemory": "Effacer toute la mémoire",
     "clearAllRules": "Effacer toutes les règles ?",
@@ -788,6 +788,11 @@
     "workspaceActions": "Actions de l'espace de travail (",
     "workspaceChangesReverted": "Modifications de l'espace de travail annulées",
     "writeYourReusableAiPromptTemplate": "Rédigez votre modèle de prompt IA réutilisable..."
+  },
+  "copilotSuggestions": {
+    "radarVaultSavePrompt": "Identifie 3 formats émergents sur Video Radar pour {{niche}} et enregistre leurs analyses dans mon Swipe Vault.",
+    "radarVaultSaveSubtitle": "Constituez une bibliothèque de références réutilisable",
+    "radarVaultSaveTitle": "Sélectionner 3 références pour le Vault"
   },
   "discoveryPanels": {
     "board": "Tableau",
@@ -932,6 +937,33 @@
       "tiktok": "Accroche de couverture à l'écran",
       "x": "Ouverture de thread / Tweet d'accroche",
       "youtube": "Titre YouTube Shorts"
+    },
+    "placeholders": {
+      "instagram": {
+        "caption": "Commencez par une accroche intrigante, divisez les étapes en segments lisibles de 1 à 2 lignes et terminez par un CTA incitant à l'enregistrement...",
+        "coverTitle": "ex. : L'astuce de 3 secondes qui a doublé mon temps de visionnage",
+        "pinnedComment": "ex. : Commentez \"PACK\" et je vous envoie la liste de contrôle complète."
+      },
+      "linkedin": {
+        "caption": "Structurez avec des espaces aérés : une affirmation forte, 3 à 5 leçons concrètes et une question pertinente...",
+        "coverTitle": "ex. : La plupart des débutants compliquent cette étape. Voici la méthode simple en 3 parties.",
+        "pinnedComment": "ex. : Partagez votre blocage actuel ci-dessous, je serai ravi de vous conseiller."
+      },
+      "tiktok": {
+        "caption": "Rédigez une légende percutante et naturelle en utilisant les termes de recherche exacts que les utilisateurs tapent sur TikTok...",
+        "coverTitle": "ex. : Arrêtez de faire ça dès les 2 premières secondes",
+        "pinnedComment": "ex. : La partie 2 détaille le flux de travail étape par étape, vous la voulez ?"
+      },
+      "x": {
+        "caption": "Gardez le message principal sous les 280 caractères : une affirmation nette, un enseignement clair, une accroche efficace...",
+        "coverTitle": "ex. : Une idée claire peut devenir 5 posts utiles. Voici le résumé rapide :",
+        "pinnedComment": "ex. : Mettez ce post en favori pour consulter la liste de contrôle plus tard."
+      },
+      "youtube": {
+        "caption": "Ajoutez une description optimisée pour la recherche de 2 à 3 lignes, l'idée principale et un lien vers votre prochaine vidéo ou ressource...",
+        "coverTitle": "ex. : 3 erreurs de débutants (et comment les corriger)",
+        "pinnedComment": "ex. : Analyse complète + liste de contrôle via le lien ici. Quelle étape vous a le plus aidé ?"
+      }
     },
     "spacing": {
       "instagram": "Sauts de ligne IG",

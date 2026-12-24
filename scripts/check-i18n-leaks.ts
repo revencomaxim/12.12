@@ -514,6 +514,66 @@ export interface MissingTranslationKeyFinding {
   key: string;
 }
 
+export interface TsUiTemplateLeakFinding {
+  file: string;
+  line: number;
+  snippet: string;
+}
+
+const TS_UI_TEMPLATE_LEAK_PATTERNS: readonly RegExp[] = [
+  /`[^`]*\$\{[^}]*(?:p1|p2|p3|niche|Niche|pillar|Pillar)[^}]*\}[^`]*(?:mistake to stop making|breakdown|honest truth|steps I use|rules I never break|advice fails|for 7 straight days|sequence in natural light|detail montage|walk-through|beat waiting|routine changed|workflow in under|ruining your results|Shifts That Save Hours|fresh Reels for|unseen Reels found)[^`]*`/i,
+  /`[^`]*(?:1 |My 3-step |The honest truth about |Stop this |Why common |I tested |30 days of changing |My biggest |What I got wrong about |Why I almost quit |Adapt "|Three )\$\{[^}]*(?:p1|p2|p3|niche|Niche|pillar|Pillar|cleanNicheSegment)[^}]*\}[^`]*`/i,
+  /'General Trending · Set your niche in Creator DNA'/,
+  /'Complete \$\{[^}]+\} to generate'|`Complete \$\{[^}]+\} to generate`/,
+];
+
+/**
+ * Scans all client `.ts` files under `src/` (excluding tests, types, locales, and LLM tool schemas)
+ * to ensure dynamic UI suggestion/chip/niche templates route through `translateFromActiveLanguage`
+ * rather than returning raw unlocalized English strings.
+ */
+export function scanTsFilesForUnlocalizedUiTemplates(rootDir: string): TsUiTemplateLeakFinding[] {
+  const srcDir = path.resolve(rootDir, 'src');
+  const findings: TsUiTemplateLeakFinding[] = [];
+  const walk = (dir: string): void => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === 'locales' || entry.name === 'types' || entry.name === 'routes') continue;
+        walk(full);
+      } else if (
+        entry.name.endsWith('.ts') &&
+        !entry.name.endsWith('.test.ts') &&
+        !entry.name.endsWith('.d.ts')
+      ) {
+        const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+        if (rel.startsWith('src/i18n/')) continue;
+        const lines = fs.readFileSync(full, 'utf8').split('\n');
+        for (let i = 0; i < lines.length; i += 1) {
+          const line = lines[i];
+          const prevWindow = lines.slice(Math.max(0, i - 4), i + 1).join(' ');
+          if (
+            prevWindow.includes('translateFromActiveLanguage') ||
+            prevWindow.includes('trArch(') ||
+            prevWindow.includes('trChip(')
+          ) {
+            continue;
+          }
+          for (const re of TS_UI_TEMPLATE_LEAK_PATTERNS) {
+            if (re.test(line)) {
+              findings.push({ file: rel, line: i + 1, snippet: line.trim().slice(0, 120) });
+              break;
+            }
+          }
+        }
+      }
+    }
+  };
+  walk(srcDir);
+  return findings;
+}
+
 function flattenJsonDict(
   obj: Record<string, unknown>,
   prefix = '',
@@ -610,10 +670,11 @@ if (isDirectEntry) {
   const targetFiles = extraFiles.length > 0 ? extraFiles : discoverAllUiTsxFiles(rootDir);
   const leaks = scanFilesForI18nLeaks(rootDir, targetFiles);
   const missingKeys = extraFiles.length > 0 ? [] : scanMissingTranslationKeys(rootDir);
+  const tsTemplateLeaks = extraFiles.length > 0 ? [] : scanTsFilesForUnlocalizedUiTemplates(rootDir);
 
-  if (leaks.length === 0 && missingKeys.length === 0) {
+  if (leaks.length === 0 && missingKeys.length === 0 && tsTemplateLeaks.length === 0) {
     console.log(
-      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings across ${targetFiles.length} auto-discovered UI TSX files & 0 missing static t() keys across all 8 namespaces.`
+      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings across ${targetFiles.length} auto-discovered UI TSX files, 0 unlocalized .ts UI templates, & 0 missing static t() keys across all 8 namespaces.`
     );
     process.exit(0);
   } else {
@@ -625,6 +686,14 @@ if (isDirectEntry) {
         const loc = `${leak.file}:${leak.line}:${leak.column}`;
         const label = leak.kind === 'jsx-attr' ? `attr ${leak.attrName}` : 'jsx-text';
         console.error(`  - ${loc} [${label}] "${leak.text}"`);
+      }
+    }
+    if (tsTemplateLeaks.length > 0) {
+      console.error(
+        `[check-i18n-leaks] FAIL: Found ${tsTemplateLeaks.length} unlocalized .ts UI template leak(s):`
+      );
+      for (const tl of tsTemplateLeaks.slice(0, 20)) {
+        console.error(`  - ${tl.file}:${tl.line} ${tl.snippet}`);
       }
     }
     if (missingKeys.length > 0) {

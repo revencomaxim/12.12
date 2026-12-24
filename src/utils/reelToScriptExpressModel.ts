@@ -1,3 +1,5 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels.ts';
 import type { GlobalReelItem } from '../types/reelsFeed';
 import type {
   ProductionFormat,
@@ -166,15 +168,29 @@ export function deriveDefaultSubjectTwist(
   creatorDna?: ExpressCreatorDnaInput | null
 ): string {
   const summary = extractSourceReelViralHook(reelInput);
-  const niche = normalizeNicheLabel(creatorDna);
+  const niche = translateNicheFromActiveLanguage(normalizeNicheLabel(creatorDna));
   const audience = cleanLine(creatorDna?.targetAudience || '');
   const cleanTitle = summary.title.replace(/^@[\w.-]+\s*/i, '').trim();
 
   if (cleanTitle && cleanTitle.length >= 12 && !/^viral reel$/i.test(cleanTitle)) {
     const trimmed = cleanTitle.length > 72 ? `${cleanTitle.slice(0, 71).trimEnd()}…` : cleanTitle;
-    return `Adapt "${trimmed}" for ${niche}${audience ? ` (${audience})` : ''}`;
+    return audience
+      ? translateFromActiveLanguage(
+          'studio:expressModel.adaptForNicheAudience',
+          { title: trimmed, niche, audience },
+          `Adapt "${trimmed}" for ${niche} (${audience})`
+        )
+      : translateFromActiveLanguage(
+          'studio:expressModel.adaptForNiche',
+          { title: trimmed, niche },
+          `Adapt "${trimmed}" for ${niche}`
+        );
   }
-  return `One high-impact ${niche} lesson using @${summary.creatorHandle}'s viral hook structure`;
+  return translateFromActiveLanguage(
+    'studio:expressModel.highImpactLesson',
+    { niche, handle: summary.creatorHandle },
+    `One high-impact ${niche} lesson using @${summary.creatorHandle}'s viral hook structure`
+  );
 }
 
 export function buildAdaptedViralHookCandidates(
@@ -182,8 +198,11 @@ export function buildAdaptedViralHookCandidates(
   creatorDna?: ExpressCreatorDnaInput | null,
   subjectTwist?: string
 ): ViralHookCandidate[] {
-  const niche = normalizeNicheLabel(creatorDna);
-  const audience = cleanLine(creatorDna?.targetAudience || 'creators');
+  const niche = translateNicheFromActiveLanguage(normalizeNicheLabel(creatorDna));
+  const audience = cleanLine(
+    creatorDna?.targetAudience ||
+      translateFromActiveLanguage('studio:expressModel.defaultAudience', undefined, 'creators')
+  );
   const topic = cleanLine(subjectTwist || '')
     .replace(/^Adapt\s+"[^"]+"\s+for\s+/i, '')
     .trim();
@@ -193,32 +212,65 @@ export function buildAdaptedViralHookCandidates(
     {
       id: 'hook-curiosity',
       angleId: 'curiosity',
-      angleLabel: 'Curiosity Gap',
+      angleLabel: translateFromActiveLanguage('studio:expressModel.angleCuriosity', undefined, 'Curiosity Gap'),
       style: 'curious',
-      spokenHook: `Most people in ${focus} miss this one 3-second shift — watch what changes when you flip it.`,
-      onScreenText: `THE 3-SECOND ${niche.toUpperCase().slice(0, 22)} SHIFT`,
-      whyItWorks:
-        'Opens an immediate curiosity loop that forces viewers past the 3-second scroll threshold.',
+      spokenHook: translateFromActiveLanguage(
+        'studio:expressModel.spokenCuriosity',
+        { focus },
+        `Most people in ${focus} miss this one 3-second shift — watch what changes when you flip it.`
+      ),
+      onScreenText: translateFromActiveLanguage(
+        'studio:expressModel.onScreenCuriosity',
+        { niche: niche.toUpperCase().slice(0, 22) },
+        `THE 3-SECOND ${niche.toUpperCase().slice(0, 22)} SHIFT`
+      ),
+      whyItWorks: translateFromActiveLanguage(
+        'studio:expressModel.whyCuriosity',
+        undefined,
+        'Opens an immediate curiosity loop that forces viewers past the 3-second scroll threshold.'
+      ),
     },
     {
       id: 'hook-contrarian',
       angleId: 'contrarian',
-      angleLabel: 'Contrarian Take',
+      angleLabel: translateFromActiveLanguage('studio:expressModel.angleContrarian', undefined, 'Contrarian Take'),
       style: 'controversial',
-      spokenHook: `Stop copying generic ${niche} advice — here is the simpler move ${audience} actually respond to.`,
-      onScreenText: `STOP DOING ${niche.toUpperCase().slice(0, 18)} LIKE THIS`,
-      whyItWorks:
-        'Challenges a familiar habit head-on to trigger instant comments, saves, and re-watches.',
+      spokenHook: translateFromActiveLanguage(
+        'studio:expressModel.spokenContrarian',
+        { niche, audience },
+        `Stop copying generic ${niche} advice — here is the simpler move ${audience} actually respond to.`
+      ),
+      onScreenText: translateFromActiveLanguage(
+        'studio:expressModel.onScreenContrarian',
+        { niche: niche.toUpperCase().slice(0, 18) },
+        `STOP DOING ${niche.toUpperCase().slice(0, 18)} LIKE THIS`
+      ),
+      whyItWorks: translateFromActiveLanguage(
+        'studio:expressModel.whyContrarian',
+        undefined,
+        'Challenges a familiar habit head-on to trigger instant comments, saves, and re-watches.'
+      ),
     },
     {
       id: 'hook-story-proof',
       angleId: 'story_proof',
-      angleLabel: 'Story & Proof',
+      angleLabel: translateFromActiveLanguage('studio:expressModel.angleStoryProof', undefined, 'Story & Proof'),
       style: 'story',
-      spokenHook: `I tested this exact ${niche} breakdown this week, and one tiny beat doubled watch time.`,
-      onScreenText: 'WHAT ACTUALLY WORKED THIS WEEK',
-      whyItWorks:
-        'Anchors authority in real-world proof so viewers stay for the specific takeaway.',
+      spokenHook: translateFromActiveLanguage(
+        'studio:expressModel.spokenStoryProof',
+        { niche },
+        `I tested this exact ${niche} breakdown this week, and one tiny beat doubled watch time.`
+      ),
+      onScreenText: translateFromActiveLanguage(
+        'studio:expressModel.onScreenStoryProof',
+        undefined,
+        'WHAT ACTUALLY WORKED THIS WEEK'
+      ),
+      whyItWorks: translateFromActiveLanguage(
+        'studio:expressModel.whyStoryProof',
+        undefined,
+        'Anchors authority in real-world proof so viewers stay for the specific takeaway.'
+      ),
     },
   ];
 }

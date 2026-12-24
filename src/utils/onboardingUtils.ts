@@ -1,3 +1,5 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels.ts';
 import type { BrandProfile, VaultItem } from '../types/aiBoard.ts';
 import type { ScriptBlueprint, StyleDNA } from '../types/script.ts';
 import { sanitizeVoiceDnaProfile, type VoiceDnaProfile } from './voiceDnaUtils.ts';
@@ -1774,8 +1776,12 @@ export function buildRecommendedFirstActions(
   if (bottleneck === 'opening-hooks') {
     actions.push({
       id: 'act-hook-sprint',
-      title: 'Fix your 0–3s hook first',
-      subtitle: `Draft a Reel around your #1 ${niche} scroll-stopping opener.`,
+      title: translateFromActiveLanguage('workspace:onboardingPlan.hookSprintTitle', undefined, 'Fix your 0–3s hook first'),
+      subtitle: translateFromActiveLanguage(
+        'workspace:onboardingPlan.hookSprintSubtitle',
+        { niche: translateNicheFromActiveLanguage(niche) },
+        `Draft a Reel around your #1 ${niche} scroll-stopping opener.`
+      ),
       ctaLabel: 'Open Hook Studio',
       targetTab: 'brainstorm',
       prefillThought: topHook,

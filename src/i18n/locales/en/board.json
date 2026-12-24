@@ -1142,6 +1142,33 @@
       "youtube": "Format Script Spacing",
       "linkedin": "Format LinkedIn Spacing",
       "x": "Format X Thread Breaks"
+    },
+    "placeholders": {
+      "instagram": {
+        "coverTitle": "e.g., The 3-Second Fix That Doubled Watch Time",
+        "caption": "Lead with a curiosity hook, break steps into scannable 1–2 line beats, and end with a save-worthy CTA...",
+        "pinnedComment": "e.g., Comment \"PACK\" and I’ll drop the full checklist."
+      },
+      "tiktok": {
+        "coverTitle": "e.g., Stop doing this in the first 2 seconds",
+        "caption": "Write a punchy, conversational caption using exact search phrases viewers type into TikTok...",
+        "pinnedComment": "e.g., Part 2 breaks down the exact step-by-step workflow — want it next?"
+      },
+      "youtube": {
+        "coverTitle": "e.g., 3 Mistakes Beginners Make (And How to Fix Them)",
+        "caption": "Add a searchable 2–3 line description, key takeaway, and link to your next video or resource...",
+        "pinnedComment": "e.g., Full breakdown + checklist linked here. Which step helped most?"
+      },
+      "linkedin": {
+        "coverTitle": "e.g., Most beginners overcomplicate this step. Here is the simpler 3-part method.",
+        "caption": "Structure with crisp white space: strong opening claim, 3–5 concrete lessons, and a thoughtful question...",
+        "pinnedComment": "e.g., Drop your current bottleneck below — happy to share a tip."
+      },
+      "x": {
+        "coverTitle": "e.g., One clear insight can become 5 useful posts. Here is the quick breakdown:",
+        "caption": "Keep the lead post under 280 chars — crisp claim, clear takeaway, clean hook...",
+        "pinnedComment": "e.g., Bookmark this post so you can come back to the checklist later."
+      }
     }
   },
   "ariaLabels": {
@@ -1176,5 +1203,10 @@
     "filterByViews": "Filter by views",
     "sortVideos": "Sort videos",
     "discoveryAngle": "Discovery angle"
+  },
+  "copilotSuggestions": {
+    "radarVaultSaveTitle": "Curate 3 Swipes to Vault",
+    "radarVaultSaveSubtitle": "Build reusable swipe library",
+    "radarVaultSavePrompt": "Identify 3 breakout formats from Video Radar for {{niche}} and save their breakdowns into my Swipe Vault."
   }
 }

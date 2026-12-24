@@ -1,6 +1,6 @@
 {
   "auto": {
-    "aiStudio": "AI Studio",
+    "aiStudio": "Studiou AI",
     "missingGoogleCloudProjectLowercase": "[LIPSEȘTE] GOOGLE_CLOUD_PROJECT (ID-ul de proiect cu litere mici sau project_id din GOOGLE_VERTEX_CREDENTIALS_JSON)",
     "missingGoogleVertexCredentialsJson": "[LIPSEȘTE] GOOGLE_VERTEX_CREDENTIALS_JSON sau Cloud Run ADC",
     "okAuth": "[OK] Autentificare ({{v1}})",
@@ -31,6 +31,10 @@
       "hint": "Conectează-ți @handle-ul pentru ca Pulsul canalului și monitorizarea performanței să fie specifice ție.",
       "label": "Handle Instagram"
     },
+    "statusCalibrated": "Calibrat",
+    "statusNeedsSetup": "Necesită configurare",
+    "statusStarter": "Începător",
+    "statusStudioReady": "Pregătit pentru studio",
     "studioReadyHint": "Creator DNA este gata de studio — fiecare script, storyboard și brief Pulse va reflecta vocea ta.",
     "visualKit": {
       "hint": "Setează vibe-ul vizual sau handle-ul pentru watermark pentru carousels și cadre consistente.",
@@ -138,7 +142,7 @@
         "direct_director": "Regizor Direct",
         "fast_executor": "Executor Rapid"
       },
-      "coreLoop": "Core Loop",
+      "coreLoop": "Buclă Principală",
       "defaultStartPageAria": "Pagina de start implicită desktop",
       "defaultStartPageLabel": "Pagina de start implicită (la deschiderea aplicației)",
       "dmAutopilotLabel": "Output implicit DM Auto-Pilot (când expeditorul trimite un Reel simplu)",
@@ -279,7 +283,7 @@
       "hashtagStrategyLabel": "Strategie hashtag-uri",
       "igCaptionFormatLabel": "Format implicit caption IG",
       "igFormats": {
-        "emoji": "Emoji Beats",
+        "emoji": "Beats cu Emoji",
         "minimal": "Minimalist",
         "steps": "Pași numerotați"
       },
@@ -304,7 +308,7 @@
       "closeAria": "Închide fereastra pentru profil nou",
       "createBtn": "Creează profil",
       "dialogAria": "Creează profil creator",
-      "eyebrow": "Creator DNA",
+      "eyebrow": "DNA Creator",
       "handleLabel": "Handle Instagram",
       "handlePlaceholder": "@handle-ul-tău",
       "nameLabel": "Nume profil *",

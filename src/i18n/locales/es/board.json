@@ -691,7 +691,7 @@
     "chatHistory": "Historial de chat",
     "chatHistory2": "Historial de chat",
     "chatOnly": "Solo chat",
-    "chatOnlyDraftNothingSavedTo": "Borrador solo en chat — nada guardado en Script Studio aún",
+    "chatOnlyDraftNothingSavedTo": "Borrador de chat: aún no se ha guardado nada en Script Studio",
     "clearActiveSkill": "Borrar habilidad activa",
     "clearAllMemory": "Borrar toda la memoria",
     "clearAllRules": "¿Borrar todas las reglas?",
@@ -788,6 +788,11 @@
     "workspaceActions": "Acciones del espacio (",
     "workspaceChangesReverted": "Cambios del espacio revertidos",
     "writeYourReusableAiPromptTemplate": "Escribe tu plantilla de prompt de IA reutilizable..."
+  },
+  "copilotSuggestions": {
+    "radarVaultSavePrompt": "Identifica 3 formatos destacados de VideoRadar para {{niche}} y guarda sus desgloses en mi Swipe Vault.",
+    "radarVaultSaveSubtitle": "Crea una biblioteca de referencias reutilizable",
+    "radarVaultSaveTitle": "Curar 3 referencias al Vault"
   },
   "discoveryPanels": {
     "board": "Tablero",
@@ -917,7 +922,7 @@
     "stopVideo": "Parar vídeo",
     "tabAiAgent": "Agente IA",
     "tabAiAgentCount": "Agente IA ({{count}})",
-    "tabCanvas": "Canvas",
+    "tabCanvas": "Lienzo",
     "tabSources": "Fuentes ({{count}})",
     "vaultNotesScriptsTemplates": "Cofre · Notas · Guiones · Plantillas",
     "voice": "Voz",
@@ -932,6 +937,33 @@
       "tiktok": "Gancho en pantalla",
       "x": "Inicio de hilo / Tweet gancho",
       "youtube": "Título de YouTube Shorts"
+    },
+    "placeholders": {
+      "instagram": {
+        "caption": "Empieza con un gancho de curiosidad, divide los pasos en frases de 1 o 2 líneas fáciles de leer y termina con una CTA que invite a guardar...",
+        "coverTitle": "ej., El ajuste de 3 segundos que duplicó el tiempo de visualización",
+        "pinnedComment": "ej., Comenta \"PACK\" y te enviaré la lista de verificación completa."
+      },
+      "linkedin": {
+        "caption": "Estructura con espacios en blanco: una afirmación inicial potente, 3 a 5 lecciones concretas y una pregunta reflexiva...",
+        "coverTitle": "ej., La mayoría de los principiantes complican este paso. Aquí tienes el método sencillo de 3 partes.",
+        "pinnedComment": "ej., Cuéntame tu mayor obstáculo abajo; estaré encantado de darte un consejo."
+      },
+      "tiktok": {
+        "caption": "Escribe un pie de foto directo y conversacional usando las frases de búsqueda exactas que los usuarios escriben en TikTok...",
+        "coverTitle": "ej., Deja de hacer esto en los primeros 2 segundos",
+        "pinnedComment": "ej., La parte 2 detalla el flujo de trabajo paso a paso; ¿la quieres ver?"
+      },
+      "x": {
+        "caption": "Mantén la publicación principal bajo 280 caracteres: una afirmación directa, una conclusión clara y un gancho limpio...",
+        "coverTitle": "ej., Una idea clara puede convertirse en 5 publicaciones útiles. Aquí tienes el desglose rápido:",
+        "pinnedComment": "ej., Guarda esta publicación para que puedas consultar la lista de verificación más tarde."
+      },
+      "youtube": {
+        "caption": "Añade una descripción con términos de búsqueda de 2 a 3 líneas, una conclusión clave y un enlace a tu próximo video o recurso...",
+        "coverTitle": "ej., 3 errores que cometen los principiantes (y cómo solucionarlos)",
+        "pinnedComment": "ej., Desglose completo y lista de verificación en el enlace. ¿Qué paso te ayudó más?"
+      }
     },
     "spacing": {
       "instagram": "Formato de saltos de línea IG",

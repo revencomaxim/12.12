@@ -721,7 +721,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   data-testid={`videoradar-outlier-badge-${reel.shortcode}`}
                   className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-medium tabular-nums max-w-full truncate shrink-0 md:shrink ${outlierBadge.pillClass}`}
                 >
-                  {outlierBadge.label}
+                  {outlierBadge.label.replace(/\bOUTLIER\b/i, t('explore:videoRadarCard.outlier'))}
                 </span>
               )}
               {isNew && (
@@ -849,7 +849,13 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               className="font-body text-[11.5px] text-[#8a8f98] truncate"
               title={`@${reel.creator_handle}`}
             >
-              @{reel.creator_handle} · {formatRelativeReelAge(reel.posted_at)}
+              @{reel.creator_handle} ·{' '}
+              {(() => {
+                const raw = formatRelativeReelAge(reel.posted_at);
+                const m = /^(\d+)(m|h|d|w|mo|y)\s+ago$/i.exec(raw);
+                if (!m) return raw;
+                return t(`explore:videoRadarCard.age.${m[2].toLowerCase()}`, { count: Number(m[1]) });
+              })()}
             </span>
             {reel.creator_handle && reel.creator_handle !== 'unknown' && (
               <button

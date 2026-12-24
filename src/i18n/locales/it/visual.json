@@ -355,7 +355,7 @@
     "proportionalTimelineScrubber": "Scrubber timeline proporzionale ·",
     "provenArchitecture": "ARCHITETTURA COLLAUDATA",
     "rdquo": "&rdquo;",
-    "runtime": "% runtime)",
+    "runtime": "% durata)",
     "scriptPreviewSource": "Sorgente anteprima script",
     "scrubber": "Scrubber",
     "sfxCutCue": "SFX / Cue di taglio",
@@ -366,6 +366,24 @@
     "watchRealReferenceClip": "Guarda clip di riferimento reale",
     "whyItHolds": "Perché trattiene:",
     "whyViewersDonAposT": "Perché gli spettatori non scorrono"
+  },
+  "carouselFrameworks": {
+    "contrarian-myth": {
+      "label": "Errore comune → Soluzione",
+      "tagline": "Evidenzia un errore comune nella tua nicchia e presenta la soluzione esatta slide dopo slide"
+    },
+    "life-to-lesson": {
+      "label": "Storia personale → Lezione pratica",
+      "tagline": "Momenti di vita reale, traguardi o punti di svolta trasformati in 3–5 lezioni pratiche"
+    },
+    "moody-bts": {
+      "label": "Mini guida passo-passo",
+      "tagline": "Risultato finale → grezzo vs rifinito → passaggi esatti, strumenti e workflow ripetibile"
+    },
+    "photo-dump-lessons": {
+      "label": "Visual Story + Micro-lezioni",
+      "tagline": "Scatti candidi 4:5 abbinati a una singola frase incisiva su tecnica o mindset per slide"
+    }
   },
   "carouselHookVariants": {
     "aiReadsYourDeckApos": "L'AI legge l'arco delle slide del tuo deck e genera hook di copertina Curiosity, Contrarian e Minimal con relative caption per Instagram.",
@@ -713,6 +731,11 @@
     "filmShotAOutFrame": "FILMA SHOT A (FUORI INQUADRATURA)",
     "filmShotBInFrame": "FILMA SHOT B (IN INQUADRATURA)",
     "first3SecondsVerdict": "VERDETTO PRIMI 3 SECONDI",
+    "groups": {
+      "cameraman": "Setup Visivo",
+      "filmmaker": "Produzione Creator",
+      "social": "Strategia Social"
+    },
     "jpegPngOrWebpAuto": "JPEG, PNG o WebP · Auto-compresso per upload mobile istantaneo",
     "k1TapEmergencySituationsInstant": "Situazioni d'emergenza in 1 tap (piano istantaneo)",
     "k3AngleRepurposePlays": "3 strategie di repurpose",
@@ -747,6 +770,14 @@
     "readyToPostCaption": "CAPTION PRONTA DA POSTARE",
     "removeTestFrame": "Rimuovi frame di test",
     "replacePhoto": "Sostituisci foto",
+    "rescuePresets": {
+      "echo-audio": "Audio con eco",
+      "flat-lighting": "Luci piatte",
+      "forgot-lines": "Inciampi nel parlato",
+      "low-energy": "Calo di energia",
+      "messy-bg": "Sfondo disordinato",
+      "ten-minutes": "Solo 10 min rimasti"
+    },
     "retentionGoal": "Obiettivo retention",
     "saveImportantNote": "Salva nota importante",
     "saveToNotes": "Salva nelle Note",
@@ -992,6 +1023,12 @@
     "shadow": "Ombra",
     "size": "Dimensione",
     "stroke": "Tratto",
+    "tabs": {
+      "grade": "Color",
+      "graphics": "Grafica",
+      "taste": "Stile",
+      "type": "Tipo"
+    },
     "tapAnyOverlayAboveTo": "Tocca un overlay qui sopra per aggiungere bracket HUD, linee, frecce o bordi cinematografici.",
     "tapFrameToUploadOr": "Tocca Frame per caricare o incollare",
     "textColor": "Colore testo",
@@ -1017,7 +1054,7 @@
     },
     "split": {
       "desc": "Prima / Dopo",
-      "label": "2-Up Split"
+      "label": "Diviso in 2"
     }
   },
   "lightingFloorplan": {
@@ -1093,7 +1130,7 @@
     "new": "Nuovo",
     "newCarouselDeck": "Nuovo set carosello",
     "nextSlide": "Diapositiva successiva",
-    "photoDesigner": "Photo Designer",
+    "photoDesigner": "Designer Foto",
     "png": "PNG",
     "previousSlide": "Diapositiva precedente",
     "redo": "Ripristina",
@@ -1128,18 +1165,25 @@
     },
     "editorial-hook": {
       "hint": "Titolo audace nel terzo inferiore + sfondo ad alta leggibilità",
-      "label": "Editorial Hook"
+      "label": "Hook Editoriale"
     },
     "minimal-quote": {
       "hint": "Composizione editoriale centrale pulita con vignettatura morbida",
-      "label": "Centered Statement"
+      "label": "Citazione Centrata"
     },
     "split-proof": {
       "hint": "Confronto a 2 fotogrammi con hook superiore nitido",
-      "label": "Before / After Split"
+      "label": "Diviso Prima / Dopo"
     }
   },
   "quickIgStories": {
+    "angles": {
+      "behind-the-scenes": "Dietro le quinte",
+      "hot-take-myth": "Opinione / Mito",
+      "poll-engagement": "Sondaggio / Interazione",
+      "proof-milestone": "Prova / Traguardo",
+      "soft-cta-offer": "Soft CTA / Offerta"
+    },
     "closeStoryStudio": "Chiudi Story Studio",
     "copiedAllFrames": "Tutti i frame copiati",
     "copyAllFrames": "Copia tutti i frame",
@@ -1158,6 +1202,12 @@
     "postingCadence": "Frequenza post:",
     "poweredByCreatorBrainGear": "Powered by Creator Brain · Regole Gear & taboo applicate",
     "pullingFromYourCreatorDna": "CTA basata sul tuo Creator DNA:",
+    "purposes": {
+      "break-down-lesson": "Analizza lezione chiave",
+      "dm-conversion": "Conversione via DM",
+      "drive-views": "Porta visualizzazioni al nuovo Reel",
+      "tease-upcoming": "Anticipa post in arrivo"
+    },
     "quickIgStories": "Quick IG Stories",
     "regenerateAll": "Rigenera tutto",
     "repurposeToStories": "Riutilizza nelle Story",
@@ -1185,7 +1235,7 @@
     "dismissStatusMessage": "Ignora messaggio di stato",
     "exitFull": "Esci da Full",
     "filmed": "filmato",
-    "full": "Full",
+    "full": "Completo",
     "inspect": "Ispeziona [",
     "loading3dStudioMap": "Caricamento mappa studio 3D...",
     "onSet": "Sul set",
@@ -1533,6 +1583,250 @@
   "storyboardVisual": {
     "reelsCaptionSafeZone": "Area sicura didascalia Reels"
   },
+  "studioDock": {
+    "analyzer-dock": {
+      "adapt": {
+        "label": "Adatta",
+        "subtitle": "Elementi vincenti adattati al tuo brand"
+      },
+      "history": {
+        "label": "Salvato",
+        "subtitle": "Passa alle analisi video precedenti"
+      },
+      "hooks": {
+        "label": "Hooks",
+        "subtitle": "Hook visivi, parlati, testo e audio 0-3s"
+      },
+      "ideas": {
+        "label": "Idee",
+        "subtitle": "3 pitch adattati al brand pronti per lo script"
+      },
+      "pacing": {
+        "label": "Ritmo",
+        "subtitle": "Cadenza tagli, luci, audio e retention"
+      },
+      "setup": {
+        "label": "Carica",
+        "subtitle": "Clip di riferimento, durata target e note"
+      },
+      "shots": {
+        "label": "Inquadrature",
+        "subtitle": "Analisi secondo per secondo e ricerca video"
+      }
+    },
+    "carousel-dock": {
+      "ai": {
+        "label": "AI",
+        "subtitle": "Design auto, layout smart e hook"
+      },
+      "colors": {
+        "label": "Colori",
+        "subtitle": "Combinazioni colori, Style DNA ed effetti testo"
+      },
+      "export": {
+        "label": "Esporta",
+        "subtitle": "Formato, anteprima Instagram, snapshot e ZIP"
+      },
+      "fonts": {
+        "label": "Font",
+        "subtitle": "Abbinamenti tipografici principali e secondari"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Layout slide, griglia magnetica e posizionamento"
+      },
+      "slides": {
+        "label": "Slide",
+        "subtitle": "Sequenza, ordine, caricamento e transizioni"
+      },
+      "styles": {
+        "label": "Stili",
+        "subtitle": "Kit creator, template e cornici slide"
+      },
+      "text": {
+        "label": "Testo",
+        "subtitle": "Livelli, titoli e controlli corpo del testo"
+      },
+      "visual": {
+        "label": "Visual ed effetti",
+        "subtitle": "Ritaglio, zoom, tono, filtri, LUT e grana"
+      }
+    },
+    "scene-dock": {
+      "ai": {
+        "label": "Riprese AI",
+        "subtitle": "Genera piani Push / Pull / Legs / Personalizzati"
+      },
+      "director": {
+        "label": "Piano",
+        "subtitle": "Arco narrativo, schema luci e piani salvati"
+      },
+      "export": {
+        "label": "Esporta",
+        "subtitle": "Checklist set, Storyboard e sincronizzazione script"
+      },
+      "inspector": {
+        "label": "Inquadratura",
+        "subtitle": "Inquadratura 9:16, AI still e specifiche camera"
+      },
+      "location": {
+        "label": "Location",
+        "subtitle": "Cambia luogo, scansiona spazio e vai alle zone"
+      },
+      "shots": {
+        "label": "Inquadrature",
+        "subtitle": "Sequenza A-Z, filtri e avanzamento riprese"
+      }
+    },
+    "shared": {
+      "adapt": {
+        "label": "Adatta",
+        "subtitle": "Elementi vincenti mappati sul tuo brand"
+      },
+      "add": {
+        "label": "Aggiungi",
+        "subtitle": "Inserisci memo, spunti, liste e foto"
+      },
+      "ai": {
+        "label": "AI",
+        "subtitle": "Design automatico, layout smart e hook"
+      },
+      "beats": {
+        "label": "Ritmi",
+        "subtitle": "Filtra le card per ritmo narrativo"
+      },
+      "boards": {
+        "label": "Bacheche",
+        "subtitle": "Cambia progetto o crea da script"
+      },
+      "card": {
+        "label": "Card",
+        "subtitle": "Ispeziona e modifica le specifiche della card"
+      },
+      "colors": {
+        "label": "Colori",
+        "subtitle": "Combinazioni colori, Style DNA ed effetti testo"
+      },
+      "director": {
+        "label": "Piano",
+        "subtitle": "Arco narrativo, schema luci e piani salvati"
+      },
+      "draw": {
+        "label": "Disegna",
+        "subtitle": "Seleziona, sposta, scrivi, frecce e callout"
+      },
+      "export": {
+        "label": "Esporta",
+        "subtitle": "Formato, anteprima Instagram, snapshot e ZIP"
+      },
+      "fonts": {
+        "label": "Font",
+        "subtitle": "Abbinamenti tipografici principali e secondari"
+      },
+      "history": {
+        "label": "Salvato",
+        "subtitle": "Passa ad analisi video precedenti"
+      },
+      "hooks": {
+        "label": "Hook",
+        "subtitle": "Hook visivi, parlati, testuali e audio 0-3s"
+      },
+      "ideas": {
+        "label": "Idee",
+        "subtitle": "3 pitch adattati al brand pronti per lo script"
+      },
+      "inspector": {
+        "label": "Inquadratura",
+        "subtitle": "Inquadratura 9:16, AI still e specifiche camera"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Layout slide, griglia magnetica e posizionamento"
+      },
+      "location": {
+        "label": "Location",
+        "subtitle": "Cambia luogo, scansiona spazio e vai alle zone"
+      },
+      "pacing": {
+        "label": "Ritmo",
+        "subtitle": "Cadenza tagli, luci, audio e retention"
+      },
+      "refs": {
+        "label": "Riferimenti",
+        "subtitle": "Riferimenti visivi ShotDeck"
+      },
+      "setup": {
+        "label": "Carica",
+        "subtitle": "Clip di riferimento, durata target e note"
+      },
+      "shots": {
+        "label": "Inquadrature",
+        "subtitle": "Sequenza A-Z, filtri e avanzamento riprese"
+      },
+      "slides": {
+        "label": "Slide",
+        "subtitle": "Sequenza, ordine, caricamento e transizioni"
+      },
+      "styles": {
+        "label": "Stili",
+        "subtitle": "Kit creator, template e cornici slide"
+      },
+      "text": {
+        "label": "Testo",
+        "subtitle": "Livelli, titoli e controlli corpo del testo"
+      },
+      "timeline": {
+        "label": "Timeline",
+        "subtitle": "Scrubber per la temporizzazione delle sequenze"
+      },
+      "view": {
+        "label": "Vista",
+        "subtitle": "Area di lavoro, modalità focus ed esportazione"
+      },
+      "visual": {
+        "label": "Visual ed Effetti",
+        "subtitle": "Ritaglio, zoom, tono, filtri, spostamento, LUT e grana"
+      }
+    },
+    "storyboard-dock": {
+      "add": {
+        "label": "Aggiungi",
+        "subtitle": "Trascina memo, cue, liste e foto"
+      },
+      "beats": {
+        "label": "Ritmi",
+        "subtitle": "Filtra le schede per ritmo narrativo"
+      },
+      "boards": {
+        "label": "Board",
+        "subtitle": "Cambia progetto o crea da script"
+      },
+      "card": {
+        "label": "Scheda",
+        "subtitle": "Ispeziona e modifica le specifiche della scheda"
+      },
+      "draw": {
+        "label": "Disegna",
+        "subtitle": "Seleziona, sposta, inchiostro, frecce e callout"
+      },
+      "layout": {
+        "label": "Layout",
+        "subtitle": "Griglia, organizza con AI, snap e zoom"
+      },
+      "refs": {
+        "label": "Riferimenti",
+        "subtitle": "Riferimenti visivi ShotDeck"
+      },
+      "timeline": {
+        "label": "Timeline",
+        "subtitle": "Scrubber per la temporizzazione delle sequenze"
+      },
+      "view": {
+        "label": "Vista",
+        "subtitle": "Area di lavoro, modalità focus ed esportazione"
+      }
+    }
+  },
   "tastePacks": {
     "brand-kit": {
       "name": "Il mio Brand Kit",
@@ -1546,15 +1840,15 @@
     "defaultSubhead": "Trascina qualsiasi foto, regola la gradazione ed esporta frame nitidi in 9:16 o 4:5.",
     "defaultTag": "STUDIO DISPATCH · 01",
     "editorial-magazine": {
-      "name": "Editorial Magazine",
+      "name": "Rivista Editoriale",
       "tagline": "Gerarchia serif raffinata, cornici sottili e tono pronto per la stampa"
     },
     "night-cinema": {
-      "name": "Night Cinema",
+      "name": "Cinema Notturno",
       "tagline": "Contrasto da studio profondo, alone sottile e HUD nitido a 24fps"
     },
     "raw-documentary": {
-      "name": "Raw Documentary",
+      "name": "Documentario Raw",
       "tagline": "Grana 35mm, neri sollevati ed energia da appunti di campo grezzi"
     },
     "sport-performance": {
@@ -1562,7 +1856,7 @@
       "tagline": "Contrasto cinetico incisivo, telemetria metrica e impatto condensato"
     },
     "warm-minimalist": {
-      "name": "Warm Minimalist",
+      "name": "Minimalismo Caldo",
       "tagline": "Calore opaco solare, grana morbida e inquadratura da studio sobria"
     }
   },
@@ -1746,6 +2040,8 @@
     "body": "Corpo",
     "builtAutomaticallyFromYourActive": "Creato automaticamente in base a font, profondità scrim e palette attivi.",
     "headline": "Titolo",
+    "headlineDefault": "Tre semplici cambiamenti per risparmiare ore ogni settimana",
+    "headlineWithNiche": "Tre cambiamenti {{niche}} per risparmiare ore",
     "k01CarouselCover": "01 · COPERTINA CAROSELLO",
     "liveCoverPreview": "Anteprima copertina",
     "scrim": "Sfumatura",

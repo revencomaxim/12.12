@@ -7,6 +7,8 @@
  * Arbitrary custom niches (including Russian Cyrillic) pass through untouched.
  */
 
+import { translateFromActiveLanguage } from './activeUiLanguageStore.ts';
+
 export type TranslatorFn = (key: string) => string;
 
 export const CANONICAL_NICHE_PRESET_IDS = [
@@ -98,6 +100,27 @@ const CANONICAL_ALIAS_TO_KEY: Readonly<Record<string, string>> = {
   'travel & lifestyle': 'niches.quickStart.travel.label',
   finance: 'niches.quickStart.finance.label',
   'personal finance': 'niches.quickStart.finance.label',
+  'cinematic filmmaking': 'niches.pillars.cinematic_filmmaking',
+  'visual storytelling': 'niches.pillars.visual_storytelling',
+  'travel videography': 'niches.pillars.travel_videography',
+  'short-form filmmaking': 'niches.pillars.short_form_filmmaking',
+  'camera gear & lighting': 'niches.pillars.camera_gear_lighting',
+  'color grading': 'niches.pillars.color_grading',
+  'solo filmmaking': 'niches.pillars.solo_filmmaking',
+  'content strategy': 'niches.pillars.content_strategy',
+  'personal branding': 'niches.pillars.personal_branding',
+  'ai & automation': 'niches.pillars.ai_automation',
+  'strength & hypertrophy': 'niches.pillars.strength_hypertrophy',
+  'nutrition & recipes': 'niches.pillars.nutrition_recipes',
+  'skincare & beauty': 'niches.pillars.skincare_beauty',
+  'mindset & discipline': 'niches.pillars.mindset_discipline',
+  'productivity & systems': 'niches.pillars.productivity_systems',
+  entrepreneurship: 'niches.pillars.entrepreneurship',
+  'investing & finance': 'niches.pillars.investing_finance',
+  photography: 'niches.pillars.photography',
+  videography: 'niches.pillars.videography',
+  storytelling: 'niches.pillars.storytelling',
+  'creator growth': 'niches.pillars.creator_growth',
   custom: 'niches.presets.custom.label',
 };
 
@@ -160,6 +183,19 @@ export function getLocalizedNicheLabel(canonicalOrCustom: string, t: TranslatorF
   const key = CANONICAL_ALIAS_TO_KEY[trimmed.toLowerCase()];
   if (!key) return trimmed;
   return translateOrFallback(t, key, trimmed);
+}
+
+/**
+ * Pure-TS isomorphic helper that translates known canonical niche/pillar presets
+ * via the active browser UI language while returning canonical English in Node tests
+ * and passing arbitrary custom user niches verbatim.
+ */
+export function translateNicheFromActiveLanguage(canonicalOrCustom: string): string {
+  const trimmed = String(canonicalOrCustom || '').trim();
+  if (!trimmed) return '';
+  const key = CANONICAL_ALIAS_TO_KEY[trimmed.toLowerCase()];
+  if (!key) return trimmed;
+  return translateFromActiveLanguage(`common:${key}`, undefined, trimmed);
 }
 
 export function getLocalizedNichePreset(

@@ -1,3 +1,5 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels.ts';
 import type {
   CalendarPlanCategory,
   CalendarPlanItem,
@@ -300,11 +302,16 @@ function buildGenericNicheConcepts(cleanNiche: string): [
   SevenDayPostConcept,
   SevenDayPostConcept,
 ] {
+  const localizedNiche = translateNicheFromActiveLanguage(cleanNiche);
   return [
     {
       dayOffset: 0,
       pillar: 'Myth Buster',
-      hookTitle: `The #1 ${cleanNiche} mistake holding most people back`,
+      hookTitle: translateFromActiveLanguage(
+        'workspace:onboardingPlan.hook0',
+        { niche: localizedNiche },
+        `The #1 ${cleanNiche} mistake holding most people back`
+      ),
       formatLabel: 'Talking Head + Visual Proof',
       filmingAngle: 'Open with the clear before/after result in frame 1 before explaining why.',
       captionIdea: `Save this ${cleanNiche} checklist before your next session.`,
@@ -315,7 +322,11 @@ function buildGenericNicheConcepts(cleanNiche: string): [
     {
       dayOffset: 2,
       pillar: 'Step-by-Step Breakdown',
-      hookTitle: `My 3-step ${cleanNiche} framework anyone can copy in 5 minutes`,
+      hookTitle: translateFromActiveLanguage(
+        'workspace:onboardingPlan.hook1',
+        { niche: localizedNiche },
+        `My 3-step ${cleanNiche} framework anyone can copy in 5 minutes`
+      ),
       formatLabel: 'Fast-Cut Breakdown',
       filmingAngle: 'Use crisp 1-2-3 on-screen captions and a subtle punch-in on step 3.',
       captionIdea: 'Step 2 is where most people see the biggest jump.',
@@ -326,7 +337,11 @@ function buildGenericNicheConcepts(cleanNiche: string): [
     {
       dayOffset: 4,
       pillar: 'Behind the Scenes',
-      hookTitle: `What actually worked in ${cleanNiche} this week (real breakdown)`,
+      hookTitle: translateFromActiveLanguage(
+        'workspace:onboardingPlan.hook2',
+        { niche: localizedNiche },
+        `What actually worked in ${cleanNiche} this week (real breakdown)`
+      ),
       formatLabel: 'POV Story + Proof',
       filmingAngle: 'Show a real workspace shot or tangible example within the first 2 seconds.',
       captionIdea: 'Real lessons beat generic advice.',

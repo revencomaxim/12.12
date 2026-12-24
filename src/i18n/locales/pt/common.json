@@ -256,6 +256,29 @@
       "software_engineer": "Engenheiro de Software / Builder",
       "storyteller_host": "Storyteller / Apresentador"
     },
+    "pillars": {
+      "ai_automation": "AI e Automação",
+      "camera_gear_lighting": "Equipamento e Iluminação",
+      "cinematic_filmmaking": "Cinematografia",
+      "color_grading": "Color Grading",
+      "content_strategy": "Estratégia de Conteúdo",
+      "creator_growth": "Crescimento de Criador",
+      "entrepreneurship": "Empreendedorismo",
+      "investing_finance": "Investimentos e Finanças",
+      "mindset_discipline": "Mentalidade e Disciplina",
+      "nutrition_recipes": "Nutrição e Receitas",
+      "personal_branding": "Marca Pessoal",
+      "photography": "Fotografia",
+      "productivity_systems": "Produtividade e Sistemas",
+      "short_form_filmmaking": "Vídeos Curtos",
+      "skincare_beauty": "Skincare e Beleza",
+      "solo_filmmaking": "Filmmaking Solo",
+      "storytelling": "Storytelling",
+      "strength_hypertrophy": "Força e Hipertrofia",
+      "travel_videography": "Videografia de Viagem",
+      "videography": "Videografia",
+      "visual_storytelling": "Storytelling Visual"
+    },
     "presets": {
       "biology": {
         "description": "Fisiologia humana, neurociência, ecologia, experimentos e divulgação.",

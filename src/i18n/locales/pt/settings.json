@@ -1,6 +1,6 @@
 {
   "auto": {
-    "aiStudio": "AI Studio",
+    "aiStudio": "Estúdio de IA",
     "missingGoogleCloudProjectLowercase": "[AUSENTE] GOOGLE_CLOUD_PROJECT (ID do projeto em minúsculas, ou project_id dentro de GOOGLE_VERTEX_CREDENTIALS_JSON)",
     "missingGoogleVertexCredentialsJson": "[AUSENTE] GOOGLE_VERTEX_CREDENTIALS_JSON ou Cloud Run ADC",
     "okAuth": "[OK] Autenticação ({{v1}})",
@@ -28,9 +28,13 @@
       "label": "Equipamento e Luz"
     },
     "igHandle": {
-      "hint": "Vincule seu @handle para que o Channel Pulse e o rastreamento de outliers foquem em você.",
+      "hint": "Vincule seu @handle para que o Channel Pulse e o rastreamento de outliers permaneçam focados em você.",
       "label": "Handle do Instagram"
     },
+    "statusCalibrated": "Calibrado",
+    "statusNeedsSetup": "Requer Config.",
+    "statusStarter": "Iniciante",
+    "statusStudioReady": "Pronto p/ Estúdio",
     "studioReadyHint": "O DNA do Criador está pronto para o estúdio — cada script, storyboard e briefing do Pulse combinará com sua voz.",
     "visualKit": {
       "hint": "Defina a Vibe Visual ou o handle da marca d'água para carousels e quadros consistentes.",
@@ -372,10 +376,10 @@
       "runtimeNote": "Aplicado automaticamente a novos roteiros, adaptações do Hook Bank e rascunhos de IA, sem alterar roteiros salvos anteriormente.",
       "secondsShort": "{{sec}}s",
       "speakingPaceLabel": "Ritmo de fala (Tempo de leitura)",
-      "subtitle": "Potencializa as sugestões de cena do Script Studio, ritmo de WPM em tempo real, modelos de edição NLE e preferências de formato de áudio.",
+      "subtitle": "Potencializa as sugestões de cena do Script Studio, o ritmo de leitura em tempo real em WPM, modelos de NLE do Edit Prompt e preferências de formato de sons.",
       "title": "Equipamento, Ritmo e Formatos Padrão"
     },
-    "headerSubtitle": "Cada bloco salvo aqui adapta o Script Studio, Banco de Hooks, Carousels, Sounds, Repurpose, Assistente de IA Pessoal e o Piloto Automático de DM do Instagram.",
+    "headerSubtitle": "Cada bloco salvo aqui adapta o Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper e o Instagram DM Auto-Pilot.",
     "learnedPreferences": {
       "countsSummary": "{dislikes, plural, one {# dislike} other {# dislikes}} · {{taboo}} proibido",
       "dislikedArchetypesTitle": "Arquétipos rejeitados",

@@ -9,6 +9,7 @@ import {
   SPRINT5_LOCALIZED_FILES,
   scanFilesForI18nLeaks,
   scanMissingTranslationKeys,
+  scanTsFilesForUnlocalizedUiTemplates,
 } from '../scripts/check-i18n-leaks.ts';
 import {
   extractPlaceholders,
@@ -450,7 +451,7 @@ test('Sprint i18n-5: Zero residual English-prompt leaks across backend + full Vi
   assert.match(dualDir, /English/i);
 });
 
-test('Global i18n integrity: 0 missing static t() keys across all 8 namespaces and 0 English UI loanword leaks in ro/ru locales', () => {
+test('Global i18n integrity: 0 missing static t() keys, 0 unlocalized .ts UI templates, and 0 critical 1-to-N word English UI clones across all 7 non-EN locales', () => {
   const missing = scanMissingTranslationKeys(ROOT_DIR);
   assert.deepEqual(
     missing,
@@ -459,6 +460,68 @@ test('Global i18n integrity: 0 missing static t() keys across all 8 namespaces a
       .slice(0, 20)
       .map((m) => `  ${m.file} -> ${m.key}`)
       .join('\n')}`
+  );
+
+  const tsTemplateLeaks = scanTsFilesForUnlocalizedUiTemplates(ROOT_DIR);
+  assert.deepEqual(
+    tsTemplateLeaks,
+    [],
+    `Found ${tsTemplateLeaks.length} unlocalized .ts UI template leak(s):\n${tsTemplateLeaks
+      .slice(0, 15)
+      .map((l) => `  ${l.file}:${l.line} ${l.snippet}`)
+      .join('\n')}`
+  );
+
+  // Strict 1-to-N word English UI clone guard across ALL 7 non-English target languages
+  const strictlyTranslatedActionClones = new Set([
+    'adapt script',
+    'build shot list',
+    'build tutorial',
+    'build storyboard',
+    'build listicle',
+    'build comparison',
+    'build skit script',
+    'build transformation',
+    'load fresh videos',
+    'pull fresh videos',
+    'use this idea',
+    'more like this',
+    'my niche',
+    'creative inspo',
+    'feed memory',
+    'change',
+    'save',
+    'dictate',
+    'what is your video about?',
+    'general trending · set your niche in creator dna',
+    'free plan',
+    'needs setup',
+    'awaiting duration data',
+  ]);
+
+  const allLocaleCloneLeaks: string[] = [];
+  for (const locale of TARGET_LOCALES) {
+    for (const ns of ALL_8_NAMESPACES) {
+      const enPath = path.join(LOCALES_ROOT, 'en', `${ns}.json`);
+      const targetPath = path.join(LOCALES_ROOT, locale, `${ns}.json`);
+      if (!fs.existsSync(targetPath)) continue;
+      const enFlat = flattenLocaleDict(JSON.parse(fs.readFileSync(enPath, 'utf8')));
+      const targetFlat = flattenLocaleDict(JSON.parse(fs.readFileSync(targetPath, 'utf8')));
+      for (const [k, enVal] of Object.entries(enFlat)) {
+        const trVal = targetFlat[k];
+        if (typeof trVal !== 'string') continue;
+        const normEn = enVal.trim().toLowerCase();
+        const normTr = trVal.trim().toLowerCase();
+        if (normTr === normEn && strictlyTranslatedActionClones.has(normEn)) {
+          allLocaleCloneLeaks.push(`${locale}/${ns}.${k}: "${trVal}"`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    allLocaleCloneLeaks,
+    [],
+    `Found 1-to-N word untranslated English UI action clones across non-EN locales:\n${allLocaleCloneLeaks.slice(0, 25).join('\n')}`
   );
 
   const bannedRoRuEnglishUiRe =

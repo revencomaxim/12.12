@@ -497,13 +497,29 @@ export function computeCreatorDnaReadiness(
   const score = Math.round((completedCount / totalCount) * 100);
   const missingChecks = checks.filter((c) => !c.completed);
 
-  let statusLabel: CreatorDnaReadinessReport['statusLabel'] = 'Needs Setup';
+  let statusLabel: CreatorDnaReadinessReport['statusLabel'] = translateFromActiveLanguage(
+    'settings:dnaChecks.statusNeedsSetup',
+    undefined,
+    'Needs Setup'
+  ) as CreatorDnaReadinessReport['statusLabel'];
   if (score >= 88) {
-    statusLabel = 'Studio-Ready';
+    statusLabel = translateFromActiveLanguage(
+      'settings:dnaChecks.statusStudioReady',
+      undefined,
+      'Studio-Ready'
+    ) as CreatorDnaReadinessReport['statusLabel'];
   } else if (score >= 60) {
-    statusLabel = 'Calibrated';
+    statusLabel = translateFromActiveLanguage(
+      'settings:dnaChecks.statusCalibrated',
+      undefined,
+      'Calibrated'
+    ) as CreatorDnaReadinessReport['statusLabel'];
   } else if (score >= 25) {
-    statusLabel = 'Starter';
+    statusLabel = translateFromActiveLanguage(
+      'settings:dnaChecks.statusStarter',
+      undefined,
+      'Starter'
+    ) as CreatorDnaReadinessReport['statusLabel'];
   }
 
   const nextActionHint =

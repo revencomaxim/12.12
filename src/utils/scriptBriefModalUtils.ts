@@ -1,3 +1,5 @@
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels.ts';
 import {
   estimateDurationSecFromTranscript,
   formatClockSec,
@@ -532,26 +534,46 @@ export function buildDefaultBriefQuestions(
 ): BriefInterviewQuestion[] {
   const handle = String(referenceReel?.creatorHandle || '').replace(/^@+/, '').trim();
   const adaptPrompt = handle
-    ? `Borrowing @${handle}'s pacing structure — what specific topic, angle, or tip from your own niche are we adapting this to?`
-    : 'What specific topic, opinion, or lesson are you filming for your niche?';
+    ? translateFromActiveLanguage(
+        'studio:defaultQuestions.adaptPromptWithHandle',
+        { handle },
+        `Borrowing @${handle}'s pacing structure — what specific topic, angle, or tip from your own niche are we adapting this to?`
+      )
+    : translateFromActiveLanguage(
+        'studio:defaultQuestions.adaptPromptGeneric',
+        undefined,
+        'What specific topic, opinion, or lesson are you filming for your niche?'
+      );
 
   return [
     {
       id: 'subject',
-      label: 'Your Subject / Core Takeaway',
+      label: translateFromActiveLanguage('studio:defaultQuestions.subjectLabel', undefined, 'Your Subject / Core Takeaway'),
       prompt:
         mode === 'adapt_reference'
           ? adaptPrompt
-          : 'What specific moment, realization, or mistake are we turning into a story today?',
-      helperText: 'Required — gives the script your exact point of view instead of generic filler.',
+          : translateFromActiveLanguage(
+              'studio:defaultQuestions.subjectPrompt',
+              undefined,
+              'What specific moment, realization, or mistake are we turning into a story today?'
+            ),
+      helperText: translateFromActiveLanguage(
+        'studio:defaultQuestions.subjectHelper',
+        undefined,
+        'Required — gives the script your exact point of view instead of generic filler.'
+      ),
       required: true,
       selectionMode: 'text_with_chips',
       quickOptions: [
-        'Biggest beginner mistake to stop doing',
-        '3-step workflow breakdown I use daily',
-        'Before-and-after proof with one tweak',
+        translateFromActiveLanguage('studio:defaultQuestions.subjectOpt0', undefined, 'Biggest beginner mistake to stop doing'),
+        translateFromActiveLanguage('studio:defaultQuestions.subjectOpt1', undefined, '3-step workflow breakdown I use daily'),
+        translateFromActiveLanguage('studio:defaultQuestions.subjectOpt2', undefined, 'Before-and-after proof with one tweak'),
       ],
-      placeholder: 'e.g., Why over-exposing key lights flattens talking-head skin tones',
+      placeholder: translateFromActiveLanguage(
+        'studio:defaultQuestions.subjectPlaceholder',
+        undefined,
+        'e.g., Why over-exposing key lights flattens talking-head skin tones'
+      ),
     },
     {
       id: 'video_goal',
@@ -885,8 +907,9 @@ export interface BriefGenerationReadiness {
 function formatMissingFieldsList(fields: ReadonlyArray<string>): string {
   if (fields.length === 0) return '';
   if (fields.length === 1) return fields[0];
-  if (fields.length === 2) return `${fields[0]} and ${fields[1]}`;
-  return `${fields.slice(0, -1).join(', ')}, and ${fields[fields.length - 1]}`;
+  const conj = translateFromActiveLanguage('studio:defaultQuestions.listAnd', undefined, ' and ');
+  if (fields.length === 2) return `${fields[0]}${conj}${fields[1]}`;
+  return `${fields.slice(0, -1).join(', ')}${conj}${fields[fields.length - 1]}`;
 }
 
 /**
@@ -958,14 +981,18 @@ export function evaluateBriefGenerationReadiness(params: {
   const isIdeaStepComplete = hasIdea && hasTargetLength && hasDeliveryFormat && hasVideoGoal;
 
   const missingFields: string[] = [];
-  if (!hasIdea) missingFields.push('Idea');
-  if (!hasTargetLength) missingFields.push('Target Length');
-  if (!hasDeliveryFormat) missingFields.push('Delivery Format');
-  if (!hasVideoGoal) missingFields.push('Video Goal');
+  if (!hasIdea) missingFields.push(translateFromActiveLanguage('studio:defaultQuestions.fieldIdea', undefined, 'Idea'));
+  if (!hasTargetLength) missingFields.push(translateFromActiveLanguage('studio:defaultQuestions.fieldTargetLength', undefined, 'Target Length'));
+  if (!hasDeliveryFormat) missingFields.push(translateFromActiveLanguage('studio:defaultQuestions.fieldDeliveryFormat', undefined, 'Delivery Format'));
+  if (!hasVideoGoal) missingFields.push(translateFromActiveLanguage('studio:defaultQuestions.fieldVideoGoal', undefined, 'Video Goal'));
 
   const missingHint =
     missingFields.length > 0
-      ? `Complete ${formatMissingFieldsList(missingFields)} to generate`
+      ? translateFromActiveLanguage(
+          'studio:defaultQuestions.completeFieldsToGenerate',
+          { fields: formatMissingFieldsList(missingFields) },
+          `Complete ${formatMissingFieldsList(missingFields)} to generate`
+        )
       : '';
 
   const canGenerateScript = isIdeaStepComplete && !Boolean(params.isGenerating);
@@ -1381,6 +1408,28 @@ export const EXPRESS_GOAL_PRESETS = [
   'Spark Discussion',
 ] as const;
 
+const BRIEF_OPTION_KEY_MAP: Readonly<Record<string, string>> = {
+  'match reel cta': 'studio:briefOptions.goal.matchReelCta',
+  'grow followers': 'studio:briefOptions.goal.growFollowers',
+  'build trust': 'studio:briefOptions.goal.buildTrust',
+  'show expertise': 'studio:briefOptions.goal.showExpertise',
+  'spark discussion': 'studio:briefOptions.goal.sparkDiscussion',
+  'attract / reach': 'studio:briefOptions.goal.attractReach',
+  'nurture / build trust': 'studio:briefOptions.goal.nurtureTrust',
+  'position / show expertise': 'studio:briefOptions.goal.positionExpertise',
+  'talking head + b-roll': 'studio:adaptFormats.talking_head.deliveryPresets.0',
+  'voiceover + b-roll': 'studio:adaptFormats.talking_head.deliveryPresets.1',
+  'pov / walk & talk': 'studio:adaptFormats.talking_head.deliveryPresets.2',
+  'raw 1-take to camera': 'studio:adaptFormats.talking_head.deliveryPresets.3',
+};
+
+export function localizeBriefOptionLabel(raw: string): string {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  const key = BRIEF_OPTION_KEY_MAP[clean.toLowerCase()];
+  return key ? translateFromActiveLanguage(key, undefined, clean) : clean;
+}
+
 export type ExpressInheritedDurationSource =
   | 'explicit_duration'
   | 'transcript_estimate'
@@ -1549,28 +1598,52 @@ export function buildExpressReferenceSummary(
 
   if (isV2 && (normBd?.analysisDepth === 'full_multimodal' || normBd?.hasVisualFrames === true)) {
     depthBadgeKind = 'full_multimodal';
-    depthBadgeLabel = 'Multimodal Blueprint';
+    depthBadgeLabel = translateFromActiveLanguage(
+      'studio:expressRef.depthFullMultimodal',
+      undefined,
+      'Multimodal Blueprint'
+    );
   } else if (
     normBd &&
     (normBd.analysisDepth === 'transcript_only' || hasRealTranscript)
   ) {
     depthBadgeKind = 'transcript_blueprint';
-    depthBadgeLabel = 'Transcript Blueprint';
+    depthBadgeLabel = translateFromActiveLanguage(
+      'studio:expressRef.depthTranscriptBlueprint',
+      undefined,
+      'Transcript Blueprint'
+    );
   } else if (normBd) {
     depthBadgeKind = 'caption_only';
-    depthBadgeLabel = 'Caption Only';
+    depthBadgeLabel = translateFromActiveLanguage(
+      'studio:expressRef.depthCaptionOnly',
+      undefined,
+      'Caption Only'
+    );
   } else {
     depthBadgeKind = 'auto_extract';
-    depthBadgeLabel = 'Auto-Extract on Generate';
-    passiveStatusNote = 'Transcript & beat formula will be pulled automatically';
+    depthBadgeLabel = translateFromActiveLanguage(
+      'studio:expressRef.depthAutoExtract',
+      undefined,
+      'Auto-Extract on Generate'
+    );
+    passiveStatusNote = translateFromActiveLanguage(
+      'studio:expressRef.passiveAutoExtractNote',
+      undefined,
+      'Transcript & beat formula will be pulled automatically'
+    );
   }
 
   const { durationSec, source: durationSource } =
     resolveExpressInheritedDurationSec(referenceReel);
   const durationBadgeLabel =
     durationSource === 'default'
-      ? 'Matches Reel · Auto'
-      : `Matches Reel · ~${durationSec}s`;
+      ? translateFromActiveLanguage('studio:expressRef.durationAuto', undefined, 'Matches Reel · Auto')
+      : translateFromActiveLanguage(
+          'studio:expressRef.durationSec',
+          { sec: durationSec },
+          `Matches Reel · ~${durationSec}s`
+        );
 
   const formulaBeats: ExpressFormulaBeatPreview[] = [];
   if (normBd && normBd.pacingAndRetentionBeats.length > 0) {
@@ -1772,99 +1845,112 @@ export function buildExpressTopicPlaceholderChips(
   }
 
   const archetype = detectReferenceStructureArchetype(referenceReel);
+  const trArch = (
+    arch: string,
+    kind: 'generic' | 'pillar',
+    idx: number,
+    fallback: string,
+    pillar?: string
+  ) =>
+    translateFromActiveLanguage(
+      `studio:expressChips.${arch}.${kind}.${idx}`,
+      pillar ? { p: pillar } : undefined,
+      fallback
+    );
 
   if (pillars.length === 0) {
     switch (archetype) {
       case 'numbered_steps':
         return [
-          '3 steps that actually fix this fast',
-          '4 rules I follow on every project',
-          '5 lessons I learned the hard way',
+          trArch('numbered_steps', 'generic', 0, '3 steps that actually fix this fast'),
+          trArch('numbered_steps', 'generic', 1, '4 rules I follow on every project'),
+          trArch('numbered_steps', 'generic', 2, '5 lessons I learned the hard way'),
         ];
       case 'paradox_manifesto':
         return [
-          'Why trying harder is slowing you down',
-          'The quiet habit beating flashy advice',
-          'What most pros refuse to admit early',
+          trArch('paradox_manifesto', 'generic', 0, 'Why trying harder is slowing you down'),
+          trArch('paradox_manifesto', 'generic', 1, 'The quiet habit beating flashy advice'),
+          trArch('paradox_manifesto', 'generic', 2, 'What most pros refuse to admit early'),
         ];
       case 'contrarian_tutorial':
         return [
-          'Stop doing this one beginner habit',
-          'Why popular advice fails in practice',
-          'The simple swap that fixed my results',
+          trArch('contrarian_tutorial', 'generic', 0, 'Stop doing this one beginner habit'),
+          trArch('contrarian_tutorial', 'generic', 1, 'Why popular advice fails in practice'),
+          trArch('contrarian_tutorial', 'generic', 2, 'The simple swap that fixed my results'),
         ];
       case 'experiment_challenge':
         return [
-          'I tested one new habit for 7 days',
-          'What happened when I cut this out',
-          'My honest 30-day experiment results',
+          trArch('experiment_challenge', 'generic', 0, 'I tested one new habit for 7 days'),
+          trArch('experiment_challenge', 'generic', 1, 'What happened when I cut this out'),
+          trArch('experiment_challenge', 'generic', 2, 'My honest 30-day experiment results'),
         ];
       case 'story_confession':
         return [
-          'The mistake that almost made me quit',
-          'What I wish I knew on day one',
-          'The moment my whole approach changed',
+          trArch('story_confession', 'generic', 0, 'The mistake that almost made me quit'),
+          trArch('story_confession', 'generic', 1, 'What I wish I knew on day one'),
+          trArch('story_confession', 'generic', 2, 'The moment my whole approach changed'),
         ];
       default:
         return [
-          '1 beginner mistake I wish I knew sooner',
-          'My 3-step workflow breakdown',
-          'The honest truth I learned the hard way',
+          trArch('default', 'generic', 0, '1 beginner mistake I wish I knew sooner'),
+          trArch('default', 'generic', 1, 'My 3-step workflow breakdown'),
+          trArch('default', 'generic', 2, 'The honest truth I learned the hard way'),
         ];
     }
   }
 
-  const p1 = pillars[0];
-  const p2 = pillars[1 % pillars.length];
-  const p3 = pillars[2 % pillars.length];
+  const localizedPillars = pillars.map((p) => translateNicheFromActiveLanguage(p));
+  const p1 = localizedPillars[0];
+  const p2 = localizedPillars[1 % localizedPillars.length];
+  const p3 = localizedPillars[2 % localizedPillars.length];
 
   let templates: [string, string, string];
   switch (archetype) {
     case 'numbered_steps':
       templates = [
-        `3 ${p1} steps I use every time`,
-        `My 4-step ${p2} framework`,
-        `3 ${p3} rules I never break`,
+        trArch('numbered_steps', 'pillar', 0, `3 ${p1} steps I use every time`, p1),
+        trArch('numbered_steps', 'pillar', 1, `My 4-step ${p2} framework`, p2),
+        trArch('numbered_steps', 'pillar', 2, `3 ${p3} rules I never break`, p3),
       ];
       break;
     case 'paradox_manifesto':
       templates = [
-        `Why less effort wins in ${p1}`,
-        `The quiet truth about ${p2}`,
-        `Why I quit rushing ${p3}`,
+        trArch('paradox_manifesto', 'pillar', 0, `Why less effort wins in ${p1}`, p1),
+        trArch('paradox_manifesto', 'pillar', 1, `The quiet truth about ${p2}`, p2),
+        trArch('paradox_manifesto', 'pillar', 2, `Why I quit rushing ${p3}`, p3),
       ];
       break;
     case 'contrarian_tutorial':
       templates = [
-        `Stop this ${p1} mistake today`,
-        `Why common ${p2} advice fails`,
-        `The ${p3} swap that worked fast`,
+        trArch('contrarian_tutorial', 'pillar', 0, `Stop this ${p1} mistake today`, p1),
+        trArch('contrarian_tutorial', 'pillar', 1, `Why common ${p2} advice fails`, p2),
+        trArch('contrarian_tutorial', 'pillar', 2, `The ${p3} swap that worked fast`, p3),
       ];
       break;
     case 'experiment_challenge':
       templates = [
-        `I tested ${p1} for 7 straight days`,
-        `30 days of changing my ${p2}`,
-        `What happened when I tracked ${p3}`,
+        trArch('experiment_challenge', 'pillar', 0, `I tested ${p1} for 7 straight days`, p1),
+        trArch('experiment_challenge', 'pillar', 1, `30 days of changing my ${p2}`, p2),
+        trArch('experiment_challenge', 'pillar', 2, `What happened when I tracked ${p3}`, p3),
       ];
       break;
     case 'story_confession':
       templates = [
-        `My biggest ${p1} mistake early on`,
-        `What I got wrong about ${p2}`,
-        `Why I almost quit ${p3}`,
+        trArch('story_confession', 'pillar', 0, `My biggest ${p1} mistake early on`, p1),
+        trArch('story_confession', 'pillar', 1, `What I got wrong about ${p2}`, p2),
+        trArch('story_confession', 'pillar', 2, `Why I almost quit ${p3}`, p3),
       ];
       break;
     default:
       templates = [
-        `1 ${p1} mistake to stop making`,
-        `My 3-step ${p2} breakdown`,
-        `The honest truth about ${p3}`,
+        trArch('default', 'pillar', 0, `1 ${p1} mistake to stop making`, p1),
+        trArch('default', 'pillar', 1, `My 3-step ${p2} breakdown`, p2),
+        trArch('default', 'pillar', 2, `The honest truth about ${p3}`, p3),
       ];
       break;
   }
 
-  return templates.map((t) => clampChipText(t, 54));
+  return templates.map((t) => clampChipText(t, 64));
 }
 
 export function buildExpressAdaptRequestPayload(params: {

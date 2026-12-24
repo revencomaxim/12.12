@@ -475,8 +475,16 @@ export function diagnoseCreatorSoul(params: {
       completed: false,
       suggestedFormat: recommendedContrastFormat,
       suggestedTopic: cleanNiche
-        ? `One behind-the-scenes ${cleanNiche} breakdown most creators hide`
-        : 'One behind-the-scenes breakdown most creators skip',
+        ? translateFromActiveLanguage(
+            'workspace:directorEngine.contrastTopicNiche',
+            { niche: cleanNiche },
+            `One behind-the-scenes ${cleanNiche} breakdown most creators hide`
+          )
+        : translateFromActiveLanguage(
+            'workspace:directorEngine.contrastTopicGeneric',
+            undefined,
+            'One behind-the-scenes breakdown most creators skip'
+          ),
     });
   }
 

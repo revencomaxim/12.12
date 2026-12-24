@@ -31,7 +31,7 @@ import { TRACKED_CHANNELS_SYNC_EVENT } from './TrackedChannelsIntelligenceView';
 import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { getUiLanguageMeta } from '../i18n/supportedLanguages';
-import { getLocalizedNicheLabel } from '../i18n/nicheLabels';
+import { getLocalizedNicheLabel, translateNicheFromActiveLanguage } from '../i18n/nicheLabels';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
 import { PUBLIC_PLANS, formatEurCents } from '../utils/publicPricingCatalog';
 import { emitEcosystemEvent } from '../utils/ecosystemBus';
@@ -5820,7 +5820,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (next.radarStatus === 'ready') {
           if (activeMode === 'feed') void fetchFeed({ silent: true, force: true });
           showToast(
-            `VideoRadar library ready for ${next.nicheLabel || defaultNicheLabel || 'your niche'}.`
+            tUi('explore:auto.radarLibraryReadyForNiche', {
+              v1: translateNicheFromActiveLanguage(
+                next.nicheLabel || defaultNicheLabel || tUi('explore:auto.yourNicheFallback')
+              ),
+            })
           );
         } else if (next.radarStatus === 'seeding' && countGrew) {
           if (activeMode === 'feed') void fetchFeed({ silent: true, force: true });
@@ -6600,14 +6604,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         setCanFetchMoreLive(serverHasMore);
       }
 
+      const localizedEffectiveNiche = translateNicheFromActiveLanguage(effectiveNiche);
       showToast(
         fresh.length > 0
-          ? `Batched ${fresh.length} fresh Reels for "${effectiveNiche}".`
+          ? tUi('explore:auto.batchedFreshReelsFor', {
+              v1: fresh.length,
+              v2: localizedEffectiveNiche,
+            })
           : finalExhaustedKeys
-            ? 'All ScrapeCreators API keys are currently exhausted.'
+            ? tUi('explore:auto.allScrapeKeysExhausted')
             : typeof lastPayload.filterEmptyReason === 'string' && lastPayload.filterEmptyReason.trim()
               ? lastPayload.filterEmptyReason.trim()
-              : `No additional unseen Reels found right now for "${effectiveNiche}".`
+              : tUi('explore:auto.noAdditionalUnseenReels', { v1: localizedEffectiveNiche })
       );
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
@@ -8752,7 +8760,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       isPlayingInline={playingReelId === reel.shortcode}
                       isMuted={isMuted}
                       enableMobileCardSnap={enableMobileCardSnap}
-                      adaptButtonLabel="Adapt Script"
+                      adaptButtonLabel={tUi('explore:reelPlayerModal.adaptScript')}
                       thumbRetryVersion={thumbRetryVersion}
                       registerCardRef={registerCardRef}
                       onOpenDetails={openReelModal}

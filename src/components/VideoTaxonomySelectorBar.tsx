@@ -63,48 +63,48 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
     () => [
       {
         value: 'auto',
-        label: TAXONOMY_AUTO_LABEL,
-        sublabel: 'Let Creator Brain pick from your learned playbook',
+        label: t('studio:taxonomy.autoLabel'),
+        sublabel: t('studio:taxonomy.autoFormatDesc'),
       },
       ...VIDEO_DELIVERY_FORMATS.map((item) => ({
         value: item.id,
-        label: item.label,
-        sublabel: item.shortDescription,
+        label: t(`studio:taxonomy.formats.${item.id}.label`),
+        sublabel: t(`studio:taxonomy.formats.${item.id}.desc`),
       })),
     ],
-    []
+    [t]
   );
 
   const styleOptions = useMemo<ObsidianSelectOption[]>(
     () => [
       {
         value: 'auto',
-        label: TAXONOMY_AUTO_LABEL,
-        sublabel: 'Match your saved pacing and playbook winners',
+        label: t('studio:taxonomy.autoLabel'),
+        sublabel: t('studio:taxonomy.autoStyleDesc'),
       },
       ...VIDEO_EDITING_STYLES.map((item) => ({
         value: item.id,
-        label: item.label,
-        sublabel: item.shortDescription,
+        label: t(`studio:taxonomy.styles.${item.id}.label`),
+        sublabel: t(`studio:taxonomy.styles.${item.id}.desc`),
       })),
     ],
-    []
+    [t]
   );
 
   const archetypeOptions = useMemo<ObsidianSelectOption[]>(
     () => [
       {
         value: 'auto',
-        label: TAXONOMY_AUTO_LABEL,
-        sublabel: 'Choose the strongest narrative angle automatically',
+        label: t('studio:taxonomy.autoLabel'),
+        sublabel: t('studio:taxonomy.autoArchetypeDesc'),
       },
       ...VIDEO_CONTENT_ARCHETYPES.map((item) => ({
         value: item.id,
-        label: item.label,
-        sublabel: item.shortDescription,
+        label: t(`studio:taxonomy.archetypes.${item.id}.label`),
+        sublabel: t(`studio:taxonomy.archetypes.${item.id}.desc`),
       })),
     ],
-    []
+    [t]
   );
 
   const hasCustomSelection =

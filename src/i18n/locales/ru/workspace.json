@@ -872,7 +872,7 @@
     "closeImportDrawer": "Закрыть импорт",
     "comments": "комментариев",
     "connectYourInstagramChannel": "Подключите ваш Instagram",
-    "creatorDna": "Creator DNA",
+    "creatorDna": "DNA автора",
     "dateRange": "Диапазон дат",
     "discussionDriver": "Драйвер обсуждений",
     "dismissSyncNotice": "Скрыть уведомление",
@@ -1115,6 +1115,8 @@
   },
   "directorEngine": {
     "activePatternsWhy": "Активных изученных паттернов: {{count}} — добавляйте новые посты, чтобы усилить их.",
+    "contrastTopicGeneric": "Закулисный разбор, который пропускает большинство авторов",
+    "contrastTopicNiche": "Закулисный разбор {{niche}}, который скрывает большинство авторов",
     "focusLauncher": "Фокус-лаунчер",
     "launchFreshPackTitle": "Запустить новый продакшн-пак из 4 частей",
     "launchNichePackTitle": "Запустить новый продакшн-пак для {{niche}}",
@@ -1629,7 +1631,7 @@
         "summary": "Просматривайте Reels, которыми вы поделились через Instagram Direct, и сохраняйте их как рабочие материалы.",
         "tip1Detail": "Отправляйте вдохновляющие Reels во время скроллинга Instagram, чтобы они автоматически попадали сюда.",
         "tip1Label": "Пересылайте Reels на ходу",
-        "tip2Detail": "Сохраняйте лучшие варианты в библиотеку или отправляйте их прямо в Video Analyzer.",
+        "tip2Detail": "Сохраняйте лучшие видео в библиотеку или отправляйте их прямо в Video Analyzer.",
         "tip2Label": "Быстрая сортировка",
         "tip3Detail": "Архивируйте обработанные материалы, чтобы в папке оставались только свежие идеи.",
         "tip3Label": "Держите папку чистой",
@@ -2322,7 +2324,7 @@
     "subtabs": {
       "blueprintsHooks": "Шаблоны / Хуки",
       "carousels": "Карусели",
-      "creatorDna": "Creator DNA",
+      "creatorDna": "DNA автора",
       "feed": "Лента",
       "planUsage": "Тариф и лимиты",
       "profileBrandDna": "Профиль и бренд",
@@ -2475,6 +2477,13 @@
       "workflowProgressAria": "Ваш рабочий процесс"
     }
   },
+  "onboardingPlan": {
+    "hook0": "Главная ошибка в {{niche}}, которая тормозит большинство",
+    "hook1": "Моя система из 3 шагов для {{niche}}, которую повторит каждый за 5 минут",
+    "hook2": "Что реально сработало в {{niche}} на этой неделе (честный разбор)",
+    "hookSprintSubtitle": "Создайте Reel вокруг вашего главного цепляющего заголовка для {{niche}}.",
+    "hookSprintTitle": "Начните с хука на 0–3 секундах"
+  },
   "planCatalog": {
     "free": {
       "h0": "30 стартовых кредитов (бессрочные)",
@@ -2535,6 +2544,8 @@
     "nextReset": "Следующий сброс:",
     "oneTimePack": "Разовый пакет",
     "paymentConfirmedYourYoutumaxCredits": "Оплата подтверждена! Ваши кредиты и тариф YouTuMax синхронизируются.",
+    "perMonth": "/мес.",
+    "perYear": "/год",
     "planAmpUsage": "Тариф и использование",
     "recentCreditActivity": "История операций",
     "recommended": "Рекомендуем",
@@ -2542,7 +2553,18 @@
     "refresh": "Обновить",
     "refreshCreditWallet": "Обновить кошелек",
     "save": "Сохранить",
+    "signInToSyncBody": "Войдите через Google или email, чтобы синхронизировать кредиты, подписку и Creator DNA на всех устройствах.",
     "signOut": "Выйти",
+    "statAiBoards": "Доски AI-агентов",
+    "statCarousels": "Карусели",
+    "statQuickNotes": "Быстрые заметки",
+    "statScripts": "Сценарии",
+    "statusActive": "Активна",
+    "statusCanceled": "Отменена",
+    "statusFreePlan": "Бесплатный план",
+    "statusPastDue": "Просрочен платеж",
+    "statusTrialing": "Пробный период",
+    "statusUnlimitedOwner": "Владелец Unlimited",
     "studioSettings": "Настройки студии",
     "toolStepsTurn": "шагов инструментов/ход",
     "topUpCredits": "Пополнить кредиты",
@@ -2551,7 +2573,9 @@
     "upgradeYourMonthlyCreditAllowance": "Увеличить лимит ежемесячных кредитов",
     "viewSystemStatusAdmin": "Статус системы (Админ)",
     "workspaceInventory": "Инвентарь рабочего пространства",
-    "yearly2MonthsFree": "Ежегодно (2 месяца бесплатно)"
+    "workspaceSavedLocally": "Рабочая область сохранена локально в браузере.",
+    "yearly2MonthsFree": "Ежегодно (2 месяца бесплатно)",
+    "yearlyPriceSummary": "{{monthly}} · оплата {{yearly}}"
   },
   "playbookHub": {
     "activeAiPlaybookSignals": "Активные сигналы AI Playbook",
@@ -2629,6 +2653,17 @@
     "sweetSpot": "Идеальный формат",
     "targetRuntime": "Целевая длительность",
     "winningAngleReference": "Референс победного угла"
+  },
+  "pulseSignals": {
+    "awaitingDurationData": "Ожидание данных о длительности",
+    "awaitingDurationDetail": "Синхронизируйте Reels с данными о длительности и просмотрах, чтобы найти идеальный темп.",
+    "durationLeadsBadge": "{{label}} лидирует",
+    "durationMultDetail": "{{avg}} {{metric}} ({{count}} Reels). Худший: {{worst}} — {{worstAvg}}.",
+    "durationMultHeadline": "{{label}} · {{mult}}x в среднем",
+    "durationSingleDetail": "В среднем {{avg}} {{metric}}. Протестируйте другую длительность для сравнения.",
+    "durationSingleHeadline": "{{label}} ({{count}} Reels)",
+    "needReels": "Нужны Reels",
+    "oneLengthBand": "1 диапазон длины"
   },
   "quickJump": {
     "closeQuickJump": "Закрыть быстрый переход",
@@ -2750,7 +2785,7 @@
       }
     },
     "lifecycle": {
-      "carousel": "Carousel",
+      "carousel": "Карусель",
       "film": "Съемка",
       "idea": "Идея",
       "published": "Опубликовано",
@@ -2759,20 +2794,20 @@
     "quickModes": {
       "director-audit": {
         "description": "Проверьте открытый сценарий по фрагментам на предмет удержания, темпа и ясности хука.",
-        "label": "Director Audit",
-        "shortLabel": "Director Audit",
+        "label": "Аудит режиссера",
+        "shortLabel": "Аудит режиссера",
         "starterPrompt": "Проведи аудит моего открытого сценария по фрагментам и укажи, где зрители могут уйти и как это исправить."
       },
       "hook-rewrite": {
         "description": "Создайте 5 более острых хуков (0-3 сек) для текущего проекта.",
-        "label": "Hook Rewrite",
-        "shortLabel": "Hook Rewrite",
+        "label": "Переписать хук",
+        "shortLabel": "Переписать хук",
         "starterPrompt": "Перепиши хук (0–3 сек) моего открытого проекта, предложив 5 более острых вариантов (визуальный кадр + текст на экране + вступительная фраза)."
       },
       "recording-recipe": {
         "description": "Получите план съемки: настройки камеры, свет, звук и 3-кадровый план.",
-        "label": "Recording Recipe",
-        "shortLabel": "Recording Recipe",
+        "label": "Сценарий съемки",
+        "shortLabel": "Сценарий съемки",
         "starterPrompt": "Составь практичный Recording Recipe (кадрирование, свет, настройки камеры/объектива, звук и план из 3 кадров) для съемки моего открытого сценария."
       },
       "strategy": {

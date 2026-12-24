@@ -922,7 +922,15 @@
     "startHereAdaptToYourDna": "Start here — adapt to your DNA",
     "tapForSound": "Tap for sound",
     "views": "views",
-    "views2": "VIEWS"
+    "views2": "VIEWS",
+    "age": {
+      "m": "{{count}}m ago",
+      "h": "{{count}}h ago",
+      "d": "{{count}}d ago",
+      "w": "{{count}}w ago",
+      "mo": "{{count}}mo ago",
+      "y": "{{count}}y ago"
+    }
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Add Reel URL",
@@ -974,7 +982,25 @@
     "topicNiche": "TOPIC / NICHE",
     "unseenVideosReadyInYourLibrary": "unseen videos ready in your library",
     "videoFormat": "VIDEO FORMAT",
-    "videoradarLanguageMode": "VideoRadar Language Mode"
+    "videoradarLanguageMode": "VideoRadar Language Mode",
+    "all": "All",
+    "clearing": "Clearing...",
+    "sort": {
+      "fresh_mix": "Fresh Mix",
+      "views": "Top Views",
+      "outlier_score": "Highest Outlier",
+      "posted_at": "Newest",
+      "engagement_rate": "Engagement"
+    },
+    "searchScopeOpt": {
+      "auto": "Auto",
+      "topic": "Topics & Brands",
+      "creator": "Creators",
+      "audio": "Audio / Sounds",
+      "hook": "Hooks & Transcripts",
+      "hashtag": "Hashtags"
+    },
+    "langOnly": "{{language}} Only"
   },
   "weeklyPlan": {
     "focus": {
@@ -1355,7 +1381,12 @@
     "statusDueCount": "Due ({{v1}})",
     "statusPinnedCount": "Pinned ({{v1}})",
     "statusBuiltCount": "Built ({{v1}})",
-    "filterByCategory": "Filter by category"
+    "filterByCategory": "Filter by category",
+    "radarLibraryReadyForNiche": "VideoRadar library ready for {{v1}}.",
+    "yourNicheFallback": "your niche",
+    "batchedFreshReelsFor": "Batched {{v1}} fresh Reels for \"{{v2}}\".",
+    "allScrapeKeysExhausted": "All ScrapeCreators API keys are currently exhausted.",
+    "noAdditionalUnseenReels": "No additional unseen Reels found right now for \"{{v1}}\"."
   },
   "formats": {
     "talking_head": {
@@ -1501,5 +1532,8 @@
     "orLoadOneOfYourSaved": "Or Load One of Your Saved Scripts",
     "hookCategory": "Hook category",
     "postedWithin": "Posted Within"
+  },
+  "radar": {
+    "generalTrendingSubtitle": "General Trending · Set your niche in Creator DNA"
   }
 }

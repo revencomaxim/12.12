@@ -96,7 +96,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               <span className="text-[#8a8f98]/50 mx-1.5">·</span>
               {t('explore:productionCalendar.scriptsCount', { count: summary.activeScriptCount })}
               <span className="text-[#8a8f98]/50 mx-1.5">·</span>
-              <span className="text-[#22c55e]">{streakWeeks}{t('explore:productionCalendar.wStreak')}</span>
+              <span className="text-[#22c55e]">{streakWeeks}{' '}{t('explore:productionCalendar.wStreak')}</span>
             </span>
           </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8a8f98] shrink-0 whitespace-nowrap">

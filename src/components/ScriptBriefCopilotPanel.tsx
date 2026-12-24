@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { translateNicheFromActiveLanguage } from '../i18n/nicheLabels';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import {
   AlertCircle,
@@ -128,11 +129,16 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
 
   const latestAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
   const cleanNiche = (groundedNiche || '').trim();
+  const localizedNiche = cleanNiche ? translateNicheFromActiveLanguage(cleanNiche) : '';
   const hasDna = Boolean(contextUsed?.hasDna || cleanNiche);
   const activeContextSources = [
-    hasDna ? (cleanNiche ? `DNA (${cleanNiche})` : 'DNA') : null,
-    contextUsed?.hasBrainMemory ? 'Brain' : null,
-    contextUsed?.hasChannelPulse ? 'Channel Pulse' : null,
+    hasDna
+      ? localizedNiche
+        ? t('studio:briefCopilot.sourceDnaWithNiche', { niche: localizedNiche })
+        : t('studio:briefCopilot.sourceDna')
+      : null,
+    contextUsed?.hasBrainMemory ? t('studio:briefCopilot.sourceBrain') : null,
+    contextUsed?.hasChannelPulse ? t('studio:briefCopilot.sourceChannelPulse') : null,
   ].filter((label): label is string => Boolean(label));
 
   const showContextPill = Boolean(contextUsed || cleanNiche);

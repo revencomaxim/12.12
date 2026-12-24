@@ -1,4 +1,426 @@
 {
+  "adaptFormats": {
+    "before_after": {
+      "ctaVerb": "Criar Transformação",
+      "deliveryPresets": {
+        "0": "Revelação com Match-Cut Estático",
+        "1": "Transição Snap / Whip-Pan",
+        "2": "Sequência de Progresso de Vários Dias",
+        "3": "Revelação de Raw para Colorizado / Processo"
+      },
+      "displayLabel": "Revelação Antes / Depois",
+      "modeSelector": {
+        "label": "Estilo de revelação",
+        "options": {
+          "narrated_vo": {
+            "description": "VO direto guiando pela revelação do Antes, Ponto de Virada e Depois.",
+            "label": "Transformação Narrada (VO)",
+            "shortLabel": "VO Narrado"
+          },
+          "split_comparison": {
+            "description": "Comparação visual lado a lado ou com corte de transição com rótulos e SFX mínimos.",
+            "label": "Comparação Dividida Raw",
+            "shortLabel": "Comparação Dividida"
+          },
+          "visual_reveal": {
+            "description": "Sem diálogos — apenas contraste por match-cut, SFX e rótulos nítidos na tela.",
+            "label": "Revelação Visual (Música + Texto)",
+            "shortLabel": "Revelação Visual"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Qual é o estado 'Antes' vs. o resultado 'Depois'?",
+        "placeholder": "ex: Clipe S-Log cinza plano -> color grade noturna moody no DaVinci"
+      },
+      "secondaryField": {
+        "label": "Principais passos, ferramentas ou tempo da mudança (opcional)",
+        "placeholder": "ex: Grade de 6 nós de contraste/lift/halftime + Black Mist 1/4 em 2 minutos"
+      },
+      "settingsFormatSummary": "Revelação de Transformação",
+      "shortLabel": "Antes / Depois"
+    },
+    "cinematic_broll": {
+      "ctaVerb": "Criar Lista de Cortes",
+      "deliveryPresets": {
+        "0": "Cinematográfico Handheld / Gimbal",
+        "1": "Tripé Estático Moody",
+        "2": "Montagem de Cortes Rápidos / Speed-Ramp",
+        "3": "Sequência POV Macro / Detalhes"
+      },
+      "displayLabel": "B-Roll Cinematográfico",
+      "modeSelector": {
+        "label": "Estilo de áudio",
+        "options": {
+          "minimal_text": {
+            "description": "Música + SFX com cartões de título intencionais e esparsos na tela.",
+            "label": "Sobreposição de Texto Mínima",
+            "shortLabel": "Texto Mínimo"
+          },
+          "music_sfx": {
+            "description": "Sem falas — apenas cortes visuais, design de som e sincronia com a batida.",
+            "label": "Apenas Música + SFX",
+            "shortLabel": "Música + SFX"
+          },
+          "short_vo": {
+            "description": "Lista de cortes focada no visual combinada com linhas de VO poéticas/pé no chão.",
+            "label": "Voiceover Curto",
+            "shortLabel": "VO Curto"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "O que você está filmando e onde?",
+        "placeholder": "ex: Preparo de café expresso ao amanhecer em um beco nebuloso de Kyoto em 35mm..."
+      },
+      "secondaryField": {
+        "label": "Clima, sentimento ou batida da história (opcional)",
+        "placeholder": "ex: Disciplina silenciosa às 4 da manhã..."
+      },
+      "settingsFormatSummary": "Lista de Cortes Cinematográficos",
+      "shortLabel": "B-Roll Cinematográfico"
+    },
+    "listicle_tips": {
+      "ctaVerb": "Criar Listicle",
+      "deliveryPresets": {
+        "0": "B-Roll Numerado de Corte Rápido",
+        "1": "Jump-Cut Impactante para a Câmera",
+        "2": "Checklist em Cartão de Texto sobre a Filmagem",
+        "3": "Cheat Sheet Visual para Salvar"
+      },
+      "displayLabel": "Listicle / Dicas Rápidas",
+      "modeSelector": {
+        "label": "Estilo de listicle",
+        "options": {
+          "punchy_camera_list": {
+            "description": "Fala impactante para a câmera interrompida por B-roll numerado ou cortes de prova.",
+            "label": "Lista de Corte de Câmera Rápido",
+            "shortLabel": "Lista de Câmera"
+          },
+          "rapid_spoken_broll": {
+            "description": "Contagem regressiva em VO acelerado combinada com resets visuais e selos numerados.",
+            "label": "Fala Rápida + B-Roll",
+            "shortLabel": "VO Rápido"
+          },
+          "text_over_visuals": {
+            "description": "Sem diálogos — checklist visual sincronizado com a batida com cartões numerados na tela.",
+            "label": "Checklist de Música + Texto",
+            "shortLabel": "Checklist de Texto"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Sobre o que são suas dicas, erros ou regras?",
+        "placeholder": "ex: 3 erros de filmagem noturna que deixam sua imagem com aspecto sujo"
+      },
+      "secondaryField": {
+        "label": "Itens específicos para incluir (opcional)",
+        "placeholder": "ex: 1. Velocidade do obturador errada, 2. Pretos esmagados, 3. Ignorar luzes práticas"
+      },
+      "settingsFormatSummary": "Folha de Listicle Rápido",
+      "shortLabel": "Listicle / Dicas"
+    },
+    "pov_day_in_life": {
+      "ctaVerb": "Criar Storyboard POV",
+      "deliveryPresets": {
+        "0": "POV Primeira Pessoa (Óculos / Handheld)",
+        "1": "Rotina com Câmera Fixa (Tripé)",
+        "2": "ASMR Ambiente de Dia a Dia",
+        "3": "Mini-Vlog de Caminhada e Conversa"
+      },
+      "displayLabel": "POV / Dia a Dia",
+      "modeSelector": {
+        "label": "Estilo de POV",
+        "options": {
+          "asmr_text": {
+            "description": "Sem diálogos — design de som diegético rico e texto minimalista.",
+            "label": "ASMR / Ambiente + Texto",
+            "shortLabel": "ASMR + Texto"
+          },
+          "candid_vo": {
+            "description": "Pensamentos em primeira pessoa sem filtros sobre cenas reais da rotina.",
+            "label": "Vlog com VO Sincero",
+            "shortLabel": "VO Sincero"
+          },
+          "pov_action": {
+            "description": "Imersão física pura em primeira pessoa com áudio ambiente ao vivo.",
+            "label": "Ação POV em Primeira Pessoa",
+            "shortLabel": "Ação POV"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Que dia, rotina ou momento POV você está documentando?",
+        "placeholder": "ex: Trabalhando 10 horas e ainda filmando e estudando depois"
+      },
+      "secondaryField": {
+        "label": "Tensão honesta, objetivo ou lição deste dia (opcional)",
+        "placeholder": "ex: Cansado, sem glamour, sem desculpas — mantendo o foco mesmo assim"
+      },
+      "settingsFormatSummary": "Storyboard de POV",
+      "shortLabel": "POV / Dia a Dia"
+    },
+    "skit_character": {
+      "ctaVerb": "Criar Roteiro de Esquete",
+      "deliveryPresets": {
+        "0": "Solo 2 Papéis com Olhares Opostos",
+        "1": "POV Direto de Personagem Único",
+        "2": "2 Pessoas com Troca Rápida",
+        "3": "Esquete de Comédia com Regra de 3"
+      },
+      "displayLabel": "Esquete / Atuação",
+      "modeSelector": {
+        "label": "Configuração da esquete",
+        "options": {
+          "duo_dialogue": {
+            "description": "Dois atores trocando falas rápidas com timing preciso de corte/contra-corte.",
+            "label": "Esquete para 2 Pessoas",
+            "shortLabel": "Esquete em Dupla"
+          },
+          "pov_character_rant": {
+            "description": "Um personagem distinto falando direto para a câmera com batidas cômicas crescentes.",
+            "label": "POV de Personagem Único",
+            "shortLabel": "POV de Personagem"
+          },
+          "solo_two_roles": {
+            "description": "Um criador interpretando ambos os personagens usando olhares opostos e objetos de cena.",
+            "label": "Criador Solo (2 Papéis)",
+            "shortLabel": "Solo 2 Papéis"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Que tensão de nicho ou cenário de dois personagens você está encenando?",
+        "placeholder": "ex: Cliente pedindo \"só um ajuste rápido\" vs editor exausto às 23h"
+      },
+      "secondaryField": {
+        "label": "Os dois papéis ou a reviravolta final (opcional)",
+        "placeholder": "ex: CLIENTE vs EDITOR — o cliente acaba escolhendo a Versão 1 mesmo"
+      },
+      "settingsFormatSummary": "Roteiro de Esquete Multi-Papel",
+      "shortLabel": "Esquete / Personagem"
+    },
+    "split_screen_comparison": {
+      "ctaVerb": "Criar Comparação",
+      "deliveryPresets": {
+        "0": "Tela Dividida Topo / Base",
+        "1": "Comparação Esquerda / Direita A vs B",
+        "2": "Sobreposição de Reação com Green-Screen",
+        "3": "Lado a Lado Silencioso com Texto"
+      },
+      "displayLabel": "Tela Dividida / Comparação",
+      "modeSelector": {
+        "label": "Estilo de comparação",
+        "options": {
+          "green_screen_reaction": {
+            "description": "Criador inserido reagindo com comentários afiados sobre filmagens de referência.",
+            "label": "Reação com Green-Screen",
+            "shortLabel": "Green-Screen"
+          },
+          "side_by_side_vs": {
+            "description": "Contraste A vs B em tela dividida com veredito falado e selos comparativos.",
+            "label": "Lado a Lado (X vs Y)",
+            "shortLabel": "Lado a Lado"
+          },
+          "silent_visual_vs": {
+            "description": "Sem diálogos — prova visual lado a lado com rótulos comparativos claros.",
+            "label": "Divisão Visual Silenciosa + Texto",
+            "shortLabel": "Divisão Silenciosa"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Quais duas coisas você está comparando (ou reagindo)?",
+        "placeholder": "ex: Iluminação de janela de €0 vs luz de estúdio de €150 ao entardecer"
+      },
+      "secondaryField": {
+        "label": "O vencedor surpreendente ou a lição principal (opcional)",
+        "placeholder": "ex: A luz da janela sem custo vence o equipamento com preenchimento negativo"
+      },
+      "settingsFormatSummary": "Folha de Comparação / Reação",
+      "shortLabel": "Tela Dividida"
+    },
+    "storytelling_minidoc": {
+      "ctaVerb": "Criar Storyboard",
+      "deliveryPresets": {
+        "0": "Mini-Doc Narrado + B-Roll",
+        "1": "Storytime na Câmera + Provas Visuais",
+        "2": "História de Origem + Clipes de Arquivo",
+        "3": "Estudo de Caso + Prova em Tela"
+      },
+      "displayLabel": "Storytelling / Mini-Doc",
+      "modeSelector": {
+        "label": "Estilo de storytelling",
+        "options": {
+          "case_study": {
+            "description": "Narrativa estruturada ancorada com provas em tela, métricas e ponto de virada.",
+            "label": "Análise de Estudo de Caso",
+            "shortLabel": "Estudo de Caso"
+          },
+          "direct_storytime": {
+            "description": "História direta para a câmera, com cortes precisos, provas visuais, clipes e mudanças de áudio.",
+            "label": "Storytime + Provas",
+            "shortLabel": "Storytime"
+          },
+          "narrated_minidoc": {
+            "description": "Arco de documentário narrado in-medias-res, combinado com arquivos e B-Roll de reconstituição.",
+            "label": "Mini-Doc (VO + Visual)",
+            "shortLabel": "Mini-Doc"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Qual é a história, ponto de virada ou estudo de caso?",
+        "placeholder": "ex: Como turnos de 10 horas me forçaram a criar um sistema de conteúdo real"
+      },
+      "secondaryField": {
+        "label": "Reviravolta, prova ou lição aprendida (opcional)",
+        "placeholder": "ex: Quase desisti no 2º mês até que um vídeo bruto atingiu 90 mil visualizações"
+      },
+      "settingsFormatSummary": "Storyboard de Mini-Doc",
+      "shortLabel": "Storytelling"
+    },
+    "street_interview": {
+      "ctaVerb": "Criar Guia de Entrevista",
+      "deliveryPresets": {
+        "0": "Entrevista Rápida na Rua",
+        "1": "Caminhada e Conversa com Microfone",
+        "2": "Podcast com 2 Câmeras (Ombro)",
+        "3": "Q&A com Microfone de Mão"
+      },
+      "displayLabel": "Entrevista de Rua / Podcast",
+      "modeSelector": {
+        "label": "Estilo de entrevista",
+        "options": {
+          "podcast_clip": {
+            "description": "Clipe de podcast com duas câmeras, começando no meio do debate com cortes precisos.",
+            "label": "Clipe de Podcast / Sentado",
+            "shortLabel": "Clipe de Podcast"
+          },
+          "street_rapid_fire": {
+            "description": "Pergunta de rua polarizadora com passagens rápidas de microfone e reações impactantes.",
+            "label": "Entrevista Rápida de Rua",
+            "shortLabel": "Q&A de Rua"
+          },
+          "two_person_convo": {
+            "description": "Diálogo sincero entre duas pessoas com perguntas de acompanhamento e contra-argumentos.",
+            "label": "Conversa com 2 Microfones",
+            "shortLabel": "Conversa a Dois"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Qual pergunta ousada ou debate você apresentará aos convidados?",
+        "placeholder": "ex: Perguntando a fotógrafos de rua qual lente cara eles mais se arrependem de comprar"
+      },
+      "secondaryField": {
+        "label": "Vibe do convidado, cenário ou reviravolta (opcional)",
+        "placeholder": "ex: Pergunte qual kit único eles escolheriam se começassem com €500 hoje"
+      },
+      "settingsFormatSummary": "Roteiro de Entrevista / Conversa",
+      "shortLabel": "Entrevista"
+    },
+    "talking_head": {
+      "ctaVerb": "Adaptar Roteiro",
+      "deliveryPresets": {
+        "0": "Falando para câmera + B-Roll",
+        "1": "Voiceover + B-Roll",
+        "2": "POV / Caminhada e Conversa",
+        "3": "Take Único para a Câmera"
+      },
+      "displayLabel": "Talking Head",
+      "primaryField": {
+        "label": "Sobre o que é o seu vídeo?",
+        "placeholder": "ex: Por que levar 1 lente é melhor do que 3 em viagens solo..."
+      },
+      "secondaryField": {
+        "label": "Sua prova real ou detalhe da história (opcional)",
+        "placeholder": "ex: Minha filmagem de 12 dias em Kyoto com uma única lente 35mm..."
+      },
+      "settingsFormatSummary": "Falando para câmera + B-Roll",
+      "shortLabel": "Talking Head"
+    },
+    "tutorial_breakdown": {
+      "ctaVerb": "Criar Tutorial",
+      "deliveryPresets": {
+        "0": "Gravação de Tela + Zoom",
+        "1": "Demonstração de Mãos / Overhead",
+        "2": "Passo a Passo na Câmera + Cortes",
+        "3": "Demonstração Rápida em Texto"
+      },
+      "displayLabel": "Tutorial / Passo a Passo",
+      "modeSelector": {
+        "label": "Estilo de tutorial",
+        "options": {
+          "camera_demo": {
+            "description": "Passo a passo na câmera com foco no resultado, alternando com demonstrações de cada etapa.",
+            "label": "Demonstração na Câmera",
+            "shortLabel": "Demo na Câmera"
+          },
+          "silent_text_demo": {
+            "description": "Sem fala — demonstração puramente visual com textos numerados claros.",
+            "label": "Visual Silencioso + Texto",
+            "shortLabel": "Passos Silenciosos"
+          },
+          "step_by_step_vo": {
+            "description": "Voiceover direto e imperativo, sincronizado com cada etapa na tela ou com as mãos.",
+            "label": "Demonstração com VO",
+            "shortLabel": "Demo com VO"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Qual habilidade, fluxo de trabalho ou configuração você está ensinando?",
+        "placeholder": "ex: Meu color grade noturno no DaVinci com 6 ajustes em menos de 60 segundos"
+      },
+      "secondaryField": {
+        "label": "Passos exatos, valores ou erros comuns (opcional)",
+        "placeholder": "ex: Contraste, Temp, Lift, Sombras, Luz, Raio — evite LUTs pesados"
+      },
+      "settingsFormatSummary": "Passo a Passo de Tutorial",
+      "shortLabel": "Tutorial"
+    },
+    "voiceover_broll": {
+      "ctaVerb": "Criar VO + B-Roll",
+      "deliveryPresets": {
+        "0": "Processo contínuo B-Roll + VO",
+        "1": "Montagem lifestyle multi-locais + VO",
+        "2": "Detalhes de mesa/artesanato + VO",
+        "3": "Filmagem noturna atmosférica + VO"
+      },
+      "displayLabel": "Voiceover + B-Roll",
+      "modeSelector": {
+        "label": "Tom do voiceover",
+        "options": {
+          "raw_reflection": {
+            "description": "Voz interna sincera e fundamentada, combinada com filmagens reais.",
+            "label": "Reflexão Crua",
+            "shortLabel": "Reflexão Crua"
+          },
+          "story_narration": {
+            "description": "Arco narrativo de voiceover que se desenrola suavemente em batidas visuais.",
+            "label": "Narração de História",
+            "shortLabel": "Narração de História"
+          },
+          "tactical_essay": {
+            "description": "Lição estruturada e direta, narrada sobre B-roll de processo/artesanato.",
+            "label": "Ensaio Tático",
+            "shortLabel": "Ensaio Tático"
+          }
+        }
+      },
+      "primaryField": {
+        "label": "Sobre o que você está refletindo ou ensinando no voiceover?",
+        "placeholder": "ex: Por que construir disciplina em silêncio às 4 da manhã é melhor do que anunciar suas metas"
+      },
+      "secondaryField": {
+        "label": "Qual atividade ou processo físico você está filmando por baixo? (opcional)",
+        "placeholder": "ex: Passando café, amarrando os tênis, caminhando no escuro antes do trabalho"
+      },
+      "settingsFormatSummary": "Storyboard de VO + B-Roll",
+      "shortLabel": "Voiceover + B-Roll"
+    }
+  },
   "ariaLabels": {
     "contentArchetype": "Arquétipo de conteúdo",
     "directorTtsVoice": "Voz de IA do diretor",
@@ -50,7 +472,7 @@
     "bRollFramingAndMovement": "Enquadramento e movimento de B-Roll para {{v1}}",
     "bRollFramingFor": "Enquadramento de B-Roll para {{v1}}",
     "batchFilmAllRoleA": "Grave em lote todas as falas do Papel A primeiro, depois troque o acessório para o Papel B...",
-    "beat": "Beat {{v1}}: {{v2}} ({{v3}})",
+    "beat": "Batida {{v1}}: {{v2}} ({{v3}})",
     "beatLabel": "Rótulo do beat {{v1}}",
     "beatPacingProportions": "Proporções de ritmo do beat {{v1}}",
     "beatSectionName": "Nome da seção do beat {{v1}}",
@@ -400,11 +822,16 @@
     "retry": "Tentar novamente",
     "reverted": "Revertido",
     "sendMessageToAskAi": "Enviar mensagem para Ask AI",
+    "sourceBrain": "Cérebro",
+    "sourceChannelPulse": "Channel Pulse",
+    "sourceDna": "DNA",
+    "sourceDnaWithNiche": "DNA ({{niche}})",
     "thinkingLikeADirector": "Pensando como um diretor...",
     "undo": "Desfazer",
     "used": "Usado"
   },
   "briefInterview": {
+    "adaptThisFormat": "Adaptar este formato",
     "adaptWorkflowMode": "Modo de adaptação de fluxo",
     "adaptsIntakeOutputStructure": "Adapta a estrutura de entrada e saída",
     "add": "Adicionar",
@@ -419,15 +846,16 @@
     "askAi": "Perguntar à AI",
     "back": "Voltar",
     "backToBrief": "Voltar ao Brief",
-    "beat": "Beat",
-    "beats": "beats)",
-    "beats2": "beats",
-    "beats3": "Beats)",
-    "beats4": "beats ·",
+    "beat": "Batida",
+    "beats": "batidas)",
+    "beats2": "batidas",
+    "beats3": "Batidas)",
+    "beats4": "batidas ·",
     "blueprint": "Blueprint",
     "brief": "Brief",
     "briefAndAskAiTabs": "Abas de Brief e Ask AI",
     "briefSteps": "Passos do brief",
+    "buildScriptBrief": "Criar brief de roteiro",
     "cancel": "Cancelar",
     "chooseAdaptationFormat": "Escolha o formato de adaptação",
     "clear": "Limpar",
@@ -497,6 +925,7 @@
     "pickAHookAboveOrWrite": "Escolha um hook acima ou escreva o seu...",
     "pickASparkAboveOrWrite": "— escolha uma inspiração acima ou escreva a sua",
     "pickOrWriteYourOpeningHook": "— escolha ou escreva seu hook de abertura e ângulo da história, ou pule direto para 3 ideias.",
+    "pickYourScriptDirection": "Escolha a direção do seu roteiro",
     "pitchingIdeas": "Gerando ideias...",
     "polishAndFootageControls": "Controles de refinamento e filmagem",
     "polishFootageControls": "Refinamento e Controles de Filmagem",
@@ -547,6 +976,59 @@
     "yourRealProofOrStoryDetail": "Sua prova real ou detalhe da história",
     "yourVideoIdea": "Sua ideia de vídeo"
   },
+  "briefOptions": {
+    "angles": {
+      "debatable_take": {
+        "label": "A Opinião Polêmica",
+        "placeholder": "ex: Roteiros de cortes rápidos arruínam viagens solo—filmagens lentas vencem sempre.",
+        "question": "Qual opinião aqui fará metade dos comentários concordar e a outra metade discordar?"
+      },
+      "friction_mistake": {
+        "label": "O Atrito / Erro Sincero",
+        "placeholder": "ex: Levei 8kg de equipamento e perdi o único momento de golden-hour.",
+        "question": "O que deu errado, pareceu estranho ou a maioria das pessoas entende errado aqui?"
+      },
+      "turning_point": {
+        "label": "O Ponto de Virada / Resultado",
+        "placeholder": "ex: No segundo em que parei de forçar 5 paradas por dia, cada clipe pareceu cinema.",
+        "question": "O que mudou sua mente—ou qual é a regra única que o espectador leva consigo?"
+      },
+      "visual_proof": {
+        "label": "Sua Prova Visual / Recibo",
+        "placeholder": "ex: Corte de timeline lado a lado comparando filmagem bruta vs ritmo tratado.",
+        "question": "Qual clipe real, timeline ou antes/depois prova seu ponto na tela?"
+      }
+    },
+    "ending": {
+      "clean_cut": "Sem CTA (Corte Limpo)",
+      "comment_debate": "Debate nos comentários",
+      "dm_keyword": "Palavra-chave para DM",
+      "loop_to_hook": "Loop para o gancho",
+      "soft_follow": "Seguir sutil"
+    },
+    "footage": {
+      "existing_broll": "Já tenho B-Roll",
+      "image_notes": "De notas de imagem",
+      "screen_timeline": "Tela / Timeline",
+      "shooting_fresh": "Filmar novo conteúdo"
+    },
+    "goal": {
+      "attractReach": "Atrair / Alcance",
+      "buildTrust": "Construir confiança",
+      "growFollowers": "Ganhar seguidores",
+      "matchReelCta": "Combinar CTA do Reel",
+      "nurtureTrust": "Nutrir / Construir confiança",
+      "positionExpertise": "Posicionar / Mostrar autoridade",
+      "showExpertise": "Mostrar autoridade",
+      "sparkDiscussion": "Gerar discussão"
+    },
+    "tone": {
+      "cinematic_calm": "Cinematográfico e calmo",
+      "raw_unfiltered": "Cru e sem filtros",
+      "sharp_contrarian": "Ácido e contrariador",
+      "tactical_fast": "Tático e rápido"
+    }
+  },
   "captionToolbar": {
     "copiedForIg": "Copiado para o IG",
     "copyForIg": "Copiar para o IG",
@@ -596,6 +1078,23 @@
     "outlierBadge": "{{multiplier}}x fora da curva",
     "untitledScript": "Roteiro sem título",
     "viewsCount": "{{count}} visualizações"
+  },
+  "defaultQuestions": {
+    "adaptPromptGeneric": "Qual tópico, opinião ou lição específica você está gravando para o seu nicho?",
+    "adaptPromptWithHandle": "Pegando emprestada a estrutura de ritmo de @{{handle}} — qual tópico, ângulo ou dica específica do seu nicho estamos adaptando aqui?",
+    "completeFieldsToGenerate": "Preencha {{fields}} para gerar",
+    "fieldDeliveryFormat": "Formato de Entrega",
+    "fieldIdea": "Ideia",
+    "fieldTargetLength": "Duração Alvo",
+    "fieldVideoGoal": "Objetivo do Vídeo",
+    "subjectHelper": "Obrigatório — dá ao roteiro seu ponto de vista exato em vez de preenchimento genérico.",
+    "subjectLabel": "Seu Assunto / Conclusão Principal",
+    "subjectOpt0": "O maior erro de iniciante para parar de cometer",
+    "subjectOpt1": "Fluxo de trabalho de 3 passos que uso diariamente",
+    "subjectOpt2": "Prova de antes e depois com um ajuste",
+    "subjectPlaceholder": "ex: Por que superexpor luzes principais achata os tons de pele em Talking Head",
+    "subjectPrompt": "Qual momento, percepção ou erro específico estamos transformando em uma história hoje?",
+    "listAnd": " e "
   },
   "desktopCanvas": {
     "action": "& Ação",
@@ -794,6 +1293,80 @@
     "nextSuggestion": "Próxima sugestão",
     "previousSuggestion": "Sugestão anterior"
   },
+  "expressChips": {
+    "contrarian_tutorial": {
+      "generic": {
+        "0": "Pare de cometer este erro de iniciante",
+        "1": "Por que conselhos populares falham na prática",
+        "2": "A troca simples que corrigiu meus resultados"
+      },
+      "pillar": {
+        "0": "Pare com este erro de {{p}} hoje",
+        "1": "Por que conselhos comuns de {{p}} falham",
+        "2": "A troca de {{p}} que funcionou rápido"
+      }
+    },
+    "default": {
+      "generic": {
+        "0": "1 erro de iniciante que eu queria saber antes",
+        "1": "Meu fluxo de trabalho de 3 etapas",
+        "2": "A verdade honesta que aprendi do jeito difícil"
+      },
+      "pillar": {
+        "0": "1 erro de {{p}} para parar de cometer",
+        "1": "Meu fluxo de {{p}} em 3 etapas",
+        "2": "A verdade honesta sobre {{p}}"
+      }
+    },
+    "experiment_challenge": {
+      "generic": {
+        "0": "Testei um novo hábito por 7 dias",
+        "1": "O que aconteceu quando cortei isso",
+        "2": "Meus resultados honestos de 30 dias de teste"
+      },
+      "pillar": {
+        "0": "Testei {{p}} por 7 dias seguidos",
+        "1": "30 dias mudando meu {{p}}",
+        "2": "O que aconteceu quando rastreei {{p}}"
+      }
+    },
+    "numbered_steps": {
+      "generic": {
+        "0": "3 passos que realmente resolvem isso rápido",
+        "1": "4 regras que sigo em todo projeto",
+        "2": "5 lições que aprendi do jeito difícil"
+      },
+      "pillar": {
+        "0": "3 passos de {{p}} que uso sempre",
+        "1": "Meu framework de {{p}} em 4 passos",
+        "2": "3 regras de {{p}} que nunca quebro"
+      }
+    },
+    "paradox_manifesto": {
+      "generic": {
+        "0": "Por que tentar mais está te atrasando",
+        "1": "O hábito silencioso que supera conselhos chamativos",
+        "2": "O que a maioria dos profissionais evita admitir cedo"
+      },
+      "pillar": {
+        "0": "Por que menos esforço vence em {{p}}",
+        "1": "A verdade silenciosa sobre {{p}}",
+        "2": "Por que parei de apressar {{p}}"
+      }
+    },
+    "story_confession": {
+      "generic": {
+        "0": "O erro que quase me fez desistir",
+        "1": "O que eu queria saber no primeiro dia",
+        "2": "O momento em que toda a minha abordagem mudou"
+      },
+      "pillar": {
+        "0": "Meu maior erro de {{p}} no início",
+        "1": "O que entendi errado sobre {{p}}",
+        "2": "Por que quase desisti de {{p}}"
+      }
+    }
+  },
   "expressModal": {
     "autoFilledEditIfYouWant": "(preenchido automaticamente — edite se desejar)",
     "autoGeneratingYourReadyToFilm": "Gerando automaticamente seu roteiro pronto para filmar...",
@@ -816,13 +1389,40 @@
     "whyItHeldViewers": "Por que manteve a audiência:",
     "yourTopicTwist": "Seu toque no tópico"
   },
+  "expressModel": {
+    "adaptForNiche": "Adaptar \"{{title}}\" para {{niche}}",
+    "adaptForNicheAudience": "Adaptar \"{{title}}\" para {{niche}} ({{audience}})",
+    "angleContrarian": "Abordagem contrariadora",
+    "angleCuriosity": "Lacuna de curiosidade",
+    "angleStoryProof": "História e prova",
+    "defaultAudience": "criadores",
+    "highImpactLesson": "Uma lição de alto impacto em {{niche}} usando a estrutura de hook viral de @{{handle}}",
+    "onScreenContrarian": "PARE DE FAZER {{niche}} ASSIM",
+    "onScreenCuriosity": "A MUDANÇA DE 3 SEGUNDOS EM {{niche}}",
+    "onScreenStoryProof": "O QUE REALMENTE FUNCIONOU ESTA SEMANA",
+    "spokenContrarian": "Pare de copiar conselhos genéricos de {{niche}} — aqui está a jogada mais simples à qual {{audience}} realmente responde.",
+    "spokenCuriosity": "A maioria das pessoas em {{focus}} perde essa mudança de 3 segundos — veja o que acontece quando você inverte.",
+    "spokenStoryProof": "Testei exatamente este detalhamento de {{niche}} esta semana, e um pequeno beat dobrou o tempo de exibição.",
+    "whyContrarian": "Desafia um hábito familiar diretamente para disparar comentários, salvamentos e re-assistidas.",
+    "whyCuriosity": "Abre um loop de curiosidade imediato que força os espectadores a passarem do limite de 3 segundos de scroll.",
+    "whyStoryProof": "Ancora a autoridade em provas do mundo real para que os espectadores fiquem pelo aprendizado específico."
+  },
+  "expressRef": {
+    "depthAutoExtract": "Autoextração ao gerar",
+    "depthCaptionOnly": "Apenas legendas",
+    "depthFullMultimodal": "Blueprint multimodal",
+    "depthTranscriptBlueprint": "Blueprint de transcrição",
+    "durationAuto": "Igual ao Reel · Auto",
+    "durationSec": "Igual ao Reel · ~{{sec}}s",
+    "passiveAutoExtractNote": "A transcrição e a fórmula de batidas serão extraídas automaticamente"
+  },
   "filmingMode": {
     "addBRollDetailsOrVisual": "Adicione detalhes de B-roll ou dicas visuais no editor para montar sua lista de cenas.",
     "areStillUnchecked": "ainda não foram marcados (",
     "autoScroll": "Auto-rolagem",
     "awake": "Ativo",
     "backToScript": "Voltar ao Roteiro",
-    "beatCards": "Beat Cards",
+    "beatCards": "Cartões de batida",
     "blueprintShootSequence": "Sequência de gravação do blueprint",
     "camera": "Câmera",
     "camera2": "Câmera:",
@@ -878,6 +1478,128 @@
     "visualShotFollowCameraFramingAnd": "(Take visual — siga o enquadramento da câmera e as dicas de ação abaixo.)",
     "vo": "VO: “",
     "wpm": "PPM"
+  },
+  "formatChips": {
+    "before_after": {
+      "generic": {
+        "0": "Gravação bruta transformada em visual cinematográfico",
+        "1": "Canto de mesa bagunçado transformado em estúdio limpo",
+        "2": "Rascunho do dia 1 vs resultado final polido"
+      },
+      "pillar": {
+        "0": "Ponto de partida bruto de {{p}} vs resultado final polido",
+        "1": "Configuração simples de {{p}} transformada com 1 ajuste chave",
+        "2": "Antes e depois de melhorar meu fluxo de trabalho de {{p}}"
+      }
+    },
+    "cinematic_broll": {
+      "generic": {
+        "0": "Caminhada na rua na hora dourada com cortes lentos",
+        "1": "Ritual matinal silencioso na luz quente da janela",
+        "2": "Montagem noturna de cidade com detalhes macro"
+      },
+      "pillar": {
+        "0": "Sequência de {{p}} na hora dourada com luz natural",
+        "1": "Montagem de detalhes em close de {{p}} no local",
+        "2": "Caminhada de {{p}} na hora azul com cortes cinéticos"
+      }
+    },
+    "listicle_tips": {
+      "generic": {
+        "0": "3 erros silenciosos arruinando seus resultados agora",
+        "1": "4 regras inegociáveis que sigo em todo projeto",
+        "2": "3 melhorias simples que fazem diferença imediata"
+      },
+      "pillar": {
+        "0": "3 erros de {{p}} arruinando seus resultados agora",
+        "1": "4 regras de {{p}} que sigo em cada projeto",
+        "2": "3 trocas rápidas de {{p}} para um salto de qualidade"
+      }
+    },
+    "pov_day_in_life": {
+      "generic": {
+        "0": "Rotina matinal silenciosa antes do dia de trabalho",
+        "1": "Sessão de trabalho solo tarde da noite após um longo turno",
+        "2": "POV completo da preparação ao fim de algo real"
+      },
+      "pillar": {
+        "0": "Sessão matinal de {{p}} antes da cidade acordar",
+        "1": "Dia real e sem glamour construindo meu ofício de {{p}}",
+        "2": "Repetições de {{p}} após o expediente quando a energia está baixa"
+      }
+    },
+    "skit_character": {
+      "generic": {
+        "0": "Cliente pedindo um ajuste minúsculo vs criador cansado",
+        "1": "Mentalidade de iniciante no dia 1 vs eu realista no ano 3",
+        "2": "Cérebro perfeccionista vs entregar no prazo apertado"
+      },
+      "pillar": {
+        "0": "Cliente vs criador sobre uma revisão minúscula de {{p}}",
+        "1": "Eu iniciante vs eu experiente fazendo trabalho de {{p}}",
+        "2": "Meu cérebro perfeccionista vs meu eu com prazo de {{p}}"
+      }
+    },
+    "split_screen_comparison": {
+      "generic": {
+        "0": "Configuração sem orçamento vs equipamento de estúdio lado a lado",
+        "1": "Erro de iniciante vs correção profissional testada em tempo real",
+        "2": "Reagindo a conselhos virais vs o que realmente funciona"
+      },
+      "pillar": {
+        "0": "{{p}} sem orçamento vs configuração cara lado a lado",
+        "1": "Hábito amador de {{p}} vs ajuste profissional em tempo real",
+        "2": "Hack viral de {{p}} vs meu teste honesto no mundo real"
+      }
+    },
+    "storytelling_minidoc": {
+      "generic": {
+        "0": "O obstáculo que me forçou a reconstruir meu sistema",
+        "1": "Como um projeto honesto mudou toda a minha direção",
+        "2": "Quase desisti até uma descoberta tarde da noite"
+      },
+      "pillar": {
+        "0": "Como uma tentativa falha de {{p}} mudou tudo",
+        "1": "O ponto de virada por trás da minha descoberta em {{p}}",
+        "2": "Por que quase desisti de {{p}} antes de finalmente dar certo"
+      }
+    },
+    "street_interview": {
+      "generic": {
+        "0": "Perguntando aos profissionais qual hábito popular eles abandonaram",
+        "1": "No que iniciantes desperdiçam dinheiro primeiro em nossa área",
+        "2": "Opinião impopular que a maioria tem medo de admitir"
+      },
+      "pillar": {
+        "0": "Perguntando aos profissionais seu maior arrependimento de equipamento de {{p}}",
+        "1": "Opinião impopular de {{p}} com a qual estranhos concordam",
+        "2": "Qual mito de {{p}} desperdiça mais tempo dos iniciantes"
+      }
+    },
+    "tutorial_breakdown": {
+      "generic": {
+        "0": "Meu fluxo de trabalho de 4 passos para resultados limpos rápido",
+        "1": "Configurações exatas que uso sempre no set",
+        "2": "Como corrigir o erro mais comum de iniciante rapidamente"
+      },
+      "pillar": {
+        "0": "Fluxo de trabalho de 4 passos de {{p}} em menos de 60 segundos",
+        "1": "Minhas configurações de {{p}} favoritas para resultados limpos rápido",
+        "2": "Como corrigir saída de {{p}} ruim em três passos"
+      }
+    },
+    "voiceover_broll": {
+      "generic": {
+        "0": "Por que a consistência silenciosa vence anúncios barulhentos",
+        "1": "O que ninguém te conta sobre dominar um ofício",
+        "2": "Como um hábito diário reconstruiu meu foco criativo"
+      },
+      "pillar": {
+        "0": "Por que repetições silenciosas em {{p}} vencem esperar pelo hype",
+        "1": "O que ninguém admite sobre aprender {{p}} sozinho",
+        "2": "Como simplificar minha rotina de {{p}} mudou tudo"
+      }
+    }
   },
   "genSteps": {
     "brief_concepts": {
@@ -1251,7 +1973,7 @@
     "searchHookPatternsPsychologyOrKeywords": "Buscar padrões de hook, psicologia ou palavras-chave...",
     "selected": "Selecionado",
     "smartHookBank": "Banco de Hooks Inteligente",
-    "top": "Top",
+    "top": "Principais",
     "useReferenceVideoHook": "Usar Hook do vídeo de referência",
     "useThisHook": "Usar este Hook"
   },
@@ -1278,7 +2000,7 @@
     "analyzed": "analisado",
     "avgViews": "méd. de views",
     "avoid": "Evite:",
-    "banger": "Banger",
+    "banger": "Sucesso",
     "eG1850": "ex: 1850",
     "eGViewersRewatchedTheOpening": "ex: Espectadores reassistiram à revelação inicial e pediram os passos exatos",
     "eGWhy90OfBeginners": "ex: Por que 90% dos iniciantes desperdiçam seu primeiro mês (140K views)",
@@ -1379,14 +2101,14 @@
     "andCannotWriteWinningRulesTo": "e não pode gravar regras vencedoras na Memória de IA até que métricas numéricas reais sejam obtidas ou registradas.",
     "autoVaultedBanger": "Banger Auto-Arquivado",
     "automaticallyVaultsThisScriptAndRanks": "arquiva automaticamente este roteiro e o classifica por",
-    "banger": "Banger",
+    "banger": "Sucesso",
     "comments": "Comentários",
     "distilling": "Destilando...",
     "eGShowingTheFinishedProof": "ex: Mostrar o resultado final nos primeiros 2s gerou muitos replays e comentários",
     "feedingVerifiedWinsBackIntoAi": "—alimentando vitórias verificadas de volta na Memória de IA.",
     "fetchLiveResults": "Buscar Resultados Reais",
     "fetchingLiveResults": "Buscando resultados...",
-    "flop": "Flop",
+    "flop": "Fracasso",
     "followers": "seguidores",
     "followers2": "+ Seguidores",
     "followersGained": "Seguidores Ganhos",
@@ -1432,7 +2154,7 @@
     },
     "avgViews": "Média de Views",
     "avoid": "Evite:",
-    "banger": "Banger",
+    "banger": "Sucesso",
     "breakouts": "Destaques",
     "cancel": "Cancelar",
     "click": "Clicar",
@@ -1911,22 +2633,194 @@
     "dialogue_skits": {
       "label": "Diálogos e Esquetes",
       "singular": "Roteiro de Diálogo",
+      "tabs": {
+        "spoken": {
+          "label": "Diálogo",
+          "title": "Configuração de Diálogo e Papéis"
+        },
+        "teleprompter": {
+          "label": "Cartões",
+          "title": "Cartões de Fala"
+        },
+        "two_column": {
+          "label": "Gravar",
+          "title": "Checklist de Gravação em Lote"
+        }
+      },
       "tagline": "Roteiros com múltiplos falantes, eyelines opostos e filtros de gravação em lote"
     },
     "scripts": {
       "label": "Roteiros",
       "singular": "Roteiro",
+      "tabs": {
+        "spoken": {
+          "label": "Escrever",
+          "title": "Escrever Roteiro Falado"
+        },
+        "teleprompter": {
+          "label": "Teleprompter",
+          "title": "Leitura Limpa / Teleprompter"
+        },
+        "two_column": {
+          "label": "Gravar",
+          "title": "Folha de Gravação (Dicas de Produção)"
+        }
+      },
       "tagline": "Hooks falados, entrega direta para a câmera e ritmo de teleprompter"
     },
     "shot_lists": {
       "label": "Listas de Tomadas",
       "singular": "Lista de Tomadas",
+      "tabs": {
+        "spoken": {
+          "label": "Lista de Shots",
+          "title": "Lista de Shots (Cartões e Tabela)"
+        },
+        "teleprompter": {
+          "label": "Folha de Dicas",
+          "title": "Folha de Dicas e Timer"
+        },
+        "two_column": {
+          "label": "No Set",
+          "title": "Checklist de Filmagem no Set"
+        }
+      },
       "tagline": "Planos visuais, tabelas de enquadramento e iluminação, e checklists de set"
     },
     "storyboards": {
       "label": "Storyboards",
       "singular": "Storyboard",
+      "tabs": {
+        "spoken": {
+          "label": "Storyboard",
+          "title": "Storyboard de VO + B-Roll"
+        },
+        "teleprompter": {
+          "label": "Cabine de VO",
+          "title": "Cabine de VO (Leitura de Áudio)"
+        },
+        "two_column": {
+          "label": "Gravar",
+          "title": "Checklist de Gravação de B-Roll"
+        }
+      },
       "tagline": "Storyboards lado a lado de VO + B-Roll com cabine de VO focada em áudio"
+    }
+  },
+  "taxonomy": {
+    "archetypes": {
+      "behind_the_scenes": {
+        "desc": "Bastidores, fluxo de trabalho ou anti-haul",
+        "label": "Processo de Bastidores"
+      },
+      "case_study": {
+        "desc": "Exemplo real dissecado beat a beat",
+        "label": "Estudo de Caso / Análise"
+      },
+      "challenge_experiment": {
+        "desc": "Hipótese -> teste -> resultado real",
+        "label": "Desafio / Experimento"
+      },
+      "listicle_ranking": {
+        "desc": "3–5 itens diretos ou comparação de níveis",
+        "label": "Lista / Ranking"
+      },
+      "micro_tutorial": {
+        "desc": "Execução clara e numerada",
+        "label": "Micro-Tutorial Passo a Passo"
+      },
+      "myth_busting": {
+        "desc": "Desafie uma crença comum com evidências",
+        "label": "Quebra de Mitos / Opinião Forte"
+      },
+      "quick_fix": {
+        "desc": "Problema único -> solução imediata e prática",
+        "label": "Solução Rápida de 30s"
+      }
+    },
+    "autoArchetypeDesc": "Escolha automaticamente o ângulo narrativo mais forte",
+    "autoFormatDesc": "Deixe o Creator Brain escolher com base no seu playbook",
+    "autoLabel": "Auto (Melhor do Playbook)",
+    "autoStyleDesc": "Combine com seu ritmo e sucessos do playbook",
+    "formats": {
+      "before_after": {
+        "desc": "Estrutura de revelação de transformação",
+        "label": "Revelação Antes e Depois"
+      },
+      "episodic_series": {
+        "desc": "\"Dia X de...\" ou série de várias partes",
+        "label": "Série Episódica"
+      },
+      "faceless_broll_text": {
+        "desc": "Storytelling visual para vídeos sem áudio",
+        "label": "Sem Rosto / B-Roll + Texto"
+      },
+      "first_person_pov": {
+        "desc": "POV de mãos, mesa de trabalho ou óculos",
+        "label": "POV em Primeira Pessoa"
+      },
+      "green_screen": {
+        "desc": "Criador sobreposto à mídia de referência",
+        "label": "Tela Verde / Comentário de Reação"
+      },
+      "handheld_vlog": {
+        "desc": "Movimento casual com ar espontâneo",
+        "label": "Vlog de Mão / Dia a Dia"
+      },
+      "screen_recording": {
+        "desc": "Software, tutoriais, explicações",
+        "label": "Gravação de Tela / Passo a Passo"
+      },
+      "silent_text_loop": {
+        "desc": "Visual curto em loop + texto de alto valor",
+        "label": "Loop de Texto Silencioso"
+      },
+      "skit_roleplay": {
+        "desc": "Cenário relacionável ou com vários personagens",
+        "label": "Esquete de Comédia / Roleplay"
+      },
+      "split_screen": {
+        "desc": "\"Jeito Errado vs. Jeito Certo\" ou comparação lado a lado",
+        "label": "Tela Dividida"
+      },
+      "street_interview": {
+        "desc": "Perguntas e respostas com pessoas reais",
+        "label": "Entrevista de Rua / Vox Pop"
+      },
+      "talking_head": {
+        "desc": "Fala direta para a câmera",
+        "label": "Talking Head"
+      }
+    },
+    "styles": {
+      "aesthetic_montage": {
+        "desc": "Cortes de B-Roll focados no ritmo",
+        "label": "Transições Estéticas / Montagem"
+      },
+      "fast_cut_retention": {
+        "desc": "Ritmo acelerado, resets visuais frequentes",
+        "label": "Edição de Retenção Fast-Cut"
+      },
+      "mini_doc": {
+        "desc": "Arco narrativo, VO + ambientação de cena",
+        "label": "Documentário / Mini-Doc"
+      },
+      "night_moody": {
+        "desc": "Iluminação prática, sombras atmosféricas",
+        "label": "Noturno de Alto Contraste / Moody"
+      },
+      "quiet_minimalist": {
+        "desc": "Espaço, enquadramento limpo, pouco ruído",
+        "label": "Visual Silencioso / Minimalista"
+      },
+      "raw_native_phone": {
+        "desc": "Lo-fi, autêntico, sem superprodução",
+        "label": "Celular Nativo / Bruto"
+      },
+      "whiteboard_explainer": {
+        "desc": "Esboços, objetos ou diagramas na tela",
+        "label": "Quadro Branco / Explicação Visual"
+      }
     }
   },
   "taxonomyBar": {
