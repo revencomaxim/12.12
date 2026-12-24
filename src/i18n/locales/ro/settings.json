@@ -1,0 +1,805 @@
+{
+  "mastery": {
+    "archetypes": {
+      "complete_beginner": {
+        "description": "Construirea ritmului de postare, depășirea fricii de cameră și folosirea dovezilor autentice din proces.",
+        "label": "Începător complet",
+        "shortLabel": "Începător",
+        "stageBadge": "0–1K"
+      },
+      "monetizing_coach_founder": {
+        "description": "Generarea de încredere, salvări, lead-uri în DM și conversii prin autoritate, fără clickbait agresiv.",
+        "label": "Coach / Fondator",
+        "shortLabel": "Coach / Fondator",
+        "stageBadge": "Lead-uri și Încredere"
+      },
+      "part_time_builder": {
+        "description": "Protejarea timpului limitat prin eficiența batch-urilor și filmări cu efort minim.",
+        "label": "Creator Part-Time",
+        "shortLabel": "Part-Time",
+        "stageBadge": "9–5 / 10h pe săptămână"
+      },
+      "personal_brand_multipillar": {
+        "description": "Unificarea stilului de viață, a expertizei și a educației printr-o perspectivă clară, fără diluarea nișei.",
+        "label": "Brand Personal / Multi-Pillar",
+        "shortLabel": "Multi-Pillar",
+        "stageBadge": "Bazat pe Story"
+      },
+      "plateaued_intermediate": {
+        "description": "Depășirea plafonării vizualizărilor prin optimizarea hook-urilor din Frame-1, a tranzițiilor de 3–7s și a reach-ului.",
+        "label": "Intermediar Plafonat",
+        "shortLabel": "Plafonat",
+        "stageBadge": "5K–50K"
+      }
+    },
+    "skills": {
+      "bridge_retention": "Tranziție 3–7s",
+      "causal_storytelling": "Cauzalitate și Ritm",
+      "funnel_persuasion": "Funnel și Psihologie",
+      "hook_craft": "Creare Hook-uri",
+      "spoken_anti_slop": "Claritate Verbală",
+      "workflow_chaining": "Vizual și CTA"
+    },
+    "verbosity": {
+      "autoPrefix": "Auto · {{label}}",
+      "developing_fading": "În dezvoltare · Fading",
+      "mastered_shorthand": "Stăpânit · Shorthand",
+      "novice_full": "Novice · Complet",
+      "short": {
+        "auto": "Auto",
+        "developing_fading": "Fading",
+        "mastered_shorthand": "Scurt",
+        "novice_full": "Complet"
+      }
+    },
+    "weeklyShootStyles": {
+      "daily_sprint": {
+        "hint": "Filmări/postări zilnice scurte",
+        "label": "Sprint Zilnic"
+      },
+      "weekend_batch": {
+        "hint": "Filmări batch de 3–5 Reels într-o sesiune",
+        "label": "Batch de Weekend"
+      }
+    }
+  },
+  "profileDna": {
+    "account": {
+      "cloudSyncEnabledFallback": "Sincronizarea în cloud activată",
+      "exitGuestBtn": "Ieșire din sesiunea Guest",
+      "eyebrow": "Cont și Sesiune de Sincronizare",
+      "guestSandboxNote": "Sesiune temporară Guest activă. Conectează-te cu Google pentru a salva permanent pe mai multe dispozitive.",
+      "notSignedInNote": "Nu ești conectat la sincronizarea în cloud.",
+      "signInGoogleBtn": "Conectare cu Google",
+      "signOutBtn": "Deconectare",
+      "signedInCreatorFallback": "Creator conectat",
+      "signingInBtn": "Se conectează...",
+      "systemStatusAdminBtn": "Stare Sistem (Admin)"
+    },
+    "aiWorkspace": {
+      "advancedStudiosOffDesc": "Core Loop activ — navigarea și AI Agent rămân concentrate pe Discover, Vault, Script Studio, On-Set Filming și Pipeline. Poți activa oricând fără a pierde date.",
+      "advancedStudiosOnDesc": "Toate cele 21 de studiouri sunt vizibile în navigare și în instrumentele AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
+      "advancedStudiosTitle": "Studiouri Avansate",
+      "autoReferencePulseBtn": "Auto-referențiază câștigătorii din My Channel Pulse în brief-urile și draft-urile AI",
+      "coachingStyleLabel": "Stil de Coaching AI",
+      "coachingStyles": {
+        "calm_strategist": "Strateg Calm",
+        "direct_director": "Regizor Direct",
+        "fast_executor": "Executor Rapid"
+      },
+      "coreLoop": "Core Loop",
+      "defaultStartPageAria": "Pagina de start implicită desktop",
+      "defaultStartPageLabel": "Pagina de start implicită (la deschiderea aplicației)",
+      "dmAutopilotLabel": "Output implicit DM Auto-Pilot (când expeditorul trimite un Reel simplu)",
+      "dmAutopilotModes": {
+        "board": "Card AI Agent Board",
+        "default": "Concept complet + Script",
+        "hook": "3 Hook-uri Virale",
+        "lighting": "Plan de iluminare și echipament"
+      },
+      "dmPreferredFormatsLabel": "Formate preferate pentru concepte DM",
+      "fullSuite": "Suită Completă",
+      "interfaceLanguageAria": "Limba interfeței",
+      "interfaceLanguageHint": "(meniuri, coaching și explicații AI)",
+      "interfaceLanguageTitle": "Limba interfeței",
+      "playbook": {
+        "activeNicheFallback": "Nișă activă",
+        "analyzedVideosSummary": "{count, plural, one {# clip analizat} few {# clipuri analizate} other {# de clipuri analizate}}",
+        "bestWhen": "Ideal când: {{text}}",
+        "checkingNote": "Verific playbook-ul învățat pentru profilul activ...",
+        "collapseBtn": "Restrânge",
+        "emptyNote": "Nu există încă un playbook de nișă pentru 30 de clipuri creat pentru acest profil. Odată ce analiza este finalizată, formatele câștigătoare, hook-urile și regulile de pacing vor apărea aici automat.",
+        "inspectPatternsBtn": "Inspectează tipare",
+        "learningInProgress": "Învăț tiparele nișei tale în fundal ({{completed}} / {{target}} clipuri{{nicheSuffix}}).",
+        "noAnti": "Nu există anti-tipare salvate încă.",
+        "noCta": "Nu există tipare CTA salvate încă.",
+        "noFormats": "Nu există o defalcare a formatelor salvată încă.",
+        "noHooks": "Nu există tipare de hook-uri salvate încă.",
+        "onScreenPrefix": "Pe ecran: {{text}}",
+        "pacePrefix": "Pacing: {{text}}",
+        "personalWinnersActive": "{count, plural, one {# câștigător personal activ} few {# câștigători personali activi} other {# de câștigători personali activi}}",
+        "personalWinnersSummary": "{count, plural, one {# câștigător personal} few {# câștigători personali} other {# de câștigători personali}}",
+        "readOnlyBadge": "Doar citire",
+        "refreshAria": "Reîmprospătează playbook-ul de nișă învățat",
+        "rhythmPrefix": "Ritm: {{text}}",
+        "tabs": {
+          "anti": "Anti-tipare",
+          "cta": "Playbook CTA",
+          "formats": "Top Formate",
+          "hooks": "Hook-uri câștigătoare",
+          "retention": "Reguli retenție"
+        },
+        "title": "Playbook de nișă învățat",
+        "updatedDate": "Actualizat {{date}}",
+        "videosShortCount": "{{count}}v",
+        "visualPrefix": "Vizual: {{text}}"
+      },
+      "startPages": {
+        "brainstorm": "Laborator Idei",
+        "discover": "01 Descoperă · VideoRadar",
+        "pipeline": "04 Pipeline",
+        "pulse": "Pulsul canalului",
+        "script-studio": "03 Studio · Script Studio",
+        "studio": "03 Studio · Agent AI"
+      },
+      "subtitle": "Comută între bucla principală Descoperă-până-la-Filmări și toate Studiourile Avansate și ajustează setările de coaching AI.",
+      "title": "Comportament AI, Mod Workspace & Automatizări",
+      "viralPatternModeAria": "Mod Tipar Viral",
+      "viralPatternModeLabel": "Mod Tipar Viral (Playbook 30-Clipuri & Blocare Stil)",
+      "viralPatternModes": {
+        "full_viral_remix": {
+          "description": "Permite AI-ului să restructureze liber hook-urile și pacing-ul în jurul tiparului cu cele mai bune performanțe din câștigătorii tăi personali și playbook-ul de 30 de clipuri.",
+          "label": "Remix Viral Complet"
+        },
+        "respect_debate": {
+          "description": "Respectă blueprint-ul, tonul, echipamentul și limba ta — apoi adaugă o scurtă verificare de Director Creativ din playbook-ul tău de 30 de clipuri.",
+          "label": "Respect & Dezbatere (Implicit)"
+        },
+        "strict_lock": {
+          "description": "Urmează structura scriptului tău activ și Blueprint-ul de Referință cuvânt cu cuvânt, fără modificări structurale, decât dacă i se cere.",
+          "label": "Blocare Strictă"
+        }
+      }
+    },
+    "brandIdentity": {
+      "activePillarsCount": "{count, plural, one {# pilon activ} few {# piloni activi} other {# de piloni activi}}",
+      "addBtn": "Adaugă",
+      "balancedLabel": "Echilibrat (Distribuție egală)",
+      "brandNameLabel": "Nume Brand / Profil",
+      "brandNamePlaceholder": "ex. Numele brandului sau canalului tău",
+      "clearBtn": "Șterge",
+      "contentOutputLanguageHint": "Doar pentru scripturi AI, hook-uri și subtitrări (separat de limba interfeței)",
+      "contentOutputLanguageLabel": "Limba conținutului generat",
+      "coreOffersLabel": "Oferte / Produse Principale",
+      "coreOffersPlaceholder": "ex. Newsletter, Ghid Digital, Coaching sau Produs",
+      "customOutputLanguagePlaceholder": "Sau introdu o altă limbă (ex. olandeză, rusă)...",
+      "duplicateNicheNote": "Acea nișă este deja activă pe acest profil.",
+      "handleLabel": "Handle Instagram",
+      "handlePlaceholder": "ex. @handle-ul-tau",
+      "helperNameLabel": "Nume Asistent AI Personal",
+      "helperNamePlaceholder": "ex. Poppy, Max, Tom, Asistent AI",
+      "learningSplitTitle": "Distribuție învățare 30-Clipuri",
+      "multiProfileHelper": "Adaugă până la 3 nișe secundare pentru acest profil. Ai nevoie de un canal sau brand separat? Creează un alt profil pentru a obține 1 nișă primară + 3 secundare noi.",
+      "nicheCounter": "1 Primară + {{count}}/{{max}} Secundare",
+      "notCalibratedYet": "Necalibrat încă",
+      "optionalTag": "Opțional",
+      "personaHint": "Opțional — ghidează VideoRadar către creatori relevanți (aprox. 65% ajustat, 35% descoperire largă). Poți schimba sau șterge oricând.",
+      "personaTitle": "Personă On-Camera",
+      "personas": {
+        "any": "Oricare",
+        "couple": "Cuplu / Duo",
+        "faceless": "Fără față / Brand",
+        "female": "Feminin",
+        "male": "Masculin"
+      },
+      "positioningLabel": "Poziționare",
+      "positioningPlaceholder": "Ce îți face perspectiva inconfundabilă în 1–2 propoziții?",
+      "primaryNicheFallback": "Nișă principală",
+      "primaryNicheLabel": "Nișă principală",
+      "primaryNichePlaceholder": "ex. Subiectul sau nișa ta principală",
+      "removeSecondaryNicheAria": "Elimină nișa secundară {{niche}}",
+      "secondaryAddPlaceholder": "Adaugă un pilon secundar de conținut (ex. Behind the Scenes, Mituri & Soluții)...",
+      "secondaryMaxPlaceholder": "Ai atins numărul maxim de 3 nișe secundare pentru acest profil",
+      "secondaryNichesTitle": "Nișe secundare (maxim 3)",
+      "subtitle": "Vocea brandului tău, oferta, handle-ul de Instagram și limba de creare a conținutului.",
+      "targetAudienceLabel": "Public țintă",
+      "targetAudiencePlaceholder": "ex. Persoane care învață despre subiectul tău sau vor să rezolve o problemă comună",
+      "title": "Identitate de brand și limbă",
+      "toneOfVoiceLabel": "Tonul vocii",
+      "toneOfVoicePlaceholder": "ex. Direct, autoritate calmă, fără umplutură, specificitate tactilă",
+      "videosSplit": "{{split}} clipuri",
+      "visualVibeLabel": "Vibe vizual / creativ",
+      "visualVibePlaceholder": "ex. Lumină naturală, cadre curate pe masă, tonuri calde",
+      "weightedLabel": "Ponderat (Prioritate principală)"
+    },
+    "channelsRhythm": {
+      "activeChannelsLabel": "Canale active de publicare (min. 1)",
+      "defaultPostingTimeLabel": "Ora implicită de postare",
+      "funnelAttract": "Atracție (Reach)",
+      "funnelMixLabel": "Mix funnel conținut (%)",
+      "funnelNurture": "Nurture (Depth)",
+      "funnelPositioning": "Poziționare (Ofertă)",
+      "funnelTotal": "Total: {{total}}%",
+      "hashtagStrategies": {
+        "full": "Pachet complet",
+        "niche_3_5": "3–5 nișate",
+        "none": "Fără hashtag-uri"
+      },
+      "hashtagStrategyLabel": "Strategie hashtag-uri",
+      "igCaptionFormatLabel": "Format implicit caption IG",
+      "igFormats": {
+        "emoji": "Emoji Beats",
+        "minimal": "Clean Minimal",
+        "steps": "Pași numerotați"
+      },
+      "platformGuardNote": "Păstrează cel puțin 1 platformă activă selectată.",
+      "postsPerWeek": "{count, plural, one {# postare / săpt.} few {# postări / săpt.} other {# de postări / săpt.}}",
+      "preferredFilmingDaysLabel": "Zile preferate pentru filmare",
+      "subtitle": "Configurează platformele pentru repurposing, formatele implicite de caption, programul și progresul săptămânal al asistentului tău AI.",
+      "title": "Canale de publicare și ritm săptămânal",
+      "weekdays": {
+        "Fri": "Vin",
+        "Mon": "Lun",
+        "Sat": "Sâm",
+        "Sun": "Dum",
+        "Thu": "Joi",
+        "Tue": "Mar",
+        "Wed": "Mie"
+      },
+      "weeklyGoalLabel": "Obiectiv săptămânal de postare"
+    },
+    "createModal": {
+      "cancelBtn": "Anulează",
+      "closeAria": "Închide fereastra pentru profil nou",
+      "createBtn": "Creează profil",
+      "dialogAria": "Creează profil creator",
+      "eyebrow": "Creator DNA",
+      "handleLabel": "Handle Instagram",
+      "handlePlaceholder": "@handle-ul-tău",
+      "nameLabel": "Nume profil *",
+      "namePlaceholder": "ex. Client Lab sau Fitness",
+      "nicheLabel": "Nișă principală",
+      "nichePlaceholder": "ex. Creștere produse SaaS",
+      "title": "Creează un profil nou de creator"
+    },
+    "defaultMainProfileName": "Profil principal",
+    "defaultProfileName": "Profil creator",
+    "deleteBtn": "Șterge",
+    "deleteConfirm": {
+      "cancelBtn": "Anulează",
+      "confirmBtn": "Confirmă ștergerea",
+      "promptAfter": "? Scripturile și board-urile tale rămân intacte, iar profilul rămas va deveni activ.",
+      "promptBefore": "Șterge profilul "
+    },
+    "dmInboxBtn": "Inbox DM",
+    "duplicateBtn": "Duplică",
+    "eyebrow": "CREATOR DNA · MOTOR DE PERSONALIZARE",
+    "gearFormat": {
+      "audioDownloadLabel": "Format audio preferat",
+      "audioStandard": ".M4A (Standard)",
+      "audioUncompressed": ".WAV (Necomprimat)",
+      "cameraBodyLabel": "Cameră / Dispozitiv",
+      "cameraBodyPlaceholder": "ex: Telefon, webcam sau cameră",
+      "customLightingPlaceholder": "Sau descrie setup-ul tău de lumini...",
+      "defaultRuntimeLabel": "Durată script implicită",
+      "editingSoftwareLabel": "Software editare (NLE)",
+      "formats": {
+        "cinematic_visual": {
+          "hint": "Storytelling vizual și B-roll",
+          "label": "Vizual Cinematic"
+        },
+        "talking_head": {
+          "hint": "Prezentare directă + inserții vizuale",
+          "label": "Talking Head"
+        },
+        "text_broll": {
+          "hint": "Suprapuneri vizuale pe muzică",
+          "label": "Text + B-Roll"
+        },
+        "vo_broll": {
+          "hint": "Voiceover cu secvențe de acțiune",
+          "label": "Voiceover + B-Roll"
+        }
+      },
+      "lightingPresets": {
+        "Clean Studio Softbox": "Softbox Studio Curat",
+        "Dark Directional Key + Negative Fill": "Key Light Întunecat + Negative Fill",
+        "Minimal Phone-Only": "Minimal (Doar Telefon)",
+        "Natural Window Light": "Lumină Naturală de Fereastră",
+        "Warm Night Streetlight": "Lumină Caldă de Stradă"
+      },
+      "lightingStyleLabel": "Stil iluminare",
+      "microphoneLabel": "Microfon",
+      "microphonePlaceholder": "ex: Microfon integrat, USB sau lavalieră",
+      "otherMobileApp": "Altele / Aplicație mobilă",
+      "paceCalm": "Calm 125",
+      "paceFast": "Rapid 175",
+      "paceNormal": "Normal 150",
+      "primaryFormatLabel": "Format video principal",
+      "primaryLensLabel": "Lentilă principală",
+      "primaryLensPlaceholder": "ex: Lentilă integrată sau distanță focală",
+      "runtimeNote": "Se aplică automat scripturilor noi, fără a modifica scripturile salvate anterior.",
+      "secondsShort": "{{sec}}s",
+      "speakingPaceLabel": "Ritm vorbire (WPM)",
+      "subtitle": "Configurează indiciile de filmare, ritmul de citire, template-urile NLE și preferințele audio.",
+      "title": "Echipament, Ritm și Formate"
+    },
+    "headerSubtitle": "Tot ce salvezi aici adaptează Script Studio, Hook Bank, Carousels, Sounds, Repurpose și AI-ul tău personal.",
+    "learnedPreferences": {
+      "countsSummary": "{dislikes, plural, one {# dislike} few {# dislike-uri} other {# de dislike-uri}} · {{taboo}} tabu",
+      "dislikedArchetypesTitle": "Arhetipuri evitate",
+      "dislikedFormatsTitle": "Formate evitate",
+      "dislikedStylesTitle": "Stiluri vizuale evitate",
+      "footerNote": "Cuvintele tabu apar în lista de mai sus; regulile creative recurente apar în Voice DNA.",
+      "noneLearnedYet": "Nicio preferință încă",
+      "removeArchetypeAria": "Elimină arhetipul evitat {{label}}",
+      "removeFormatAria": "Elimină formatul evitat {{label}}",
+      "removeStyleAria": "Elimină stilul evitat {{label}}",
+      "subtitle": "Confirmate prin AI sau Strategy Board — evitate automat în studio.",
+      "title": "Preferințe și Dislike-uri"
+    },
+    "newProfileBtn": "Profil nou",
+    "profilesLabel": "Profiluri:",
+    "radarCalibration": {
+      "autoDetectBrandBtn": "Detectare automată brand",
+      "eyebrow": "CALIBRARE NICHE & VIDEORADAR",
+      "reanalyzeFailed": "Re-analiza a eșuat.",
+      "reanalyzeSuccess": "Niche actualizată \"{{niche}}\" ({{interests}} interese, {{count}} Reels analizate).",
+      "recalibrateBtn": "Recalibrare",
+      "refreshInterestsBtn": "Reîmprospătare interese"
+    },
+    "renameBtn": "Redenumește",
+    "renameForm": {
+      "applyBtn": "Aplică nume",
+      "cancelBtn": "Anulează",
+      "placeholder": "Nume profil"
+    },
+    "replayTourBtn": "Reia turul",
+    "saveErrorFallback": "Salvat local, dar sincronizarea cloud a eșuat.",
+    "saveProfileBtn": "Salvează profil",
+    "savedBadge": "Salvat ✓",
+    "savedCtas": {
+      "addCtaBtn": "Adaugă CTA",
+      "defaultBadge": "Implicit",
+      "deleteTooltip": "Șterge CTA",
+      "editTooltip": "Editează CTA",
+      "emptyState": "Niciun CTA salvat — adaugă trigger DM, link newsletter sau CTA de follow.",
+      "labelPlaceholder": "Etichetă scurtă (ex: Ghid LUT DM)",
+      "setDefaultTooltip": "Setează ca CTA implicit",
+      "subtitle": "Inserare cu 1 click în descrieri, comentarii fixate și carduri finale de carusel.",
+      "textPlaceholder": "Linia exactă de CTA (ex: Comentează \"LIGHT\" și îți trimit harta setărilor în DM)",
+      "title": "Bibliotecă CTA-uri salvate",
+      "typeAria": "Tip CTA salvat",
+      "types": {
+        "custom": "CTA personalizat",
+        "dm_keyword": "Cuvânt cheie DM",
+        "follow": "Urmărește / Salvează",
+        "link": "Link în Bio",
+        "newsletter": "Newsletter"
+      },
+      "updateBtn": "Actualizează"
+    },
+    "savingBtn": "Se salvează…",
+    "stageCoaching": {
+      "archetypeLabel": "Arhetip creator",
+      "avgScore": "Medie {{score}}/100",
+      "coachingVerbosityLabel": "Detaliere coaching",
+      "dailyTimeWindowLabel": "Interval orar zilnic",
+      "masteryHeading": "Stăpânirea a 6 competențe (Actualizat automat prin audituri)",
+      "minutesShort": "{{mins}}m",
+      "saveChangesBtn": "Salvează modificările",
+      "savingBtn": "Se salvează...",
+      "subtitle": "Calibrează profunzimea strategiei AI, realismul bugetului de timp și detalierea coaching-ului.",
+      "title": "Etapa creatorului și stilul de coaching",
+      "weeklyShootStyleLabel": "Stil filmare săptămânal"
+    },
+    "studioSettingsBtn": "Setări Studio",
+    "subTabs": {
+      "ai-workspace": "AI și Workspace",
+      "channels-rhythm": "Canale și Ritm",
+      "gear-format": "Echipament și Format",
+      "identity-voice": "Identitate și Voce",
+      "visual-kit": "Kit Vizual"
+    },
+    "subTabsAria": "Blocuri de personalizare creator",
+    "tabooWords": {
+      "addBtn": "Adaugă",
+      "emptyState": "Niciun cuvânt tabu adăugat — adaugă clișee mai jos sau scrie-le pe ale tale.",
+      "inputPlaceholder": "Adaugă cuvânt sau expresie de evitat...",
+      "quickBansLabel": "Interzicere rapidă clișee",
+      "removeAria": "Elimină {{word}}",
+      "subtitle": "Eliminate și interzise în Scripturi AI, Hook Bank, Repurpose și DM Auto-Pilot.",
+      "title": "Cuvinte tabu / Listă de evitat"
+    },
+    "visualKit": {
+      "aspectRatioLabel": "Raport de aspect",
+      "defaultSlidesLabel": "Slide-uri implicite",
+      "fontGroups": {
+        "bold": "BOLD",
+        "editorial": "EDITORIAL",
+        "modern": "MODERN",
+        "warm": "WARM"
+      },
+      "primaryAccentLabel": "Hex accent primar",
+      "scrimDarknessLabel": "Intensitate umbră",
+      "scrimLevels": {
+        "balanced": "Echilibrat",
+        "deep": "Intens",
+        "subtle": "Subtil"
+      },
+      "secondaryAccentLabel": "Hex accent secundar",
+      "showWatermarkBtn": "Afișează watermark pe deck-uri noi",
+      "subtitle": "Setează automat deck-urile noi în Carusel fără a modifica deck-urile salvate.",
+      "title": "Kit Vizual Carusel și Storyboard",
+      "typographyLabel": "Combinație tipografică carusel",
+      "watermarkHandleLabel": "Handle watermark"
+    },
+    "voiceDnaSectionTitle": "ADN Voce și Memorie Creator"
+  },
+  "studioSettings": {
+    "adminProvider": {
+      "activeProviderLabel": "Furnizor activ: {{label}}",
+      "aiStudioSpendCapHint": "Limita lunară de cheltuieli Google AI Studio a fost atinsă (ai.studio/spend). Mărește limita, treci pe Vertex AI sau adaugă o cheie personală BYOK.",
+      "aiStudioSubtitle": "Credite lunare / Cheie API",
+      "configured": "Configurat",
+      "connectivityFailed": "Verificarea conexiunii cu furnizorul a eșuat.",
+      "developerModeDesc": "Comutator pentru administratori pentru infrastructura AI între Google AI Studio și Vertex AI.",
+      "developerModeSrToggle": "Comută Modul Dezvoltator",
+      "developerModeTitle": "Mod Dezvoltator",
+      "healthCheckHydrogen": "Rulează o verificare Hydrogen prin Vertex Max Power.",
+      "healthCheckTier3": "Rulează o verificare Tier 3 prin furnizorul activ.",
+      "missingEnvVar": "Variabilă de mediu lipsă: {{name}}",
+      "modelResponded": "Modelul a răspuns: {{model}}",
+      "providerSwitchDesc": "Cheile personale BYOK sunt întotdeauna rutate prin Google AI Studio.",
+      "providerSwitchTitle": "Comutator furnizor AI (AI Studio ↔ Vertex AI)",
+      "statusConnected": "Conectat",
+      "statusError": "Eroare",
+      "switchProviderError": "Nu s-a putut schimba furnizorul AI al serverului.",
+      "switchedToAiStudio": "Furnizorul activ al serverului a fost schimbat la Google AI Studio.",
+      "switchedToVertex": "Furnizorul activ al serverului a fost schimbat la Vertex AI ({{location}}).",
+      "testActiveProviderBtn": "Testează furnizorul activ",
+      "testingBtn": "Se testează...",
+      "updatePowerError": "Nu s-a putut actualiza setarea Vertex Max Power.",
+      "updatePowerFailed": "Actualizarea setării Vertex Max Power a eșuat.",
+      "updateProviderError": "Actualizarea furnizorului AI a eșuat.",
+      "vertex403Hint": "Verifică dacă GOOGLE_CLOUD_PROJECT este ID-ul de proiect GCP cu litere mici (nu numele afișat), dacă API-ul Vertex AI este activat, dacă facturarea este legată și dacă contul de serviciu / Cloud Run ADC are rolurile roles/aiplatform.user.",
+      "vertexChecklistTitle": "Lista de verificare pentru mediul Vertex AI necesară înainte de schimbare:",
+      "vertexMissingEnvError": "Nu se poate trece la Vertex AI până când nu sunt configurate variabilele de mediu necesare: {{vars}}.",
+      "vertexNoticeTitle": "Notificare privind configurarea Vertex AI:",
+      "vertexPowerDesc": "Direcționează sarcinile complexe și creative către Gemini 4 Hydrogen (RIDICAT/MEDIU) și sarcinile utilitare către Gemini 3.8 Flash.",
+      "vertexPowerSrToggle": "Comută Vertex Max Power (Hydrogen peste tot)",
+      "vertexPowerTitle": "Vertex Max Power (Hydrogen peste tot)",
+      "vertexSubtitle": "Facturare Google Cloud ({{location}})"
+    },
+    "advancedMode": {
+      "levels": {
+        "HIGH": {
+          "label": "RIDICAT",
+          "note": "Raționament profund"
+        },
+        "LOW": {
+          "label": "SCĂZUT",
+          "note": "Cel mai rapid"
+        },
+        "MEDIUM": {
+          "label": "MEDIU",
+          "note": "Profunzime echilibrată"
+        }
+      },
+      "offDesc": "OPRIT: Menține spațiul de lucru al creatorului curat, ascunzând selectorii de raționament manual și diagnosticele tehnice.",
+      "onDesc": "PORNIT: Expune controalele manuale pentru profunzimea raționamentului AI și telemetria opțională a modelului/sistemului în tot spațiul de lucru.",
+      "reasoningDesc": "Alege SCĂZUT pentru acțiuni instantanee în interfață, MEDIU pentru scripturi și strategie, sau RIDICAT pentru audituri profunde în mai mulți pași.",
+      "reasoningGroupAria": "Selectează profunzimea raționamentului AI",
+      "reasoningTitle": "Profunzimea raționamentului AI",
+      "srToggle": "Comută Modul Avansat / Dezvoltator",
+      "title": "Mod Avansat / Dezvoltator"
+    },
+    "backup": {
+      "activeDesc": "Sincronizarea în cloud în timp real este activă pe dispozitivele tale conectate, inclusiv fotografiile încărcate în carusel, iar modificările sunt oglindite și local în browser.",
+      "downloadBtn": "Descarcă backup complet (.json)",
+      "downloadError": "Nu s-a putut crea fișierul de backup.",
+      "downloadSuccess": "Backup complet descărcat ({{file}}).",
+      "localItemsCount": "{count, plural, one {# element local} few {# elemente locale} other {# de elemente locale}}",
+      "localOnlyDesc": "Lucrezi în stocarea locală a browserului. Conectează-te pentru a activa sincronizarea în cloud pentru scripturi, panouri, notițe, setări și fotografii pe toate dispozitivele sau descarcă un fișier de backup complet oricând.",
+      "pausedDesc": "Sincronizarea în cloud este temporar întreruptă. Fiecare editare continuă să fie salvată automat în acest browser și rămâne în coadă, astfel încât nimic să nu fie suprascris.",
+      "queuedSuffix": " · {{count}} în coadă",
+      "restoreBtn": "Restaurează backup (.json)",
+      "restoreError": "Nu s-a putut restaura fișierul de backup.",
+      "restoreSuccess": "{count, plural, one {Am restaurat # element din backup și l-am pus în coada de sincronizare în cloud.} few {Am restaurat # elemente din backup și le-am pus în coada de sincronizare în cloud.} other {Am restaurat # de elemente din backup și le-am pus în coada de sincronizare în cloud.}}",
+      "restoringBtn": "Se restaurează...",
+      "syncNowBtn": "Sincronizează acum",
+      "title": "Sincronizare Cloud și Siguranța Backup-ului Local",
+      "upgradeLink": "Upgrade plan sincronizare cloud",
+      "upgradePrompt": "Ai nevoie imediat de mai multe citiri zilnice din baza de date?"
+    },
+    "byok": {
+      "desc": "Folosești cota noastră gratuită partajată? Introdu propria cheie API Google AI Studio pentru limite personale dedicate.",
+      "getFreeKey": "Obține cheie gratuită",
+      "inputLabel": "Cheie API Google AI Studio",
+      "networkError": "Eroare de rețea la testarea cheii API.",
+      "removeUseDefaultBtn": "Elimină / Folosește implicit",
+      "removedSuccess": "Cheia personală a fost eliminată. Acum folosești cota partajată YouTuMax.",
+      "savedSuccess": "Cheia API Gemini personală a fost verificată și salvată local în acest browser.",
+      "testSaveKeyBtn": "Testează și salvează cheia",
+      "testingKeyBtn": "Se testează cheia...",
+      "title": "Folosește propria cheie API Gemini (Opțional)",
+      "verifyError": "Nu s-a putut verifica acea cheie API. Te rugăm să o verifici și să încerci din nou."
+    },
+    "byokPlaceholder": "AIzaSy...",
+    "calibration": {
+      "analyzingBtn": "Se analizează...",
+      "completeCalibrationBtn": "Finalizează calibrarea",
+      "matchedLibraryNote": "am găsit {{count}} videoclipuri în bibliotecă",
+      "notStartedDesc": "Calibrează-ți nișa, obiectivele de creștere și amprenta vocală pentru ca fiecare punct de lucru AI să se adapteze canalului tău.",
+      "reanalyzeBtn": "Reanalizează profilul și interesele",
+      "reanalyzeError": "Nu s-a putut reanaliza profilul și interesele.",
+      "reanalyzeSuccess": "Am actualizat \"{{niche}}\" ({{tags}} etichete de interes) — {{status}}.",
+      "seedingNote": "se pregătește lotul inițial VideoRadar în fundal",
+      "syncedNote": "Biblioteca VideoRadar sincronizată",
+      "videoRadarTagsLabel": "Etichete VideoRadar:"
+    },
+    "cameraGear": {
+      "desc": "Folosit de Video Blueprint Remix și Modul Filmare pentru a adapta instrucțiunile de mișcare a camerei și iluminare la echipamentul tău real.",
+      "placeholder": "ex: Telefon pe trepied, lumină de la fereastră, microfon lavalieră",
+      "title": "Echipament foto-video și lumini (Opțional)"
+    },
+    "closeAria": "Închide setările studioului",
+    "diagnostics": {
+      "activeProfile": "Profil activ",
+      "activeQuotaSource": "Sursă cotă activă",
+      "activeServerProvider": "Furnizor server activ",
+      "byokOverrideAiStudio": "Google AI Studio (Suprascriere BYOK)",
+      "byokOverrideLean": "AI Studio Lean (Suprascriere BYOK)",
+      "byokRouteDesc": "Solicitările sunt rutate prin cheia ta personală Google AI Studio cu protecție automată de fallback pe 3 niveluri.",
+      "cachedPrefixTokens": "Tokenuri prefix stocate în cache",
+      "dbCacheHits": "Accesări cache DB",
+      "deepReasoningDesc": "Escaladează sarcinile complexe multimodale și de strategie de la modul rapid la cel cu profunzime de gândire medie/ridicată. Dezactivat implicit pentru a economisi cotă și viteză.",
+      "deepReasoningSrToggle": "Comută raționamentul aprofundat",
+      "deepReasoningTitle": "Raționament aprofundat",
+      "hide": "Ascunde",
+      "inputTokens": "Tokenuri de intrare",
+      "lastModelUsed": "Ultimul model utilizat",
+      "lastRouted": "Ultima rutare: {{model}}{{tier}}",
+      "lastStructuredFailure": "Ultima eroare structurată",
+      "lastUpstreamError": "Ultima eroare upstream",
+      "modelCalls": "Apeluri model",
+      "none": "Niciunul",
+      "noneYet": "Încă nimic",
+      "outputTokens": "Tokenuri de ieșire",
+      "refreshBtn": "Reîmprospătează",
+      "sessionUsageDesc": "Contoare live (read-only) pentru tokenuri, accesări prompt-cache și cache DB pentru cheia ta activă.",
+      "sessionUsageTitle": "Diagnosticare utilizare sesiune și cache prefix",
+      "sharedRouteDesc": "Solicitările sunt rutate prin routerul AI partajat cu 3 niveluri, cu caching persistent și fallback automat la erori 429.",
+      "show": "Afișează",
+      "structuredRepairsLabel": "Auto-reparări structurate / Fallback-uri",
+      "structuredRepairsValue": "{{repairs}} reparații · {{fallbacks}} fallback-uri",
+      "thinkingTokens": "Tokenuri de gândire",
+      "title": "Diagnosticare avansată / Utilizare"
+    },
+    "dialogAria": "Setări studio",
+    "doneBtn": "Gata",
+    "gravityMaster": {
+      "desc": "Reguli de editare permanente aplicate automat deasupra intrărilor de sesiune și a scriptului de referință în tab-ul Scripturi.",
+      "resetBtn": "Resetează la setările implicite",
+      "title": "DaVinci Resolve · Șablon Gravity Master"
+    },
+    "language": {
+      "description": "Controlează meniurile, coaching-ul și explicațiile AI în YouTuMax. Limba de ieșire a conținutului pentru scripturi și subtitrări se configurează separat în Creator DNA.",
+      "groupAria": "Limba interfeței",
+      "title": "Limba interfeței"
+    },
+    "providerLabels": {
+      "aiStudio": "Google AI Studio",
+      "vertexAi": "Vertex AI",
+      "vertexLocationOk": "[OK] GOOGLE_CLOUD_LOCATION={{location}}",
+      "vertexNote": "[NOTĂ] {{warning}} Se utilizează credentials.project_id în schimb."
+    },
+    "seriesMode": {
+      "defaultLengthLabel": "Durata implicită a seriei (zile)",
+      "offDesc": "OPRIT: Videoclipuri independente fără etichete \"Ziua X din Y\" sau prompturi AI.",
+      "onDesc": "PORNIT: Scripturile, hook-urile, subtitrările și titlurile includ numerotarea episodică \"Ziua X din Y\".",
+      "srToggle": "Comută modul serie (Ziua X din Y)",
+      "title": "Mod serie (Ziua X din Y)"
+    },
+    "sync": {
+      "autoDocsTitle": "Sincronizare automată Google Docs",
+      "autoImageTitle": "Sincronizare automată imagini carusel",
+      "docsLinkedSummary": "({{linked}} conectate{{pendingSuffix}})",
+      "docsOff": "OPRIT: Solicită confirmare înainte de a actualiza orice Google Doc conectat. Documentele de serie adăugate rămân manuale.",
+      "docsOnAuthorized": "PORNIT: Actualizează automat documentele Google Docs create din scripturile tale.",
+      "docsOnUnauthorized": "PORNIT: Autorizează Google Docs în Vault → Docs pentru a trimite editările automat.",
+      "docsPendingSuffix": " · {{pending}} în așteptare",
+      "docsSrToggle": "Comută sincronizarea automată Google Docs",
+      "imageCloudSummary": "({{synced}}/{{total}} în cloud)",
+      "imageOff": "OPRIT: Fotografiile pentru carusel rămân stocate doar în acest browser.",
+      "imageOnSignedIn": "PORNIT: Fotografiile pentru carusel se sincronizează automat și securizat pe telefon, tabletă și desktop.",
+      "imageOnSignedOut": "PORNIT: Fotografiile se salvează local acum și se sincronizează automat în cloud după autentificare.",
+      "imageSrToggle": "Comută sincronizarea automată a imaginilor carusel",
+      "syncPendingDocsBtn": "Sincronizează documentele în așteptare ({{count}})",
+      "syncPhotosNowBtn": "Sincronizează fotografiile carusel acum",
+      "syncingDocsBtn": "Se sincronizează documentele...",
+      "syncingPhotosBtn": "Se sincronizează fotografiile...",
+      "title": "Sincronizare automată documente și imagini"
+    },
+    "tabs": {
+      "aiEngine": "Motor AI și cotă",
+      "general": "General",
+      "igDmBot": "Bot DM Instagram",
+      "integrations": "Integrări",
+      "personalApiKey": "Cheie API personală",
+      "sharedQuota": "Cotă partajată",
+      "voiceDna": "Voice DNA",
+      "voiceDnaOff": "DEZACTIVAT"
+    },
+    "tabsAria": "Secțiuni setări",
+    "videoGoal": {
+      "decreaseDoneAria": "Scade numărul de videoclipuri finalizate",
+      "increaseDoneAria": "Crește numărul de videoclipuri finalizate",
+      "syncBtn": "Sincronizare ({{count}})",
+      "targetLabel": "Obiectiv video (Țintă)"
+    }
+  },
+  "voiceDna": {
+    "addBannedAria": "Adaugă cuvânt interzis",
+    "addBannedBtnAria": "Buton adăugare cuvânt interzis",
+    "addConnectorAria": "Adaugă cuvânt natural sau conector",
+    "addConnectorPlaceholder": "Adaugă conector natural...",
+    "addPhraseAria": "Adaugă frază",
+    "addRuleAria": "Adaugă regulă de scriere personalizată",
+    "addRuleBtn": "Adaugă regulă",
+    "addRulePlaceholder": "Adaugă regulă personalizată (ex: „Nu folosi emoji-uri” sau „Fii direct și concis”)...",
+    "aimDuration": "Țintește spre 30–60s",
+    "analyzeVoiceBtn": "Analizează-mi Voice DNA",
+    "analyzingVoiceBtn": "Analizez cum vorbești...",
+    "antiSlopLocked": "Anti-AI-slop blocat",
+    "applyGloballyLabel": "Aplică Voice DNA global",
+    "backToProfile": "Înapoi la profil",
+    "banWordPlaceholder": "Interzice un cuvânt sau clișeu...",
+    "bonusPrompts": {
+      "opinion": {
+        "label": "Prompt 2 (Opțional)",
+        "prompt": "Care este un sfat comun pe care îl consideri complet greșit?",
+        "toneTag": "Opinie / Ton Hook"
+      },
+      "teaching": {
+        "label": "Prompt 3 (Opțional)",
+        "prompt": "Explică un lucru simplu la care te pricepi, ca și cum ai vorbi cu un prieten.",
+        "toneTag": "Ton de predare"
+      }
+    },
+    "bonusSampleFallback": "Exemplu bonus",
+    "bonusToggleSubtitle": "Adaugă clipuri de ~30s cu ton de opinie/hook sau predare, astfel încât YouTuMax să îți stăpânească și livrarea hook-ului.",
+    "bonusToggleTitle": "Prompturi bonus opționale (Acuratețe mai mare — Se pot sări)",
+    "cadenceSnippetsBadge": "Doar ritm · subiect ignorat",
+    "cadenceSnippetsTitle": "Fragmente de cadență capturate ({{count}})",
+    "casualSampleFallback": "Exemplu vorbit casual",
+    "clipsReadyStatus": "{count, plural, one {# clip audio pregătit pentru analiză vocală multimodală} few {# clipuri audio pregătite pentru analiză vocală multimodală} other {# de clipuri audio pregătite pentru analiză vocală multimodală}}",
+    "deleteRuleAria": "Șterge regula {{index}}",
+    "errors": {
+      "analyzeFailed": "Analiza Voice DNA a eșuat.",
+      "analyzeFallbackError": "Nu s-a putut analiza Voice DNA în acest moment.",
+      "fileTooLarge": "Te rugăm să încarci un memo vocal scurt sub 16 MB (30–90 secunde este ideal).",
+      "micBlocked": "Accesul la microfon a fost blocat. Permite accesul la microfon sau folosește opțiunea de încărcare / lipire text vorbit de mai jos.",
+      "micUnavailable": "Nu s-a putut accesa microfonul. Poți încărca un memo vocal scurt sau poți lipi text vorbit natural mai jos.",
+      "micUnsupported": "Înregistrarea de la microfon nu este suportată în acest browser. Folosește încărcarea memo-ului vocal sau opțiunea de lipire text de mai jos.",
+      "previewFailed": "Generarea previzualizării a eșuat.",
+      "previewFallbackError": "Nu s-a putut genera o previzualizare Voice Mirror.",
+      "readAudioFailed": "Citirea înregistrării audio a eșuat."
+    },
+    "fallbackTextareaPlaceholder": "Scrie sau dictează 3–5 propoziții needitate, exact cum vorbești natural cu un prieten (ex: povestește ce ai făcut azi—ignorăm subiectul și studiem doar frazarea și ritmul tău)...",
+    "fallbackTextareaSrLabel": "Lipește text vorbit brut, needitat",
+    "fallbackToggleLabel": "Fără microfon? Încarcă un memo vocal sau lipește text vorbit brut",
+    "frameNumber": "Cadru {{number}}",
+    "framesCount": "{count, plural, one {# cadru} few {# cadre} other {# de cadre}}",
+    "measuredSpeedLabel": "Viteză măsurată (WPM)",
+    "memory": {
+      "addToBrainBtn": "Adaugă în Creator Brain",
+      "buckets": {
+        "activeContext": {
+          "empty": "Nicio regulă în contextul activ încă.",
+          "subtitle": "Echipament foto, piloni și obiective salvate",
+          "title": "Context activ"
+        },
+        "avoidList": {
+          "empty": "Nicio regulă în lista de evitat încă.",
+          "subtitle": "Tipare de eșec și preferințe negative",
+          "title": "Listă de evitat"
+        },
+        "provenPatterns": {
+          "empty": "Nicio regulă în tiparele dovedite încă.",
+          "subtitle": "Hook-uri câștigătoare, ritm și formate",
+          "title": "Tipare dovedite"
+        }
+      },
+      "cancelBtn": "Anulează",
+      "categories": {
+        "activeContextOption": "Context activ (Echipament, Piloni, Obiectiv)",
+        "avoidListOption": "Listă de evitat (Eșecuri și preferințe negative)",
+        "provenPatternsOption": "Tipar dovedit (Ce funcționează)"
+      },
+      "categoryAria": "Categorie regulă Creator Memory",
+      "deleteRuleTooltip": "Șterge regula",
+      "desc": "Reguli de stil salvate care ghidează automat scripturile, hook-urile și subtitrările tale. Notele care se suprapun sunt comasate, iar regulile învechite sunt înlocuite pe măsură ce vocea ta evoluează (până la {{maxRules}} reguli / {{maxWords}} cuvinte).",
+      "editRuleTooltip": "Editează regula",
+      "feedback": {
+        "added": "Regulă adăugată în Creator Brain.",
+        "removed": "Regulă eliminată din Creator Brain.",
+        "replaced": "{count, plural, one {Am înlocuit # regulă veche conflictuală în Creator Brain.} few {Am înlocuit # reguli vechi conflictuale în Creator Brain.} other {Am înlocuit # de reguli vechi conflictuale în Creator Brain.}}",
+        "updated": "Regulă actualizată în Creator Brain."
+      },
+      "pin": "Fixează",
+      "pinRuleTooltip": "Fixează regula",
+      "pinTooltip": "Fixează regula pentru a preveni ștergerea ei automată",
+      "pinned": "Fixat",
+      "ruleInputPlaceholder": "Adaugă o regulă (ex: 'Nu folosi emoji-uri în subtitrări' sau 'Începe cu un cut vizual de contrast de 2 secunde')...",
+      "rulesCap": "{{count}} / {{max}} reguli",
+      "saveBtn": "Salvează",
+      "sources": {
+        "bright_data": "Sincronizare Bright Data",
+        "explicit": "Regulă explicită",
+        "flop_feedback": "Recuperare Flop",
+        "settings": "Sincronizare Workspace"
+      },
+      "title": "Creator Memory",
+      "unpinRuleTooltip": "Anulează fixarea",
+      "wordsCap": "{{count}} / {{max}} cuvinte"
+    },
+    "noneAddedYet": "Încă nu ai adăugat nimic.",
+    "notices": {
+      "extractedFromText": "Voice DNA extras din eșantionul tău de text vorbit și activat global.",
+      "extractedFromVoice": "Voice DNA extras direct din eșantionul tău vocal și activat global."
+    },
+    "orTypeBelow": "Sau scrie/lipește textul vorbit needitat mai jos:",
+    "paceNotMeasured": "Ritmul nu a fost măsurat (înregistrează audio pentru WPM exact)",
+    "record30sBtn": "Înregistrează ~30s",
+    "recordToUnlockStatus": "Înregistrează Pasul 1 (sau folosește varianta de mai sus) pentru a debloca analiza",
+    "recordedDuration": "Înregistrat · {{duration}}",
+    "recorderGuidance": "Subiectul nu contează. Vorbește ca și cum i-ai trimite un mesaj vocal unui prieten. Ignorăm ce spui — studiem doar cum vorbești.",
+    "recorderTitle": "Test de vorbire — Voce și Livrare",
+    "removeBannedAria": "Elimină cuvântul interzis {{word}}",
+    "removeBonusAria": "Elimină înregistrarea {{label}}",
+    "removePhraseAria": "Elimină fraza {{phrase}}",
+    "removeStep1Aria": "Elimină înregistrarea Pasul 1",
+    "rerecordBtn": "Reînregistrează",
+    "rerecordStep1": "Reînregistrează Pasul 1",
+    "rerecordTest": "Reînregistrează testul",
+    "rhythmAndPacingLabel": "Ritm și cadență",
+    "sampleAgentReplyHeader": "Exemplu de răspuns YouTuMax AI Agent (cu vocea ta)",
+    "sampleStoryHeader": "Exemplu de secvență Instagram Story · {{title}}",
+    "shufflePrompt": "Amestecă promptul",
+    "startSpeakingTest": "Începe testul de vorbire",
+    "statusActive": "Voice DNA activ global",
+    "statusDesc": "Aplicat automat pentru YouTuMax AI Agent, Instagram Stories, scripturi, hook-uri, brainstorming și caruseluri.",
+    "statusPaused": "Voice DNA întrerupt",
+    "step1Badge": "Pasul 1 · Obligatoriu · 30–60s",
+    "step1Label": "Pasul 1 — Mesaj vocal cotidian",
+    "step1Prompts": {
+      "0": "Ce ai făcut astăzi?",
+      "1": "Povestește-mi ce ai făcut în ultimele două ore.",
+      "2": "Povestește-mi despre ceva aleatoriu care s-a întâmplat săptămâna aceasta.",
+      "3": "Care este ultimul lucru mărunt care te-a enervat puțin?",
+      "4": "Descrie-ți dimineața de când te-ai trezit până acum."
+    },
+    "stickerPrefix": "Sticker: {{sticker}}",
+    "stopBtn": "Stop",
+    "stopRecording": "Oprește înregistrarea",
+    "targetSpeedLabel": "Viteză țintă (WPM)",
+    "testMyVoiceBtn": "Testează-mi vocea",
+    "testingVoiceBtn": "Îți testăm vocea...",
+    "textReadyStatus": "Eșantion de text vorbit pregătit pentru analiza Voice DNA",
+    "toneAndEnergyLabel": "Ton și energie",
+    "uploadVoiceMemoBtn": "Încarcă notă vocală (.mp3 / .m4a / .wav)",
+    "uploadedMemoStepLabel": "Notă vocală încărcată ({{fileName}})",
+    "voiceMirrorAria": "Subiect de test opțional pentru Voice Mirror",
+    "voiceMirrorDesc": "Generează o secvență brută de Instagram Story și un răspuns YouTuMax AI Agent pentru a verifica dacă sună cu adevărat ca tine.",
+    "voiceMirrorPlaceholder": "Subiect opțional (ex: de ce am renunțat la un video la jumătate)...",
+    "voiceMirrorTitle": "Voice Mirror — Testează-mi vocea",
+    "wordsPerSecond": "({{wps}} c/s)",
+    "wordsWeBanTitle": "Cuvinte interzise",
+    "wordsYouUseTitle": "Cuvinte și conectori folosiți",
+    "wpmBadge": "{{wpm}} WPM",
+    "writingRuleAria": "Regulă de scriere {{index}}",
+    "writingRulesSubtitle": "Editează, șterge sau adaugă reguli oricând",
+    "writingRulesTitle": "Regulile tale de scriere și vorbire"
+  }
+}

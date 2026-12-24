@@ -1,0 +1,805 @@
+{
+  "mastery": {
+    "archetypes": {
+      "complete_beginner": {
+        "description": "Наработка регулярности, преодоление страха камеры и использование честного процесса.",
+        "label": "Полный новичок",
+        "shortLabel": "Новичок",
+        "stageBadge": "0–1K"
+      },
+      "monetizing_coach_founder": {
+        "description": "Доверие, сохранения, лиды из DM и конверсии без байта на эмоции.",
+        "label": "Коуч / Фаундер",
+        "shortLabel": "Коуч / Фаундер",
+        "stageBadge": "Лиды и доверие"
+      },
+      "part_time_builder": {
+        "description": "Экономия времени через пакетное производство и съемку без лишних сложностей.",
+        "label": "Контент по совместительству",
+        "shortLabel": "Частичная занятость",
+        "stageBadge": "9–5 / 10ч в неделю"
+      },
+      "personal_brand_multipillar": {
+        "description": "Объединение лайфстайла, экспертности и обучения через четкую позицию.",
+        "label": "Личный бренд / Мульти-ниша",
+        "shortLabel": "Мульти-ниша",
+        "stageBadge": "Через сторителлинг"
+      },
+      "plateaued_intermediate": {
+        "description": "Пробиваем потолок просмотров: хуки в первом кадре, мосты 3–7с и охваты.",
+        "label": "Застрявший на плато",
+        "shortLabel": "На плато",
+        "stageBadge": "5K–50K"
+      }
+    },
+    "skills": {
+      "bridge_retention": "Мост 3–7с",
+      "causal_storytelling": "Причинность и темп",
+      "funnel_persuasion": "Воронка и психология",
+      "hook_craft": "Создание хуков",
+      "spoken_anti_slop": "Чистота речи",
+      "workflow_chaining": "Визуал и CTA"
+    },
+    "verbosity": {
+      "autoPrefix": "Авто · {{label}}",
+      "developing_fading": "Развитие · Кратко",
+      "mastered_shorthand": "Мастер · Сокращенно",
+      "novice_full": "Новичок · Полный",
+      "short": {
+        "auto": "Авто",
+        "developing_fading": "Кратко",
+        "mastered_shorthand": "Сокращенно",
+        "novice_full": "Полный"
+      }
+    },
+    "weeklyShootStyles": {
+      "daily_sprint": {
+        "hint": "Короткие ежедневные циклы съемки",
+        "label": "Ежедневный спринт"
+      },
+      "weekend_batch": {
+        "hint": "Съемка 3–5 Reels за один подход",
+        "label": "Пакетная съемка"
+      }
+    }
+  },
+  "profileDna": {
+    "account": {
+      "cloudSyncEnabledFallback": "Облачная синхронизация включена",
+      "exitGuestBtn": "Выйти из гостевого режима",
+      "eyebrow": "Аккаунт и сессия синхронизации",
+      "guestSandboxNote": "Активен гостевой режим. Войдите через Google, чтобы сохранить данные навсегда.",
+      "notSignedInNote": "Синхронизация с облаком отключена.",
+      "signInGoogleBtn": "Войти через Google",
+      "signOutBtn": "Выйти",
+      "signedInCreatorFallback": "Авторизованный автор",
+      "signingInBtn": "Вход...",
+      "systemStatusAdminBtn": "Статус системы (Админ)"
+    },
+    "aiWorkspace": {
+      "advancedStudiosOffDesc": "Активен Core Loop — фокус на Discover, Vault, Сценариях, Съемке и Pipeline. Можно включить расширенные студии в любой момент.",
+      "advancedStudiosOnDesc": "Все 21 студия доступны в навигации и AI-инструментах (Стратегия, Карусели, Визуал, Раскадровка, Репурпосинг, DM, Трекинг).",
+      "advancedStudiosTitle": "Расширенные студии",
+      "autoReferencePulseBtn": "Авто-ссылка на лучшие видео канала в AI-брифах и черновиках",
+      "coachingStyleLabel": "Стиль AI-коучинга",
+      "coachingStyles": {
+        "calm_strategist": "Спокойный стратег",
+        "direct_director": "Прямолинейный режиссер",
+        "fast_executor": "Быстрый исполнитель"
+      },
+      "coreLoop": "Основной цикл",
+      "defaultStartPageAria": "Стартовая страница",
+      "defaultStartPageLabel": "Стартовая страница (при открытии приложения)",
+      "dmAutopilotLabel": "Автопилот в DM (если прислали Reels)",
+      "dmAutopilotModes": {
+        "board": "Карточка AI-агента",
+        "default": "Концепт + Сценарий",
+        "hook": "3 виральных хука",
+        "lighting": "Свет и оборудование"
+      },
+      "dmPreferredFormatsLabel": "Предпочтительные форматы концептов в DM",
+      "fullSuite": "Полный набор",
+      "interfaceLanguageAria": "Язык интерфейса",
+      "interfaceLanguageHint": "(меню, коучинг и AI-подсказки)",
+      "interfaceLanguageTitle": "Язык интерфейса",
+      "playbook": {
+        "activeNicheFallback": "Активная ниша",
+        "analyzedVideosSummary": "{count, plural, one {# проанализированное видео} few {# проанализированных видео} many {# проанализированных видео} other {# проанализированного видео}}",
+        "bestWhen": "Лучше всего: {{text}}",
+        "checkingNote": "Проверяем изученный плейбук для активного профиля...",
+        "collapseBtn": "Свернуть",
+        "emptyNote": "Для этого профиля еще не создан плейбук ниши на основе 30 видео. Как только анализ завершится, здесь автоматически появятся выигрышные форматы, хуки и правила темпа.",
+        "inspectPatternsBtn": "Изучить паттерны",
+        "learningInProgress": "Изучаем паттерны вашей ниши в фоновом режиме ({{completed}} / {{target}} видео{{nicheSuffix}}).",
+        "noAnti": "Анти-паттерны еще не сохранены.",
+        "noCta": "Паттерны CTA еще не сохранены.",
+        "noFormats": "Разбор форматов еще не сохранен.",
+        "noHooks": "Паттерны хуков еще не сохранены.",
+        "onScreenPrefix": "На экране: {{text}}",
+        "pacePrefix": "Темп: {{text}}",
+        "personalWinnersActive": "{count, plural, one {# активный личный победитель} few {# активных личных победителя} many {# активных личных победителей} other {# активного личного победителя}}",
+        "personalWinnersSummary": "{count, plural, one {# личный победитель} few {# личных победителя} many {# личных победителей} other {# личного победителя}}",
+        "readOnlyBadge": "Только чтение",
+        "refreshAria": "Обновить изученный плейбук ниши",
+        "rhythmPrefix": "Ритм: {{text}}",
+        "tabs": {
+          "anti": "Анти-паттерны",
+          "cta": "CTA Плейбук",
+          "formats": "Топ форматы",
+          "hooks": "Выигрышные хуки",
+          "retention": "Правила удержания"
+        },
+        "title": "Изученный плейбук ниши",
+        "updatedDate": "Обновлено {{date}}",
+        "videosShortCount": "{{count}}в",
+        "visualPrefix": "Визуал: {{text}}"
+      },
+      "startPages": {
+        "brainstorm": "Лаборатория идей",
+        "discover": "01 Поиск · VideoRadar",
+        "pipeline": "04 Конвейер",
+        "pulse": "Пульс канала",
+        "script-studio": "03 Студия · Сценарии",
+        "studio": "03 Студия · AI Агент"
+      },
+      "subtitle": "Переключайтесь между основным циклом «Поиск-Съемка» и продвинутыми студиями, а также настраивайте параметры AI-коучинга.",
+      "title": "Поведение AI, режим рабочей области и автоматизация",
+      "viralPatternModeAria": "Режим виральных паттернов",
+      "viralPatternModeLabel": "Режим виральных паттернов (Плейбук 30 видео и фиксация стиля)",
+      "viralPatternModes": {
+        "full_viral_remix": {
+          "description": "Позволяет AI свободно перестраивать хуки и темп на основе самых эффективных паттернов из ваших личных победителей и плейбука 30 видео.",
+          "label": "Полный виральный ремикс"
+        },
+        "respect_debate": {
+          "description": "Сначала соблюдает ваш план, тон, оборудование и язык, а затем добавляет краткую проверку креативного директора из вашего плейбука 30 видео.",
+          "label": "Уважение и дискуссия (По умолчанию)"
+        },
+        "strict_lock": {
+          "description": "Точно следует структуре вашего сценария и эталонному плану без структурных изменений, если не попросят.",
+          "label": "Строгая фиксация"
+        }
+      }
+    },
+    "brandIdentity": {
+      "activePillarsCount": "{count, plural, one {# активный столп} few {# активных столпа} many {# активных столпов} other {# активного столпа}}",
+      "addBtn": "Добавить",
+      "balancedLabel": "Сбалансировано (равные доли)",
+      "brandNameLabel": "Название бренда / профиля",
+      "brandNamePlaceholder": "Напр. название вашего бренда или канала",
+      "clearBtn": "Очистить",
+      "contentOutputLanguageHint": "Только для AI-сценариев, хуков и описаний (отдельно от языка интерфейса)",
+      "contentOutputLanguageLabel": "Язык контента",
+      "coreOffersLabel": "Основные предложения / продукты",
+      "coreOffersPlaceholder": "Напр. рассылка, гайд, коучинг или продукт",
+      "customOutputLanguagePlaceholder": "Или введите свой язык (напр. голландский, русский)...",
+      "duplicateNicheNote": "Эта ниша уже активна в данном профиле.",
+      "handleLabel": "Instagram-ник",
+      "handlePlaceholder": "Напр. @yourhandle",
+      "helperNameLabel": "Имя личного AI-помощника",
+      "helperNamePlaceholder": "Напр. Poppy, Max, Tom, AI-помощник",
+      "learningSplitTitle": "Распределение обучения по 30 видео",
+      "multiProfileHelper": "Добавьте до 3 вторичных ниш для этого профиля. Нужен отдельный канал или бренд? Создайте новый профиль, чтобы получить свежие 1 основную + 3 вторичные ниши.",
+      "nicheCounter": "1 основная + {{count}}/{{max}} вторичных",
+      "notCalibratedYet": "Еще не откалибровано",
+      "optionalTag": "Опционально",
+      "personaHint": "Опционально — направляет VideoRadar на подходящих авторов в кадре (~65% настройки, ~35% широкий поиск). Можно изменить или очистить в любое время.",
+      "personaTitle": "Персона в кадре",
+      "personas": {
+        "any": "Любая",
+        "couple": "Пара / Дуэт",
+        "faceless": "Без лица / Бренд",
+        "female": "Женщина",
+        "male": "Мужчина"
+      },
+      "positioningLabel": "Позиционирование",
+      "positioningPlaceholder": "Что делает ваш взгляд уникальным? Опишите в 1–2 предложениях.",
+      "primaryNicheFallback": "Основная ниша",
+      "primaryNicheLabel": "Основная ниша",
+      "primaryNichePlaceholder": "Например: ваша главная тема или ниша",
+      "removeSecondaryNicheAria": "Удалить дополнительную нишу {{niche}}",
+      "secondaryAddPlaceholder": "Добавить доп. рубрику (например: За кадром, Мифы и факты)...",
+      "secondaryMaxPlaceholder": "Достигнут лимит в 3 дополнительные ниши",
+      "secondaryNichesTitle": "Доп. ниши (до 3)",
+      "subtitle": "Голос бренда, оффер, Instagram-ник и язык контента.",
+      "targetAudienceLabel": "Целевая аудитория",
+      "targetAudiencePlaceholder": "Например: люди, изучающие вашу тему или решающие общую проблему",
+      "title": "Бренд и язык",
+      "toneOfVoiceLabel": "Тон общения (ToV)",
+      "toneOfVoicePlaceholder": "Например: прямой, спокойный, без воды, конкретный",
+      "videosSplit": "{{split}} видео",
+      "visualVibeLabel": "Визуальный стиль",
+      "visualVibePlaceholder": "Например: яркий дневной свет, чистые кадры, теплые тона",
+      "weightedLabel": "Взвешенный (сначала основное)"
+    },
+    "channelsRhythm": {
+      "activeChannelsLabel": "Активные площадки (мин. 1)",
+      "defaultPostingTimeLabel": "Время публикации",
+      "funnelAttract": "Охват (Привлечение)",
+      "funnelMixLabel": "Воронка контента (%)",
+      "funnelNurture": "Глубина (Прогрев)",
+      "funnelPositioning": "Оффер (Продажи)",
+      "funnelTotal": "Всего: {{total}}%",
+      "hashtagStrategies": {
+        "full": "Полный набор",
+        "niche_3_5": "3–5 нишевых",
+        "none": "Без хештегов"
+      },
+      "hashtagStrategyLabel": "Стратегия хештегов",
+      "igCaptionFormatLabel": "Формат подписей в IG",
+      "igFormats": {
+        "emoji": "С эмодзи",
+        "minimal": "Минимализм",
+        "steps": "Нумерованный список"
+      },
+      "platformGuardNote": "Выберите хотя бы одну активную платформу.",
+      "postsPerWeek": "{count, plural, one {# пост / нед.} few {# поста / нед.} many {# постов / нед.} other {# постов / нед.}}",
+      "preferredFilmingDaysLabel": "Дни для съемок",
+      "subtitle": "Настройка репурпосинга, подписей, расписания и прогресса ИИ-помощника.",
+      "title": "Площадки и график",
+      "weekdays": {
+        "Fri": "Пт",
+        "Mon": "Пн",
+        "Sat": "Сб",
+        "Sun": "Вс",
+        "Thu": "Чт",
+        "Tue": "Вт",
+        "Wed": "Ср"
+      },
+      "weeklyGoalLabel": "Цель по публикациям"
+    },
+    "createModal": {
+      "cancelBtn": "Отмена",
+      "closeAria": "Закрыть окно создания профиля",
+      "createBtn": "Создать профиль",
+      "dialogAria": "Создать профиль автора",
+      "eyebrow": "Creator DNA",
+      "handleLabel": "Instagram-ник",
+      "handlePlaceholder": "@никнейм",
+      "nameLabel": "Название профиля *",
+      "namePlaceholder": "Например: Client Lab или Фитнес",
+      "nicheLabel": "Основная ниша",
+      "nichePlaceholder": "Например: Рост SaaS-продуктов",
+      "title": "Создать новый профиль"
+    },
+    "defaultMainProfileName": "Основной профиль",
+    "defaultProfileName": "Профиль автора",
+    "deleteBtn": "Удалить",
+    "deleteConfirm": {
+      "cancelBtn": "Отмена",
+      "confirmBtn": "Удалить",
+      "promptAfter": "? Ваши сценарии и доски останутся нетронутыми, а активным станет другой профиль.",
+      "promptBefore": "Удалить профиль "
+    },
+    "dmInboxBtn": "Директ",
+    "duplicateBtn": "Дублировать",
+    "eyebrow": "CREATOR DNA · ДВИЖОК ПЕРСОНАЛИЗАЦИИ",
+    "gearFormat": {
+      "audioDownloadLabel": "Предпочтительный формат аудио",
+      "audioStandard": ".M4A (Стандарт)",
+      "audioUncompressed": ".WAV (Без сжатия)",
+      "cameraBodyLabel": "Камера",
+      "cameraBodyPlaceholder": "Напр. телефон, веб-камера или камера",
+      "customLightingPlaceholder": "Или опишите свою схему освещения...",
+      "defaultRuntimeLabel": "Целевая длительность сценария",
+      "editingSoftwareLabel": "Монтажная программа (NLE)",
+      "formats": {
+        "cinematic_visual": {
+          "hint": "Атмосферный сторителлинг и B-roll",
+          "label": "Кинематографичный"
+        },
+        "talking_head": {
+          "hint": "Прямое обращение + визуальные вставки",
+          "label": "Говорящая голова"
+        },
+        "text_broll": {
+          "hint": "Без звука / под музыку с текстом",
+          "label": "Текст + B-Roll"
+        },
+        "vo_broll": {
+          "hint": "Закадровый голос и экшн-сцены",
+          "label": "Голос + B-Roll"
+        }
+      },
+      "lightingPresets": {
+        "Clean Studio Softbox": "Чистый студийный софтбокс",
+        "Dark Directional Key + Negative Fill": "Темный ключ + негативное заполнение",
+        "Minimal Phone-Only": "Минимализм (только телефон)",
+        "Natural Window Light": "Естественный свет из окна",
+        "Warm Night Streetlight": "Теплый ночной свет"
+      },
+      "lightingStyleLabel": "Стиль освещения",
+      "microphoneLabel": "Микрофон",
+      "microphonePlaceholder": "Напр. встроенный, USB или петличка",
+      "otherMobileApp": "Другое / Мобильное приложение",
+      "paceCalm": "Спокойный 125",
+      "paceFast": "Быстрый 175",
+      "paceNormal": "Обычный 150",
+      "primaryFormatLabel": "Основной формат видео (Сценарии и хуки)",
+      "primaryLensLabel": "Основной объектив",
+      "primaryLensPlaceholder": "Напр. встроенный или фокусное расстояние",
+      "runtimeNote": "Применяется к новым сценариям и адаптациям Hook Bank, не меняя уже сохраненные.",
+      "secondsShort": "{{sec}}с",
+      "speakingPaceLabel": "Темп речи (время чтения)",
+      "subtitle": "Влияет на подсказки в Script Studio, темп WPM, шаблоны NLE и настройки звука.",
+      "title": "Оборудование, темп и форматы"
+    },
+    "headerSubtitle": "Настройки адаптируют Script Studio, Hook Bank, карусели, звук, репурпосинг и AI-помощника.",
+    "learnedPreferences": {
+      "countsSummary": "{dislikes, plural, one {# дизлайк} few {# дизлайка} many {# дизлайков} other {# дизлайка}} · {{taboo}} табу",
+      "dislikedArchetypesTitle": "Нежелательные архетипы",
+      "dislikedFormatsTitle": "Нежелательные форматы",
+      "dislikedStylesTitle": "Нежелательные стили",
+      "footerNote": "Табу-слова из чата попадают в список запретов; правила креатива — в Voice DNA.",
+      "noneLearnedYet": "Пока нет данных",
+      "removeArchetypeAria": "Удалить нежелательный архетип {{label}}",
+      "removeFormatAria": "Удалить нежелательный формат {{label}}",
+      "removeStyleAria": "Удалить нежелательный стиль {{label}}",
+      "subtitle": "Подтверждено через AI или Strategy Board — автоматически исключается из работы.",
+      "title": "Изученные предпочтения"
+    },
+    "newProfileBtn": "Новый профиль",
+    "profilesLabel": "Профили:",
+    "radarCalibration": {
+      "autoDetectBrandBtn": "Автоопределение бренда",
+      "eyebrow": "АКТИВНАЯ НИША И КАЛИБРОВКА VIDEORADAR",
+      "reanalyzeFailed": "Ошибка переанализа.",
+      "reanalyzeSuccess": "Ниша \"{{niche}}\" обновлена ({{interests}} интересов, {{count}} Reels).",
+      "recalibrateBtn": "Перекалибровать",
+      "refreshInterestsBtn": "Обновить интересы"
+    },
+    "renameBtn": "Переименовать",
+    "renameForm": {
+      "applyBtn": "Применить",
+      "cancelBtn": "Отмена",
+      "placeholder": "Название профиля"
+    },
+    "replayTourBtn": "Повторить тур",
+    "saveErrorFallback": "Сохранено локально, ошибка синхронизации с облаком.",
+    "saveProfileBtn": "Сохранить профиль",
+    "savedBadge": "Сохранено ✓",
+    "savedCtas": {
+      "addCtaBtn": "Добавить CTA",
+      "defaultBadge": "По умолчанию",
+      "deleteTooltip": "Удалить CTA",
+      "editTooltip": "Редактировать CTA",
+      "emptyState": "CTA еще нет — добавьте призыв к действию или ссылку.",
+      "labelPlaceholder": "Короткая метка (напр. Гайд в DM)",
+      "setDefaultTooltip": "Сделать CTA по умолчанию",
+      "subtitle": "Вставка в 1 клик в описания, закрепленные комментарии и финальные слайды каруселей.",
+      "textPlaceholder": "Текст CTA (напр. Напиши «СВЕТ» в комментариях, и я пришлю тебе гайд)",
+      "title": "Библиотека CTA",
+      "typeAria": "Тип сохраненного CTA",
+      "types": {
+        "custom": "Свой CTA",
+        "dm_keyword": "Ключевое слово в DM",
+        "follow": "Подписка / Сохранение",
+        "link": "Ссылка в профиле",
+        "newsletter": "Рассылка"
+      },
+      "updateBtn": "Обновить"
+    },
+    "savingBtn": "Сохранение…",
+    "stageCoaching": {
+      "archetypeLabel": "Архетип автора",
+      "avgScore": "Ср. {{score}}/100",
+      "coachingVerbosityLabel": "Детальность коучинга",
+      "dailyTimeWindowLabel": "Дневной лимит времени",
+      "masteryHeading": "Мастерство по 6 компетенциям (автообновление через аудит)",
+      "minutesShort": "{{mins}}м",
+      "saveChangesBtn": "Сохранить изменения",
+      "savingBtn": "Сохранение...",
+      "subtitle": "Настройка глубины ИИ-стратегии, реалистичности тайминга и стиля коучинга: от новичка до профи.",
+      "title": "Уровень автора и стиль коучинга",
+      "weeklyShootStyleLabel": "График съемок"
+    },
+    "studioSettingsBtn": "Настройки студии",
+    "subTabs": {
+      "ai-workspace": "ИИ и рабочее пространство",
+      "channels-rhythm": "Каналы и ритм",
+      "gear-format": "Оборудование и формат",
+      "identity-voice": "Личность и голос",
+      "visual-kit": "Визуальный набор"
+    },
+    "subTabsAria": "Блоки персонализации автора",
+    "tabooWords": {
+      "addBtn": "Добавить",
+      "emptyState": "Список пуст — добавьте клише или введите свои слова.",
+      "inputPlaceholder": "Добавить слово или фразу в стоп-лист...",
+      "quickBansLabel": "Быстрые стоп-слова",
+      "removeAria": "Удалить {{word}}",
+      "subtitle": "Исключаются из ИИ-сценариев, банка хуков, репурпосинга и автопилота в DM.",
+      "title": "Стоп-слова / Запрещенные фразы"
+    },
+    "visualKit": {
+      "aspectRatioLabel": "Соотношение сторон",
+      "defaultSlidesLabel": "Слайды по умолчанию",
+      "fontGroups": {
+        "bold": "ЖИРНЫЙ",
+        "editorial": "РЕДАКЦИОННЫЙ",
+        "modern": "СОВРЕМЕННЫЙ",
+        "warm": "ТЕПЛЫЙ"
+      },
+      "primaryAccentLabel": "Основной акцент (Hex)",
+      "scrimDarknessLabel": "Затемнение фона",
+      "scrimLevels": {
+        "balanced": "Сбалансированное",
+        "deep": "Глубокое",
+        "subtle": "Легкое"
+      },
+      "secondaryAccentLabel": "Второй акцент (Hex)",
+      "showWatermarkBtn": "Водяной знак на новых макетах",
+      "subtitle": "Автоматически применяется к новым каруселям, не меняя уже сохраненные.",
+      "title": "Визуальный набор для каруселей",
+      "typographyLabel": "Шрифтовая пара",
+      "watermarkHandleLabel": "Ник для водяного знака"
+    },
+    "voiceDnaSectionTitle": "Голосовой профиль и память автора"
+  },
+  "studioSettings": {
+    "adminProvider": {
+      "activeProviderLabel": "Провайдер: {{label}}",
+      "aiStudioSpendCapHint": "Достигнут лимит расходов Google AI Studio (ai.studio/spend). Увеличьте лимит, переключитесь на Vertex AI или добавьте свой ключ.",
+      "aiStudioSubtitle": "Ежемесячные кредиты / API ключ",
+      "configured": "Настроено",
+      "connectivityFailed": "Ошибка проверки связи с провайдером.",
+      "developerModeDesc": "Переключатель для администратора между Google AI Studio и Vertex AI.",
+      "developerModeSrToggle": "Режим разработчика",
+      "developerModeTitle": "Режим разработчика",
+      "healthCheckHydrogen": "Запуск проверки Hydrogen через Vertex Max Power.",
+      "healthCheckTier3": "Запуск проверки Tier 3 через текущего провайдера.",
+      "missingEnvVar": "Отсутствует переменная: {{name}}",
+      "modelResponded": "Ответ модели: {{model}}",
+      "providerSwitchDesc": "Личные ключи всегда работают через Google AI Studio.",
+      "providerSwitchTitle": "Выбор ИИ-провайдера (AI Studio ↔ Vertex AI)",
+      "statusConnected": "Подключено",
+      "statusError": "Ошибка",
+      "switchProviderError": "Не удалось переключить серверного AI-провайдера.",
+      "switchedToAiStudio": "Активный серверный провайдер переключен на Google AI Studio.",
+      "switchedToVertex": "Активный серверный провайдер переключен на Vertex AI ({{location}}).",
+      "testActiveProviderBtn": "Проверить провайдера",
+      "testingBtn": "Тестирование...",
+      "updatePowerError": "Не удалось обновить настройку Vertex Max Power.",
+      "updatePowerFailed": "Ошибка при обновлении настройки Vertex Max Power.",
+      "updateProviderError": "Не удалось обновить AI-провайдера.",
+      "vertex403Hint": "Убедитесь, что GOOGLE_CLOUD_PROJECT — это ID проекта GCP в нижнем регистре (не отображаемое имя), API Vertex AI включен, привязан биллинг, а сервисный аккаунт / Cloud Run ADC имеет роль roles/aiplatform.user.",
+      "vertexChecklistTitle": "Перед переключением проверьте среду Vertex AI:",
+      "vertexMissingEnvError": "Невозможно переключиться на Vertex AI, пока не настроены переменные окружения: {{vars}}.",
+      "vertexNoticeTitle": "Уведомление о настройке Vertex AI:",
+      "vertexPowerDesc": "Направляет сложные и творческие задачи на Gemini 4 Hydrogen (HIGH/MEDIUM), а вспомогательные — на Gemini 3.8 Flash.",
+      "vertexPowerSrToggle": "Включить Vertex Max Power (Hydrogen везде)",
+      "vertexPowerTitle": "Vertex Max Power (Hydrogen везде)",
+      "vertexSubtitle": "Google Cloud Billing ({{location}})"
+    },
+    "advancedMode": {
+      "levels": {
+        "HIGH": {
+          "label": "ВЫСОКИЙ",
+          "note": "Глубокий анализ"
+        },
+        "LOW": {
+          "label": "НИЗКИЙ",
+          "note": "Макс. скорость"
+        },
+        "MEDIUM": {
+          "label": "СРЕДНИЙ",
+          "note": "Баланс глубины"
+        }
+      },
+      "offDesc": "ВЫКЛ: Интерфейс остается чистым, скрыты ручные настройки глубины анализа и тех. диагностика.",
+      "onDesc": "ВКЛ: Открывает доступ к ручному управлению глубиной AI-анализа и расширенной телеметрии моделей.",
+      "reasoningDesc": "Выберите НИЗКИЙ для быстрых действий, СРЕДНИЙ для сценариев и стратегий, или ВЫСОКИЙ для глубокого аудита.",
+      "reasoningGroupAria": "Выберите глубину AI-анализа",
+      "reasoningTitle": "Глубина AI-анализа",
+      "srToggle": "Включить режим разработчика",
+      "title": "Режим разработчика"
+    },
+    "backup": {
+      "activeDesc": "Облачная синхронизация активна на всех ваших устройствах. Фотографии и изменения сохраняются в облаке и локально в браузере.",
+      "downloadBtn": "Скачать бэкап (.json)",
+      "downloadError": "Не удалось создать файл бэкапа.",
+      "downloadSuccess": "Полный бэкап скачан ({{file}}).",
+      "localItemsCount": "{count, plural, one {# локальный объект} few {# локальных объекта} many {# локальных объектов} other {# локальных объектов}}",
+      "localOnlyDesc": "Вы работаете в локальном хранилище браузера. Войдите в аккаунт, чтобы включить синхронизацию сценариев, досок, заметок и фото, или скачайте бэкап вручную.",
+      "pausedDesc": "Синхронизация временно приостановлена. Все правки сохраняются в браузере и встают в очередь на отправку.",
+      "queuedSuffix": " · {{count}} в очереди",
+      "restoreBtn": "Восстановить из бэкапа (.json)",
+      "restoreError": "Не удалось восстановить данные из файла.",
+      "restoreSuccess": "{count, plural, one {Восстановлен # объект из бэкапа и поставлен в очередь на синхронизацию.} few {Восстановлено # объекта из бэкапа и поставлены в очередь на синхронизацию.} many {Восстановлено # объектов из бэкапа и поставлены в очередь на синхронизацию.} other {Восстановлено # объектов из бэкапа и поставлены в очередь на синхронизацию.}}",
+      "restoringBtn": "Восстановление...",
+      "syncNowBtn": "Синхронизировать",
+      "title": "Облачная синхронизация и бэкапы",
+      "upgradeLink": "Улучшить план синхронизации",
+      "upgradePrompt": "Нужны увеличенные лимиты чтения базы данных?"
+    },
+    "byok": {
+      "desc": "Используете наш общий лимит? Вставьте свой API-ключ Google AI Studio для персональных квот.",
+      "getFreeKey": "Получить ключ",
+      "inputLabel": "API-ключ Google AI Studio",
+      "networkError": "Ошибка сети при проверке ключа.",
+      "removeUseDefaultBtn": "Удалить / Использовать стандартный",
+      "removedSuccess": "Персональный ключ удален. Используется общая квота YouTuMax.",
+      "savedSuccess": "Персональный ключ Gemini проверен и сохранен в браузере.",
+      "testSaveKeyBtn": "Проверить и сохранить",
+      "testingKeyBtn": "Проверка...",
+      "title": "Ваш API-ключ Gemini (опционально)",
+      "verifyError": "Не удалось проверить API-ключ. Проверьте его и попробуйте снова."
+    },
+    "byokPlaceholder": "AIzaSy...",
+    "calibration": {
+      "analyzingBtn": "Анализ...",
+      "completeCalibrationBtn": "Завершить калибровку",
+      "matchedLibraryNote": "найдено {{count}} видео в библиотеке",
+      "notStartedDesc": "Откалибруйте нишу, цели роста и Tone of Voice, чтобы AI адаптировался под ваш канал.",
+      "reanalyzeBtn": "Переанализировать профиль",
+      "reanalyzeError": "Не удалось переанализировать профиль и интересы.",
+      "reanalyzeSuccess": "Обновлено: \"{{niche}}\" ({{tags}} тегов интересов) — {{status}}.",
+      "seedingNote": "фоновая подготовка VideoRadar",
+      "syncedNote": "Библиотека VideoRadar синхронизирована",
+      "videoRadarTagsLabel": "Теги VideoRadar:"
+    },
+    "cameraGear": {
+      "desc": "Используется в Video Blueprint и режиме съемок для адаптации инструкций по свету и движению камеры под ваше оборудование.",
+      "placeholder": "например: телефон на штативе, свет от окна, петличка",
+      "title": "Оборудование и свет (опционально)"
+    },
+    "closeAria": "Закрыть настройки студии",
+    "diagnostics": {
+      "activeProfile": "Активный профиль",
+      "activeQuotaSource": "Источник квоты",
+      "activeServerProvider": "Серверный провайдер",
+      "byokOverrideAiStudio": "Google AI Studio (BYOK)",
+      "byokOverrideLean": "AI Studio Lean (BYOK)",
+      "byokRouteDesc": "Запросы идут через ваш личный ключ Google AI Studio с автоматической защитой через 3-уровневый фоллбэк.",
+      "cachedPrefixTokens": "Кэшированные префикс-токены",
+      "dbCacheHits": "Попаданий в кэш БД",
+      "deepReasoningDesc": "Переключает сложные задачи на глубокий анализ. По умолчанию ВЫКЛ для экономии квоты и скорости.",
+      "deepReasoningSrToggle": "Глубокий анализ",
+      "deepReasoningTitle": "Глубокий анализ",
+      "hide": "Скрыть",
+      "inputTokens": "Входящие токены",
+      "lastModelUsed": "Последняя модель",
+      "lastRouted": "Маршрут: {{model}}{{tier}}",
+      "lastStructuredFailure": "Последняя ошибка структуры",
+      "lastUpstreamError": "Последняя ошибка API",
+      "modelCalls": "Вызовов модели",
+      "none": "Нет",
+      "noneYet": "Пока нет",
+      "outputTokens": "Исходящие токены",
+      "refreshBtn": "Обновить",
+      "sessionUsageDesc": "Статистика токенов, кэша и БД для текущего ключа.",
+      "sessionUsageTitle": "Диагностика использования и кэша",
+      "sharedRouteDesc": "Запросы идут через общий 3-уровневый AI Router с кэшированием и авто-фоллбэком 429.",
+      "show": "Показать",
+      "structuredRepairsLabel": "Автоисправления / Фоллбэки",
+      "structuredRepairsValue": "{{repairs}} исправлений · {{fallbacks}} фоллбэков",
+      "thinkingTokens": "Токены размышления",
+      "title": "Диагностика и настройки"
+    },
+    "dialogAria": "Настройки студии",
+    "doneBtn": "Готово",
+    "gravityMaster": {
+      "desc": "Постоянные правила редактирования, применяемые к вашим сценариям.",
+      "resetBtn": "Сбросить настройки",
+      "title": "DaVinci Resolve · Шаблон Gravity Master"
+    },
+    "language": {
+      "description": "Язык интерфейса и подсказок. Язык контента для сценариев настраивается в Creator DNA.",
+      "groupAria": "Язык интерфейса",
+      "title": "Язык интерфейса"
+    },
+    "providerLabels": {
+      "aiStudio": "Google AI Studio",
+      "vertexAi": "Vertex AI",
+      "vertexLocationOk": "[OK] GOOGLE_CLOUD_LOCATION={{location}}",
+      "vertexNote": "[ПРИМЕЧАНИЕ] {{warning}} Используется credentials.project_id."
+    },
+    "seriesMode": {
+      "defaultLengthLabel": "Длина серии (дней)",
+      "offDesc": "ВЫКЛ: Одиночные видео без меток «День X из Y».",
+      "onDesc": "ВКЛ: Сценарии, хуки и заголовки включают нумерацию «День X из Y».",
+      "srToggle": "Режим серии (День X из Y)",
+      "title": "Режим серии (День X из Y)"
+    },
+    "sync": {
+      "autoDocsTitle": "Синхронизация с Google Docs",
+      "autoImageTitle": "Синхронизация фото для каруселей",
+      "docsLinkedSummary": "({{linked}} привязано{{pendingSuffix}})",
+      "docsOff": "ВЫКЛ: Запрос перед обновлением Google Doc. Документы серий обновляются вручную.",
+      "docsOnAuthorized": "ВКЛ: Автоматическое обновление Google Docs на основе ваших сценариев.",
+      "docsOnUnauthorized": "ВКЛ: Авторизуйте Google Docs в Vault → Docs для авто-синхронизации.",
+      "docsPendingSuffix": " · {{pending}} в очереди",
+      "docsSrToggle": "Синхронизация Google Docs",
+      "imageCloudSummary": "({{synced}}/{{total}} в облаке)",
+      "imageOff": "ВЫКЛ: Фото хранятся только в браузере.",
+      "imageOnSignedIn": "ВКЛ: Фото синхронизируются между вашими устройствами.",
+      "imageOnSignedOut": "ВКЛ: Фото сохраняются локально и синхронизируются после входа.",
+      "imageSrToggle": "Синхронизация фото",
+      "syncPendingDocsBtn": "Синхронизировать документы ({{count}})",
+      "syncPhotosNowBtn": "Синхронизировать фото сейчас",
+      "syncingDocsBtn": "Синхронизация документов...",
+      "syncingPhotosBtn": "Синхронизация фото...",
+      "title": "Синхронизация Docs и фото"
+    },
+    "tabs": {
+      "aiEngine": "AI и квоты",
+      "general": "Общие",
+      "igDmBot": "IG DM Бот",
+      "integrations": "Интеграции",
+      "personalApiKey": "API-ключ",
+      "sharedQuota": "Общая квота",
+      "voiceDna": "Voice DNA",
+      "voiceDnaOff": "ВЫКЛ"
+    },
+    "tabsAria": "Разделы настроек",
+    "videoGoal": {
+      "decreaseDoneAria": "Уменьшить количество готовых видео",
+      "increaseDoneAria": "Увеличить количество готовых видео",
+      "syncBtn": "Синхр. ({{count}})",
+      "targetLabel": "Цель по видео"
+    }
+  },
+  "voiceDna": {
+    "addBannedAria": "Добавить запрещенное слово",
+    "addBannedBtnAria": "Кнопка добавления запрещенного слова",
+    "addConnectorAria": "Добавить слово-связку",
+    "addConnectorPlaceholder": "Добавить связку...",
+    "addPhraseAria": "Добавить фразу",
+    "addRuleAria": "Добавить правило написания",
+    "addRuleBtn": "Добавить правило",
+    "addRulePlaceholder": "Добавить правило (напр. «Не использовать эмодзи» или «Писать прямо и сухо»)...",
+    "aimDuration": "Цель: 30–60 сек.",
+    "analyzeVoiceBtn": "Анализировать мой Voice DNA",
+    "analyzingVoiceBtn": "Анализируем вашу манеру речи...",
+    "antiSlopLocked": "Anti-AI-slop заблокирован",
+    "applyGloballyLabel": "Применить Voice DNA глобально",
+    "backToProfile": "Назад в профиль",
+    "banWordPlaceholder": "Запретить слово или клише...",
+    "bonusPrompts": {
+      "opinion": {
+        "label": "Промпт 2 (Опционально)",
+        "prompt": "Какой популярный совет вы считаете абсолютно неверным?",
+        "toneTag": "Мнение / Тон хука"
+      },
+      "teaching": {
+        "label": "Промпт 3 (Опционально)",
+        "prompt": "Объясните простую вещь, в которой вы разбираетесь, как будто говорите с другом.",
+        "toneTag": "Тон обучения"
+      }
+    },
+    "bonusSampleFallback": "Бонусный образец",
+    "bonusToggleSubtitle": "Добавьте 30-секундные клипы с мнением или обучением, чтобы YouTuMax идеально попадал в ваш стиль хуков.",
+    "bonusToggleTitle": "Дополнительные промпты (Выше точность — можно пропустить)",
+    "cadenceSnippetsBadge": "Только ритм · тема игнорируется",
+    "cadenceSnippetsTitle": "Фрагменты ритма ({{count}})",
+    "casualSampleFallback": "Разговорный образец",
+    "clipsReadyStatus": "{count, plural, one {# аудиоклип готов к анализу} few {# аудиоклипа готовы к анализу} many {# аудиоклипов готовы к анализу} other {# аудиоклипа готовы к анализу}}",
+    "deleteRuleAria": "Удалить правило {{index}}",
+    "errors": {
+      "analyzeFailed": "Ошибка анализа Voice DNA.",
+      "analyzeFallbackError": "Не удалось проанализировать Voice DNA.",
+      "fileTooLarge": "Загрузите голосовую заметку до 16 МБ (идеально 30–90 секунд).",
+      "micBlocked": "Доступ к микрофону заблокирован. Разрешите доступ или используйте загрузку файла/текста ниже.",
+      "micUnavailable": "Нет доступа к микрофону. Загрузите аудио или вставьте текст ниже.",
+      "micUnsupported": "Запись с микрофона не поддерживается в этом браузере. Используйте загрузку файла или вставку текста.",
+      "previewFailed": "Ошибка генерации превью.",
+      "previewFallbackError": "Не удалось создать превью Voice Mirror.",
+      "readAudioFailed": "Ошибка чтения аудиозаписи."
+    },
+    "fallbackTextareaPlaceholder": "Напишите или продиктуйте 3–5 предложений так, как вы обычно говорите с другом (мы проигнорируем тему и изучим только ваш ритм и фразировку)...",
+    "fallbackTextareaSrLabel": "Вставьте необработанный разговорный текст",
+    "fallbackToggleLabel": "Нет микрофона? Загрузите аудио или вставьте текст",
+    "frameNumber": "Кадр {{number}}",
+    "framesCount": "{count, plural, one {# кадр} few {# кадра} many {# кадров} other {# кадра}}",
+    "measuredSpeedLabel": "Скорость речи (слов/мин)",
+    "memory": {
+      "addToBrainBtn": "Добавить в Creator Brain",
+      "buckets": {
+        "activeContext": {
+          "empty": "Пока нет правил в активном контексте.",
+          "subtitle": "Сохраненное оборудование, темы и цели",
+          "title": "Активный контекст"
+        },
+        "avoidList": {
+          "empty": "Пока нет правил в списке исключений.",
+          "subtitle": "Паттерны провалов и нелюбимые вещи",
+          "title": "Список исключений"
+        },
+        "provenPatterns": {
+          "empty": "Пока нет правил в проверенных паттернах.",
+          "subtitle": "Успешные хуки, темп и форматы",
+          "title": "Проверенные паттерны"
+        }
+      },
+      "cancelBtn": "Отмена",
+      "categories": {
+        "activeContextOption": "Активный контекст (Оборудование, Темы, Цели)",
+        "avoidListOption": "Список исключений (Провалы и неприязнь)",
+        "provenPatternsOption": "Проверенный паттерн (Что работает)"
+      },
+      "categoryAria": "Категория правила Creator Memory",
+      "deleteRuleTooltip": "Удалить правило",
+      "desc": "Сохраненные правила стиля, которые автоматически направляют ваши сценарии, хуки и субтитры. Похожие заметки объединяются, а устаревшие правила заменяются по мере развития вашего голоса (до {{maxRules}} правил / {{maxWords}} слов).",
+      "editRuleTooltip": "Редактировать правило",
+      "feedback": {
+        "added": "Правило добавлено в Creator Brain.",
+        "removed": "Правило удалено из Creator Brain.",
+        "replaced": "{count, plural, one {Заменено # конфликтующее старое правило в Creator Brain.} few {Заменено # конфликтующих старых правила в Creator Brain.} many {Заменено # конфликтующих старых правил в Creator Brain.} other {Заменено # конфликтующих старых правил в Creator Brain.}}",
+        "updated": "Правило обновлено в Creator Brain."
+      },
+      "pin": "Закрепить",
+      "pinRuleTooltip": "Закрепить правило",
+      "pinTooltip": "Закрепить правило, чтобы автоочистка его не удалила",
+      "pinned": "Закреплено",
+      "ruleInputPlaceholder": "Добавьте правило (например, «Не используй эмодзи в субтитрах» или «Начинай с 2-секундной склейки для контраста»)...",
+      "rulesCap": "{{count}} / {{max}} правил",
+      "saveBtn": "Сохранить",
+      "sources": {
+        "bright_data": "Синхронизация Bright Data",
+        "explicit": "Явное правило",
+        "flop_feedback": "Спасение видео",
+        "settings": "Синхронизация рабочего пространства"
+      },
+      "title": "Память автора",
+      "unpinRuleTooltip": "Открепить правило",
+      "wordsCap": "{{count}} / {{max}} слов"
+    },
+    "noneAddedYet": "Пока ничего не добавлено.",
+    "notices": {
+      "extractedFromText": "Voice DNA извлечен из вашего текстового образца и активирован глобально.",
+      "extractedFromVoice": "Voice DNA извлечен из вашего голосового образца и активирован глобально."
+    },
+    "orTypeBelow": "Или введите/вставьте текст ниже:",
+    "paceNotMeasured": "Темп не измерен (запишите аудио для точного WPM)",
+    "record30sBtn": "Записать ~30 сек.",
+    "recordToUnlockStatus": "Запишите Шаг 1 (или используйте вариант выше), чтобы разблокировать анализ",
+    "recordedDuration": "Записано · {{duration}}",
+    "recorderGuidance": "Тема не важна. Говорите так, будто отправляете голосовое сообщение другу. Мы не оцениваем содержание — мы изучаем вашу манеру речи.",
+    "recorderTitle": "Тест речи — Голос и подача",
+    "removeBannedAria": "Удалить запрещенное слово {{word}}",
+    "removeBonusAria": "Удалить запись {{label}}",
+    "removePhraseAria": "Удалить фразу {{phrase}}",
+    "removeStep1Aria": "Удалить запись Шага 1",
+    "rerecordBtn": "Перезаписать",
+    "rerecordStep1": "Перезаписать Шаг 1",
+    "rerecordTest": "Перезаписать тест",
+    "rhythmAndPacingLabel": "Ритм и темп",
+    "sampleAgentReplyHeader": "Пример ответа AI-агента YouTuMax (вашим голосом)",
+    "sampleStoryHeader": "Пример серии Instagram Stories · {{title}}",
+    "shufflePrompt": "Случайная тема",
+    "startSpeakingTest": "Начать тест речи",
+    "statusActive": "Voice DNA активен глобально",
+    "statusDesc": "Автоматически применяется к AI-агенту YouTuMax, Instagram Stories, сценариям, хукам, идеям и каруселям.",
+    "statusPaused": "Voice DNA приостановлен",
+    "step1Badge": "Шаг 1 · Обязательно · 30–60 сек.",
+    "step1Label": "Шаг 1 — Обычное голосовое сообщение",
+    "step1Prompts": {
+      "0": "Что вы делали сегодня?",
+      "1": "Расскажите, что произошло за последние два часа.",
+      "2": "Расскажите о чем-нибудь случайном, что случилось на этой неделе.",
+      "3": "Какая мелочь вас недавно слегка раздражала?",
+      "4": "Опишите свое утро с момента пробуждения до текущего момента."
+    },
+    "stickerPrefix": "Стикер: {{sticker}}",
+    "stopBtn": "Стоп",
+    "stopRecording": "Остановить запись",
+    "targetSpeedLabel": "Целевая скорость (WPM)",
+    "testMyVoiceBtn": "Проверить мой голос",
+    "testingVoiceBtn": "Проверяем ваш голос...",
+    "textReadyStatus": "Текстовый образец готов для анализа Voice DNA",
+    "toneAndEnergyLabel": "Тон и энергия",
+    "uploadVoiceMemoBtn": "Загрузить голосовую заметку (.mp3 / .m4a / .wav)",
+    "uploadedMemoStepLabel": "Загруженная заметка ({{fileName}})",
+    "voiceMirrorAria": "Дополнительная тема для Voice Mirror",
+    "voiceMirrorDesc": "Создайте пример серии Instagram Stories и ответ AI-агента YouTuMax, чтобы убедиться, что это звучит как вы.",
+    "voiceMirrorPlaceholder": "Дополнительная тема (например, почему я бросил снимать видео на полпути)...",
+    "voiceMirrorTitle": "Voice Mirror — Проверка голоса",
+    "wordsPerSecond": "({{wps}} сл/сек)",
+    "wordsWeBanTitle": "Запрещенные слова",
+    "wordsYouUseTitle": "Ваши слова и связки",
+    "wpmBadge": "{{wpm}} WPM",
+    "writingRuleAria": "Правило написания {{index}}",
+    "writingRulesSubtitle": "Редактируйте, удаляйте или добавляйте правила в любое время",
+    "writingRulesTitle": "Ваши правила написания и речи"
+  }
+}

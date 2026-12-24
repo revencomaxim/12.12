@@ -1,0 +1,805 @@
+{
+  "mastery": {
+    "archetypes": {
+      "complete_beginner": {
+        "description": "Costruire la costanza nella pubblicazione, superare l'imbarazzo davanti alla telecamera e usare prove concrete del proprio processo.",
+        "label": "Principiante assoluto",
+        "shortLabel": "Principiante",
+        "stageBadge": "0–1K"
+      },
+      "monetizing_coach_founder": {
+        "description": "Generare fiducia, salvataggi, lead in DM e conversioni autorevoli senza ricorrere al rage-bait.",
+        "label": "Coach / Founder che monetizza",
+        "shortLabel": "Coach / Founder",
+        "stageBadge": "Lead e Fiducia"
+      },
+      "part_time_builder": {
+        "description": "Proteggere finestre temporali ristrette con l'efficienza del batch e riprese a basso attrito.",
+        "label": "Creator Part-Time",
+        "shortLabel": "Part-Time",
+        "stageBadge": "9–5 / 10h a sett."
+      },
+      "personal_brand_multipillar": {
+        "description": "Unire lifestyle, competenze e formazione attraverso un punto di vista netto, senza confusione tra i pilastri.",
+        "label": "Personal Brand / Multi-Pillar",
+        "shortLabel": "Multi-Pillar",
+        "stageBadge": "Story-Led"
+      },
+      "plateaued_intermediate": {
+        "description": "Superare il blocco delle visualizzazioni affinando gli hook nel Frame-1, i bridge di 3–7s e la portata.",
+        "label": "Intermedio in stallo",
+        "shortLabel": "In stallo",
+        "stageBadge": "5K–50K"
+      }
+    },
+    "skills": {
+      "bridge_retention": "Bridge 3–7s",
+      "causal_storytelling": "Causalità e Ritmo",
+      "funnel_persuasion": "Funnel e Psicologia",
+      "hook_craft": "Creazione Hook",
+      "spoken_anti_slop": "Purezza del parlato",
+      "workflow_chaining": "Visual e CTA"
+    },
+    "verbosity": {
+      "autoPrefix": "Auto · {{label}}",
+      "developing_fading": "In sviluppo · Sintetico",
+      "mastered_shorthand": "Padroneggiato · Abbreviato",
+      "novice_full": "Novizio · Completo",
+      "short": {
+        "auto": "Auto",
+        "developing_fading": "Sintetico",
+        "mastered_shorthand": "Breve",
+        "novice_full": "Completo"
+      }
+    },
+    "weeklyShootStyles": {
+      "daily_sprint": {
+        "hint": "Cicli brevi di ripresa/post quotidiani",
+        "label": "Sprint quotidiano"
+      },
+      "weekend_batch": {
+        "hint": "Riprese a blocchi di 3–5 Reels",
+        "label": "Batch nel weekend"
+      }
+    }
+  },
+  "profileDna": {
+    "account": {
+      "cloudSyncEnabledFallback": "Sincronizzazione cloud attiva",
+      "exitGuestBtn": "Esci dalla sessione ospite",
+      "eyebrow": "Account e sessione di sincronizzazione",
+      "guestSandboxNote": "Sandbox ospite temporanea attiva. Accedi con Google per salvare in modo permanente su tutti i dispositivi.",
+      "notSignedInNote": "Non hai effettuato l'accesso alla sincronizzazione cloud.",
+      "signInGoogleBtn": "Accedi con Google",
+      "signOutBtn": "Esci",
+      "signedInCreatorFallback": "Creator autenticato",
+      "signingInBtn": "Accesso in corso...",
+      "systemStatusAdminBtn": "Stato del sistema (Admin)"
+    },
+    "aiWorkspace": {
+      "advancedStudiosOffDesc": "Core Loop attivo: la navigazione e l'AI Agent restano focalizzati su Discover, Vault, Script Studio, On-Set Filming e Pipeline. Puoi attivare l'opzione in qualsiasi momento senza perdere dati.",
+      "advancedStudiosOnDesc": "Tutti i 21 studi sono visibili nella navigazione e negli strumenti dell'AI Agent (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).",
+      "advancedStudiosTitle": "Studi Avanzati",
+      "autoReferencePulseBtn": "Auto-riferimento ai vincitori di My Channel Pulse nei brief e nelle bozze AI",
+      "coachingStyleLabel": "Stile di Coaching AI",
+      "coachingStyles": {
+        "calm_strategist": "Strategico calmo",
+        "direct_director": "Regista diretto",
+        "fast_executor": "Esecutore rapido"
+      },
+      "coreLoop": "Core Loop",
+      "defaultStartPageAria": "Pagina iniziale predefinita desktop",
+      "defaultStartPageLabel": "Pagina iniziale predefinita desktop (all'apertura dell'app)",
+      "dmAutopilotLabel": "Output predefinito DM Auto-Pilot (quando inviano un Reel semplice)",
+      "dmAutopilotModes": {
+        "board": "Scheda AI Agent Board",
+        "default": "Concept completo + Script",
+        "hook": "3 Hook virali",
+        "lighting": "Piano luci e attrezzatura"
+      },
+      "dmPreferredFormatsLabel": "Formati preferiti per i concept DM",
+      "fullSuite": "Suite completa",
+      "interfaceLanguageAria": "Lingua dell'interfaccia",
+      "interfaceLanguageHint": "(menu, coaching e spiegazioni AI)",
+      "interfaceLanguageTitle": "Lingua dell'interfaccia",
+      "playbook": {
+        "activeNicheFallback": "Nicchia attiva",
+        "analyzedVideosSummary": "{count, plural, one {# video analizzato} other {# video analizzati}}",
+        "bestWhen": "Ideale quando: {{text}}",
+        "checkingNote": "Controllo del playbook appreso per il profilo attivo...",
+        "collapseBtn": "Comprimi",
+        "emptyNote": "Nessun playbook di nicchia da 30 video creato ancora per questo profilo. Una volta terminata l'analisi, i formati vincenti, gli hook e le regole di ritmo appariranno qui automaticamente.",
+        "inspectPatternsBtn": "Analizza pattern",
+        "learningInProgress": "Apprendimento dei pattern di nicchia in corso ({{completed}} / {{target}} video{{nicheSuffix}}).",
+        "noAnti": "Nessun anti-pattern salvato.",
+        "noCta": "Nessun pattern CTA salvato.",
+        "noFormats": "Nessuna analisi dei formati salvata.",
+        "noHooks": "Nessun pattern di hook salvato.",
+        "onScreenPrefix": "A schermo: {{text}}",
+        "pacePrefix": "Ritmo: {{text}}",
+        "personalWinnersActive": "{count, plural, one {# vincitore personale attivo} other {# vincitori personali attivi}}",
+        "personalWinnersSummary": "{count, plural, one {# vincitore personale} other {# vincitori personali}}",
+        "readOnlyBadge": "Sola lettura",
+        "refreshAria": "Aggiorna il playbook di nicchia appreso",
+        "rhythmPrefix": "Ritmo: {{text}}",
+        "tabs": {
+          "anti": "Anti-Pattern",
+          "cta": "Playbook CTA",
+          "formats": "Top Formati",
+          "hooks": "Hook Vincenti",
+          "retention": "Regole Retention"
+        },
+        "title": "Playbook di Nicchia Appreso",
+        "updatedDate": "Aggiornato il {{date}}",
+        "videosShortCount": "{{count}}v",
+        "visualPrefix": "Visual: {{text}}"
+      },
+      "startPages": {
+        "brainstorm": "Brainstorm Lab",
+        "discover": "01 Scopri · VideoRadar",
+        "pipeline": "04 Pipeline",
+        "pulse": "Pulse Canale",
+        "script-studio": "03 Studio · Script Studio",
+        "studio": "03 Studio · AI Agent"
+      },
+      "subtitle": "Passa dal loop principale Scopri-a-Gira agli Advanced Studio e regola le impostazioni predefinite dell'AI.",
+      "title": "Comportamento AI, Modalità Workspace & Automazioni",
+      "viralPatternModeAria": "Modalità Pattern Virale",
+      "viralPatternModeLabel": "Modalità Pattern Virale (Playbook 30 Video & Blocco Stile)",
+      "viralPatternModes": {
+        "full_viral_remix": {
+          "description": "Permette all'AI di ristrutturare liberamente hook e ritmo basandosi sui pattern più performanti dei tuoi vincitori personali e del playbook da 30 video.",
+          "label": "Full Viral Remix"
+        },
+        "respect_debate": {
+          "description": "Rispetta il tuo blueprint, tono, attrezzatura e lingua, aggiungendo poi un breve controllo del Creative Director dal tuo playbook da 30 video.",
+          "label": "Rispetta & Discuti (Predefinito)"
+        },
+        "strict_lock": {
+          "description": "Segue la struttura dello script attivo e il Reference Blueprint alla lettera, senza modifiche strutturali a meno che non richiesto.",
+          "label": "Blocco Rigoroso"
+        }
+      }
+    },
+    "brandIdentity": {
+      "activePillarsCount": "{count, plural, one {# pilastro attivo} other {# pilastri attivi}}",
+      "addBtn": "Aggiungi",
+      "balancedLabel": "Bilanciato (Suddivisione equa)",
+      "brandNameLabel": "Nome Brand / Profilo",
+      "brandNamePlaceholder": "es. Nome del tuo Brand o Canale",
+      "clearBtn": "Cancella",
+      "contentOutputLanguageHint": "Solo per script AI, hook & caption (separato dalla lingua dell'interfaccia)",
+      "contentOutputLanguageLabel": "Lingua Output Contenuti",
+      "coreOffersLabel": "Offerte / Prodotti Principali",
+      "coreOffersPlaceholder": "es. Newsletter, Guida Digitale, Coaching o Prodotto",
+      "customOutputLanguagePlaceholder": "O digita una lingua personalizzata (es. Olandese, Russo)...",
+      "duplicateNicheNote": "Questa nicchia è già attiva su questo profilo.",
+      "handleLabel": "Handle Instagram",
+      "handlePlaceholder": "es. @tuohandle",
+      "helperNameLabel": "Nome Assistente AI Personale",
+      "helperNamePlaceholder": "es. Poppy, Max, Tom, Assistente AI",
+      "learningSplitTitle": "Suddivisione Apprendimento 30 Video",
+      "multiProfileHelper": "Aggiungi fino a 3 nicchie secondarie per questo profilo. Ti serve un canale o brand separato? Crea un altro profilo per ottenere 1 nicchia primaria + 3 secondarie nuove.",
+      "nicheCounter": "1 Primaria + {{count}}/{{max}} Secondarie",
+      "notCalibratedYet": "Non ancora calibrato",
+      "optionalTag": "Opzionale",
+      "personaHint": "Opzionale — guida VideoRadar verso creator on-camera affini (~65% calibrato, ~35% scoperta ampia). Cambia o cancella quando vuoi.",
+      "personaTitle": "Persona On-Camera",
+      "personas": {
+        "any": "Qualsiasi",
+        "couple": "Coppia / Duo",
+        "faceless": "Faceless / Brand",
+        "female": "Femminile",
+        "male": "Uomo"
+      },
+      "positioningLabel": "Posizionamento",
+      "positioningPlaceholder": "Cosa rende la tua prospettiva inconfondibile in 1-2 frasi?",
+      "primaryNicheFallback": "Nicchia principale",
+      "primaryNicheLabel": "Nicchia principale",
+      "primaryNichePlaceholder": "es. Il tuo argomento o nicchia principale",
+      "removeSecondaryNicheAria": "Rimuovi nicchia secondaria {{niche}}",
+      "secondaryAddPlaceholder": "Aggiungi un pilastro di contenuto secondario (es. Dietro le quinte, Miti e Soluzioni)...",
+      "secondaryMaxPlaceholder": "Raggiunto il limite di 3 nicchie secondarie per questo profilo",
+      "secondaryNichesTitle": "Nicchie secondarie (Max 3)",
+      "subtitle": "La tua brand voice, offerta, handle Instagram e lingua di pubblicazione.",
+      "targetAudienceLabel": "Target di riferimento",
+      "targetAudiencePlaceholder": "es. Persone che imparano il tuo argomento o risolvono un problema comune",
+      "title": "Brand Identity e Lingua",
+      "toneOfVoiceLabel": "Tono di voce",
+      "toneOfVoicePlaceholder": "es. Diretto, autorità calma, zero fronzoli, specificità tattile",
+      "videosSplit": "{{split}} video",
+      "visualVibeLabel": "Vibe visiva / creativa",
+      "visualVibePlaceholder": "es. Luce naturale brillante, inquadrature pulite, toni caldi",
+      "weightedLabel": "Ponderato (Prima il primario)"
+    },
+    "channelsRhythm": {
+      "activeChannelsLabel": "Canali di pubblicazione attivi (Min 1)",
+      "defaultPostingTimeLabel": "Orario di pubblicazione predefinito",
+      "funnelAttract": "Attrazione (Reach)",
+      "funnelMixLabel": "Mix del funnel di contenuti (%)",
+      "funnelNurture": "Nutrimento (Approfondimento)",
+      "funnelPositioning": "Posizionamento (Offerta)",
+      "funnelTotal": "Totale: {{total}}%",
+      "hashtagStrategies": {
+        "full": "Pacchetto completo",
+        "niche_3_5": "3–5 di nicchia",
+        "none": "Nessun hashtag"
+      },
+      "hashtagStrategyLabel": "Strategia hashtag",
+      "igCaptionFormatLabel": "Formato didascalia IG predefinito",
+      "igFormats": {
+        "emoji": "Ritmo con emoji",
+        "minimal": "Minimal pulito",
+        "steps": "Passaggi numerati"
+      },
+      "platformGuardNote": "Mantieni selezionata almeno 1 piattaforma attiva.",
+      "postsPerWeek": "{count, plural, one {# post / sett.} other {# post / sett.}}",
+      "preferredFilmingDaysLabel": "Giorni preferiti per le riprese",
+      "subtitle": "Definisce i pill delle piattaforme, i formati predefiniti delle didascalie IG, gli orari e i progressi settimanali del tuo AI Helper.",
+      "title": "Canali e ritmo settimanale",
+      "weekdays": {
+        "Fri": "Ven",
+        "Mon": "Lun",
+        "Sat": "Sab",
+        "Sun": "Dom",
+        "Thu": "Gio",
+        "Tue": "Mar",
+        "Wed": "Mer"
+      },
+      "weeklyGoalLabel": "Obiettivo di pubblicazione settimanale"
+    },
+    "createModal": {
+      "cancelBtn": "Annulla",
+      "closeAria": "Chiudi modale nuovo profilo",
+      "createBtn": "Crea profilo",
+      "dialogAria": "Crea profilo creator",
+      "eyebrow": "DNA Creator",
+      "handleLabel": "Handle Instagram",
+      "handlePlaceholder": "@nuovohandle",
+      "nameLabel": "Nome profilo *",
+      "namePlaceholder": "es. Client Lab o Fitness",
+      "nicheLabel": "Nicchia principale",
+      "nichePlaceholder": "es. Crescita prodotto SaaS",
+      "title": "Crea nuovo profilo creator"
+    },
+    "defaultMainProfileName": "Profilo principale",
+    "defaultProfileName": "Profilo creator",
+    "deleteBtn": "Elimina",
+    "deleteConfirm": {
+      "cancelBtn": "Annulla",
+      "confirmBtn": "Conferma eliminazione",
+      "promptAfter": "? I tuoi script e le tue board rimarranno intatti e il profilo rimanente diventerà quello attivo.",
+      "promptBefore": "Eliminare il profilo "
+    },
+    "dmInboxBtn": "DM Inbox",
+    "duplicateBtn": "Duplica",
+    "eyebrow": "DNA CREATOR · MOTORE DI PERSONALIZZAZIONE",
+    "gearFormat": {
+      "audioDownloadLabel": "Download audio preferito",
+      "audioStandard": ".M4A (Standard)",
+      "audioUncompressed": ".WAV (Non compresso)",
+      "cameraBodyLabel": "Corpo macchina",
+      "cameraBodyPlaceholder": "es. Smartphone, webcam o fotocamera",
+      "customLightingPlaceholder": "O descrivi il tuo setup luci personalizzato...",
+      "defaultRuntimeLabel": "Durata script predefinita",
+      "editingSoftwareLabel": "Software di editing (NLE)",
+      "formats": {
+        "cinematic_visual": {
+          "hint": "Storytelling d'atmosfera e B-roll",
+          "label": "Visual Cinematic"
+        },
+        "talking_head": {
+          "hint": "Riprese in camera con cutaway visivi",
+          "label": "Talking Head"
+        },
+        "text_broll": {
+          "hint": "Overlay visivi su musica o silenzio",
+          "label": "Testo + B-Roll"
+        },
+        "vo_broll": {
+          "hint": "Voiceover su clip e sequenze d'azione",
+          "label": "Voiceover + B-Roll"
+        }
+      },
+      "lightingPresets": {
+        "Clean Studio Softbox": "Softbox Studio Pulito",
+        "Dark Directional Key + Negative Fill": "Luce direzionale scura + Negative Fill",
+        "Minimal Phone-Only": "Minimal (solo smartphone)",
+        "Natural Window Light": "Luce naturale da finestra",
+        "Warm Night Streetlight": "Luce calda notturna"
+      },
+      "lightingStyleLabel": "Stile luci",
+      "microphoneLabel": "Microfono",
+      "microphonePlaceholder": "es. Integrato, USB o lavalier",
+      "otherMobileApp": "Altro / App mobile",
+      "paceCalm": "Calmo 125",
+      "paceFast": "Veloce 175",
+      "paceNormal": "Normale 150",
+      "primaryFormatLabel": "Formato video primario (Script e Hook)",
+      "primaryLensLabel": "Obiettivo primario",
+      "primaryLensPlaceholder": "es. Obiettivo integrato o focale",
+      "runtimeNote": "Si applica automaticamente ai nuovi script, adattamenti Hook Bank e bozze AI, senza modificare gli script salvati.",
+      "secondsShort": "{{sec}}s",
+      "speakingPaceLabel": "Ritmo di lettura (WPM)",
+      "subtitle": "Gestisce i cue di ripresa, il ritmo di lettura in tempo reale, i template NLE e le preferenze audio.",
+      "title": "Attrezzatura, Ritmo e Formati"
+    },
+    "headerSubtitle": "Ogni blocco salvato qui adatta Script Studio, Hook Bank, Caroselli, Sounds, Repurpose, AI Helper e Instagram DM Auto-Pilot.",
+    "learnedPreferences": {
+      "countsSummary": "{dislikes, plural, one {# dislike} other {# dislike}} · {{taboo}} taboo",
+      "dislikedArchetypesTitle": "Archetipi non graditi",
+      "dislikedFormatsTitle": "Formati non graditi",
+      "dislikedStylesTitle": "Stili visivi non graditi",
+      "footerNote": "Le parole Taboo confermate in chat appaiono nella lista 'Never-Say'; le regole creative ricorrenti appaiono in Voice DNA e Memoria Creator.",
+      "noneLearnedYet": "Nessuna preferenza appresa",
+      "removeArchetypeAria": "Rimuovi archetipo non gradito {{label}}",
+      "removeFormatAria": "Rimuovi formato non gradito {{label}}",
+      "removeStyleAria": "Rimuovi stile non gradito {{label}}",
+      "subtitle": "Confermato tramite AI o Strategy Board: evitato automaticamente in tutto lo studio, salvo override.",
+      "title": "Dislike e Preferenze Apprese"
+    },
+    "newProfileBtn": "Nuovo profilo",
+    "profilesLabel": "Profili:",
+    "radarCalibration": {
+      "autoDetectBrandBtn": "Rileva brand automaticamente",
+      "eyebrow": "NICCHIA ATTIVA E CALIBRAZIONE VIDEORADAR",
+      "reanalyzeFailed": "Rianalisi fallita.",
+      "reanalyzeSuccess": "Nicchia \"{{niche}}\" aggiornata ({{interests}} interessi, {{count}} Reels analizzati).",
+      "recalibrateBtn": "Ricalibra",
+      "refreshInterestsBtn": "Aggiorna interessi feed"
+    },
+    "renameBtn": "Rinomina",
+    "renameForm": {
+      "applyBtn": "Applica nome",
+      "cancelBtn": "Annulla",
+      "placeholder": "Nome profilo"
+    },
+    "replayTourBtn": "Riguarda tour",
+    "saveErrorFallback": "Salvato localmente, ma la sincronizzazione cloud non è riuscita.",
+    "saveProfileBtn": "Salva profilo",
+    "savedBadge": "Salvato ✓",
+    "savedCtas": {
+      "addCtaBtn": "Aggiungi CTA",
+      "defaultBadge": "Predefinito",
+      "deleteTooltip": "Elimina CTA",
+      "editTooltip": "Modifica CTA",
+      "emptyState": "Nessuna CTA salvata — aggiungi il tuo trigger DM, link newsletter o CTA di follow qui sopra.",
+      "labelPlaceholder": "Etichetta breve (es. Guida LUT DM)",
+      "setDefaultTooltip": "Imposta come CTA predefinita",
+      "subtitle": "Inserimento con 1 clic nelle caption, commenti fissati e slide finali dei caroselli.",
+      "textPlaceholder": "Testo esatto della CTA (es. Commenta \"LUCE\" e ti invio la guida in DM)",
+      "title": "Libreria CTA salvate",
+      "typeAria": "Tipo di CTA salvata",
+      "types": {
+        "custom": "CTA personalizzata",
+        "dm_keyword": "Parola chiave DM",
+        "follow": "Segui / Salva",
+        "link": "Link in Bio",
+        "newsletter": "Newsletter"
+      },
+      "updateBtn": "Aggiorna"
+    },
+    "savingBtn": "Salvataggio...",
+    "stageCoaching": {
+      "archetypeLabel": "Archetipo Creator",
+      "avgScore": "Media {{score}}/100",
+      "coachingVerbosityLabel": "Dettaglio Coaching",
+      "dailyTimeWindowLabel": "Finestra oraria giornaliera",
+      "masteryHeading": "Padronanza 6 Competenze (Aggiornata dai Pre-Flight Audit)",
+      "minutesShort": "{{mins}}m",
+      "saveChangesBtn": "Salva modifiche",
+      "savingBtn": "Salvataggio...",
+      "subtitle": "Calibra la profondità della strategia AI, il realismo del tempo e il livello del coaching, da principiante a esperto.",
+      "title": "Stadio Creator e Stile Coaching",
+      "weeklyShootStyleLabel": "Stile riprese settimanali"
+    },
+    "studioSettingsBtn": "Impostazioni Studio",
+    "subTabs": {
+      "ai-workspace": "AI e Workspace",
+      "channels-rhythm": "Canali e Ritmo",
+      "gear-format": "Attrezzatura e Format",
+      "identity-voice": "Identità e Voce",
+      "visual-kit": "Visual Kit"
+    },
+    "subTabsAria": "Blocchi personalizzazione creator",
+    "tabooWords": {
+      "addBtn": "Aggiungi",
+      "emptyState": "Nessuna parola tabù aggiunta — inserisci cliché o scrivi le tue.",
+      "inputPlaceholder": "Aggiungi parola o frase da evitare...",
+      "quickBansLabel": "Blocco rapido cliché",
+      "removeAria": "Rimuovi {{word}}",
+      "subtitle": "Filtro applicato a Script AI, Hook Bank, Repurpose e DM Auto-Pilot.",
+      "title": "Parole Tabù / Lista nera"
+    },
+    "visualKit": {
+      "aspectRatioLabel": "Proporzioni",
+      "defaultSlidesLabel": "Slide predefinite",
+      "fontGroups": {
+        "bold": "BOLD",
+        "editorial": "EDITORIAL",
+        "modern": "MODERN",
+        "warm": "WARM"
+      },
+      "primaryAccentLabel": "Hex Accento Primario",
+      "scrimDarknessLabel": "Intensità Scrim",
+      "scrimLevels": {
+        "balanced": "Bilanciato",
+        "deep": "Intenso",
+        "subtle": "Sottile"
+      },
+      "secondaryAccentLabel": "Hex Accento Secondario",
+      "showWatermarkBtn": "Mostra watermark sui nuovi deck",
+      "subtitle": "Applica automaticamente ai nuovi caroselli senza modificare quelli già salvati.",
+      "title": "Visual Kit Caroselli e Storyboard",
+      "typographyLabel": "Abbinamento font caroselli",
+      "watermarkHandleLabel": "Handle Watermark"
+    },
+    "voiceDnaSectionTitle": "Voice DNA e Memoria Creator"
+  },
+  "studioSettings": {
+    "adminProvider": {
+      "activeProviderLabel": "Provider attivo: {{label}}",
+      "aiStudioSpendCapHint": "Raggiunto il limite di spesa mensile di Google AI Studio (ai.studio/spend). Aumenta il limite, passa a Vertex AI o aggiungi una chiave BYOK personale.",
+      "aiStudioSubtitle": "Crediti mensili / API Key",
+      "configured": "Configurato",
+      "connectivityFailed": "Connessione al provider fallita.",
+      "developerModeDesc": "Interruttore admin per l'infrastruttura AI tra Google AI Studio e Vertex AI.",
+      "developerModeSrToggle": "Attiva Modalità Sviluppatore",
+      "developerModeTitle": "Modalità Sviluppatore",
+      "healthCheckHydrogen": "Esegue un health check Hydrogen tramite Vertex Max Power.",
+      "healthCheckTier3": "Esegue un health check Tier 3 tramite il provider server attivo.",
+      "missingEnvVar": "Variabile d'ambiente mancante: {{name}}",
+      "modelResponded": "Risposta del modello: {{model}}",
+      "providerSwitchDesc": "Le chiavi BYOK personali passano sempre tramite Google AI Studio.",
+      "providerSwitchTitle": "Switch Provider AI (AI Studio ↔ Vertex AI)",
+      "statusConnected": "Connesso",
+      "statusError": "Errore",
+      "switchProviderError": "Impossibile cambiare il provider AI del server.",
+      "switchedToAiStudio": "Provider server attivo impostato su Google AI Studio.",
+      "switchedToVertex": "Provider server attivo impostato su Vertex AI ({{location}}).",
+      "testActiveProviderBtn": "Testa provider attivo",
+      "testingBtn": "Test in corso...",
+      "updatePowerError": "Impossibile aggiornare l'impostazione Vertex Max Power.",
+      "updatePowerFailed": "Aggiornamento Vertex Max Power non riuscito.",
+      "updateProviderError": "Aggiornamento provider AI non riuscito.",
+      "vertex403Hint": "Verifica che GOOGLE_CLOUD_PROJECT sia l'ID progetto GCP in minuscolo (non il nome visualizzato), che l'API Vertex AI sia attiva, che la fatturazione sia collegata e che l'account di servizio / Cloud Run ADC abbia i ruoli aiplatform.user.",
+      "vertexChecklistTitle": "Checklist ambiente Vertex AI richiesta prima del cambio:",
+      "vertexMissingEnvError": "Impossibile passare a Vertex AI finché non vengono configurate le variabili d'ambiente richieste: {{vars}}.",
+      "vertexNoticeTitle": "Avviso configurazione Vertex AI:",
+      "vertexPowerDesc": "Instrada le attività pesanti e creative su Gemini 4 Hydrogen (HIGH/MEDIUM) e quelle di utilità su Gemini 3.8 Flash.",
+      "vertexPowerSrToggle": "Attiva Vertex Max Power (Hydrogen ovunque)",
+      "vertexPowerTitle": "Vertex Max Power (Hydrogen ovunque)",
+      "vertexSubtitle": "Fatturazione Google Cloud ({{location}})"
+    },
+    "advancedMode": {
+      "levels": {
+        "HIGH": {
+          "label": "ALTO",
+          "note": "Ragionamento profondo"
+        },
+        "LOW": {
+          "label": "BASSO",
+          "note": "Il più veloce"
+        },
+        "MEDIUM": {
+          "label": "MEDIO",
+          "note": "Profondità bilanciata"
+        }
+      },
+      "offDesc": "OFF: Mantiene pulito lo spazio di lavoro nascondendo i selettori di ragionamento manuale e la diagnostica tecnica.",
+      "onDesc": "ON: Espone i controlli manuali sulla profondità di ragionamento dell'AI e la telemetria opzionale del sistema in tutto lo spazio di lavoro.",
+      "reasoningDesc": "Scegli BASSO per azioni UI istantanee, MEDIO per script e strategia, o ALTO per audit approfonditi multi-step.",
+      "reasoningGroupAria": "Seleziona profondità ragionamento AI",
+      "reasoningTitle": "Profondità ragionamento AI",
+      "srToggle": "Attiva modalità Avanzata / Sviluppatore",
+      "title": "Modalità Avanzata / Sviluppatore"
+    },
+    "backup": {
+      "activeDesc": "La sincronizzazione cloud in tempo reale è attiva su tutti i tuoi dispositivi, incluse le foto caricate; le modifiche vengono replicate anche localmente nel browser.",
+      "downloadBtn": "Scarica backup completo (.json)",
+      "downloadError": "Impossibile creare il file di backup.",
+      "downloadSuccess": "Backup completo scaricato ({{file}}).",
+      "localItemsCount": "{count, plural, one {# elemento locale} other {# elementi locali}}",
+      "localOnlyDesc": "Stai lavorando nell'archiviazione locale del browser. Accedi per abilitare la sincronizzazione cloud per script, board, note, impostazioni e foto su tutti i dispositivi, oppure scarica un backup completo in qualsiasi momento.",
+      "pausedDesc": "Sincronizzazione cloud temporaneamente sospesa. Ogni modifica viene salvata automaticamente in questo browser e messa in coda, così nulla viene sovrascritto.",
+      "queuedSuffix": " · {{count}} in coda",
+      "restoreBtn": "Ripristina backup (.json)",
+      "restoreError": "Impossibile ripristinare il file di backup.",
+      "restoreSuccess": "{count, plural, one {Ripristinato # elemento dell'area di lavoro dal backup e messo in coda per la sincronizzazione cloud.} other {Ripristinati # elementi dell'area di lavoro dal backup e messi in coda per la sincronizzazione cloud.}}",
+      "restoringBtn": "Ripristino in corso...",
+      "syncNowBtn": "Sincronizza ora",
+      "title": "Sincronizzazione Cloud e Backup Locale",
+      "upgradeLink": "Aggiorna piano sincronizzazione cloud",
+      "upgradePrompt": "Hai bisogno di più letture giornaliere del database?"
+    },
+    "byok": {
+      "desc": "Usi la nostra quota gratuita condivisa? Inserisci la tua chiave API di Google AI Studio per limiti personali dedicati.",
+      "getFreeKey": "Ottieni chiave gratuita",
+      "inputLabel": "Chiave API Google AI Studio",
+      "networkError": "Errore di rete durante il test della chiave API.",
+      "removeUseDefaultBtn": "Rimuovi / Usa predefinita",
+      "removedSuccess": "Chiave personale rimossa. Ora utilizzi la quota condivisa di YouTuMax.",
+      "savedSuccess": "Chiave API Gemini personale verificata e salvata localmente in questo browser.",
+      "testSaveKeyBtn": "Testa e salva chiave",
+      "testingKeyBtn": "Test chiave in corso...",
+      "title": "Usa la tua chiave API Gemini (Opzionale)",
+      "verifyError": "Impossibile verificare la chiave API. Controllala e riprova."
+    },
+    "byokPlaceholder": "AIzaSy...",
+    "calibration": {
+      "analyzingBtn": "Analisi in corso...",
+      "completeCalibrationBtn": "Completa calibrazione",
+      "matchedLibraryNote": "trovati {{count}} video in libreria",
+      "notStartedDesc": "Calibra la tua nicchia, gli obiettivi di crescita e il DNA della tua voce affinché ogni endpoint AI si adatti al tuo canale.",
+      "reanalyzeBtn": "Rianalizza profilo e interessi",
+      "reanalyzeError": "Impossibile rianalizzare profilo e interessi.",
+      "reanalyzeSuccess": "Aggiornato \"{{niche}}\" ({{tags}} tag di interesse) — {{status}}.",
+      "seedingNote": "preparazione batch iniziale VideoRadar in background",
+      "syncedNote": "Libreria VideoRadar sincronizzata",
+      "videoRadarTagsLabel": "Tag VideoRadar:"
+    },
+    "cameraGear": {
+      "desc": "Utilizzato da Video Blueprint Remix e dalla modalità Filming per adattare i movimenti di camera e le istruzioni di illuminazione alla tua attrezzatura reale.",
+      "placeholder": "es. Telefono su treppiede, luce finestra, microfono clip-on",
+      "title": "Attrezzatura e Kit Luci (Opzionale)"
+    },
+    "closeAria": "Chiudi impostazioni studio",
+    "diagnostics": {
+      "activeProfile": "Profilo Attivo",
+      "activeQuotaSource": "Fonte Quota Attiva",
+      "activeServerProvider": "Provider Server Attivo",
+      "byokOverrideAiStudio": "Google AI Studio (Override BYOK)",
+      "byokOverrideLean": "AI Studio Lean (Override BYOK)",
+      "byokRouteDesc": "Le richieste passano attraverso la tua API key personale di Google AI Studio con protezione di fallback automatica a 3 livelli.",
+      "cachedPrefixTokens": "Token Prefisso in Cache",
+      "dbCacheHits": "Hit Cache DB",
+      "deepReasoningDesc": "Passa da una modalità veloce a basso ragionamento a una profondità media/alta per compiti multimodali e strategici complessi. Disattivato di default per risparmiare quota e velocità.",
+      "deepReasoningSrToggle": "Attiva Deep Reasoning",
+      "deepReasoningTitle": "Deep Reasoning",
+      "hide": "Nascondi",
+      "inputTokens": "Token in Input",
+      "lastModelUsed": "Ultimo Modello Usato",
+      "lastRouted": "Ultimo instradamento: {{model}}{{tier}}",
+      "lastStructuredFailure": "Ultimo Fallimento Strutturato",
+      "lastUpstreamError": "Ultimo Errore Upstream",
+      "modelCalls": "Chiamate Modello",
+      "none": "Nessuno",
+      "noneYet": "Ancora nessuno",
+      "outputTokens": "Token in Output",
+      "refreshBtn": "Aggiorna",
+      "sessionUsageDesc": "Contatori live in sola lettura di token, hit prompt-cache e cache DB per il tuo ambito di chiave attivo.",
+      "sessionUsageTitle": "Diagnostica Sessione e Cache Prefisso",
+      "sharedRouteDesc": "Le richieste passano attraverso l'AI Router condiviso a 3 livelli con caching persistente e fallback automatico 429.",
+      "show": "Mostra",
+      "structuredRepairsLabel": "Auto-riparazioni Strutturate / Fallback",
+      "structuredRepairsValue": "{{repairs}} riparazioni · {{fallbacks}} fallback",
+      "thinkingTokens": "Token di Ragionamento",
+      "title": "Diagnostica Avanzata / Utilizzo"
+    },
+    "dialogAria": "Impostazioni Studio",
+    "doneBtn": "Fatto",
+    "gravityMaster": {
+      "desc": "Regole di editing permanenti unite automaticamente sopra i tuoi Input Sessione e lo Script di Riferimento nella scheda Script.",
+      "resetBtn": "Ripristina Default",
+      "title": "DaVinci Resolve · Template Prompt Gravity Master"
+    },
+    "language": {
+      "description": "Controlla menu, coaching e spiegazioni AI in YouTuMax. La lingua di output per script e sottotitoli si configura separatamente nel DNA Creator.",
+      "groupAria": "Lingua interfaccia",
+      "title": "Lingua Interfaccia"
+    },
+    "providerLabels": {
+      "aiStudio": "Google AI Studio",
+      "vertexAi": "Vertex AI",
+      "vertexLocationOk": "[OK] GOOGLE_CLOUD_LOCATION={{location}}",
+      "vertexNote": "[NOTA] {{warning}} Uso di credentials.project_id in alternativa."
+    },
+    "seriesMode": {
+      "defaultLengthLabel": "Durata Serie (Giorni)",
+      "offDesc": "OFF: Video singoli senza etichette \"Giorno X di Y\" o prompt AI dedicati.",
+      "onDesc": "ON: Script, hook, sottotitoli e intestazioni includono la numerazione episodica \"Giorno X di Y\".",
+      "srToggle": "Attiva Modalità Serie (Giorno X di Y)",
+      "title": "Modalità Serie (Giorno X di Y)"
+    },
+    "sync": {
+      "autoDocsTitle": "Sincronizzazione Google Docs",
+      "autoImageTitle": "Sincronizzazione Immagini Carousel",
+      "docsLinkedSummary": "({{linked}} collegati{{pendingSuffix}})",
+      "docsOff": "OFF: Chiede conferma prima di aggiornare i Google Doc collegati. I doc delle serie rimangono manuali.",
+      "docsOnAuthorized": "ON: Aggiorna automaticamente i Google Doc creati dai tuoi script.",
+      "docsOnUnauthorized": "ON: Autorizza Google Docs in Vault → Docs per abilitare le modifiche automatiche.",
+      "docsPendingSuffix": " · {{pending}} in attesa",
+      "docsSrToggle": "Attiva Sincronizzazione Google Docs",
+      "imageCloudSummary": "({{synced}}/{{total}} cloud)",
+      "imageOff": "OFF: Le foto del carousel restano salvate solo in questo browser.",
+      "imageOnSignedIn": "ON: Le foto del carousel si sincronizzano in modo sicuro tra telefono, tablet e desktop.",
+      "imageOnSignedOut": "ON: Le foto vengono salvate localmente e sincronizzate sul cloud appena effettui l'accesso.",
+      "imageSrToggle": "Attiva Sincronizzazione Immagini Carousel",
+      "syncPendingDocsBtn": "Sincronizza Doc in attesa ({{count}})",
+      "syncPhotosNowBtn": "Sincronizza Foto Carousel",
+      "syncingDocsBtn": "Sincronizzazione Doc...",
+      "syncingPhotosBtn": "Sincronizzazione Foto...",
+      "title": "Sincronizzazione Doc e Immagini"
+    },
+    "tabs": {
+      "aiEngine": "Motore AI e Quota",
+      "general": "Generale",
+      "igDmBot": "Bot DM IG",
+      "integrations": "Integrazioni",
+      "personalApiKey": "Chiave API personale",
+      "sharedQuota": "Quota condivisa",
+      "voiceDna": "Voice DNA",
+      "voiceDnaOff": "DISATTIVO"
+    },
+    "tabsAria": "Sezioni impostazioni",
+    "videoGoal": {
+      "decreaseDoneAria": "Diminuisci video completati",
+      "increaseDoneAria": "Aumenta video completati",
+      "syncBtn": "Sincronizza ({{count}})",
+      "targetLabel": "Obiettivo video (Target)"
+    }
+  },
+  "voiceDna": {
+    "addBannedAria": "Aggiungi parola vietata",
+    "addBannedBtnAria": "Pulsante aggiungi parola vietata",
+    "addConnectorAria": "Aggiungi parola naturale o connettivo",
+    "addConnectorPlaceholder": "Aggiungi connettivo naturale...",
+    "addPhraseAria": "Aggiungi frase",
+    "addRuleAria": "Aggiungi regola di scrittura personalizzata",
+    "addRuleBtn": "Aggiungi regola",
+    "addRulePlaceholder": "Aggiungi regola personalizzata (es. \"Mai usare emoji\" o \"Sii diretto e asciutto\")...",
+    "aimDuration": "Punta a 30–60s",
+    "analyzeVoiceBtn": "Analizza il mio Voice DNA",
+    "analyzingVoiceBtn": "Analisi del tuo modo di parlare...",
+    "antiSlopLocked": "Anti-AI-slop bloccato",
+    "applyGloballyLabel": "Applica Voice DNA globalmente",
+    "backToProfile": "Torna al profilo",
+    "banWordPlaceholder": "Vieta una parola o un cliché...",
+    "bonusPrompts": {
+      "opinion": {
+        "label": "Prompt 2 (Opzionale)",
+        "prompt": "Qual è un consiglio comune che ritieni totalmente sbagliato?",
+        "toneTag": "Tono opinione / Hook"
+      },
+      "teaching": {
+        "label": "Prompt 3 (Opzionale)",
+        "prompt": "Spiega una cosa semplice che sai fare bene come se parlassi a un amico.",
+        "toneTag": "Tono didattico"
+      }
+    },
+    "bonusSampleFallback": "Campione bonus",
+    "bonusToggleSubtitle": "Aggiungi clip di ~30s con tono opinione/hook o didattico affinché YouTuMax perfezioni anche la tua delivery.",
+    "bonusToggleTitle": "Prompt bonus opzionali (Precisione maggiore — Facoltativi)",
+    "cadenceSnippetsBadge": "Solo ritmo · argomento ignorato",
+    "cadenceSnippetsTitle": "Snippet di cadenza acquisiti ({{count}})",
+    "casualSampleFallback": "Campione parlato informale",
+    "clipsReadyStatus": "{count, plural, one {# clip audio pronta per l'analisi vocale multimodale} other {# clip audio pronte per l'analisi vocale multimodale}}",
+    "deleteRuleAria": "Elimina regola {{index}}",
+    "errors": {
+      "analyzeFailed": "Analisi Voice DNA fallita.",
+      "analyzeFallbackError": "Impossibile analizzare il Voice DNA al momento.",
+      "fileTooLarge": "Carica un breve memo vocale sotto i 16 MB (30–90 secondi è l'ideale).",
+      "micBlocked": "Accesso al microfono bloccato. Consenti l'autorizzazione o usa l'opzione di caricamento/incolla testo parlato qui sotto.",
+      "micUnavailable": "Impossibile accedere al microfono. Puoi caricare un breve memo vocale o incollare del testo parlato naturale qui sotto.",
+      "micUnsupported": "La registrazione microfonica non è supportata in questo browser. Usa il caricamento memo vocale o l'opzione incolla testo parlato qui sotto.",
+      "previewFailed": "Generazione anteprima fallita.",
+      "previewFallbackError": "Impossibile generare un'anteprima Voice Mirror.",
+      "readAudioFailed": "Lettura registrazione audio fallita."
+    },
+    "fallbackTextareaPlaceholder": "Scrivi o detta 3–5 frasi non editate esattamente come parleresti a un amico (es. raccontando cosa hai fatto oggi—ignoreremo l'argomento e studieremo solo il tuo fraseggio e ritmo)...",
+    "fallbackTextareaSrLabel": "Incolla testo parlato grezzo non editato",
+    "fallbackToggleLabel": "Niente microfono? Carica un memo vocale o incolla testo parlato grezzo",
+    "frameNumber": "Frame {{number}}",
+    "framesCount": "{count, plural, one {# frame} other {# frame}}",
+    "measuredSpeedLabel": "Velocità misurata (WPM)",
+    "memory": {
+      "addToBrainBtn": "Aggiungi al Creator Brain",
+      "buckets": {
+        "activeContext": {
+          "empty": "Nessuna regola nel contesto attivo.",
+          "subtitle": "Attrezzatura, pilastri e obiettivi salvati",
+          "title": "Contesto attivo"
+        },
+        "avoidList": {
+          "empty": "Nessuna regola nella lista nera.",
+          "subtitle": "Pattern da evitare e antipatie",
+          "title": "Lista nera"
+        },
+        "provenPatterns": {
+          "empty": "Nessuna regola nei pattern comprovati.",
+          "subtitle": "Hook vincenti, ritmo e formati",
+          "title": "Pattern comprovati"
+        }
+      },
+      "cancelBtn": "Annulla",
+      "categories": {
+        "activeContextOption": "Contesto attivo (Attrezzatura, Pilastri, Obiettivo)",
+        "avoidListOption": "Lista nera (Flop e antipatie)",
+        "provenPatternsOption": "Pattern comprovato (Cosa funziona)"
+      },
+      "categoryAria": "Categoria regola Creator Memory",
+      "deleteRuleTooltip": "Elimina regola",
+      "desc": "Regole di stile salvate che guidano automaticamente script, hook e didascalie. Le note sovrapposte vengono unite e le regole obsolete sostituite man mano che la tua voce evolve (fino a {{maxRules}} regole / {{maxWords}} parole).",
+      "editRuleTooltip": "Modifica regola",
+      "feedback": {
+        "added": "Regola aggiunta al Creator Brain.",
+        "removed": "Regola rimossa dal Creator Brain.",
+        "replaced": "{count, plural, one {Sostituita # vecchia regola in conflitto nel Creator Brain.} other {Sostituite # vecchie regole in conflitto nel Creator Brain.}}",
+        "updated": "Regola aggiornata nel Creator Brain."
+      },
+      "pin": "Fissa",
+      "pinRuleTooltip": "Fissa regola",
+      "pinTooltip": "Fissa la regola per evitare che venga rimossa automaticamente",
+      "pinned": "Fissato",
+      "ruleInputPlaceholder": "Aggiungi una regola (es. 'Non usare mai emoji nelle didascalie' o 'Inizia con un taglio visivo di contrasto di 2 secondi')...",
+      "rulesCap": "{{count}} / {{max}} regole",
+      "saveBtn": "Salva",
+      "sources": {
+        "bright_data": "Sincronizzazione Bright Data",
+        "explicit": "Regola esplicita",
+        "flop_feedback": "Recupero Flop",
+        "settings": "Sincronizzazione Workspace"
+      },
+      "title": "Creator Memory",
+      "unpinRuleTooltip": "Rimuovi fissaggio",
+      "wordsCap": "{{count}} / {{max}} parole"
+    },
+    "noneAddedYet": "Nessuna aggiunta ancora.",
+    "notices": {
+      "extractedFromText": "Voice DNA estratto dal tuo campione di testo parlato e attivato globalmente.",
+      "extractedFromVoice": "Voice DNA estratto direttamente dal tuo campione vocale e attivato globalmente."
+    },
+    "orTypeBelow": "Oppure digita/incolla qui sotto il parlato grezzo non modificato:",
+    "paceNotMeasured": "Ritmo non misurato (registra l'audio per WPM esatti)",
+    "record30sBtn": "Registra ~30s",
+    "recordToUnlockStatus": "Registra il Passaggio 1 (o usa il fallback sopra) per sbloccare l'analisi",
+    "recordedDuration": "Registrato · {{duration}}",
+    "recorderGuidance": "L'argomento non conta. Parla come se stessi inviando un vocale a un amico. Ignoriamo cosa dici, studiamo solo come parli.",
+    "recorderTitle": "Test di parlato — Voce e Delivery",
+    "removeBannedAria": "Rimuovi parola vietata {{word}}",
+    "removeBonusAria": "Rimuovi registrazione {{label}}",
+    "removePhraseAria": "Rimuovi frase {{phrase}}",
+    "removeStep1Aria": "Rimuovi registrazione Passaggio 1",
+    "rerecordBtn": "Riregistra",
+    "rerecordStep1": "Riregistra Passaggio 1",
+    "rerecordTest": "Riregistra test",
+    "rhythmAndPacingLabel": "Ritmo e cadenza",
+    "sampleAgentReplyHeader": "Esempio di risposta AI Agent YouTuMax (con la tua voce)",
+    "sampleStoryHeader": "Esempio sequenza Instagram Story · {{title}}",
+    "shufflePrompt": "Mescola prompt",
+    "startSpeakingTest": "Avvia test di parlato",
+    "statusActive": "Voice DNA attivo globalmente",
+    "statusDesc": "Applicato automaticamente a YouTuMax AI Agent, Instagram Stories, Script, Hook, Brainstorm e Carousel.",
+    "statusPaused": "Voice DNA in pausa",
+    "step1Badge": "Passaggio 1 · Obbligatorio · 30–60s",
+    "step1Label": "Passaggio 1 — Vocale quotidiano",
+    "step1Prompts": {
+      "0": "Cosa hai fatto oggi?",
+      "1": "Raccontami le ultime due ore.",
+      "2": "Parlami di qualcosa di casuale successo questa settimana.",
+      "3": "Qual è l'ultima piccola cosa che ti ha infastidito?",
+      "4": "Descrivi la tua mattinata dal risveglio a ora."
+    },
+    "stickerPrefix": "Sticker: {{sticker}}",
+    "stopBtn": "Stop",
+    "stopRecording": "Ferma registrazione",
+    "targetSpeedLabel": "Velocità target (WPM)",
+    "testMyVoiceBtn": "Testa la mia voce",
+    "testingVoiceBtn": "Testo la tua voce...",
+    "textReadyStatus": "Campione di testo parlato grezzo pronto per l'analisi Voice DNA",
+    "toneAndEnergyLabel": "Tono ed energia",
+    "uploadVoiceMemoBtn": "Carica memo vocale (.mp3 / .m4a / .wav)",
+    "uploadedMemoStepLabel": "Memo vocale caricato ({{fileName}})",
+    "voiceMirrorAria": "Argomento di test opzionale per Voice Mirror",
+    "voiceMirrorDesc": "Genera una sequenza di Instagram Story grezza e una risposta AI Agent YouTuMax per verificare che suoni davvero come te.",
+    "voiceMirrorPlaceholder": "Argomento opzionale (es. perché ho scartato un video a metà)...",
+    "voiceMirrorTitle": "Voice Mirror — Testa la mia voce",
+    "wordsPerSecond": "({{wps}} p/s)",
+    "wordsWeBanTitle": "Parole vietate",
+    "wordsYouUseTitle": "Parole e connettori che usi",
+    "wpmBadge": "{{wpm}} WPM",
+    "writingRuleAria": "Regola di scrittura {{index}}",
+    "writingRulesSubtitle": "Modifica, elimina o aggiungi regole in qualsiasi momento",
+    "writingRulesTitle": "Le tue regole di scrittura e parlato"
+  }
+}

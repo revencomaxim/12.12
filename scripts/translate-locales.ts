@@ -22,7 +22,7 @@ export type TargetLocale = (typeof TARGET_LOCALES)[number];
 
 export const DEFAULT_PRIMARY_MODEL =
   process.env.TRANSLATE_LOCALES_MODEL?.trim() || 'gemini-3.1-flash-lite';
-export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'] as const;
+export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'] as const;
 export const BATCH_SIZE = 70; // 60-80 keys per request
 export const LOCALE_CONCURRENCY = 4;
 
@@ -322,15 +322,17 @@ function buildTranslationSystemPrompt(locale: TargetLocale): string {
     `- Use natural creator terminology used by local creators (e.g. Hook / хук, B-Roll, CTA, Reels, Shorts).`,
     `- Keep short navigation tabs, badges, and pill labels concise (<= 16 characters where possible so 1024px desktop headers never overflow).`,
     `- Preserve EVERY {{placeholder}} variable token VERBATIM (exact spelling & braces, never translate variable names).`,
+    `- ONLY use ICU plural blocks ({var, plural, ...}) when the English source value ALREADY contains ", plural,". NEVER convert a plain {{count}} placeholder into an ICU plural block.`,
     `- ${meta.pluralSpec} Keep the variable name and # intact inside ICU plural blocks.`,
     `- Return ONLY a valid flat JSON object with the EXACT same keys as the input and translated string values. No markdown fences, no commentary.`,
   ].join('\n');
 }
 
 function createCliGenAiClient(): { client: GoogleGenAI; providerLabel: string } {
+  const preferVertex = process.env.TRANSLATE_PREFER_VERTEX === '1';
   const rawGeminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
   const isPlaceholder = /^(?:MY_GEMINI_API_KEY|YOUR_API_KEY|PLACEHOLDER)$/i.test(rawGeminiKey);
-  if (rawGeminiKey && !isPlaceholder) {
+  if (!preferVertex && rawGeminiKey && !isPlaceholder) {
     return {
       client: new GoogleGenAI({ apiKey: rawGeminiKey }),
       providerLabel: 'AI Studio (GEMINI_API_KEY)',
@@ -381,6 +383,17 @@ function createCliGenAiClient(): { client: GoogleGenAI; providerLabel: string } 
   );
 }
 
+async function sleepMs(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientApiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /\b(429|500|502|503|504)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|rate.?limit|overloaded|fetch failed|ECONNRESET|ETIMEDOUT/i.test(
+    msg
+  );
+}
+
 async function generateBatchJson(
   client: GoogleGenAI,
   modelCandidates: string[],
@@ -388,44 +401,56 @@ async function generateBatchJson(
   userPrompt: string
 ): Promise<{ text: string; modelUsed: string }> {
   let lastErr: unknown = null;
+  const backoffMs = [2500, 6000, 14000, 28000];
   for (const model of modelCandidates) {
-    try {
-      const configWithThinking: Record<string, unknown> = {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        maxOutputTokens: 8192,
-        temperature: 0.2,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-      };
+    for (let attempt = 0; attempt <= backoffMs.length; attempt += 1) {
       try {
-        const resp = await client.models.generateContent({
-          model,
-          contents: userPrompt,
-          config: configWithThinking as any,
-        });
-        const text = String(resp.text || '').trim();
-        if (text) return { text, modelUsed: model };
-      } catch (thinkingErr) {
-        const msg = thinkingErr instanceof Error ? thinkingErr.message : String(thinkingErr);
-        // Retry once without thinkingConfig if the model/endpoint rejects thinkingLevel
-        if (/thinking/i.test(msg)) {
+        const configWithThinking: Record<string, unknown> = {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          maxOutputTokens: 8192,
+          temperature: 0.2,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        };
+        try {
           const resp = await client.models.generateContent({
             model,
             contents: userPrompt,
-            config: {
-              systemInstruction,
-              responseMimeType: 'application/json',
-              maxOutputTokens: 8192,
-              temperature: 0.2,
-            },
+            config: configWithThinking as any,
           });
           const text = String(resp.text || '').trim();
           if (text) return { text, modelUsed: model };
+        } catch (thinkingErr) {
+          const msg = thinkingErr instanceof Error ? thinkingErr.message : String(thinkingErr);
+          // Retry once without thinkingConfig if the model/endpoint rejects thinkingLevel
+          if (/thinking/i.test(msg)) {
+            const resp = await client.models.generateContent({
+              model,
+              contents: userPrompt,
+              config: {
+                systemInstruction,
+                responseMimeType: 'application/json',
+                maxOutputTokens: 8192,
+                temperature: 0.2,
+              },
+            });
+            const text = String(resp.text || '').trim();
+            if (text) return { text, modelUsed: model };
+          }
+          throw thinkingErr;
         }
-        throw thinkingErr;
+      } catch (err) {
+        lastErr = err;
+        if (isTransientApiError(err) && attempt < backoffMs.length) {
+          const delay = backoffMs[attempt];
+          console.warn(
+            `  [translate-locales] Transient error on ${model} (attempt ${attempt + 1}/${backoffMs.length + 1}), retrying in ${Math.round(delay / 1000)}s...`
+          );
+          await sleepMs(delay);
+          continue;
+        }
+        break;
       }
-    } catch (err) {
-      lastErr = err;
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr || 'Translation call failed'));
@@ -440,28 +465,47 @@ async function translateBatchWithRetry(
   const systemInstruction = buildTranslationSystemPrompt(locale);
   const basePrompt = `Translate the following flat key-value JSON object into ${LOCALE_META[locale].englishName} (${LOCALE_META[locale].nativeName}):\n${JSON.stringify(batchObj, null, 2)}`;
 
-  const first = await generateBatchJson(client, modelCandidates, systemInstruction, basePrompt);
-  const check1 = validateTranslatedBatch(batchObj, first.text, locale);
-  if (check1.ok && check1.parsed) {
-    return check1.parsed;
+  let lastErrors: string[] = [];
+  for (let round = 0; round < 3; round += 1) {
+    const prompt =
+      round === 0
+        ? basePrompt
+        : [
+            basePrompt,
+            '',
+            'Your previous response failed validation with these exact errors. Fix EVERY single error and return ONLY the corrected flat JSON object:',
+            ...lastErrors.map((e) => `- ${e}`),
+          ].join('\n');
+
+    const res = await generateBatchJson(client, modelCandidates, systemInstruction, prompt);
+    const check = validateTranslatedBatch(batchObj, res.text, locale);
+    if (check.ok && check.parsed) {
+      return check.parsed;
+    }
+    lastErrors = check.errors;
   }
 
-  // Auto-retry once with explicit mismatch feedback
-  const retryPrompt = [
-    basePrompt,
-    '',
-    'Your previous response failed validation with these exact errors. Fix EVERY single error and return ONLY the corrected flat JSON object:',
-    ...check1.errors.map((e) => `- ${e}`),
-  ].join('\n');
-
-  const second = await generateBatchJson(client, modelCandidates, systemInstruction, retryPrompt);
-  const check2 = validateTranslatedBatch(batchObj, second.text, locale);
-  if (check2.ok && check2.parsed) {
-    return check2.parsed;
+  const keys = Object.keys(batchObj);
+  if (keys.length > 1) {
+    const mid = Math.ceil(keys.length / 2);
+    const leftObj: Record<string, string> = {};
+    const rightObj: Record<string, string> = {};
+    for (let i = 0; i < keys.length; i += 1) {
+      if (i < mid) leftObj[keys[i]] = batchObj[keys[i]];
+      else rightObj[keys[i]] = batchObj[keys[i]];
+    }
+    console.warn(
+      `  [${locale}] Splitting batch of ${keys.length} keys into ${mid} + ${keys.length - mid} after validation mismatch...`
+    );
+    const [leftRes, rightRes] = await Promise.all([
+      translateBatchWithRetry(client, modelCandidates, locale, leftObj),
+      translateBatchWithRetry(client, modelCandidates, locale, rightObj),
+    ]);
+    return { ...leftRes, ...rightRes };
   }
 
   throw new Error(
-    `[${locale}] Batch failed validation after retry:\n${check2.errors.slice(0, 12).join('\n')}`
+    `[${locale}] Batch failed validation after retries:\n${lastErrors.slice(0, 12).join('\n')}`
   );
 }
 
@@ -582,6 +626,10 @@ export async function runTranslateCli(opts: CliOptions): Promise<void> {
 
     await runWithConcurrency(plans, LOCALE_CONCURRENCY, async (plan) => {
       const merged: Record<string, string> = { ...plan.preservedMap };
+      const targetDir = path.join(opts.localesRoot, plan.locale);
+      const targetPath = path.join(targetDir, `${ns}.json`);
+      fs.mkdirSync(targetDir, { recursive: true });
+
       for (let offset = 0; offset < plan.missingKeys.length; offset += BATCH_SIZE) {
         const batchKeys = plan.missingKeys.slice(offset, offset + BATCH_SIZE);
         const batchObj: Record<string, string> = {};
@@ -594,11 +642,11 @@ export async function runTranslateCli(opts: CliOptions): Promise<void> {
         );
         const translated = await translateBatchWithRetry(client, modelCandidates, plan.locale, batchObj);
         Object.assign(merged, translated);
+        // Checkpoint progress after every batch so transient interruptions never lose completed batches
+        const unflattenedCheckpoint = unflattenLocaleDict(merged);
+        fs.writeFileSync(targetPath, `${JSON.stringify(unflattenedCheckpoint, null, 2)}\n`, 'utf8');
       }
 
-      const targetDir = path.join(opts.localesRoot, plan.locale);
-      fs.mkdirSync(targetDir, { recursive: true });
-      const targetPath = path.join(targetDir, `${ns}.json`);
       const unflattened = unflattenLocaleDict(merged);
       fs.writeFileSync(targetPath, `${JSON.stringify(unflattened, null, 2)}\n`, 'utf8');
       console.log(
