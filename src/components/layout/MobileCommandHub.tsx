@@ -206,62 +206,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
           </div>
         ) : null}
 
-        {/* 2b. Quick Pro Studios 1-Tap Launch Grid (mobile power-user shortcuts) */}
-        {!query.trim() && (
-          <div data-testid="mobile-pro-quick-studios" className="space-y-1.5">
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8D99A6] px-0.5">
-              {t('workspace:mobileHub.proPowerStudios')}
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {([
-                'video-editor',
-                'calendar',
-                'pulse',
-                'aiboard',
-                'video-analyzer',
-                'content-studio',
-                'carousels',
-                'storyboard',
-                'dm-inbox',
-              ] as const)
-                .map((id) => WORKSPACE_TOOL_REGISTRY.find((item) => item.id === id))
-                .filter((item): item is WorkspaceToolRegistryItem => Boolean(item))
-                .map((item) => {
-                  const Icon = TOOL_ICON_MAP[item.icon] || LayoutGrid;
-                  const isActive = activeSurfaceKey === item.surfaceKey;
-                  const localizedLabel =
-                    item.id === 'calendar'
-                      ? t('workspace:mobileHub.quickCalendar')
-                      : item.id === 'pulse'
-                        ? t('workspace:mobileHub.quickPulse')
-                        : t(`workspace:nav.tools.${item.id}.label`, undefined, item.label);
-                  return (
-                    <button
-                      key={`quick-${item.id}`}
-                      type="button"
-                      data-testid={`mobile-pro-quick-${item.id}`}
-                      onClick={() => {
-                        handleClose();
-                        onSelectTool(item);
-                      }}
-                      className={`flex flex-col items-center justify-center gap-1 min-h-[60px] px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[#38bdf8]/12 border-[#38bdf8]/35 text-[#f7f8f8]'
-                          : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] hover:bg-[#191a1f] text-[#d0d6e0]'
-                      }`}
-                    >
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#38bdf8]' : 'text-[#d0d6e0]'}`} aria-hidden="true" />
-                      <span className="text-[11px] font-medium leading-tight line-clamp-1">
-                        {localizedLabel}
-                      </span>
-                    </button>
-                  );
-                })}
-            </div>
-          </div>
-        )}
-
-        {/* 3. Featured Standalone Video Editor Card (shown in Compact Core Loop mode where Pro Quick Grid is hidden or compact) */}
+        {/* 3. Featured Standalone Video Editor Card (shown in Compact Core Loop mode) */}
         {!query.trim() && !advancedMode &&
           (() => {
             const videoEditorTool = WORKSPACE_TOOL_REGISTRY.find(

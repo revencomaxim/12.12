@@ -20,6 +20,8 @@ import {
   Swords,
   Sparkles,
   Smartphone,
+  ChevronDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   BrainstormIdea,
@@ -164,6 +166,8 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
   useRequireNamespace('workspace');
   const { t } = useLanguage();
   const [activeTool, setActiveTool] = useState<BrainstormToolTab>('interview');
+  const [showWorkflowIndex, setShowWorkflowIndex] = useState(false);
+  const [showSessionOptions, setShowSessionOptions] = useState(false);
 
   useEffect(() => {
     if (requestedToolTab?.tool) {
@@ -619,58 +623,94 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
       ? `Example: ${calibratedNicheSparks[0]}`
       : 'Example: Most people in our niche overcomplicate step one—here is the 3-step breakdown that actually drives repeatable results...';
 
+  const completedStepsCount =
+    (session.rawThought.trim() ? 1 : 0) +
+    (session.questions.length > 0 && answeredCount > 0 ? 1 : 0) +
+    (session.ideas.length > 0 ? 1 : 0);
+
   return (
     <div
       data-tour="brainstorm-studio"
-      className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-7 sm:space-y-10"
+      className="max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-4 sm:space-y-5 overflow-x-hidden"
     >
-      {/* Editorial Intro Header */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start border-b border-[#1A2830] pb-6 sm:pb-8">
-        <div className={`${activeTool === 'interview' ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-2.5 sm:space-y-3 min-w-0`}>
-          <p
-            className="text-xs font-mono text-[#7D939E] truncate"
-            title={`${activeHandleLabel} · ${activeNicheLabel}`}
-          >
-            {activeHandleLabel} · {activeNicheLabel}{' '}{t('workspace:brainstorm.target')}{targetSeconds}s (~{wordMin}–{wordMax}{t('workspace:brainstorm.words')}{performanceWinsCount > 0 && (
-              <span className="text-[#34D399]">
-                {' '}{t('workspace:brainstorm.learningFrom')}{t('workspace:plurals.results', { count: performanceWinsCount })}
+      {/* Compact Single-Row Header (keeps workspace cleanly above the fold on desktop & 390x844 mobile) */}
+      <section
+        data-testid="brainstorm-compact-header"
+        className="border-b border-[#191a1f] pb-3 sm:pb-4 space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h1 className="font-display text-lg sm:text-2xl font-bold text-[#f7f8f8] leading-tight truncate">
+              {t('workspace:brainstorm.turnRawIdeasIntoHigh')}
+            </h1>
+            <p
+              className="text-[11px] font-mono text-[#8a8f98] truncate"
+              title={`${activeHandleLabel} · ${activeNicheLabel}`}
+            >
+              {activeHandleLabel} · {activeNicheLabel}{' '}{t('workspace:brainstorm.target')}{targetSeconds}s (~{wordMin}–{wordMax}{t('workspace:brainstorm.words')}
+              {performanceWinsCount > 0 && (
+                <span className="text-[#22c55e]">
+                  {' '}{t('workspace:brainstorm.learningFrom')}{t('workspace:plurals.results', { count: performanceWinsCount })}
+                </span>
+              )}
+            </p>
+          </div>
+
+          {/* Toggleable 3-Step Workflow Index (Interview workflow only) */}
+          {activeTool === 'interview' && (
+            <button
+              type="button"
+              data-testid="brainstorm-workflow-toggle"
+              aria-expanded={showWorkflowIndex}
+              onClick={() => setShowWorkflowIndex((prev) => !prev)}
+              className="shrink-0 inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] text-xs font-medium text-[#d0d6e0] cursor-pointer transition-colors"
+            >
+              <span className="hidden sm:inline">{t('workspace:brainstorm.workflowProgression')}</span>
+              <span className="font-mono text-[11px] tabular-nums text-[#38bdf8]">
+                {completedStepsCount}/3
               </span>
-            )}
-          </p>
-          <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#F1F5F6] leading-[1.05] [text-wrap:balance]">{t('workspace:brainstorm.turnRawIdeasIntoHigh')}</h1>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[#8a8f98] transition-transform ${
+                  showWorkflowIndex ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+          )}
         </div>
 
-        {/* Quiet 3-Step Workflow Index (Interview & Sparks workflow only) */}
-        {activeTool === 'interview' && (
-          <aside className="lg:col-span-4 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-5 space-y-3">
-            <div className="text-xs font-semibold text-[#7D939E]">{t('workspace:brainstorm.workflowProgression')}</div>
-            <ol className="space-y-2.5 text-sm">
+        {activeTool === 'interview' && showWorkflowIndex && (
+          <aside
+            data-testid="brainstorm-workflow-drawer"
+            className="bg-[#111215] border border-[#191a1f] rounded-xl p-3 sm:p-4"
+          >
+            <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 text-xs">
               <li className="flex items-baseline justify-between gap-2">
-                <span className="font-medium text-[#F1F5F6]">{t('workspace:brainstorm.k01RawThoughtContext')}</span>
-                <span className="font-mono text-xs tabular-nums text-[#2BB3C0]">
+                <span className="font-medium text-[#f7f8f8] truncate">{t('workspace:brainstorm.k01RawThoughtContext')}</span>
+                <span className="font-mono text-[11px] tabular-nums text-[#38bdf8] shrink-0">
                   {session.rawThought.trim() ? t('workspace:adminSfxImporter.ready') : t('workspace:auto.step1')}
                 </span>
               </li>
               <li className="flex items-baseline justify-between gap-2">
                 <span
-                  className={
-                    session.questions.length > 0 ? 'font-medium text-[#F1F5F6]' : 'text-[#7D939E]'
-                  }
+                  className={`truncate ${
+                    session.questions.length > 0 ? 'font-medium text-[#f7f8f8]' : 'text-[#8a8f98]'
+                  }`}
                 >{t('workspace:brainstorm.k02AiPersonalizationInterview')}</span>
-                <span className="font-mono text-xs tabular-nums text-[#7D939E]">
+                <span className="font-mono text-[11px] tabular-nums text-[#8a8f98] shrink-0">
                   {session.questions.length > 0
-                    ? `${answeredCount}/${session.questions.length} answered`
+                    ? `${answeredCount}/${session.questions.length}`
                     : t('workspace:auto.pending')}
                 </span>
               </li>
               <li className="flex items-baseline justify-between gap-2">
                 <span
-                  className={
-                    session.ideas.length > 0 ? 'font-medium text-[#F1F5F6]' : 'text-[#7D939E]'
-                  }
+                  className={`truncate ${
+                    session.ideas.length > 0 ? 'font-medium text-[#f7f8f8]' : 'text-[#8a8f98]'
+                  }`}
                 >{t('workspace:brainstorm.k03OriginalEpisodePitches')}</span>
-                <span className="font-mono text-xs tabular-nums text-[#7D939E]">
-                  {session.ideas.length > 0 ? `${session.ideas.length} pitches` : t('workspace:auto.pending')}
+                <span className="font-mono text-[11px] tabular-nums text-[#8a8f98] shrink-0">
+                  {session.ideas.length > 0 ? `${session.ideas.length}` : t('workspace:auto.pending')}
                 </span>
               </li>
             </ol>
@@ -678,11 +718,11 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
         )}
       </section>
 
-      {/* Brainstorm Studio Power-Up Tool Switcher */}
+      {/* Compact Single-Row Brainstorm Studio Tool Switcher */}
       <nav
         aria-label={t('workspace:brainstorm.brainstormTools')}
         data-testid="brainstorm-tool-switcher"
-        className="flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap md:justify-center pb-1 border-b border-[#1A2830]"
+        className="flex items-center gap-1 overflow-x-auto max-w-full pb-1 border-b border-[#191a1f]"
       >
         {(
           [
@@ -704,15 +744,15 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               data-testid={`brainstorm-tab-${tab.id}`}
               aria-pressed={isActive}
               onClick={() => setActiveTool(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
-                  ? 'text-[#F1F5F6] border-[#8b5cf6] bg-[#0D1418]'
-                  : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6] hover:bg-[#0D1418]/60'
+                  ? 'text-[#f7f8f8] border-[#8b5cf6] bg-[#111215]'
+                  : 'text-[#8a8f98] border-transparent hover:text-[#f7f8f8] hover:bg-[#111215]/60'
               }`}
             >
               <Icon
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isActive ? 'text-[#8b5cf6]' : 'text-[#6D828D]'
+                  isActive ? 'text-[#8b5cf6]' : 'text-[#8a8f98]'
                 }`}
                 aria-hidden="true"
               />
@@ -752,15 +792,15 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
       ) : (
         <>
           {/* Stage 1: Raw Thought & Subject Focus */}
-          <section aria-labelledby="stage-1-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-8 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between gap-4">
-            <h2 id="stage-1-heading" className="font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstorm.k01WhatAreYouThinking')}</h2>
+          <section aria-labelledby="stage-1-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+        <div className="lg:col-span-8 bg-[#111215] border border-[#191a1f] rounded-xl p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="stage-1-heading" className="font-display text-lg sm:text-xl font-bold text-[#f7f8f8]">{t('workspace:brainstorm.k01WhatAreYouThinking')}</h2>
             {(session.rawThought || session.questions.length > 0) && (
               <button
                 type="button"
                 onClick={onResetSession}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer transition-colors shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />{t('workspace:brainstorm.startFresh')}</button>
             )}
@@ -933,115 +973,143 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
             </div>
           </div>
 
-          {/* Niche & Target Video Length Row */}
-          <div className="pt-3 border-t border-[#1A2830] space-y-4">
-            <div>
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-                <span className="text-xs font-semibold text-[#A2B3BC]">{t('workspace:brainstorm.targetVideoLength')}</span>
-                <span className="text-xs font-mono tabular-nums text-[#2BB3C0]">
-                  ~{targetSeconds}s · {wordMin}–{wordMax}{t('workspace:brainstorm.spokenWords')}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {VIDEO_LENGTH_PRESETS.map((sec) => {
-                  const isActive = targetSeconds === sec;
-                  return (
-                    <button
-                      key={sec}
-                      type="button"
-                      onClick={() =>
-                        onUpdateSession({
-                          ...session,
-                          targetDurationSeconds: sec,
-                          updatedAt: new Date().toISOString(),
-                        })
-                      }
-                      className={`px-3 py-1.5 text-xs font-mono tabular-nums rounded-md border transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[#8b5cf6] text-[#070B0E] border-[#8b5cf6] font-semibold'
-                          : 'bg-[#090F13] text-[#C6D4DB] border-[#24353F] hover:border-[#2BB3C0]'
-                      }`}
-                    >
-                      {sec}s
-                    </button>
-                  );
-                })}
-                <div className="inline-flex items-center gap-1.5 ml-1">
-                  <label htmlFor="brainstorm-custom-length" className="text-xs text-[#7D939E]">{t('workspace:brainstorm.custom')}</label>
+          {/* Secondary Session Controls (collapsed into a single-row toggle bar to keep Stage 1 crisp above the fold) */}
+          <div className="pt-3 border-t border-[#191a1f] space-y-3">
+            <button
+              type="button"
+              data-testid="brainstorm-options-toggle"
+              aria-expanded={showSessionOptions}
+              onClick={() => setShowSessionOptions((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#08090a] hover:bg-[#191a1f]/70 border border-[#191a1f] text-xs cursor-pointer transition-colors"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
+                <span className="font-semibold text-[#f7f8f8] shrink-0">
+                  {t('workspace:brainstorm.sessionOptions')}
+                </span>
+                <span className="font-mono text-[11px] text-[#8a8f98] truncate">
+                  ~{targetSeconds}s · {activeStyle.name}
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[#8a8f98] shrink-0 transition-transform ${
+                  showSessionOptions ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showSessionOptions && (
+              <div data-testid="brainstorm-options-panel" className="space-y-4 pt-1">
+                <div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+                    <span className="text-xs font-semibold text-[#d0d6e0]">{t('workspace:brainstorm.targetVideoLength')}</span>
+                    <span className="text-xs font-mono tabular-nums text-[#38bdf8]">
+                      ~{targetSeconds}s · {wordMin}–{wordMax}{t('workspace:brainstorm.spokenWords')}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {VIDEO_LENGTH_PRESETS.map((sec) => {
+                      const isActive = targetSeconds === sec;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() =>
+                            onUpdateSession({
+                              ...session,
+                              targetDurationSeconds: sec,
+                              updatedAt: new Date().toISOString(),
+                            })
+                          }
+                          className={`px-3 py-1.5 text-xs font-mono tabular-nums rounded-md border transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+                              : 'bg-[#08090a] text-[#d0d6e0] border-[#191a1f] hover:border-white/[0.22]'
+                          }`}
+                        >
+                          {sec}s
+                        </button>
+                      );
+                    })}
+                    <div className="inline-flex items-center gap-1.5 ml-1">
+                      <label htmlFor="brainstorm-custom-length" className="text-xs text-[#8a8f98]">{t('workspace:brainstorm.custom')}</label>
+                      <input
+                        id="brainstorm-custom-length"
+                        type="number"
+                        min={15}
+                        max={180}
+                        value={targetSeconds}
+                        onChange={(e) =>
+                          onUpdateSession({
+                            ...session,
+                            targetDurationSeconds: Math.max(
+                              15,
+                              Math.min(180, Number(e.target.value) || 40)
+                            ),
+                            updatedAt: new Date().toISOString(),
+                          })
+                        }
+                        className="w-16 px-2 py-1 text-xs font-mono tabular-nums text-[#f7f8f8] bg-[#08090a] border border-[#191a1f] rounded-md focus:outline-none focus:border-[#38bdf8]"
+                      />
+                      <span className="text-xs text-[#8a8f98]">{t('workspace:brainstorm.sec')}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="niche-input" className="block text-xs font-semibold text-[#d0d6e0] mb-1.5">{t('workspace:brainstorm.nicheSubjectFocus')}</label>
                   <input
-                    id="brainstorm-custom-length"
-                    type="number"
-                    min={15}
-                    max={180}
-                    value={targetSeconds}
+                    id="niche-input"
+                    type="text"
+                    value={session.niche}
                     onChange={(e) =>
                       onUpdateSession({
                         ...session,
-                        targetDurationSeconds: Math.max(
-                          15,
-                          Math.min(180, Number(e.target.value) || 40)
-                        ),
+                        niche: e.target.value,
                         updatedAt: new Date().toISOString(),
                       })
                     }
-                    className="w-16 px-2 py-1 text-xs font-mono tabular-nums text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                    placeholder={t('workspace:brainstorm.yourNicheEGFitness')}
+                    className="w-full px-3 py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] bg-[#08090a] border border-[#191a1f] rounded-md focus:outline-none focus:border-[#38bdf8] transition-colors"
                   />
-                  <span className="text-xs text-[#7D939E]">{t('workspace:brainstorm.sec')}</span>
                 </div>
-              </div>
-            </div>
 
-            <div>
-              <label htmlFor="niche-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:brainstorm.nicheSubjectFocus')}</label>
-              <input
-                id="niche-input"
-                type="text"
-                value={session.niche}
-                onChange={(e) =>
-                  onUpdateSession({
-                    ...session,
-                    niche: e.target.value,
-                    updatedAt: new Date().toISOString(),
-                  })
-                }
-                placeholder={t('workspace:brainstorm.yourNicheEGFitness')}
-                className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] transition-colors"
-              />
-            </div>
-          </div>
+                {styleProfiles.length > 0 && (
+                  <div>
+                    <label htmlFor="style-select" className="block text-xs font-semibold text-[#d0d6e0] mb-1.5">{t('workspace:brainstorm.scriptStyleBlueprint')}</label>
+                    <div className="w-full sm:w-80">
+                      <ObsidianSelect
+                        id="style-select"
+                        ariaLabel={t('workspace:ariaLabels.scriptStyleBlueprint')}
+                        data-testid="brainstorm-style-select"
+                        value={activeStyle.id}
+                        onChange={(nextVal) => onSelectStyle(nextVal)}
+                        options={styleProfiles.map((p) => ({
+                          value: p.id,
+                          label: p.name,
+                        }))}
+                      />
+                    </div>
+                  </div>
+                )}
 
-          {styleProfiles.length > 0 && (
-            <div>
-              <label htmlFor="style-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">{t('workspace:brainstorm.scriptStyleBlueprint')}</label>
-              <div className="w-full sm:w-80">
-                <ObsidianSelect
-                  id="style-select"
-                  ariaLabel={t('workspace:ariaLabels.scriptStyleBlueprint')}
-                  data-testid="brainstorm-style-select"
-                  value={activeStyle.id}
-                  onChange={(nextVal) => onSelectStyle(nextVal)}
-                  options={styleProfiles.map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                  }))}
+                {/* Format / Editing Style / Content Archetype Selector Row */}
+                <VideoTaxonomySelectorBar
+                  testIdPrefix="brainstorm-taxonomy"
+                  value={taxonomyState}
+                  onChange={(next) =>
+                    onUpdateSession({
+                      ...session,
+                      videoFormat: next.videoFormat,
+                      editingStyle: next.editingStyle,
+                      contentArchetype: next.contentArchetype,
+                      updatedAt: new Date().toISOString(),
+                    })
+                  }
                 />
               </div>
-            </div>
-          )}
-
-          {/* Desktop Format / Editing Style / Content Archetype Selector Row */}
-          <VideoTaxonomySelectorBar
-            testIdPrefix="brainstorm-taxonomy"
-            value={taxonomyState}
-            onChange={(next) =>
-              onUpdateSession({
-                ...session,
-                videoFormat: next.videoFormat,
-                editingStyle: next.editingStyle,
-                contentArchetype: next.contentArchetype,
-                updatedAt: new Date().toISOString(),
-              })
-            }
-          />
+            )}
+          </div>
 
           {error && (
             <div

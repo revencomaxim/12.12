@@ -587,6 +587,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
   const [spacePressed, setSpacePressed] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [focusedGroupId, setFocusedGroupId] = useState<string | null>(null);
   const [marqueeDraft, setMarqueeDraft] = useState<MarqueeDraft | null>(null);
   const [playingNodeId, setPlayingNodeId] = useState<string | null>(null);
   const [wireDraft, setWireDraft] = useState<ActiveWireDraft | null>(null);
@@ -641,6 +644,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
       setRedoStack([]);
       setSelectedNodeId(null);
       setSelectedNodeIds([]);
+      setFocusedNodeId(null);
+      setSelectedGroupId(null);
+      setFocusedGroupId(null);
       setPlayingNodeId(null);
       setWireDraft(null);
       setFullscreenNodeId(null);
@@ -1338,7 +1344,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
         setContextMenu(null);
         setFullscreenNodeId(null);
         setEditingAnnotationId(null);
+        setSelectedNodeId(null);
         setSelectedNodeIds([]);
+        setFocusedNodeId(null);
+        setSelectedGroupId(null);
+        setFocusedGroupId(null);
+        setHoveredSourceKey(null);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -1555,11 +1566,15 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     }
 
     setSelectedNodeId(null);
+    setSelectedNodeIds([]);
+    setFocusedNodeId(null);
+    setSelectedGroupId(null);
+    setFocusedGroupId(null);
+    setHoveredSourceKey(null);
     setWireDraft(null);
 
     const shouldMarquee = mode === 'select' && !spacePressed && e.button === 0 && e.pointerType === 'mouse';
     if (shouldMarquee) {
-      setSelectedNodeIds([]);
       const pt = screenToWorld(e.clientX, e.clientY);
       setMarqueeDraft({ startX: pt.x, startY: pt.y, currentX: pt.x, currentY: pt.y });
     } else {
@@ -3719,14 +3734,30 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             const isCollapsed = Boolean(group.collapsed);
             const isDropTarget = hoveredDropGroupId === group.id;
             const isGroupHovered = hoveredSourceKey === `group:${group.id}`;
+            const isGroupSelected = selectedGroupId === group.id;
+            const showGroupActions =
+              isGroupHovered || isGroupSelected || focusedGroupId === group.id;
             return (
               <div
                 key={group.id}
                 data-testid={`ai-board-group-${group.id}`}
-                onMouseEnter={() => setHoveredSourceKey(`group:${group.id}`)}
-                onMouseLeave={() =>
-                  setHoveredSourceKey((cur) => (cur === `group:${group.id}` ? null : cur))
-                }
+                data-group-actions-visible={showGroupActions ? 'true' : 'false'}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    setHoveredSourceKey(`group:${group.id}`);
+                  }
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    setHoveredSourceKey((cur) => (cur === `group:${group.id}` ? null : cur));
+                  }
+                }}
+                onFocus={() => setFocusedGroupId(group.id)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    setFocusedGroupId((cur) => (cur === group.id ? null : cur));
+                  }
+                }}
                 onDoubleClick={(e) => {
                   if ((e.target as HTMLElement).closest('input, button, textarea, .ab-card, .ab-toolbar')) {
                     return;
@@ -3742,7 +3773,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   height: isCollapsed ? 48 : group.height,
                   borderColor: isDropTarget
                     ? 'rgba(56, 189, 248,0.68)'
-                    : isGroupHovered
+                    : isGroupHovered || isGroupSelected
                       ? 'rgba(56, 189, 248,0.38)'
                       : 'var(--ab-group-border)',
                   backgroundColor: isDropTarget ? 'rgba(56, 189, 248,0.07)' : 'var(--ab-group-bg)',
@@ -3750,6 +3781,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
+                  setSelectedGroupId(group.id);
+                  setSelectedNodeId(null);
+                  setSelectedNodeIds([]);
                   emitGroupContext(group);
                 }}
               >
@@ -3817,80 +3851,94 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0" onPointerDown={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      data-testid={`ai-board-group-add-note-${group.id}`}
-                      title={tUi('board:canvas.addNoteToGroup')}
-                      aria-label={tUi('board:auto.addNoteTo', { v1: group.title })}
-                      onClick={() => handleAddNoteToGroup(group.id)}
-                      className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-medium border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-muted)] hover:text-[#38bdf8] hover:border-[#38bdf8]/50 cursor-pointer whitespace-nowrap transition-colors"
-                    >
-                      <Plus className="w-2.5 h-2.5" />
-                      <span>{tUi('board:canvas.note')}</span>
-                    </button>
-                    {chatNodes.length > 0 && (
-                      <button
-                        type="button"
-                        title={wired ? tUi('board:auto.connectedToAiChatClick') : tUi('board:auto.connectGroupContextToAi')}
-                        onClick={() => handleToggleDirectWire(group.id, 'group', group.title)}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer whitespace-nowrap transition-colors ${
-                          wired
-                            ? 'border-[#38bdf8]/55 text-[#38bdf8] bg-[#38bdf8]/10'
-                            : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] bg-[var(--ab-surface)]'
-                        }`}
-                      >
-                        {wired ? tUi('board:auto.linked') : 'Link AI'}
-                      </button>
-                    )}
-                    <div
-                      className="absolute right-2 -top-8 z-20 flex items-center gap-0.5 rounded-lg border border-[var(--ab-card-border)] px-1 py-0.5 shadow-lg opacity-0 pointer-events-none group-hover/grp:opacity-100 group-hover/grp:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150"
-                      style={{ backgroundColor: 'var(--ab-surface)' }}
-                    >
-                      <button
-                        type="button"
-                        title={tUi('board:canvas.reflowFitGroupAroundCards')}
-                        onClick={() => handleFitGroupBox(group.id)}
-                        className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-accent)] cursor-pointer"
-                      >
-                        <Scan className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title={tUi('board:canvas.saveGroupSnapshotToVault')}
-                        onClick={() => {
-                          const members = board.nodes.filter((n) =>
-                            getGroupMemberNodeIds(group, board.nodes).includes(n.id)
-                          );
-                          onSaveToVault({
-                            title: group.title,
-                            kind: 'group',
-                            content:
-                              members.map((m) => `### ${m.title}\n${m.content}`).join('\n\n') ||
-                              group.subtitle ||
-                              group.title,
-                          });
-                        }}
-                        className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-accent)] cursor-pointer"
-                      >
-                        <BookmarkPlus className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        title={tUi('board:canvas.ungroupKeepCardsOnCanvas')}
-                        onClick={() => handleUngroup(group.id)}
-                        className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                      >
-                        <Ungroup className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={tUi('board:auto.deleteGroup', { v1: group.title })}
-                        onClick={() => handleDeleteGroup(group.id)}
-                        className="p-1 rounded text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    {showGroupActions ? (
+                      <>
+                        <button
+                          type="button"
+                          data-testid={`ai-board-group-add-note-${group.id}`}
+                          title={tUi('board:canvas.addNoteToGroup')}
+                          aria-label={tUi('board:auto.addNoteTo', { v1: group.title })}
+                          onClick={() => handleAddNoteToGroup(group.id)}
+                          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-medium border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-muted)] hover:text-[#38bdf8] hover:border-[#38bdf8]/50 cursor-pointer whitespace-nowrap transition-colors"
+                        >
+                          <Plus className="w-2.5 h-2.5" />
+                          <span>{tUi('board:canvas.note')}</span>
+                        </button>
+                        {chatNodes.length > 0 && (
+                          <button
+                            type="button"
+                            title={wired ? tUi('board:auto.connectedToAiChatClick') : tUi('board:auto.connectGroupContextToAi')}
+                            onClick={() => handleToggleDirectWire(group.id, 'group', group.title)}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer whitespace-nowrap transition-colors ${
+                              wired
+                                ? 'border-[#38bdf8]/55 text-[#38bdf8] bg-[#38bdf8]/10'
+                                : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] bg-[var(--ab-surface)]'
+                            }`}
+                          >
+                            {wired ? tUi('board:auto.linked') : 'Link AI'}
+                          </button>
+                        )}
+                        <div
+                          data-testid={`ai-board-group-toolbar-${group.id}`}
+                          className="absolute right-2 -top-9 pb-1.5 z-20"
+                        >
+                          <div
+                            className="flex items-center gap-0.5 rounded-lg border border-[var(--ab-card-border)] px-1 py-0.5 shadow-lg"
+                            style={{ backgroundColor: 'var(--ab-surface)' }}
+                          >
+                            <button
+                              type="button"
+                              title={tUi('board:canvas.reflowFitGroupAroundCards')}
+                              onClick={() => handleFitGroupBox(group.id)}
+                              className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-accent)] cursor-pointer"
+                            >
+                              <Scan className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title={tUi('board:canvas.saveGroupSnapshotToVault')}
+                              onClick={() => {
+                                const members = board.nodes.filter((n) =>
+                                  getGroupMemberNodeIds(group, board.nodes).includes(n.id)
+                                );
+                                onSaveToVault({
+                                  title: group.title,
+                                  kind: 'group',
+                                  content:
+                                    members.map((m) => `### ${m.title}\n${m.content}`).join('\n\n') ||
+                                    group.subtitle ||
+                                    group.title,
+                                });
+                              }}
+                              className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-accent)] cursor-pointer"
+                            >
+                              <BookmarkPlus className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title={tUi('board:canvas.ungroupKeepCardsOnCanvas')}
+                              onClick={() => handleUngroup(group.id)}
+                              className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                            >
+                              <Ungroup className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={tUi('board:auto.deleteGroup', { v1: group.title })}
+                              onClick={() => handleDeleteGroup(group.id)}
+                              className="p-1 rounded text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    ) : wired ? (
+                      <span
+                        aria-hidden="true"
+                        className="w-2 h-2 rounded-full bg-[#38bdf8] shrink-0"
+                      />
+                    ) : null}
                   </div>
                 </div>
 
@@ -3939,34 +3987,36 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   </div>
                 )}
 
-                {/* Group Output Connector Port (Monochrome Trunk Origin) */}
-                <button
-                  type="button"
-                  aria-label={tUi('board:auto.dragWireFromGroup', { v1: group.title })}
-                  title={tUi('board:canvas.dragToAiChatInputPort')}
-                  onPointerDown={(e) =>
-                    handleStartWireFrom(
-                      group.id,
-                      'group',
-                      group.title,
-                      group.x + group.width,
-                      group.y + (isCollapsed ? 24 : group.height / 2),
-                      e
-                    )
-                  }
-                  className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border flex items-center justify-center shadow cursor-crosshair hover:scale-110 transition-all ${
-                    wired || isGroupHovered || isDropTarget
-                      ? 'border-[#38bdf8] bg-[#38bdf8] text-[#0B0C0E]'
-                      : 'border-[var(--ab-card-border)] bg-[var(--ab-surface-elevated)] text-[var(--ab-muted)]'
-                  }`}
-                >
-                  <Plus className="w-3 h-3" />
-                </button>
+                {/* Group Output Connector Port (Contextual reveal unless wired/targeted) */}
+                {(wired || showGroupActions || isDropTarget) && (
+                  <button
+                    type="button"
+                    aria-label={tUi('board:auto.dragWireFromGroup', { v1: group.title })}
+                    title={tUi('board:canvas.dragToAiChatInputPort')}
+                    onPointerDown={(e) =>
+                      handleStartWireFrom(
+                        group.id,
+                        'group',
+                        group.title,
+                        group.x + group.width,
+                        group.y + (isCollapsed ? 24 : group.height / 2),
+                        e
+                      )
+                    }
+                    className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border flex items-center justify-center shadow cursor-crosshair hover:scale-110 transition-all ${
+                      wired || isGroupHovered || isGroupSelected || isDropTarget
+                        ? 'border-[#38bdf8] bg-[#38bdf8] text-[#0B0C0E]'
+                        : 'border-[var(--ab-card-border)] bg-[var(--ab-surface-elevated)] text-[var(--ab-muted)]'
+                    }`}
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                )}
 
-                {!isCollapsed && (
+                {!isCollapsed && showGroupActions && (
                   <div
                     onPointerDown={(e) => handleStartResize('group', group.id, group.width, group.height, e)}
-                    className="absolute right-1 bottom-1 w-4 h-4 cursor-nwse-resize opacity-35 hover:opacity-100 flex items-end justify-end p-0.5"
+                    className="absolute right-1 bottom-1 w-4 h-4 cursor-nwse-resize opacity-50 hover:opacity-100 flex items-end justify-end p-0.5"
                   >
                     <div className="w-2.5 h-2.5 border-r-2 border-b-2 border-[var(--ab-muted)] rounded-br-sm" />
                   </div>
@@ -4375,6 +4425,13 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
 
             const isNodeCollapsed = Boolean(node.collapsed);
             const isCardHovered = hoveredSourceKey === `node:${node.id}`;
+            const showNodeActions =
+              isSelected ||
+              isCardHovered ||
+              focusedNodeId === node.id ||
+              dictatingNodeId === node.id ||
+              isRecording ||
+              isMindmapping;
 
             return (
               <div
@@ -4382,10 +4439,23 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 ref={registerCardRef(node.id)}
                 data-node-id={node.id}
                 data-testid={`ai-board-node-${node.id}`}
-                onMouseEnter={() => setHoveredSourceKey(`node:${node.id}`)}
-                onMouseLeave={() =>
-                  setHoveredSourceKey((cur) => (cur === `node:${node.id}` ? null : cur))
-                }
+                data-node-actions-visible={showNodeActions ? 'true' : 'false'}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    setHoveredSourceKey(`node:${node.id}`);
+                  }
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    setHoveredSourceKey((cur) => (cur === `node:${node.id}` ? null : cur));
+                  }
+                }}
+                onFocus={() => setFocusedNodeId(node.id)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    setFocusedNodeId((cur) => (cur === node.id ? null : cur));
+                  }
+                }}
                 style={{
                   position: 'absolute',
                   left: node.x,
@@ -4397,7 +4467,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     : manuallyResizedNodeIdsRef.current.has(node.id)
                       ? node.height
                       : 128,
-                  zIndex: node.zIndex,
+                  zIndex: showNodeActions ? Math.max(node.zIndex, 45) : node.zIndex,
                   backgroundColor: 'var(--ab-surface)',
                   color: 'var(--ab-text)',
                   borderColor: isSelected
@@ -4408,6 +4478,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
+                  setSelectedGroupId(null);
                   setSelectedNodeId(node.id);
                   if (!selectedNodeIds.includes(node.id)) setSelectedNodeIds([node.id]);
                   emitNodeContext(node);
@@ -4415,6 +4486,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  setSelectedGroupId(null);
                   setSelectedNodeId(node.id);
                   setContextMenu({ nodeId: node.id, clientX: e.clientX, clientY: e.clientY });
                 }}
@@ -4504,64 +4576,64 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     />
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <span className="text-[10px] font-mono uppercase text-[var(--ab-muted)] px-1">
-                      {node.platform || node.kind}
-                    </span>
-                    <div
-                      className={`flex items-center gap-0.5 transition-opacity duration-150 ${
-                        isSelected
-                          ? 'opacity-100'
-                          : 'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100'
-                      }`}
-                    >
-                      <span onPointerDown={(e) => e.stopPropagation()}>
-                        <LinkToAgentButton
-                          variant="icon"
-                          testId={`board-node-link-agent-${node.id}`}
-                          className="!w-6 !h-6"
-                          asset={{
-                            id: node.id,
-                            type: 'board_item',
-                            title: node.title || 'Board Note',
-                            subtitle: `${node.platform || node.kind} · AI Agent Board`,
-                            payload: {
-                              content: node.content,
-                              highlights: node.highlights,
-                              sourceUrl: node.sourceUrl,
-                              kind: node.kind,
-                            },
-                          }}
-                        />
+                    {!showNodeActions ? (
+                      <span className="text-[10px] font-mono uppercase text-[var(--ab-muted)] px-1">
+                        {node.platform || node.kind}
                       </span>
-                      <button
-                        type="button"
-                        title={tUi('board:canvas.focusModeF')}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => setFullscreenNodeId(node.id)}
-                        className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                    ) : (
+                      <div
+                        data-testid={`ai-board-node-header-actions-${node.id}`}
+                        className="flex items-center gap-0.5"
                       >
-                        <Maximize2 className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        title={tUi('board:canvas.duplicateCard')}
-                        aria-label={tUi('board:auto.duplicateCard', { v1: node.title })}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => handleDuplicateNode(node.id)}
-                        className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                      >
-                        <Copy className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={tUi('board:auto.deleteCard', { v1: node.title })}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => handleDeleteNode(node.id)}
-                        className="p-1 rounded text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
+                        <span onPointerDown={(e) => e.stopPropagation()}>
+                          <LinkToAgentButton
+                            variant="icon"
+                            testId={`board-node-link-agent-${node.id}`}
+                            className="!w-6 !h-6"
+                            asset={{
+                              id: node.id,
+                              type: 'board_item',
+                              title: node.title || 'Board Note',
+                              subtitle: `${node.platform || node.kind} · AI Agent Board`,
+                              payload: {
+                                content: node.content,
+                                highlights: node.highlights,
+                                sourceUrl: node.sourceUrl,
+                                kind: node.kind,
+                              },
+                            }}
+                          />
+                        </span>
+                        <button
+                          type="button"
+                          title={tUi('board:canvas.focusModeF')}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => setFullscreenNodeId(node.id)}
+                          className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                        >
+                          <Maximize2 className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          title={tUi('board:canvas.duplicateCard')}
+                          aria-label={tUi('board:auto.duplicateCard', { v1: node.title })}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => handleDuplicateNode(node.id)}
+                          className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={tUi('board:auto.deleteCard', { v1: node.title })}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => handleDeleteNode(node.id)}
+                          className="p-1 rounded text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -5547,166 +5619,171 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 </div>
                 )}
 
-                {/* Footer (Quiet hover/focus reveal) */}
-                {!isNodeCollapsed && (
+                {/* Floating Contextual Node Action Toolbar (hover/focus on desktop, tap-selected on mobile; zero layout shift) */}
+                {!isNodeCollapsed && showNodeActions && (
                 <div
-                  data-testid={`ai-board-node-footer-${node.id}`}
-                  className={`flex flex-wrap items-center justify-between gap-1 px-2.5 py-1.5 border-t border-[var(--ab-border)] text-[11px] text-[var(--ab-muted)] rounded-b-xl transition-opacity duration-150 ${
-                    isSelected || dictatingNodeId === node.id
-                      ? 'opacity-100'
-                      : 'opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100'
-                  }`}
-                  style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
+                  className="ab-toolbar absolute left-0 right-0 top-full pt-1.5 z-30"
+                  onPointerDown={(e) => e.stopPropagation()}
                 >
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {chatNodes.length > 0 && (
+                  <div
+                    data-testid={`ai-board-node-footer-${node.id}`}
+                    className="flex flex-wrap items-center justify-between gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--ab-card-border)] shadow-xl text-[11px] text-[var(--ab-muted)]"
+                    style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
+                  >
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {chatNodes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleDirectWire(node.id, 'node', node.title)}
+                          className={`px-1.5 py-0.5 rounded font-medium cursor-pointer whitespace-nowrap ${
+                            wired ? 'text-[var(--ab-accent)] bg-[var(--ab-accent-soft)]' : 'hover:text-[var(--ab-text)]'
+                          }`}
+                        >
+                          {wired ? tUi('board:auto.wired') : tUi('board:auto.wire')}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => handleToggleDirectWire(node.id, 'node', node.title)}
-                        className={`px-1.5 py-0.5 rounded font-medium cursor-pointer whitespace-nowrap ${
-                          wired ? 'text-[var(--ab-accent)] bg-[var(--ab-accent-soft)]' : 'hover:text-[var(--ab-text)]'
+                        data-testid={`card-dictate-btn-${node.id}`}
+                        title={tUi('board:canvas.dictateWithVoiceDirectlyIntoThis')}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => handleToggleDirectDictation(node)}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap transition-colors ${
+                          dictatingNodeId === node.id
+                            ? 'bg-red-500/20 text-red-300 border border-red-500/50 animate-pulse'
+                            : 'hover:text-[var(--ab-text)]'
                         }`}
                       >
-                        {wired ? tUi('board:auto.wired') : tUi('board:auto.wire')}
+                        {dictatingNodeId === node.id ? (
+                          <Square className="w-3 h-3 fill-current" />
+                        ) : (
+                          <Mic className="w-3 h-3" />
+                        )}
+                        {dictatingNodeId === node.id ? tUi('board:auto.stopMic') : tUi('board:auto.dictate')}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      data-testid={`card-dictate-btn-${node.id}`}
-                      title={tUi('board:canvas.dictateWithVoiceDirectlyIntoThis')}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => handleToggleDirectDictation(node)}
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap transition-colors ${
-                        dictatingNodeId === node.id
-                          ? 'bg-red-500/20 text-red-300 border border-red-500/50 animate-pulse'
-                          : 'hover:text-[var(--ab-text)]'
-                      }`}
-                    >
-                      {dictatingNodeId === node.id ? (
-                        <Square className="w-3 h-3 fill-current" />
-                      ) : (
-                        <Mic className="w-3 h-3" />
-                      )}
-                      {dictatingNodeId === node.id ? tUi('board:auto.stopMic') : tUi('board:auto.dictate')}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid={`card-attach-btn-${node.id}`}
-                      title={tUi('board:canvas.attachMusicTrackAudioImageOr')}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => {
-                        pendingAttachNodeIdRef.current = node.id;
-                        cardAttachInputRef.current?.click();
-                      }}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:text-[#38bdf8] cursor-pointer whitespace-nowrap"
-                    >
-                      <Paperclip className="w-3 h-3" />{tUi('board:canvas.musicFile')}{' '}</button>
-                    {(node.kind === 'link' ||
-                      node.kind === 'note' ||
-                      node.kind === 'voice' ||
-                      node.kind === 'file' ||
-                      node.kind === 'website' ||
-                      node.kind === 'mindmap') && (
                       <button
                         type="button"
-                        disabled={isMindmapping || node.content.trim().length < 15}
-                        onClick={() => void handleNodeToMindmap(node)}
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:text-[var(--ab-text)] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                        data-testid={`card-attach-btn-${node.id}`}
+                        title={tUi('board:canvas.attachMusicTrackAudioImageOr')}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => {
+                          pendingAttachNodeIdRef.current = node.id;
+                          cardAttachInputRef.current?.click();
+                        }}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:text-[#38bdf8] cursor-pointer whitespace-nowrap"
                       >
-                        {isMindmapping ? <Loader2 className="w-3 h-3 animate-spin" /> : <GitBranch className="w-3 h-3" />}{tUi('board:canvas.mindmap')}{' '}</button>
-                    )}
-                  </div>
+                        <Paperclip className="w-3 h-3" />{tUi('board:canvas.musicFile')}{' '}</button>
+                      {(node.kind === 'link' ||
+                        node.kind === 'note' ||
+                        node.kind === 'voice' ||
+                        node.kind === 'file' ||
+                        node.kind === 'website' ||
+                        node.kind === 'mindmap') && (
+                        <button
+                          type="button"
+                          disabled={isMindmapping || node.content.trim().length < 15}
+                          onClick={() => void handleNodeToMindmap(node)}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:text-[var(--ab-text)] disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                        >
+                          {isMindmapping ? <Loader2 className="w-3 h-3 animate-spin" /> : <GitBranch className="w-3 h-3" />}{tUi('board:canvas.mindmap')}{' '}</button>
+                      )}
+                    </div>
 
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSaveToVault({
-                          title: node.title,
-                          content: node.content,
-                          kind: node.kind === 'link' ? 'video' : node.kind === 'output' ? 'script' : 'note',
-                          sourceUrl: node.sourceUrl,
-                          platform: node.platform,
-                        })
-                      }
-                      title={tUi('board:canvas.saveCardToVault')}
-                      className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
-                    >
-                      <BookmarkPlus className="w-3.5 h-3.5" />
-                    </button>
-                    {node.kind === 'output' && (
-                      <>
-                        {onOpenTeleprompter && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSaveToVault({
+                            title: node.title,
+                            content: node.content,
+                            kind: node.kind === 'link' ? 'video' : node.kind === 'output' ? 'script' : 'note',
+                            sourceUrl: node.sourceUrl,
+                            platform: node.platform,
+                          })
+                        }
+                        title={tUi('board:canvas.saveCardToVault')}
+                        className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
+                      >
+                        <BookmarkPlus className="w-3.5 h-3.5" />
+                      </button>
+                      {node.kind === 'output' && (
+                        <>
+                          {onOpenTeleprompter && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenTeleprompter(node.title, node.content)}
+                              title={tUi('board:canvas.recordWithVoiceTrackedTeleprompter')}
+                              className="p-1 rounded hover:text-rose-400 cursor-pointer"
+                            >
+                              <Mic className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => onOpenTeleprompter(node.title, node.content)}
-                            title={tUi('board:canvas.recordWithVoiceTrackedTeleprompter')}
-                            className="p-1 rounded hover:text-rose-400 cursor-pointer"
+                            onClick={() => onSendToScriptStudio(node.title, node.content)}
+                            title={tUi('board:canvas.sendToScriptStudio')}
+                            className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
                           >
-                            <Mic className="w-3.5 h-3.5" />
+                            <Film className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onSendToScriptStudio(node.title, node.content)}
-                          title={tUi('board:canvas.sendToScriptStudio')}
-                          className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
-                        >
-                          <Film className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onSendToCarouselStudio(node.title, node.content)}
-                          title={tUi('board:canvas.sendToCarouselDesigner')}
-                          className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
-                        >
-                          <Layers className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onOpenRepurposeWithText(node.title, node.content)}
-                          title={tUi('board:canvas.sendToRepurpose')}
-                          className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
-                        >
-                          <Repeat2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
+                          <button
+                            type="button"
+                            onClick={() => onSendToCarouselStudio(node.title, node.content)}
+                            title={tUi('board:canvas.sendToCarouselDesigner')}
+                            className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenRepurposeWithText(node.title, node.content)}
+                            title={tUi('board:canvas.sendToRepurpose')}
+                            className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
+                          >
+                            <Repeat2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
                 )}
 
-                {/* Output Port */}
-                <button
-                  type="button"
-                  aria-label={tUi('board:auto.dragWireFrom', { v1: node.title })}
-                  title={tUi('board:canvas.dragToAiChatInputPort2')}
-                  onPointerDown={(e) =>
-                    handleStartWireFrom(
-                      node.id,
-                      'node',
-                      node.title,
-                      node.x + node.width,
-                      node.y + getBoardNodeVisualHeight(node, measuredNodeHeightsRef.current) / 2,
-                      e
-                    )
-                  }
-                  className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border flex items-center justify-center shadow cursor-crosshair hover:scale-110 transition-all ${
-                    wired || isSelected
-                      ? 'opacity-100 border-[#38bdf8] bg-[#38bdf8] text-[#0B0C0E]'
-                      : 'opacity-0 group-hover/card:opacity-100 border-[var(--ab-card-border)] bg-[var(--ab-surface-elevated)] text-[var(--ab-muted)]'
-                  }`}
-                >
-                  <Plus className="w-2.5 h-2.5" />
-                </button>
+                {/* Output Port (Mounted only when wired or node actions are revealed) */}
+                {(wired || showNodeActions) && (
+                  <button
+                    type="button"
+                    aria-label={tUi('board:auto.dragWireFrom', { v1: node.title })}
+                    title={tUi('board:canvas.dragToAiChatInputPort2')}
+                    onPointerDown={(e) =>
+                      handleStartWireFrom(
+                        node.id,
+                        'node',
+                        node.title,
+                        node.x + node.width,
+                        node.y + getBoardNodeVisualHeight(node, measuredNodeHeightsRef.current) / 2,
+                        e
+                      )
+                    }
+                    className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border flex items-center justify-center shadow cursor-crosshair hover:scale-110 transition-all ${
+                      wired || isSelected
+                        ? 'border-[#38bdf8] bg-[#38bdf8] text-[#0B0C0E]'
+                        : 'border-[var(--ab-card-border)] bg-[var(--ab-surface-elevated)] text-[var(--ab-muted)]'
+                    }`}
+                  >
+                    <Plus className="w-2.5 h-2.5" />
+                  </button>
+                )}
 
-                {/* Resize Handle */}
-                <div
-                  onPointerDown={(e) => handleStartResize('node', node.id, node.width, node.height, e)}
-                  className="absolute right-0.5 bottom-0.5 w-3.5 h-3.5 cursor-nwse-resize opacity-35 hover:opacity-100 flex items-end justify-end p-0.5"
-                >
-                  <div className="w-2 h-2 border-r-2 border-b-2 border-[var(--ab-muted)] rounded-br-sm" />
-                </div>
+                {/* Resize Handle (Contextual reveal) */}
+                {!isNodeCollapsed && showNodeActions && (
+                  <div
+                    onPointerDown={(e) => handleStartResize('node', node.id, node.width, node.height, e)}
+                    className="absolute right-0.5 bottom-0.5 w-3.5 h-3.5 cursor-nwse-resize opacity-55 hover:opacity-100 flex items-end justify-end p-0.5"
+                  >
+                    <div className="w-2 h-2 border-r-2 border-b-2 border-[var(--ab-muted)] rounded-br-sm" />
+                  </div>
+                )}
               </div>
             );
           })}

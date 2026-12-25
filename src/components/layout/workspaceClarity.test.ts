@@ -82,3 +82,64 @@ test('WorkspaceShell, FloatingNavDock, and App preserve clarity invariants and U
   assert.match(appSrc, /preserveLocation:\s*true/);
   assert.match(appSrc, /if\s*\(!preserveLocation\)/);
 });
+
+test('Sprint 2 UX simplification trims left dock, deduplicates mobile hub, makes board toolbars contextual, and compacts dense headers', () => {
+  const dockSrc = fs.readFileSync(
+    path.resolve('src/components/layout/FloatingNavDock.tsx'),
+    'utf8'
+  );
+  const hubSrc = fs.readFileSync(
+    path.resolve('src/components/layout/MobileCommandHub.tsx'),
+    'utf8'
+  );
+  const boardSrc = fs.readFileSync(
+    path.resolve('src/components/AiBoardCanvas.tsx'),
+    'utf8'
+  );
+  const brainstormSrc = fs.readFileSync(
+    path.resolve('src/components/BrainstormView.tsx'),
+    'utf8'
+  );
+  const analyzerSrc = fs.readFileSync(
+    path.resolve('src/components/VideoAnalyzerView.tsx'),
+    'utf8'
+  );
+
+  // 1. Desktop left rail shows strictly the 6 CORE_DOCK_IDS + All Tools popover trigger (no 15-item PRO_DOCK_IDS vertical bloat)
+  assert.doesNotMatch(dockSrc, /PRO_DOCK_IDS/);
+  assert.match(dockSrc, /const visibleDockIds = CORE_DOCK_IDS;/);
+  assert.match(dockSrc, /data-testid="floating-dock-more-btn"/);
+
+  // 2. Mobile Command Hub removes the duplicate 9-tile mobile-pro-quick-studios grid while keeping Video Editor featured card
+  assert.doesNotMatch(hubSrc, /mobile-pro-quick-studios/);
+  assert.match(hubSrc, /hub-featured-video-editor-card/);
+
+  // 3. AI Board Canvas gates per-node and per-group toolbars behind hover/focus/tap-selection (not always-mounted)
+  assert.match(boardSrc, /const showNodeActions =/);
+  assert.match(boardSrc, /const showGroupActions =/);
+  assert.match(boardSrc, /data-node-actions-visible=\{showNodeActions \? 'true' : 'false'\}/);
+  assert.match(boardSrc, /data-group-actions-visible=\{showGroupActions \? 'true' : 'false'\}/);
+  assert.match(boardSrc, /\{!showNodeActions \? \(/);
+  assert.match(boardSrc, /\{!isNodeCollapsed && showNodeActions && \(/);
+  assert.match(boardSrc, /\{showGroupActions \? \(/);
+  assert.match(boardSrc, /\{!isCollapsed && showGroupActions && \(/);
+  assert.match(boardSrc, /e\.pointerType !== 'touch'/);
+
+  // 4. Dense view headers collapse secondary controls cleanly with Flat Obsidian tokens and zero forbidden amber/orange/yellow/blur-3xl
+  assert.match(brainstormSrc, /data-testid="brainstorm-compact-header"/);
+  assert.match(brainstormSrc, /data-testid="brainstorm-workflow-toggle"/);
+  assert.match(brainstormSrc, /data-testid="brainstorm-options-toggle"/);
+  assert.match(analyzerSrc, /data-testid="analyzer-compact-topbar"/);
+
+  const forbidden = /\b(?:amber|orange|yellow)-\d{2,3}\b|#E89D3C|\bblur-3xl\b/i;
+  for (const [name, src] of [
+    ['FloatingNavDock.tsx', dockSrc],
+    ['MobileCommandHub.tsx', hubSrc],
+    ['AiBoardCanvas.tsx', boardSrc],
+    ['BrainstormView.tsx', brainstormSrc],
+    ['VideoAnalyzerView.tsx', analyzerSrc],
+  ]) {
+    assert.doesNotMatch(src, forbidden, `Forbidden non-Flat-Obsidian token in ${name}`);
+  }
+});
+

@@ -102,22 +102,6 @@ const CORE_DOCK_IDS: FloatingDockItemId[] = [
   'dna',
 ];
 
-const PRO_DOCK_IDS: FloatingDockItemId[] = [
-  'discover',
-  'vault',
-  'studio',
-  'video-editor',
-  'brainstorm',
-  'video-analyzer',
-  'carousels',
-  'content-studio',
-  'pipeline',
-  'calendar',
-  'pulse',
-  'dm-inbox',
-  'dna',
-];
-
 const MORE_DOCK_ID_SET = new Set<FloatingDockItemId>([
   'notes',
   'video-analyzer',
@@ -181,7 +165,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
     };
   }, [moreOpen]);
 
-  const visibleDockIds = advancedMode ? PRO_DOCK_IDS : CORE_DOCK_IDS;
+  const visibleDockIds = CORE_DOCK_IDS;
   const isMoreActive =
     MORE_DOCK_ID_SET.has(activeDockId) && !visibleDockIds.includes(activeDockId);
 
@@ -346,6 +330,16 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
               <span className="hidden lg:inline text-[12.5px] font-medium whitespace-nowrap truncate">
                 {t('workspace:dock.allTools')}
               </span>
+            )}
+            {isMoreActive && !moreOpen && (
+              <span
+                aria-hidden="true"
+                className={
+                  collapsed
+                    ? 'absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#38bdf8] ring-2 ring-[#111215]'
+                    : 'hidden lg:inline-block ml-auto w-1.5 h-1.5 rounded-full bg-[#38bdf8] shrink-0'
+                }
+              />
             )}
           </button>
 

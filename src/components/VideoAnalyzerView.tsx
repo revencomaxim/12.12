@@ -566,7 +566,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
 
   const renderModeSwitcher = (compact: boolean) => (
     <div
-      className="inline-flex items-center bg-[#090F13] border border-[#24353F] rounded-md p-0.5 shrink-0"
+      className="inline-flex items-center bg-[#111215] border border-[#191a1f] rounded-lg p-0.5 shrink-0 max-w-full"
       role="tablist"
       aria-label={t('visual:videoAnalyzer.analyzerTools')}
     >
@@ -577,14 +577,14 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         data-testid="analyzer-tab-video"
         onClick={() => setAnalyzerMode('video')}
         className={`inline-flex items-center gap-1.5 ${
-          compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-2 text-xs'
-        } font-semibold rounded transition-colors cursor-pointer whitespace-nowrap ${
+          compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+        } font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
           analyzerMode === 'video'
-            ? 'bg-[#2BB3C0] text-[#070B0E]'
-            : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+            ? 'bg-[#ffffff] text-[#08090a]'
+            : 'text-[#8a8f98] hover:text-[#f7f8f8]'
         }`}
       >
-        <Film className="w-3.5 h-3.5" aria-hidden="true" />
+        <Film className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span className="sm:hidden">{t('visual:videoAnalyzer.video')}</span>
         <span className="hidden sm:inline">{t('visual:videoAnalyzer.videoReverseEngineer')}</span>
       </button>
@@ -595,22 +595,22 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         data-testid="analyzer-tab-script-learning"
         onClick={() => setAnalyzerMode('script-learning')}
         className={`inline-flex items-center gap-1.5 ${
-          compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-2 text-xs'
-        } font-semibold rounded transition-colors cursor-pointer whitespace-nowrap ${
+          compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+        } font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
           analyzerMode === 'script-learning'
-            ? 'bg-[#38bdf8] text-[#070B0E]'
-            : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+            ? 'bg-[#ffffff] text-[#08090a]'
+            : 'text-[#8a8f98] hover:text-[#f7f8f8]'
         }`}
       >
-        <Brain className="w-3.5 h-3.5" aria-hidden="true" />
+        <Brain className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span className="sm:hidden">{t('visual:videoAnalyzer.scriptLab')}</span>
         <span className="hidden sm:inline">{t('visual:videoAnalyzer.scriptLearningLab')}</span>
         {activeLearningsCount > 0 && (
           <span
             className={`ml-0.5 px-1 py-0.25 text-[10px] font-mono tabular-nums rounded ${
               analyzerMode === 'script-learning'
-                ? 'bg-[#070B0E]/20 text-[#070B0E]'
-                : 'bg-[#0B221B] text-[#34D399] border border-[#34D399]/40'
+                ? 'bg-[#08090a]/15 text-[#08090a]'
+                : 'bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/35'
             }`}
           >
             {activeLearningsCount}
@@ -620,17 +620,17 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
     </div>
   );
 
-  // Script Learning Lab keeps the spacious vertical document layout
+  // Script Learning Lab keeps a compact single-row header so the workspace starts above the fold
   if (analyzerMode === 'script-learning') {
     return (
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
-        <section className="border-b border-[#1A2830] pb-5 sm:pb-6 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <p className="text-xs font-mono text-[#2BB3C0]">{t('visual:videoAnalyzer.aiScriptLearningLabSelf')}</p>
-              <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight [text-wrap:balance]">{t('visual:videoAnalyzer.teachTheAiWhatWorks')}</h1>
+      <div className="max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-4 sm:space-y-5 overflow-x-hidden">
+        <section className="border-b border-[#191a1f] pb-3 sm:pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-[11px] font-mono text-[#38bdf8] truncate">{t('visual:videoAnalyzer.aiScriptLearningLabSelf')}</p>
+              <h1 className="font-display text-lg sm:text-2xl font-bold text-[#f7f8f8] leading-tight truncate">{t('visual:videoAnalyzer.teachTheAiWhatWorks')}</h1>
             </div>
-            {renderModeSwitcher(false)}
+            {renderModeSwitcher(true)}
           </div>
         </section>
 
@@ -678,30 +678,33 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         }}
       />
 
-      {/* Single Unified Slim Top Bar (eliminates dual stacked header clutter) */}
-      <div className="shrink-0 px-3 sm:px-5 py-2 border-b border-white/[0.08] bg-[#0B0E14]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+      {/* Single-Row Slim Flat Obsidian Top Bar (zero wrapping on desktop & 390x844 mobile) */}
+      <div
+        data-testid="analyzer-compact-topbar"
+        className="shrink-0 px-3 sm:px-4 py-1.5 border-b border-[#191a1f] bg-[#08090a] flex items-center justify-between gap-2 min-w-0"
+      >
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto">
           {normalizedAnalysis ? (
             <>
               <button
                 type="button"
                 data-testid="analyzer-back-to-history-btn"
                 onClick={onClearFile}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] text-xs font-medium text-[#d0d6e0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <span>{t('visual:videoAnalyzer.newHistory')}</span>
+                <span className="hidden sm:inline">{t('visual:videoAnalyzer.newHistory')}</span>
               </button>
 
-              <span className="hidden md:inline-block text-xs font-semibold text-[#F8FAFC] truncate max-w-[200px] lg:max-w-[260px]">
+              <span className="hidden xl:inline-block text-xs font-semibold text-[#f7f8f8] truncate max-w-[220px]">
                 {selectedFile?.name || normalizedAnalysis.fileName}
               </span>
 
-              {/* Desktop inline Visual Blueprint | Critique & Hook switch */}
+              {/* Compact Visual Blueprint | Critique & Hook switch (1-row on mobile & desktop) */}
               <div
                 role="tablist"
                 aria-label={t('visual:videoAnalyzer.breakdownViews')}
-                className="hidden md:inline-flex items-center bg-[#07090D] border border-white/[0.08] rounded-lg p-0.5 shrink-0"
+                className="inline-flex items-center bg-[#111215] border border-[#191a1f] rounded-lg p-0.5 shrink-0"
               >
                 <button
                   type="button"
@@ -709,15 +712,14 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   aria-selected={blueprintTab === 'blueprint'}
                   data-testid="analyzer-topbar-tab-blueprint"
                   onClick={() => setBlueprintTab('blueprint')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     blueprintTab === 'blueprint'
-                      ? 'bg-[#38bdf8]/18 text-[#38bdf8] border border-[#38bdf8]/35'
-                      : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+                      ? 'bg-[#191a1f] text-[#f7f8f8] border border-white/[0.12]'
+                      : 'text-[#8a8f98] hover:text-[#f7f8f8] border border-transparent'
                   }`}
                 >
-                  <Clapperboard className="w-3.5 h-3.5" />
-                  <span>{t('visual:videoAnalyzer.visualBlueprint')}</span>
-                  {' '}
+                  <Clapperboard className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span className="hidden sm:inline">{t('visual:videoAnalyzer.visualBlueprint')}</span>
                   <span className="font-mono text-[10px] opacity-80">
                     {normalizedAnalysis.scenes?.length ?? normalizedAnalysis.shotByShot.length}
                   </span>
@@ -728,14 +730,14 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   aria-selected={blueprintTab === 'critique'}
                   data-testid="analyzer-topbar-tab-critique"
                   onClick={() => setBlueprintTab('critique')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     blueprintTab === 'critique'
-                      ? 'bg-[#38bdf8]/18 text-[#38bdf8] border border-[#38bdf8]/35'
-                      : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+                      ? 'bg-[#191a1f] text-[#f7f8f8] border border-white/[0.12]'
+                      : 'text-[#8a8f98] hover:text-[#f7f8f8] border border-transparent'
                   }`}
                 >
-                  <Target className="w-3.5 h-3.5" />
-                  <span>{t('visual:videoAnalyzer.critiqueAmpHook')}</span>
+                  <Target className="w-3.5 h-3.5 text-[#8b5cf6]" />
+                  <span className="hidden sm:inline">{t('visual:videoAnalyzer.critiqueAmpHook')}</span>
                 </button>
               </div>
 
@@ -743,7 +745,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                 type="button"
                 data-testid="analyzer-tab-script-learning"
                 onClick={() => setAnalyzerMode('script-learning')}
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Brain className="w-3.5 h-3.5 text-[#8b5cf6]" />
                 <span>{t('visual:videoAnalyzer.scriptLab')}</span>
@@ -768,7 +770,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                     }
                     setTransferModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-semibold text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
+                  className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] text-xs font-semibold text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5 text-[#38bdf8]" />
                   <span>{t('visual:videoAnalyzer.sendToBoard')}</span>
@@ -780,28 +782,56 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   type="button"
                   data-testid="analyzer-topbar-filming-btn"
                   onClick={() => onSendBlueprintToFilmingMode(normalizedAnalysis, 'chronological')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Clapperboard className="w-3.5 h-3.5" />
-                  <span>{t('visual:videoAnalyzer.filmingMode')}</span>
+                  <span className="hidden sm:inline">{t('visual:videoAnalyzer.filmingMode')}</span>
                 </button>
               )}
 
-              {/* Grouped More / Export Dropdown */}
+              {/* Grouped More / Export Dropdown (absorbs secondary header tools cleanly on mobile & desktop) */}
               <div ref={headerMoreRef} className="relative">
                 <button
                   type="button"
                   data-testid="analyzer-header-more-btn"
                   aria-expanded={headerMoreOpen}
+                  aria-label={t('visual:videoAnalyzer.export')}
                   onClick={() => setHeaderMoreOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
                 >
                   <MoreHorizontal className="w-4 h-4" />
                   <span className="hidden sm:inline">{t('visual:videoAnalyzer.export')}</span>
                 </button>
 
                 {headerMoreOpen && (
-                  <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-[#111419] border border-white/[0.12] shadow-2xl py-1.5 z-40">
+                  <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-[#111215] border border-white/[0.12] shadow-2xl py-1.5 z-40">
+                    {(onTransferToBoard || onTransferToNotes || onTransferToCopilot) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHeaderMoreOpen(false);
+                          if (activeTargetBoard && !selectedGroupId && activeTargetBoard.groups[0]) {
+                            setSelectedGroupId(activeTargetBoard.groups[0].id);
+                          }
+                          setTransferModalOpen(true);
+                        }}
+                        className="md:hidden w-full px-3 py-2 text-left text-xs text-[#f7f8f8] hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5 text-[#38bdf8]" />
+                        <span>{t('visual:videoAnalyzer.sendToBoard')}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderMoreOpen(false);
+                        setAnalyzerMode('script-learning');
+                      }}
+                      className="lg:hidden w-full px-3 py-2 text-left text-xs text-[#f7f8f8] hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Brain className="w-3.5 h-3.5 text-[#8b5cf6]" />
+                      <span>{t('visual:videoAnalyzer.scriptLab')}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -898,8 +928,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               onClick={() => setIsFullscreen((prev) => !prev)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border cursor-pointer whitespace-nowrap transition-colors ${
                 isFullscreen
-                  ? 'bg-[#38bdf8] text-[#070B0E] border-[#38bdf8] font-semibold'
-                  : 'text-zinc-300 bg-[#111419] hover:bg-white/[0.07] border-white/[0.08]'
+                  ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+                  : 'text-[#d0d6e0] bg-[#111215] hover:bg-[#191a1f] border-[#191a1f]'
               }`}
             >
               {isFullscreen ? (
@@ -907,7 +937,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               ) : (
                 <Maximize2 className="w-3.5 h-3.5 text-[#38bdf8]" />
               )}
-              <span>{isFullscreen ? t('visual:storyboardStudio.exit') : t('visual:photoCarousel.full')}</span>
+              <span className="hidden sm:inline">{isFullscreen ? t('visual:storyboardStudio.exit') : t('visual:photoCarousel.full')}</span>
             </button>
           )}
         </div>
@@ -954,25 +984,26 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
       {linkMetadata && normalizedAnalysis && (
         <div
           data-testid="analyzer-link-metadata-bar"
-          className="shrink-0 px-3 sm:px-5 py-1.5 border-b border-white/[0.08] bg-[#090C11] flex flex-wrap items-center justify-between gap-2 text-[11px]"
+          className="shrink-0 px-3 sm:px-4 py-1 border-b border-[#191a1f] bg-[#08090a] flex items-center justify-between gap-2 text-[11px] min-w-0 overflow-hidden"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="px-1.5 py-0.5 rounded bg-pink-500/15 border border-pink-400/35 text-pink-200 font-mono text-[10px] uppercase">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span className="px-1.5 py-0.5 rounded bg-[#fb7185]/15 border border-[#fb7185]/35 text-[#fb7185] font-mono text-[10px] uppercase shrink-0">
               {linkMetadata.platform}
             </span>
             {linkMetadata.creatorHandle && (
-              <span className="font-mono text-[#38bdf8] font-semibold">{linkMetadata.creatorHandle}</span>
+              <span className="font-mono text-[#38bdf8] font-semibold shrink-0">{linkMetadata.creatorHandle}</span>
             )}
-            <span className="text-zinc-300 truncate max-w-[340px]">{linkMetadata.title}</span>
+            <span className="text-[#d0d6e0] truncate min-w-0">{linkMetadata.title}</span>
           </div>
-          <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-400">
+          <div className="flex items-center gap-2.5 font-mono text-[11px] text-[#8a8f98] shrink-0">
             {typeof linkMetadata.views === 'number' && linkMetadata.views > 0 && (
-              <span data-testid="analyzer-link-views" className="inline-flex items-center gap-1 text-white font-semibold">
+              <span data-testid="analyzer-link-views" className="inline-flex items-center gap-1 text-[#f7f8f8] font-semibold">
                 <Eye className="w-3 h-3 text-[#38bdf8]" />
-                {linkMetadata.views.toLocaleString(getIntlLocale(language))}{t('visual:videoAnalyzer.views')}</span>
+                {linkMetadata.views.toLocaleString(getIntlLocale(language))}<span className="hidden sm:inline">{t('visual:videoAnalyzer.views')}</span>
+              </span>
             )}
-            {linkMetadata.likeCount > 0 && <span>{linkMetadata.likeCount.toLocaleString(getIntlLocale(language))}{' '}{t('visual:videoAnalyzer.likes')}</span>}
-            {linkMetadata.commentCount > 0 && <span>{linkMetadata.commentCount.toLocaleString(getIntlLocale(language))}{' '}{t('visual:videoAnalyzer.comments')}</span>}
+            {linkMetadata.likeCount > 0 && <span className="hidden md:inline">{linkMetadata.likeCount.toLocaleString(getIntlLocale(language))}{' '}{t('visual:videoAnalyzer.likes')}</span>}
+            {linkMetadata.commentCount > 0 && <span className="hidden lg:inline">{linkMetadata.commentCount.toLocaleString(getIntlLocale(language))}{' '}{t('visual:videoAnalyzer.comments')}</span>}
           </div>
         </div>
       )}
@@ -1053,7 +1084,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
           }}
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[#07090D]"
         >
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-28 space-y-8">
+          <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-5 pb-24 space-y-4 sm:space-y-6">
             {/* Inline Error or Running Progress Banner */}
             {!dismissedNotice && (error || isRunning) && (
               <div
@@ -1088,7 +1119,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         type="button"
                         data-testid="analyzer-error-upload-mp4-btn"
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer whitespace-nowrap"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         <span>{t('visual:videoAnalyzer.uploadMp4Mov')}</span>
@@ -1107,34 +1138,34 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               </div>
             )}
 
-            {/* Clean Obsidian Upload & Link Hero Card */}
+            {/* Compact Flat Obsidian Upload & Link Card (above the fold on desktop & 390x844 mobile) */}
             <div
               data-testid="analyzer-empty-upload-card"
-              className={`rounded-2xl border bg-[#111419]/90 backdrop-blur-md p-6 sm:p-8 transition-colors ${
+              className={`rounded-2xl border bg-[#111215] p-4 sm:p-5 transition-colors ${
                 isDragging
-                  ? 'border-[#38bdf8] bg-[#161922]'
-                  : 'border-white/[0.08] hover:border-white/[0.14]'
+                  ? 'border-[#38bdf8] bg-[#191a1f]'
+                  : 'border-[#191a1f] hover:border-white/[0.14]'
               }`}
             >
               {effectiveVideoPreviewUrl ? (
-                <div className="space-y-4">
-                  <div className="relative rounded-xl overflow-hidden bg-black border border-white/[0.08] flex items-center justify-center max-h-[340px]">
+                <div className="space-y-3.5">
+                  <div className="relative rounded-xl overflow-hidden bg-black border border-[#191a1f] flex items-center justify-center max-h-[300px]">
                     <video
                       ref={videoRef}
                       controls
                       playsInline
                       src={effectiveVideoPreviewUrl}
                       data-testid="analyzer-live-video"
-                      className="max-h-[340px] max-w-full object-contain"
+                      className="max-h-[300px] max-w-full object-contain"
                     />
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#F8FAFC] truncate">
+                      <p className="text-sm font-semibold text-[#f7f8f8] truncate">
                         {selectedFile?.name || t('visual:auto.stagedReferenceVideo')}
                       </p>
                       {selectedFile && (
-                        <p className="text-xs text-zinc-400 font-mono">
+                        <p className="text-xs text-[#8a8f98] font-mono">
                           {formatFileSizeLabel(selectedFile.size)}
                           {videoMetadata?.durationSec ? ` · ${Math.round(videoMetadata.durationSec)}s` : ''}
                         </p>
@@ -1142,7 +1173,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {onHighDetailChange && (
-                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#090C11] border border-white/[0.08] text-xs text-zinc-300 cursor-pointer select-none">
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#08090a] border border-[#191a1f] text-xs text-[#d0d6e0] cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={highDetail}
@@ -1157,20 +1188,20 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         type="button"
                         disabled={isRunning}
                         onClick={() => fileInputRef.current?.click()}
-                        className="px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-zinc-200 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[#191a1f] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-[#d0d6e0] cursor-pointer"
                       >{t('visual:videoAnalyzer.replace')}</button>
                       <button
                         type="button"
                         disabled={isRunning}
                         onClick={onClearFile}
-                        className="px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border border-[#191a1f] text-xs font-medium text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                       >{t('visual:videoAnalyzer.clear')}</button>
                       <button
                         type="button"
                         disabled={isRunning || !selectedFile}
                         onClick={() => void onStartAnalysis()}
                         data-testid="analyzer-start-cta"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold cursor-pointer disabled:opacity-45"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer disabled:opacity-45"
                       >
                         {isRunning ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1183,59 +1214,62 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="space-y-6">
-                  <div className="text-center space-y-2">
-                    <div className="w-12 h-12 rounded-2xl bg-[#38bdf8]/12 border border-[#38bdf8]/30 flex items-center justify-center mx-auto">
-                      <Film className="w-5 h-5 text-[#38bdf8]" />
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-[#08090a] border border-[#191a1f] flex items-center justify-center shrink-0 mt-0.5">
+                        <Film className="w-4 h-4 text-[#38bdf8]" />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="text-base sm:text-lg font-semibold text-[#f7f8f8] tracking-tight leading-snug">
+                          {jobState?.fileName && isRunning
+                            ? t('visual:auto.analyzing', { v1: jobState.fileName })
+                            : t('visual:auto.reverseEngineerAnyReelOr')}
+                        </h2>
+                        <p className="text-xs text-[#8a8f98] mt-0.5">{t('visual:videoAnalyzer.dropAnMp4MovClip')}</p>
+                      </div>
                     </div>
-                    <h2 className="text-lg sm:text-xl font-semibold text-[#F8FAFC] tracking-tight">
-                      {jobState?.fileName && isRunning
-                        ? t('visual:auto.analyzing', { v1: jobState.fileName })
-                        : t('visual:auto.reverseEngineerAnyReelOr')}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">{t('visual:videoAnalyzer.dropAnMp4MovClip')}</p>
-                  </div>
 
-                  {/* Primary Upload Drop Action */}
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      disabled={isRunning}
-                      onClick={() => fileInputRef.current?.click()}
-                      data-testid="analyzer-upload-video-btn"
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Upload className="w-4 h-4" />
-                      <span>{t('visual:videoAnalyzer.uploadMp4MovVideo')}</span>
-                    </button>
-
-                    {onHighDetailChange && (
-                      <label
-                        data-testid="analyzer-high-detail-toggle"
-                        title={t('visual:videoAnalyzer.enableHighDetailForDense')}
-                        className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#090C11] border border-white/[0.08] text-xs text-zinc-300 cursor-pointer select-none"
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => fileInputRef.current?.click()}
+                        data-testid="analyzer-upload-video-btn"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                       >
-                        <input
-                          type="checkbox"
-                          checked={highDetail}
-                          disabled={isRunning}
-                          onChange={(e) => onHighDetailChange(e.target.checked)}
-                          className="accent-[#38bdf8] rounded cursor-pointer"
-                        />
-                        <span>{t('visual:videoAnalyzer.highDetailFrameScan')}</span>
-                      </label>
-                    )}
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{t('visual:videoAnalyzer.uploadMp4MovVideo')}</span>
+                      </button>
+
+                      {onHighDetailChange && (
+                        <label
+                          data-testid="analyzer-high-detail-toggle"
+                          title={t('visual:videoAnalyzer.enableHighDetailForDense')}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#08090a] border border-[#191a1f] text-xs text-[#d0d6e0] cursor-pointer select-none whitespace-nowrap"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={highDetail}
+                            disabled={isRunning}
+                            onChange={(e) => onHighDetailChange(e.target.checked)}
+                            className="accent-[#38bdf8] rounded cursor-pointer"
+                          />
+                          <span>{t('visual:videoAnalyzer.highDetailFrameScan')}</span>
+                        </label>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Or Paste Public Reel / Video Link */}
+                  {/* Paste Public Reel / Video Link */}
                   {onAnalyzeFromLink && (
                     <form
                       onSubmit={(e) => void handleSubmitLinkAnalysis(e)}
-                      className="pt-5 border-t border-white/[0.08] space-y-2.5"
+                      className="pt-3.5 border-t border-[#191a1f]"
                     >
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                         <div className="relative flex-1 min-w-0">
-                          <Link2 className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Link2 className="w-4 h-4 text-[#8a8f98] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="analyzer-link-input"
                             data-testid="analyzer-link-input"
@@ -1244,14 +1278,14 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                             value={linkUrlInput}
                             onChange={(e) => setLinkUrlInput(e.target.value)}
                             placeholder={t('visual:videoAnalyzer.pasteInstagramReelTiktokOr2')}
-                            className="w-full min-h-[40px] pl-10 pr-3 py-2 rounded-xl border border-white/[0.08] bg-[#090C11] text-sm sm:text-xs text-[#F8FAFC] placeholder:text-zinc-500 focus:outline-none focus:border-[#38bdf8]/50"
+                            className="w-full min-h-[38px] pl-9 pr-3 py-1.5 rounded-lg border border-[#191a1f] bg-[#08090a] text-base sm:text-xs text-[#f7f8f8] placeholder:text-[#8a8f98] focus:outline-none focus:border-[#38bdf8]/50"
                           />
                         </div>
                         <button
                           type="submit"
                           data-testid="analyzer-link-btn"
                           disabled={isRunning || !linkUrlInput.trim()}
-                          className="min-h-[40px] px-4 py-2 rounded-xl bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#070B0E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                          className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
                         >
                           {isRunning ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1264,7 +1298,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                     </form>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8a8f98]">
                     <span className="font-mono">{t('visual:videoAnalyzer.mp4MovWebmUpTo')}{formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES)}
                     </span>
                     {onLoadDemoSample && (
@@ -1272,7 +1306,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                         type="button"
                         onClick={onLoadDemoSample}
                         data-testid="analyzer-try-demo-sample-btn"
-                        className="text-zinc-400 hover:text-[#38bdf8] underline underline-offset-4 transition-colors cursor-pointer"
+                        className="text-[#d0d6e0] hover:text-[#38bdf8] underline underline-offset-4 transition-colors cursor-pointer"
                       >{t('visual:videoAnalyzer.tryDemoSample')}</button>
                     )}
                   </div>

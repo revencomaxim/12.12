@@ -199,9 +199,17 @@ test('Part 1: Standalone Video Editor workspace is lazy-loaded in App.tsx and ro
   assert.match(hubSrc, /data-testid="hub-featured-video-editor-card"/);
   const quickCreateSrc = readSource('src/components/layout/MobileQuickCreateSheet.tsx');
   assert.match(quickCreateSrc, /id:\s*'video-editor'/);
-  assert.match(quickCreateSrc, /Edit Video \/ Rough Cut/);
+  assert.match(quickCreateSrc, /workspace:mobileQuickCreate\.videoEditorLabel/);
+  const workspaceEn = JSON.parse(readSource('src/i18n/locales/en/workspace.json')) as {
+    mobileQuickCreate?: { videoEditorLabel?: string };
+  };
+  assert.equal(workspaceEn.mobileQuickCreate?.videoEditorLabel, 'Edit Video / Rough Cut');
   const editorViewSrc = readSource('src/components/VideoEditorWorkspaceView.tsx');
-  assert.match(editorViewSrc, /Freeform \/ No Script/);
+  assert.match(editorViewSrc, /studio:videoEditor\.freeformNoScript/);
+  const studioEn = JSON.parse(readSource('src/i18n/locales/en/studio.json')) as {
+    videoEditor?: { freeformNoScript?: string };
+  };
+  assert.equal(studioEn.videoEditor?.freeformNoScript, 'Freeform / No Script');
   assert.match(editorViewSrc, /data-testid="video-editor-link-script-trigger"/);
   assert.match(editorViewSrc, /data-testid="mobile-video-editor-link-script-btn"/);
 });
