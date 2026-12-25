@@ -1026,7 +1026,13 @@
       "hook": "Hooks & Transcripts",
       "hashtag": "Hashtags"
     },
-    "langOnly": "{{language}} Only"
+    "langOnly": "{{language}} Only",
+    "groups": {
+      "primary": "Sort, Language & Timeframe",
+      "formatNiche": "Format, Niche & Channels",
+      "metrics": "Metrics & Keyword Search",
+      "tools": "Feed Memory & Import"
+    }
   },
   "weeklyPlan": {
     "focus": {

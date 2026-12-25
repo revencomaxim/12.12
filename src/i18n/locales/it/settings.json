@@ -490,7 +490,12 @@
       "typographyLabel": "Abbinamento font caroselli",
       "watermarkHandleLabel": "Handle Watermark"
     },
-    "voiceDnaSectionTitle": "Voice DNA e Memoria Creator"
+    "voiceDnaSectionTitle": "Voice DNA e Memoria Creator",
+    "settingsLink": {
+      "title": "Lingua app, Modalità Pro e preferenze",
+      "description": "Lingua dell'interfaccia, Modalità Avanzata, integrazioni e preferenze dell'area di lavoro sono nelle Impostazioni dello studio.",
+      "openBtn": "Apri Impostazioni dello studio"
+    }
   },
   "studioSettings": {
     "adminProvider": {
@@ -693,6 +698,11 @@
       "increaseDoneAria": "Aumenta video completati",
       "syncBtn": "Sincronizza ({{count}})",
       "targetLabel": "Obiettivo video (Target)"
+    },
+    "profileDnaLink": {
+      "title": "Identità creator, Voice DNA e attrezzatura",
+      "description": "Gestisci la tua nicchia, voce editoriale, DNA del pubblico e attrezzatura video nello spazio dedicato Profilo e DNA.",
+      "openBtn": "Apri Profilo e DNA"
     }
   },
   "voiceDna": {

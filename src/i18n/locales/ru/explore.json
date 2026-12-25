@@ -1543,7 +1543,13 @@
     "topicNiche": "ТЕМА / НИША",
     "unseenVideosReadyInYourLibrary": "новых видео в вашей библиотеке",
     "videoFormat": "ФОРМАТ ВИДЕО",
-    "videoradarLanguageMode": "Языковой режим VideoRadar"
+    "videoradarLanguageMode": "Языковой режим VideoRadar",
+    "groups": {
+      "primary": "Сортировка, язык и период",
+      "formatNiche": "Формат, ниша и каналы",
+      "metrics": "Метрики и поиск по словам",
+      "tools": "Память ленты и импорт"
+    }
   },
   "weeklyPlan": {
     "focus": {

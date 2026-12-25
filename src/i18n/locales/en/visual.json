@@ -789,7 +789,26 @@
     "versionSnapshots": "Version Snapshots",
     "zip": "ZIP",
     "zoom": "Zoom",
-    "zoomFullscreenPreviewEscTo": "Zoom fullscreen preview (Esc to close)"
+    "zoomFullscreenPreviewEscTo": "Zoom fullscreen preview (Esc to close)",
+    "canvasOptions": "Canvas Options",
+    "dock": {
+      "slides": "Slides",
+      "slidesSub": "Deck order & count",
+      "typography": "Type & Style",
+      "typographySub": "Copy, fonts, colors & presets",
+      "canvas": "Canvas",
+      "canvasSub": "Background, spacing & alignment",
+      "ai": "AI Design",
+      "aiSub": "Director rewrite & AI image",
+      "export": "Export",
+      "exportSub": "PNG slides & publish",
+      "tabText": "Text",
+      "tabFonts": "Fonts",
+      "tabColors": "Colors",
+      "tabStyles": "Styles",
+      "tabVisual": "Visual",
+      "tabLayout": "Layout"
+    }
   },
   "plurals": {
     "cuts": "{count, plural, one {# cut} other {# cuts}}",

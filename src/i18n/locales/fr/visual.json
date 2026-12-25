@@ -1149,7 +1149,26 @@
     "versionSnapshots": "Instantanés de version",
     "zip": "ZIP",
     "zoom": "Zoom",
-    "zoomFullscreenPreviewEscTo": "Zoom plein écran (Échap pour fermer)"
+    "zoomFullscreenPreviewEscTo": "Zoom plein écran (Échap pour fermer)",
+    "canvasOptions": "Options du canevas",
+    "dock": {
+      "slides": "Diapos",
+      "slidesSub": "Ordre et nombre",
+      "typography": "Typo et style",
+      "typographySub": "Texte, polices, couleurs et préréglages",
+      "canvas": "Canevas",
+      "canvasSub": "Arrière-plan, marges et alignement",
+      "ai": "Design IA",
+      "aiSub": "Réécriture et image IA",
+      "export": "Exporter",
+      "exportSub": "Diapos PNG et publication",
+      "tabText": "Texte",
+      "tabFonts": "Polices",
+      "tabColors": "Couleurs",
+      "tabStyles": "Thèmes",
+      "tabVisual": "Visuel",
+      "tabLayout": "Mise en page"
+    }
   },
   "plurals": {
     "cuts": "{count, plural, one {# coupe} other {# coupes}}",

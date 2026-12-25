@@ -250,7 +250,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onApplyBrainPreferencesUpdate,
 }) => {
   useRequireNamespace('settings');
-  const { language, setLanguage, supportedLanguages, t } = useLanguage();
+  const { language, supportedLanguages, t } = useLanguage();
+  const activeUiLanguageLabel =
+    supportedLanguages.find((l) => l.code === language)?.nativeName || language.toUpperCase();
   const [activeSubTab, setActiveSubTab] =
     useState<DnaPersonalizationSubTab>('identity-voice');
 
@@ -3173,46 +3175,36 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
             </div>
 
-            {onToggleAdvancedMode && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl bg-[#0B0E11] border border-white/[0.08] p-4">
-                <div className="space-y-1 min-w-0">
-                  <div className="text-sm font-semibold text-[#F3F5F7]">
-                    {t('settings:profileDna.aiWorkspace.advancedStudiosTitle')}
+            {/* Workspace Language, Sync & Advanced Mode live cleanly in Studio Settings */}
+            <div
+              data-testid="dna-open-settings-banner"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#08090a] border border-[#191a1f] p-4"
+            >
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Settings className="w-4 h-4 text-[#38bdf8] shrink-0" />
+                  <div className="text-sm font-semibold text-[#f7f8f8]">
+                    {t('settings:profileDna.settingsLink.title')}
                   </div>
-                  <p className="text-xs text-[#8D99A6]">
-                    {advancedMode
-                      ? t('settings:profileDna.aiWorkspace.advancedStudiosOnDesc')
-                      : t('settings:profileDna.aiWorkspace.advancedStudiosOffDesc')}
-                  </p>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111215] border border-[#191a1f] font-mono text-[10px] text-[#d0d6e0]">
+                    <Globe className="w-3 h-3 text-[#38bdf8]" />
+                    <span>{activeUiLanguageLabel}</span>
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={advancedMode}
-                  data-testid="dna-advanced-mode-toggle"
-                  onClick={() => onToggleAdvancedMode(!advancedMode)}
-                  className="inline-flex items-center gap-2.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] cursor-pointer shrink-0"
-                >
-                  <span className="text-xs font-medium text-[#f7f8f8] whitespace-nowrap">
-                    {advancedMode
-                      ? t('settings:profileDna.aiWorkspace.fullSuite')
-                      : t('settings:profileDna.aiWorkspace.coreLoop')}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                      advancedMode ? 'bg-[#7c3aed]' : 'bg-white/[0.16]'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#ffffff] transition-transform ${
-                        advancedMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                      }`}
-                    />
-                  </span>
-                </button>
+                <p className="text-xs text-[#8a8f98]">
+                  {t('settings:profileDna.settingsLink.description')}
+                </p>
               </div>
-            )}
+              <button
+                type="button"
+                data-testid="dna-open-settings-preferences-btn"
+                onClick={onOpenFullSettings}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg bg-[#ffffff] text-[#08090a] hover:bg-[#e7e9ee] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>{t('settings:profileDna.settingsLink.openBtn')}</span>
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* DM Auto-Pilot Mode */}
@@ -3694,8 +3686,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
             </div>
 
-            {/* Auto-Reference Channel Pulse Winners Toggle + Interface Language */}
-            <div className="pt-3 border-t border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Auto-Reference Channel Pulse Winners Toggle (Interface Language lives in Studio Settings) */}
+            <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 data-testid="toggle-pulse-auto-reference"
@@ -3704,50 +3696,19 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     autoReferencePulseWinners: !aiWs.autoReferencePulseWinners,
                   })
                 }
-                className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-xs font-medium cursor-pointer transition-all ${
+                className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                   aiWs.autoReferencePulseWinners
-                    ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
-                    : 'bg-[#07090D] border-white/[0.08] text-[#94A3B8]'
+                    ? 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#f7f8f8]'
+                    : 'bg-[#08090a] border-[#191a1f] text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 <span
                   className={`w-2.5 h-2.5 rounded-full ${
-                    aiWs.autoReferencePulseWinners ? 'bg-cyan-400' : 'bg-[#475569]'
+                    aiWs.autoReferencePulseWinners ? 'bg-[#38bdf8]' : 'bg-[#475569]'
                   }`}
                 />
                 <span>{t('settings:profileDna.aiWorkspace.autoReferencePulseBtn')}</span>
               </button>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-[#08090a] border border-white/[0.09] px-3.5 py-2.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#d0d6e0] shrink-0">
-                  <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
-                  <span>{t('settings:profileDna.aiWorkspace.interfaceLanguageTitle')}</span>
-                  <span className="text-[10px] text-[#8a8f98]">
-                    {t('settings:profileDna.aiWorkspace.interfaceLanguageHint')}
-                  </span>
-                </div>
-                <div
-                  className="flex flex-wrap items-center gap-1.5"
-                  role="group"
-                  aria-label={t('settings:profileDna.aiWorkspace.interfaceLanguageAria')}
-                >
-                  {supportedLanguages.map((langOpt) => (
-                    <button
-                      key={langOpt.code}
-                      type="button"
-                      title={langOpt.nativeName}
-                      onClick={() => setLanguage(langOpt.code)}
-                      className={`min-h-[40px] sm:min-h-[30px] px-2.5 py-1 text-[11px] font-mono rounded-lg border cursor-pointer transition-colors ${
-                        language === langOpt.code
-                          ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
-                          : 'bg-[#191a1f] text-[#d0d6e0] border-white/[0.09] hover:border-white/[0.2] hover:text-[#f7f8f8]'
-                      }`}
-                    >
-                      {langOpt.shortLabel}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
           </section>
 

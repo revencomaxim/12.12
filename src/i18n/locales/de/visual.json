@@ -1149,7 +1149,26 @@
     "versionSnapshots": "Versions-Snapshots",
     "zip": "ZIP",
     "zoom": "Zoom",
-    "zoomFullscreenPreviewEscTo": "Vollbild-Vorschau (Esc zum Schließen)"
+    "zoomFullscreenPreviewEscTo": "Vollbild-Vorschau (Esc zum Schließen)",
+    "canvasOptions": "Leinwand-Optionen",
+    "dock": {
+      "slides": "Folien",
+      "slidesSub": "Reihenfolge & Anzahl",
+      "typography": "Schrift & Stil",
+      "typographySub": "Textinhalt, Schriften, Farben & Vorlagen",
+      "canvas": "Leinwand",
+      "canvasSub": "Hintergrund, Abstände & Ausrichtung",
+      "ai": "KI-Design",
+      "aiSub": "Regie-Text & KI-Bild",
+      "export": "Exportieren",
+      "exportSub": "PNG-Folien & Veröffentlichen",
+      "tabText": "Textinhalt",
+      "tabFonts": "Schriften",
+      "tabColors": "Farben",
+      "tabStyles": "Stile",
+      "tabVisual": "Optik",
+      "tabLayout": "Anordnung"
+    }
   },
   "plurals": {
     "cuts": "{count, plural, one {# Schnitt} other {# Schnitte}}",

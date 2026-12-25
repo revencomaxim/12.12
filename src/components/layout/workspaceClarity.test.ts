@@ -143,3 +143,70 @@ test('Sprint 2 UX simplification trims left dock, deduplicates mobile hub, makes
   }
 });
 
+test('Sprint 3 UX simplification declutters PhotoCarouselDesigner, deduplicates Profile/Settings, and turns VideoRadarFiltersSheet into an accordion', () => {
+  const carouselSrc = fs.readFileSync(
+    path.resolve('src/components/PhotoCarouselDesigner.tsx'),
+    'utf8'
+  );
+  const profileSrc = fs.readFileSync(
+    path.resolve('src/components/ProfileVoiceDnaView.tsx'),
+    'utf8'
+  );
+  const settingsSrc = fs.readFileSync(
+    path.resolve('src/components/StudioSettingsModal.tsx'),
+    'utf8'
+  );
+  const filtersSrc = fs.readFileSync(
+    path.resolve('src/components/VideoRadarFiltersSheet.tsx'),
+    'utf8'
+  );
+  const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+
+  // 1. PhotoCarouselDesigner: single-row desktop & mobile toolbars, Canvas Options popovers, 5 grouped dock categories + segmented in-tray sub-tabs
+  assert.match(carouselSrc, /data-testid="carousel-desktop-toolbar"/);
+  assert.match(carouselSrc, /data-testid="carousel-mobile-toolbar"/);
+  assert.match(carouselSrc, /data-testid="carousel-desktop-options-btn"/);
+  assert.match(carouselSrc, /data-testid="carousel-desktop-options-popover"/);
+  assert.match(carouselSrc, /data-testid="carousel-mobile-options-btn"/);
+  assert.match(carouselSrc, /data-testid="carousel-mobile-options-popover"/);
+  assert.match(carouselSrc, /data-testid="carousel-dock-subtabs-typography"/);
+  assert.match(carouselSrc, /data-testid="carousel-dock-subtabs-canvas"/);
+
+  // 2. ProfileVoiceDnaView vs StudioSettingsModal deduplication + cross-links
+  assert.doesNotMatch(settingsSrc, /settings-tab-voice-dna/);
+  assert.doesNotMatch(settingsSrc, /VoiceDnaSettingsTab/);
+  assert.doesNotMatch(settingsSrc, /settings-camera-gear-section/);
+  assert.match(settingsSrc, /data-testid="settings-open-profile-dna-card"/);
+  assert.match(settingsSrc, /data-testid="settings-open-profile-dna-btn"/);
+  // DM Bot panel rendered once in Integrations tab (not duplicated in General tab)
+  const dmBotRenderMatches = settingsSrc.match(/<InstagramDmBotIntegrationsPanel\b/g) || [];
+  assert.equal(dmBotRenderMatches.length, 1);
+
+  assert.doesNotMatch(profileSrc, /dna-advanced-mode-toggle/);
+  assert.match(profileSrc, /data-testid="dna-open-settings-banner"/);
+  assert.match(profileSrc, /data-testid="dna-open-settings-preferences-btn"/);
+  assert.match(appSrc, /onOpenProfileDna=\{\(\) => \{/);
+
+  // 3. VideoRadarFiltersSheet: 4 progressive-disclosure accordion groups (primary expanded, 3 collapsed by default)
+  assert.match(filtersSrc, /data-testid="videoradar-accordion-group-primary"/);
+  assert.match(filtersSrc, /data-testid="videoradar-accordion-group-formatNiche"/);
+  assert.match(filtersSrc, /data-testid="videoradar-accordion-group-metrics"/);
+  assert.match(filtersSrc, /data-testid="videoradar-accordion-group-tools"/);
+  assert.match(filtersSrc, /primary:\s*true,\s*formatNiche:\s*false,\s*metrics:\s*false,\s*tools:\s*false/);
+  assert.match(filtersSrc, /videoradar-sheet-context-banner/);
+  assert.match(filtersSrc, /videoradar-sheet-dna-niche-badge/);
+  assert.match(filtersSrc, /videoradar-sheet-language-badge/);
+
+  // 4. Flat Obsidian enforcement across all 4 Sprint 3 components
+  const forbidden = /\b(?:amber|orange|yellow)-\d{2,3}\b|#E89D3C|\bblur-3xl\b/i;
+  for (const [name, src] of [
+    ['PhotoCarouselDesigner.tsx', carouselSrc],
+    ['ProfileVoiceDnaView.tsx', profileSrc],
+    ['StudioSettingsModal.tsx', settingsSrc],
+    ['VideoRadarFiltersSheet.tsx', filtersSrc],
+  ]) {
+    assert.doesNotMatch(src, forbidden, `Forbidden non-Flat-Obsidian token in ${name}`);
+  }
+});
+
+

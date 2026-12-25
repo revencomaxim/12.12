@@ -1149,7 +1149,26 @@
     "versionSnapshots": "Snapshot-uri versiuni",
     "zip": "ZIP",
     "zoom": "Zoom",
-    "zoomFullscreenPreviewEscTo": "Previzualizare full screen (Esc pentru închidere)"
+    "zoomFullscreenPreviewEscTo": "Previzualizare full screen (Esc pentru închidere)",
+    "canvasOptions": "Opțiuni pânză",
+    "dock": {
+      "slides": "Slide-uri",
+      "slidesSub": "Ordine și număr de cadre",
+      "typography": "Text și stil",
+      "typographySub": "Conținut, fonturi, culori și preseturi",
+      "canvas": "Pânză",
+      "canvasSub": "Fundal, spațiere și aliniere",
+      "ai": "Design AI",
+      "aiSub": "Rescriere regizor și imagine AI",
+      "export": "Exportă",
+      "exportSub": "Slide-uri PNG și publicare",
+      "tabText": "Conținut",
+      "tabFonts": "Fonturi",
+      "tabColors": "Culori",
+      "tabStyles": "Stiluri",
+      "tabVisual": "Vizual",
+      "tabLayout": "Așezare"
+    }
   },
   "plurals": {
     "cuts": "{count, plural, one {# tăietură} few {# tăieturi} other {# de tăieturi}}",

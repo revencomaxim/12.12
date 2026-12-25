@@ -490,7 +490,12 @@
       "typographyLabel": "Combinație tipografică carusel",
       "watermarkHandleLabel": "Handle watermark"
     },
-    "voiceDnaSectionTitle": "ADN Voce și Memorie Creator"
+    "voiceDnaSectionTitle": "ADN Voce și Memorie Creator",
+    "settingsLink": {
+      "title": "Limba aplicației, Mod Pro și preferințe cont",
+      "description": "Limba interfeței, Modul Avansat, integrările și preferințele spațiului de lucru se află în Setările studioului.",
+      "openBtn": "Deschide Setările studioului"
+    }
   },
   "studioSettings": {
     "adminProvider": {
@@ -693,6 +698,11 @@
       "increaseDoneAria": "Crește numărul de videoclipuri finalizate",
       "syncBtn": "Sincronizare ({{count}})",
       "targetLabel": "Obiectiv video (Țintă)"
+    },
+    "profileDnaLink": {
+      "title": "Identitate creator, Voice DNA și echipament",
+      "description": "Gestionează nișa, stilul de scriere, ADN-ul audienței și echipamentul de filmare în spațiul dedicat Profil și ADN.",
+      "openBtn": "Deschide Profil și ADN"
     }
   },
   "voiceDna": {

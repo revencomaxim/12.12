@@ -1543,7 +1543,13 @@
     "topicNiche": "THEMA / NISCHE",
     "unseenVideosReadyInYourLibrary": "ungesehene Videos in deiner Library bereit",
     "videoFormat": "VIDEOFORMAT",
-    "videoradarLanguageMode": "VideoRadar Sprachmodus"
+    "videoradarLanguageMode": "VideoRadar Sprachmodus",
+    "groups": {
+      "primary": "Sortierung, Sprache & Zeitraum",
+      "formatNiche": "Format, Nische & Kanäle",
+      "metrics": "Kennzahlen & Stichwortsuche",
+      "tools": "Feed-Speicher & Import"
+    }
   },
   "weeklyPlan": {
     "focus": {

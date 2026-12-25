@@ -1543,7 +1543,13 @@
     "topicNiche": "TEMA / NICHO",
     "unseenVideosReadyInYourLibrary": "videos nuevos listos en tu biblioteca",
     "videoFormat": "FORMATO DE VIDEO",
-    "videoradarLanguageMode": "Modo de idioma de VideoRadar"
+    "videoradarLanguageMode": "Modo de idioma de VideoRadar",
+    "groups": {
+      "primary": "Orden, idioma y período",
+      "formatNiche": "Formato, nicho y canales",
+      "metrics": "Métricas y búsqueda por palabras",
+      "tools": "Memoria del feed e importación"
+    }
   },
   "weeklyPlan": {
     "focus": {

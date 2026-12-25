@@ -1543,7 +1543,13 @@
     "topicNiche": "SUJET / NICHE",
     "unseenVideosReadyInYourLibrary": "vidéos non vues prêtes dans votre bibliothèque",
     "videoFormat": "FORMAT VIDÉO",
-    "videoradarLanguageMode": "Mode langue VideoRadar"
+    "videoradarLanguageMode": "Mode langue VideoRadar",
+    "groups": {
+      "primary": "Tri, langue et période",
+      "formatNiche": "Format, niche et chaînes",
+      "metrics": "Statistiques et mots-clés",
+      "tools": "Mémoire du flux et import"
+    }
   },
   "weeklyPlan": {
     "focus": {

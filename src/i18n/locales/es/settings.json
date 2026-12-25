@@ -490,7 +490,12 @@
       "typographyLabel": "Combinación tipográfica",
       "watermarkHandleLabel": "Usuario para marca de agua"
     },
-    "voiceDnaSectionTitle": "ADN de voz y memoria del creador"
+    "voiceDnaSectionTitle": "ADN de voz y memoria del creador",
+    "settingsLink": {
+      "title": "Idioma de la app, Modo Pro y preferencias",
+      "description": "El idioma de la interfaz, el Modo Avanzado, las integraciones y las preferencias del espacio viven en Ajustes del estudio.",
+      "openBtn": "Abrir Ajustes del estudio"
+    }
   },
   "studioSettings": {
     "adminProvider": {
@@ -693,6 +698,11 @@
       "increaseDoneAria": "Aumentar vídeos realizados",
       "syncBtn": "Sincronizar ({{count}})",
       "targetLabel": "Objetivo de vídeos"
+    },
+    "profileDnaLink": {
+      "title": "Identidad del creador, Voice DNA y equipo",
+      "description": "Gestiona tu nicho, estilo de escritura, ADN de audiencia y equipo de grabación en tu espacio dedicado de Perfil y ADN.",
+      "openBtn": "Abrir Perfil y ADN"
     }
   },
   "voiceDna": {

@@ -59,11 +59,9 @@ import {
 import { StudioBottomDock, StudioDockItem } from './StudioBottomDock';
 import { ObsidianSelect } from './ObsidianSelect';
 import {
-  CAROUSEL_DOCK_GROUPS,
   CarouselDockGroupId,
   computeFittedCarouselCanvas,
   shouldStartLayerDrag,
-  toggleDockGroup,
 } from '../utils/studioDockUtils';
 import { StyleDNA } from '../types/script';
 import type { CreatorPersonalization } from '../types/creatorPersonalization';
@@ -380,11 +378,19 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   const [activeDockGroup, setActiveDockGroup] = useState<CarouselDockGroupId | null>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? null : 'slides'
   );
+  const [lastTypographySubTab, setLastTypographySubTab] = useState<
+    'text' | 'fonts' | 'colors' | 'styles'
+  >('text');
+  const [lastCanvasSubTab, setLastCanvasSubTab] = useState<'visual' | 'layout'>('visual');
   const [isTallTray, setIsTallTray] = useState(false);
   const [isPreviewExpanded, setIsPreviewExpanded] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [optionsMenuOpen, setOptionsMenuOpen] = useState(false);
+  const [mobileOptionsMenuOpen, setMobileOptionsMenuOpen] = useState(false);
   const [isEditingDeckTitle, setIsEditingDeckTitle] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const optionsMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileOptionsMenuRef = useRef<HTMLDivElement | null>(null);
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const [stageBounds, setStageBounds] = useState<{ w: number; h: number }>({ w: 680, h: 460 });
   const [comboCategoryFilter, setComboCategoryFilter] = useState<
@@ -585,26 +591,55 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   }, [isPlayingPreview, deck.slides.length]);
 
   useEffect(() => {
-    if (!exportMenuOpen) return;
+    if (!exportMenuOpen && !optionsMenuOpen && !mobileOptionsMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (exportMenuOpen && exportMenuRef.current && !exportMenuRef.current.contains(target)) {
         setExportMenuOpen(false);
+      }
+      if (optionsMenuOpen && optionsMenuRef.current && !optionsMenuRef.current.contains(target)) {
+        setOptionsMenuOpen(false);
+      }
+      if (
+        mobileOptionsMenuOpen &&
+        mobileOptionsMenuRef.current &&
+        !mobileOptionsMenuRef.current.contains(target)
+      ) {
+        setMobileOptionsMenuOpen(false);
       }
     };
     window.addEventListener('pointerdown', onPointerDown);
     return () => window.removeEventListener('pointerdown', onPointerDown);
-  }, [exportMenuOpen]);
+  }, [exportMenuOpen, optionsMenuOpen, mobileOptionsMenuOpen]);
 
   useEffect(() => {
     const anyModalOpen =
       showVaultModal || showIgPreviewModal || showHookVariantsModal || showSnapshotsModal;
     if (anyModalOpen) return;
-    if (!isPreviewExpanded && !exportMenuOpen && activeDockGroup === null) return;
+    if (
+      !isPreviewExpanded &&
+      !exportMenuOpen &&
+      !optionsMenuOpen &&
+      !mobileOptionsMenuOpen &&
+      activeDockGroup === null
+    ) {
+      return;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (exportMenuOpen) {
         event.preventDefault();
         setExportMenuOpen(false);
+        return;
+      }
+      if (optionsMenuOpen) {
+        event.preventDefault();
+        setOptionsMenuOpen(false);
+        return;
+      }
+      if (mobileOptionsMenuOpen) {
+        event.preventDefault();
+        setMobileOptionsMenuOpen(false);
         return;
       }
       if (isPreviewExpanded) {
@@ -627,6 +662,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   }, [
     isPreviewExpanded,
     exportMenuOpen,
+    optionsMenuOpen,
+    mobileOptionsMenuOpen,
     activeDockGroup,
     showVaultModal,
     showIgPreviewModal,
@@ -2746,30 +2783,86 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   const deckInPipeline = isCarouselInPipeline(deck);
   const deckPipelineStageLabel = getStageMeta(getCarouselStage(deck)).shortLabel;
 
-  const carouselDockItems: readonly StudioDockItem<CarouselDockGroupId>[] = useMemo(() => {
-    const iconMap: Record<CarouselDockGroupId, React.ReactNode> = {
-      slides: <Layers className="w-4 h-4" />,
-      text: <Type className="w-4 h-4" />,
-      fonts: <BookOpen className="w-4 h-4" />,
-      colors: <Palette className="w-4 h-4" />,
-      styles: <Sparkles className="w-4 h-4" />,
-      visual: <SlidersHorizontal className="w-4 h-4" />,
-      layout: <LayoutGrid className="w-4 h-4" />,
-      ai: <Wand2 className="w-4 h-4" />,
-      export: <Download className="w-4 h-4" />,
-    };
-    return CAROUSEL_DOCK_GROUPS.map((g) => ({
-      ...g,
-      icon: iconMap[g.id],
-      badge: g.id === 'slides' ? deck.slides.length : null,
-      hasActivityDot:
-        (g.id === 'layout' && activeLayoutIssues.length > 0) ||
-        (g.id === 'ai' && Boolean(layoutAuditReport)),
-    }));
-  }, [deck.slides.length, activeLayoutIssues.length, layoutAuditReport]);
+  type PrimaryCarouselDockId = 'slides' | 'typography' | 'canvas' | 'ai' | 'export';
+
+  const activePrimaryDock: PrimaryCarouselDockId | null = useMemo(() => {
+    if (activeDockGroup === null) return null;
+    if (activeDockGroup === 'slides') return 'slides';
+    if (
+      activeDockGroup === 'text' ||
+      activeDockGroup === 'fonts' ||
+      activeDockGroup === 'colors' ||
+      activeDockGroup === 'styles'
+    ) {
+      return 'typography';
+    }
+    if (activeDockGroup === 'visual' || activeDockGroup === 'layout') return 'canvas';
+    if (activeDockGroup === 'ai') return 'ai';
+    return 'export';
+  }, [activeDockGroup]);
+
+  const selectGroupedDock = useCallback(
+    (primaryId: PrimaryCarouselDockId) => {
+      if (activePrimaryDock === primaryId) {
+        setActiveDockGroup(null);
+        return;
+      }
+      if (primaryId === 'slides') {
+        setActiveDockGroup('slides');
+      } else if (primaryId === 'typography') {
+        setActiveDockGroup(lastTypographySubTab);
+      } else if (primaryId === 'canvas') {
+        setActiveDockGroup(lastCanvasSubTab);
+      } else if (primaryId === 'ai') {
+        setActiveDockGroup('ai');
+      } else {
+        setActiveDockGroup('export');
+      }
+    },
+    [activePrimaryDock, lastTypographySubTab, lastCanvasSubTab]
+  );
+
+  const carouselDockItems: readonly StudioDockItem<PrimaryCarouselDockId>[] = useMemo(
+    () => [
+      {
+        id: 'slides',
+        label: tVis('visual:photoCarousel.dock.slides'),
+        subtitle: tVis('visual:photoCarousel.dock.slidesSub'),
+        icon: <Layers className="w-4 h-4" />,
+        badge: deck.slides.length,
+      },
+      {
+        id: 'typography',
+        label: tVis('visual:photoCarousel.dock.typography'),
+        subtitle: tVis('visual:photoCarousel.dock.typographySub'),
+        icon: <Type className="w-4 h-4" />,
+      },
+      {
+        id: 'canvas',
+        label: tVis('visual:photoCarousel.dock.canvas'),
+        subtitle: tVis('visual:photoCarousel.dock.canvasSub'),
+        icon: <SlidersHorizontal className="w-4 h-4" />,
+        hasActivityDot: activeLayoutIssues.length > 0,
+      },
+      {
+        id: 'ai',
+        label: tVis('visual:photoCarousel.dock.ai'),
+        subtitle: tVis('visual:photoCarousel.dock.aiSub'),
+        icon: <Wand2 className="w-4 h-4" />,
+        hasActivityDot: Boolean(layoutAuditReport),
+      },
+      {
+        id: 'export',
+        label: tVis('visual:photoCarousel.dock.export'),
+        subtitle: tVis('visual:photoCarousel.dock.exportSub'),
+        icon: <Download className="w-4 h-4" />,
+      },
+    ],
+    [deck.slides.length, activeLayoutIssues.length, layoutAuditReport, tVis]
+  );
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[#060A0D] md:bg-[#0B0D10]">
+    <div className="h-full flex flex-col overflow-hidden bg-[#08090a]">
       {/* Hidden File Inputs */}
       <input
         ref={bulkUploadInputRef}
@@ -2806,16 +2899,19 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         className="hidden"
       />
 
-      {/* DESKTOP (>= 768px) CONSOLIDATED FLOATING GLASS UTILITY PILLS — borderless, clear of left dock & top-center AI Helper / top-right global cluster */}
-      <div className="hidden md:flex flex-wrap items-center justify-between gap-2.5 px-4 pt-2 pb-1 shrink-0 z-30">
-        {/* Top-Left Floating Glass Pill: Mode, Deck Switcher / Title, New, Favorite & Compact Status */}
+      {/* DESKTOP (>= 768px) COMPACT SINGLE-ROW FLAT OBSIDIAN TOOLBAR — keeps slide canvas front and center */}
+      <div
+        data-testid="carousel-desktop-toolbar"
+        className="hidden md:flex items-center justify-between gap-2 px-4 py-1.5 border-b border-[#191a1f] bg-[#08090a] shrink-0 z-30"
+      >
+        {/* Left: Mode Toggle, Deck Selector/Title & Slide Readout */}
         <div
           data-testid="carousel-desktop-left-pill"
-          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-2xl bg-[#0D1016]/88 backdrop-blur-xl border border-white/[0.09] shadow-[0_12px_36px_rgba(0,0,0,0.5)] max-w-full min-w-0"
+          className="inline-flex items-center gap-1.5 min-w-0"
         >
           {onChangeWorkspaceMode && (
             <div
-              className="inline-flex items-center rounded-xl bg-[#0B0D10]/80 border border-white/[0.06] p-0.5 shrink-0"
+              className="inline-flex items-center rounded-lg bg-[#111215] border border-[#191a1f] p-0.5 shrink-0"
               role="tablist"
               aria-label={tVis('visual:photoCarousel.carouselStudioMode')}
             >
@@ -2825,28 +2921,32 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 data-testid="carousel-desktop-mode-photo-btn"
                 aria-selected={workspaceMode === 'photo-designer'}
                 onClick={() => onChangeWorkspaceMode('photo-designer')}
-                className={`px-2.5 py-1 text-[11px] rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1 text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   workspaceMode === 'photo-designer'
-                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
-                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                    : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
-              >{tVis('visual:photoCarousel.photoDesigner')}</button>
+              >
+                {tVis('visual:photoCarousel.photoDesigner')}
+              </button>
               <button
                 type="button"
                 role="tab"
                 data-testid="carousel-desktop-mode-planner-btn"
                 aria-selected={workspaceMode === 'script-planner'}
                 onClick={() => onChangeWorkspaceMode('script-planner')}
-                className={`px-2.5 py-1 text-[11px] rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1 text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   workspaceMode === 'script-planner'
-                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
-                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                    : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
-              >{tVis('visual:photoCarousel.copyPlanner')}</button>
+              >
+                {tVis('visual:photoCarousel.copyPlanner')}
+              </button>
             </div>
           )}
 
-          <span className="w-px h-5 bg-white/[0.08] shrink-0" aria-hidden="true" />
+          <span className="w-px h-4 bg-[#191a1f] shrink-0" aria-hidden="true" />
 
           {/* Deck Switcher + Inline Rename */}
           <div className="flex items-center gap-1 min-w-0">
@@ -2867,11 +2967,11 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   onSaveDeck({ ...deck, title: e.target.value, updatedAt: new Date().toISOString() })
                 }
                 placeholder={tVis('visual:photoCarousel.untitledCarousel')}
-                className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.10] rounded-lg min-w-[200px] md:max-w-[260px] xl:max-w-[340px] focus:outline-none focus:border-[#38bdf8]/60 truncate"
+                className="px-2 py-1 text-xs font-medium text-[#f7f8f8] bg-[#111215] border border-[#191a1f] rounded-lg min-w-[160px] md:max-w-[220px] xl:max-w-[300px] focus:outline-none focus:border-[#38bdf8] truncate"
               />
             ) : (
               <div
-                className="min-w-[200px] md:max-w-[260px] xl:max-w-[340px]"
+                className="min-w-[160px] md:max-w-[220px] xl:max-w-[300px]"
                 title={deck.title || tVis('visual:auto.untitledCarousel')}
               >
                 <ObsidianSelect
@@ -2894,13 +2994,21 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             {onSelectDeck && allDecks.length > 1 && (
               <button
                 type="button"
-                aria-label={isEditingDeckTitle ? tVis('visual:auto.doneRenamingDeck') : tVis('visual:auto.renameCurrentCarouselDeck')}
-                title={isEditingDeckTitle ? tVis('visual:auto.doneRenaming') : tVis('visual:auto.renameDeck')}
+                aria-label={
+                  isEditingDeckTitle
+                    ? tVis('visual:auto.doneRenamingDeck')
+                    : tVis('visual:auto.renameCurrentCarouselDeck')
+                }
+                title={
+                  isEditingDeckTitle
+                    ? tVis('visual:auto.doneRenaming')
+                    : tVis('visual:auto.renameDeck')
+                }
                 onClick={() => setIsEditingDeckTitle((v) => !v)}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                   isEditingDeckTitle
-                    ? 'bg-[#38bdf8]/15 border-[#38bdf8]/40 text-[#38bdf8]'
-                    : 'bg-transparent border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
+                    ? 'bg-[#191a1f] border-[#38bdf8]/40 text-[#38bdf8]'
+                    : 'bg-transparent border-transparent text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#111215]'
                 }`}
               >
                 {isEditingDeckTitle ? <Check className="w-3 h-3" /> : <Pencil className="w-3 h-3" />}
@@ -2908,42 +3016,13 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             )}
           </div>
 
-          {onCreateNewDeck && (
-            <button
-              type="button"
-              onClick={onCreateNewDeck}
-              aria-label={tVis('visual:photoCarousel.newCarouselDeck')}
-              title={tVis('visual:photoCarousel.createNewCarouselDeck')}
-              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#F8FAFC] bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] hover:border-[#38bdf8]/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
-              <span>{tVis('visual:photoCarousel.new')}</span>
-            </button>
-          )}
+          <span className="w-px h-4 bg-[#191a1f] shrink-0" aria-hidden="true" />
 
-          <button
-            type="button"
-            data-testid="carousel-desktop-favorite-toggle"
-            aria-pressed={Boolean(deck.isFavorite)}
-            aria-label={deck.isFavorite ? tVis('visual:auto.unfavoriteCarousel', { v1: deck.title }) : tVis('visual:auto.favoriteCarousel', { v1: deck.title })}
-            title={deck.isFavorite ? tVis('visual:auto.removeDeckFromFavorites') : tVis('visual:auto.starFavoriteCarouselDeck')}
-            onClick={() => onSaveDeck(toggleDeckFavorite(deck))}
-            className={`p-1.5 rounded-xl border transition-colors cursor-pointer shrink-0 ${
-              deck.isFavorite
-                ? 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/45'
-                : 'bg-transparent text-[#A1A1AA] border-transparent hover:text-[#38bdf8] hover:bg-white/[0.06]'
-            }`}
-          >
-            <Star className={`w-3.5 h-3.5 ${deck.isFavorite ? 'fill-[#38bdf8]' : ''}`} />
-          </button>
-
-          <span className="w-px h-5 bg-white/[0.08] shrink-0" aria-hidden="true" />
-
-          {/* Compact Status Readout */}
+          {/* Compact Slide & Layout Status */}
           <div className="flex items-center gap-1.5 px-1 shrink-0">
             <span
               data-testid="carousel-desktop-slide-number"
-              className="font-mono text-[11px] font-semibold text-[#F8FAFC] tabular-nums whitespace-nowrap"
+              className="font-mono text-[11px] font-semibold text-[#f7f8f8] tabular-nums whitespace-nowrap"
             >
               {String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
               {String(deck.slides.length).padStart(2, '0')}
@@ -2953,10 +3032,10 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               <span
                 className={`hidden xl:inline-flex items-center gap-1 font-mono text-[10px] whitespace-nowrap ${
                   activeReadability.status === 'high'
-                    ? 'text-emerald-400'
+                    ? 'text-[#22c55e]'
                     : activeReadability.status === 'medium'
-                      ? 'text-sky-300'
-                      : 'text-rose-400'
+                      ? 'text-[#38bdf8]'
+                      : 'text-[#fb7185]'
                 }`}
                 title={activeReadability.recommendation}
               >
@@ -2972,7 +3051,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             {activeLayoutIssues.length === 0 ? (
               <span
                 data-testid="carousel-desktop-layout-status"
-                className="inline-flex items-center gap-0.5 font-mono text-[10px] text-emerald-400 whitespace-nowrap"
+                className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#22c55e] whitespace-nowrap"
               >
                 <Check className="w-3 h-3" />
                 <span className="hidden lg:inline">{tVis('visual:photoCarousel.clean')}</span>
@@ -2982,73 +3061,28 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 type="button"
                 data-testid="carousel-desktop-layout-status"
                 onClick={handleQuickFixActiveLayout}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] text-rose-300 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 rounded-lg cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] text-[#fb7185] bg-[#fb7185]/15 hover:bg-[#fb7185]/25 border border-[#fb7185]/40 rounded-md cursor-pointer whitespace-nowrap"
               >
-                <ShieldAlert className="w-3 h-3" />{tVis('visual:photoCarousel.fix')}{activeLayoutIssues.length})
+                <ShieldAlert className="w-3 h-3" />
+                {tVis('visual:photoCarousel.fix')}
+                {activeLayoutIssues.length})
               </button>
             )}
           </div>
         </div>
 
-        {/* Top-Right Floating Glass Pill: Aspect Ratio, Stage Toggles, Undo/Redo, Polish, Pipeline & Export Menu */}
+        {/* Right: Undo/Redo, Canvas Options Popover (secondary actions), & Primary Export Menu */}
         <div
           data-testid="carousel-desktop-right-pill"
-          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-2xl bg-[#0D1016]/88 backdrop-blur-xl border border-white/[0.09] shadow-[0_12px_36px_rgba(0,0,0,0.5)] shrink-0"
+          className="inline-flex items-center gap-1.5 shrink-0"
         >
-          {/* Aspect Ratio Switcher */}
-          <div
-            data-testid="carousel-desktop-aspect-toggle"
-            role="group"
-            aria-label={tVis('visual:photoCarousel.canvasAspectRatioPreview')}
-            className="inline-flex items-center rounded-xl bg-[#0B0D10]/80 border border-white/[0.06] p-0.5"
-          >
-            {(['4:5', '3:4', '16:9'] as const).map((ratio) => (
-              <button
-                key={ratio}
-                type="button"
-                data-testid={`desktop-ratio-${ratio.replace(':', '-')}-btn`}
-                aria-pressed={aspectRatio === ratio}
-                onClick={() =>
-                  onSaveDeck({
-                    ...deck,
-                    aspectRatio: ratio,
-                    updatedAt: new Date().toISOString(),
-                  })
-                }
-                className={`px-2 py-1 text-[10px] font-mono tabular-nums rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                  aspectRatio === ratio
-                    ? 'bg-[#38bdf8] text-[#0B0D10] font-semibold'
-                    : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
-                }`}
-              >
-                {ratio}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            data-testid="desktop-toggle-guides-btn"
-            onClick={() => setShowSafeZones((prev) => !prev)}
-            aria-pressed={showSafeZones}
-            title={tVis('visual:photoCarousel.toggleAiPlacementGuidesSafe')}
-            className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
-              showSafeZones
-                ? 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/40'
-                : 'bg-transparent text-[#A1A1AA] border-transparent hover:text-[#F8FAFC] hover:bg-white/[0.06]'
-            }`}
-          >
-            {showSafeZones ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            <span className="hidden lg:inline">{tVis('visual:photoCarousel.guides')}</span>
-          </button>
-
           <button
             type="button"
             disabled={undoStack.length === 0}
             onClick={handleUndo}
             aria-label={tVis('visual:photoCarousel.undoEdit')}
             title={tVis('visual:photoCarousel.undo')}
-            className="p-1.5 text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-xl disabled:opacity-30 transition-colors cursor-pointer"
+            className="p-1.5 text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#111215] rounded-lg disabled:opacity-30 transition-colors cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -3059,116 +3093,253 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             onClick={handleRedo}
             aria-label={tVis('visual:photoCarousel.redoEdit')}
             title={tVis('visual:photoCarousel.redo')}
-            className="p-1.5 text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-xl disabled:opacity-30 transition-colors cursor-pointer"
+            className="p-1.5 text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#111215] rounded-lg disabled:opacity-30 transition-colors cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
 
-          <button
-            type="button"
-            data-testid="desktop-toolbar-snapshot-btn"
-            onClick={handleQuickSnapshot}
-            title={tVis('visual:photoCarousel.saveVersionSnapshot')}
-            className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
-              snapshotSavedPulse
-                ? 'bg-[#38bdf8] text-[#0B0D10] border-[#38bdf8] font-semibold'
-                : 'bg-transparent text-[#D4D4D8] border-transparent hover:bg-white/[0.06] hover:text-[#F8FAFC]'
-            }`}
-          >
-            {snapshotSavedPulse ? <Check className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5 text-[#38bdf8]" />}
-            <span>{snapshotSavedPulse ? tVis('visual:auto.saved') : tVis('visual:auto.snapshot')}</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="desktop-carousel-expand-preview-btn"
-            onClick={() => setIsPreviewExpanded(true)}
-            aria-label={tVis('visual:photoCarousel.expandFullscreenPreview')}
-            title={tVis('visual:photoCarousel.zoomFullscreenPreviewEscTo')}
-            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#D4D4D8] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" />
-            <span className="hidden lg:inline">{tVis('visual:photoCarousel.zoom')}</span>
-          </button>
-
-          <span className="w-px h-5 bg-white/[0.08] shrink-0" aria-hidden="true" />
-
-          {onRunDirectorPolish && (
+          {/* Secondary Canvas & Deck Options Popover */}
+          <div ref={optionsMenuRef} className="relative">
             <button
               type="button"
-              data-testid="carousel-desktop-director-polish-btn"
-              disabled={isPolishingDeck}
-              onClick={onRunDirectorPolish}
-              title={tVis('visual:photoCarousel.run2ndPassDirectorQuality')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#7DE3ED] bg-[#2BB3C0]/12 hover:bg-[#2BB3C0]/20 border border-[#2BB3C0]/30 rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-            >
-              {isPolishingDeck ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span className="hidden xl:inline">{isPolishingDeck ? 'Polishing...' : tVis('visual:carouselStudio.directorPolish')}</span>
-              <span className="xl:hidden">{isPolishingDeck ? '...' : tVis('visual:auto.polish')}</span>
-            </button>
-          )}
-
-          {onAddToPipeline && (
-            <button
-              type="button"
-              data-testid="carousel-desktop-add-to-pipeline-btn"
-              aria-pressed={deckInPipeline}
-              title={
-                deckInPipeline
-                  ? tVis('visual:auto.currentlyInShootBoard', { v1: deckPipelineStageLabel })
-                  : tVis('visual:auto.addCarouselDeckToShoot')
-              }
-              onClick={() => onAddToPipeline(deck)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                deckInPipeline
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/20'
-                  : 'text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400'
+              data-testid="carousel-desktop-options-btn"
+              aria-expanded={optionsMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                setExportMenuOpen(false);
+                setOptionsMenuOpen((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                optionsMenuOpen
+                  ? 'bg-[#191a1f] text-[#f7f8f8] border-white/[0.2]'
+                  : 'bg-[#111215] text-[#d0d6e0] border-[#191a1f] hover:border-white/[0.16] hover:text-[#f7f8f8]'
               }`}
             >
-              {deckInPipeline ? (
-                <Check className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <Clapperboard className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span className="hidden xl:inline">
-                {deckInPipeline ? tVis('visual:auto.inPipeline') : tVis('visual:auto.addToPipeline')}
-              </span>
-              <span className="xl:hidden">{deckInPipeline ? tVis('visual:auto.inPipeline') : tVis('visual:auto.pipeline')}</span>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#8a8f98]" />
+              <span>{tVis('visual:photoCarousel.canvasOptions')}</span>
+              <span className="font-mono text-[10px] text-[#8a8f98]">{aspectRatio}</span>
+              <ChevronDown className="w-3 h-3 text-[#8a8f98]" />
             </button>
-          )}
 
-          {/* Export Dropdown Menu (PNG, ZIP, IG Preview, Snapshots) */}
+            {optionsMenuOpen && (
+              <div
+                role="menu"
+                data-testid="carousel-desktop-options-popover"
+                className="absolute right-0 top-[calc(100%+6px)] z-50 w-64 rounded-xl bg-[#111215] border border-[#191a1f] shadow-[0_18px_48px_rgba(0,0,0,0.75)] p-2 space-y-2"
+              >
+                {/* Aspect Ratio */}
+                <div className="space-y-1">
+                  <div
+                    data-testid="carousel-desktop-aspect-toggle"
+                    role="group"
+                    aria-label={tVis('visual:photoCarousel.canvasAspectRatioPreview')}
+                    className="grid grid-cols-3 gap-1 rounded-lg bg-[#08090a] border border-[#191a1f] p-0.5"
+                  >
+                    {(['4:5', '3:4', '16:9'] as const).map((ratio) => (
+                      <button
+                        key={ratio}
+                        type="button"
+                        data-testid={`desktop-ratio-${ratio.replace(':', '-')}-btn`}
+                        aria-pressed={aspectRatio === ratio}
+                        onClick={() =>
+                          onSaveDeck({
+                            ...deck,
+                            aspectRatio: ratio,
+                            updatedAt: new Date().toISOString(),
+                          })
+                        }
+                        className={`px-2 py-1 text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer ${
+                          aspectRatio === ratio
+                            ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                            : 'text-[#8a8f98] hover:text-[#f7f8f8]'
+                        }`}
+                      >
+                        {ratio}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-[#191a1f] pt-1.5 space-y-0.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="desktop-toggle-guides-btn"
+                    onClick={() => setShowSafeZones((prev) => !prev)}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      {showSafeZones ? (
+                        <Eye className="w-3.5 h-3.5 text-[#38bdf8]" />
+                      ) : (
+                        <EyeOff className="w-3.5 h-3.5 text-[#8a8f98]" />
+                      )}
+                      <span>{tVis('visual:photoCarousel.guides')}</span>
+                    </span>
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        showSafeZones ? 'bg-[#22c55e]' : 'bg-[#8a8f98]/40'
+                      }`}
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="desktop-carousel-expand-preview-btn"
+                    onClick={() => {
+                      setOptionsMenuOpen(false);
+                      setIsPreviewExpanded(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] transition-colors cursor-pointer"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5 text-[#38bdf8]" />
+                    <span>{tVis('visual:photoCarousel.zoom')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="desktop-toolbar-snapshot-btn"
+                    onClick={handleQuickSnapshot}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      {snapshotSavedPulse ? (
+                        <Check className="w-3.5 h-3.5 text-[#22c55e]" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5 text-[#38bdf8]" />
+                      )}
+                      <span>
+                        {snapshotSavedPulse
+                          ? tVis('visual:auto.saved')
+                          : tVis('visual:auto.snapshot')}
+                      </span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="carousel-desktop-favorite-toggle"
+                    aria-pressed={Boolean(deck.isFavorite)}
+                    onClick={() => onSaveDeck(toggleDeckFavorite(deck))}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Star
+                        className={`w-3.5 h-3.5 ${
+                          deck.isFavorite ? 'fill-[#38bdf8] text-[#38bdf8]' : 'text-[#8a8f98]'
+                        }`}
+                      />
+                      <span>
+                        {deck.isFavorite
+                          ? tVis('visual:auto.removeDeckFromFavorites')
+                          : tVis('visual:auto.starFavoriteCarouselDeck')}
+                      </span>
+                    </span>
+                  </button>
+
+                  {onCreateNewDeck && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOptionsMenuOpen(false);
+                        onCreateNewDeck();
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] hover:text-[#f7f8f8] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />
+                      <span>{tVis('visual:photoCarousel.newCarouselDeck')}</span>
+                    </button>
+                  )}
+                </div>
+
+                {(onRunDirectorPolish || onAddToPipeline) && (
+                  <div className="border-t border-[#191a1f] pt-1.5 space-y-1">
+                    {onRunDirectorPolish && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="carousel-desktop-director-polish-btn"
+                        disabled={isPolishingDeck}
+                        onClick={() => {
+                          setOptionsMenuOpen(false);
+                          onRunDirectorPolish();
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#38bdf8] hover:bg-[#38bdf8]/10 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {isPolishingDeck ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{tVis('visual:carouselStudio.directorPolish')}</span>
+                      </button>
+                    )}
+
+                    {onAddToPipeline && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="carousel-desktop-add-to-pipeline-btn"
+                        aria-pressed={deckInPipeline}
+                        onClick={() => {
+                          setOptionsMenuOpen(false);
+                          onAddToPipeline(deck);
+                        }}
+                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          deckInPipeline
+                            ? 'text-[#22c55e] bg-[#22c55e]/10 hover:bg-[#22c55e]/15'
+                            : 'text-[#f7f8f8] hover:bg-[#191a1f]'
+                        }`}
+                      >
+                        {deckInPipeline ? (
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <Clapperboard className="w-3.5 h-3.5 shrink-0 text-[#8b5cf6]" />
+                        )}
+                        <span>
+                          {deckInPipeline
+                            ? tVis('visual:auto.inPipeline')
+                            : tVis('visual:auto.addToPipeline')}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Primary Export Dropdown Menu (PNG, ZIP, IG Preview, Snapshots) */}
           <div ref={exportMenuRef} className="relative">
             <button
               type="button"
               data-testid="carousel-desktop-export-menu-btn"
               aria-expanded={exportMenuOpen}
               aria-haspopup="menu"
-              onClick={() => setExportMenuOpen((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
-                exportMenuOpen
-                  ? 'bg-white/[0.12] text-white border-white/[0.18]'
-                  : 'bg-white/[0.05] text-[#F8FAFC] border-white/[0.09] hover:border-[#38bdf8]/45 hover:bg-white/[0.08]'
-              }`}
+              onClick={() => {
+                setOptionsMenuOpen(false);
+                setExportMenuOpen((v) => !v);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-semibold rounded-lg bg-[#ffffff] text-[#08090a] hover:bg-[#e7e9ee] transition-colors cursor-pointer whitespace-nowrap"
             >
               {isExportingSingle || isExportingZip ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Download className="w-3.5 h-3.5 text-[#38bdf8]" />
+                <Download className="w-3.5 h-3.5" />
               )}
               <span>{tVis('visual:photoCarousel.export')}</span>
-              <ChevronDown className="w-3 h-3 text-[#A1A1AA]" />
+              <ChevronDown className="w-3 h-3" />
             </button>
 
             {exportMenuOpen && (
               <div
                 role="menu"
                 data-testid="carousel-desktop-export-popover"
-                className="absolute right-0 top-[calc(100%+8px)] z-50 w-52 rounded-2xl bg-[#0D1016]/95 backdrop-blur-2xl border border-white/[0.10] shadow-[0_18px_48px_rgba(0,0,0,0.72)] p-1.5 space-y-0.5"
+                className="absolute right-0 top-[calc(100%+6px)] z-50 w-52 rounded-xl bg-[#111215] border border-[#191a1f] shadow-[0_18px_48px_rgba(0,0,0,0.75)] p-1.5 space-y-0.5"
               >
                 <button
                   type="button"
@@ -3178,11 +3349,13 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     setExportMenuOpen(false);
                     void handleExportActivePng();
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs text-[#F8FAFC] hover:bg-white/[0.07] transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Download className="w-3.5 h-3.5 text-[#2BB3C0]" />{tVis('visual:photoCarousel.exportSlidePng')}</span>
-                  <span className="font-mono text-[10px] text-[#71717A]">S{safeSlideIdx + 1}</span>
+                    <Download className="w-3.5 h-3.5 text-[#38bdf8]" />
+                    {tVis('visual:photoCarousel.exportSlidePng')}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#8a8f98]">S{safeSlideIdx + 1}</span>
                 </button>
                 <button
                   type="button"
@@ -3192,13 +3365,15 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     setExportMenuOpen(false);
                     void handleExportAllZip();
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-[#38bdf8] hover:bg-[#38bdf8]/12 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#38bdf8] hover:bg-[#38bdf8]/12 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <FolderArchive className="w-3.5 h-3.5" />{tVis('visual:photoCarousel.downloadAllZip')}</span>
+                    <FolderArchive className="w-3.5 h-3.5" />
+                    {tVis('visual:photoCarousel.downloadAllZip')}
+                  </span>
                   <span className="font-mono text-[10px] opacity-80">{deck.slides.length}</span>
                 </button>
-                <div className="my-1 border-t border-white/[0.07]" />
+                <div className="my-1 border-t border-[#191a1f]" />
                 <button
                   type="button"
                   role="menuitem"
@@ -3206,9 +3381,9 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     setExportMenuOpen(false);
                     setShowIgPreviewModal(true);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-[#d0d6e0] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer"
                 >
-                  <Smartphone className="w-3.5 h-3.5 text-[#2BB3C0]" />
+                  <Smartphone className="w-3.5 h-3.5 text-[#38bdf8]" />
                   <span>{tVis('visual:photoCarousel.igSwipeAmpGridPreview')}</span>
                 </button>
                 <button
@@ -3218,11 +3393,13 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     setExportMenuOpen(false);
                     setShowSnapshotsModal(true);
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs text-[#D4D4D8] hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-[#d0d6e0] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <History className="w-3.5 h-3.5 text-[#38bdf8]" />{tVis('visual:photoCarousel.versionSnapshots')}</span>
-                  <span className="font-mono text-[10px] text-[#71717A]">
+                    <History className="w-3.5 h-3.5 text-[#8b5cf6]" />
+                    {tVis('visual:photoCarousel.versionSnapshots')}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#8a8f98]">
                     {deck.snapshots?.length ?? 0}
                   </span>
                 </button>
@@ -3232,124 +3409,56 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         </div>
       </div>
 
-      {/* Desktop Director Polish Report Banner (borderless floating glass, if active) */}
+      {/* Desktop Director Polish Report Banner (if active) */}
       {directorPolishPanel && (
         <div className="hidden md:block shrink-0 px-4 py-1 z-20">
           {directorPolishPanel}
         </div>
       )}
 
-      {/* MOBILE (< 768px) Slim Top Canvas Control Bar — strictly untouched */}
-      <div className="md:hidden shrink-0 px-2.5 sm:px-4 py-1 border-b border-[#17232B] bg-[#0A1014] flex items-center justify-between gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
-          <input
-            type="text"
-            aria-label={tVis('visual:photoCarousel.carouselDeckTitle')}
-            value={deck.title}
-            onChange={(e) =>
-              onSaveDeck({ ...deck, title: e.target.value, updatedAt: new Date().toISOString() })
-            }
-            placeholder={tVis('visual:photoCarousel.carouselTitle')}
-            className="hidden sm:block px-2 py-1 text-xs font-semibold text-[#F1F5F6] bg-[#070C10] border border-[#22333D] rounded w-36 md:w-44 focus:outline-none focus:border-[#2BB3C0]"
-          />
-
+      {/* MOBILE (< 768px) Compact Single-Row Flat Obsidian Control Bar — zero horizontal overflow */}
+      <div
+        data-testid="carousel-mobile-toolbar"
+        className="md:hidden shrink-0 px-2.5 py-1.5 border-b border-[#191a1f] bg-[#08090a] flex items-center justify-between gap-1.5 z-30"
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
           <span
             data-testid="carousel-canvas-slide-number"
-            className="font-mono text-[11px] font-semibold text-[#F1F5F6] tabular-nums whitespace-nowrap"
-          >{tVis('visual:photoCarousel.slide')}{String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
+            className="font-mono text-[11px] font-semibold text-[#f7f8f8] tabular-nums whitespace-nowrap"
+          >
+            {tVis('visual:photoCarousel.slide')}
+            {String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
             {String(deck.slides.length).padStart(2, '0')}
           </span>
-
-          {activeReadability && (
-            <span
-              className={`hidden md:inline-flex items-center gap-1 font-mono text-[10px] whitespace-nowrap ${
-                activeReadability.status === 'high'
-                  ? 'text-[#6EE7B7]'
-                  : activeReadability.status === 'medium'
-                    ? 'text-[#7dd3fc]'
-                    : 'text-[#FCA5A5]'
-              }`}
-              title={activeReadability.recommendation}
-            >
-              {activeReadability.status === 'low' ? (
-                <ShieldAlert className="w-3 h-3" />
-              ) : (
-                <ShieldCheck className="w-3 h-3" />
-              )}
-              {activeReadability.label}
-            </span>
-          )}
 
           {activeLayoutIssues.length === 0 ? (
             <span
               data-testid="carousel-layout-status"
-              className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-[#6EE7B7] whitespace-nowrap"
+              className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#22c55e] whitespace-nowrap"
             >
-              <Check className="w-3 h-3" />{tVis('visual:photoCarousel.clean')}</span>
+              <Check className="w-3 h-3" />
+            </span>
           ) : (
             <button
               type="button"
               data-testid="carousel-layout-status"
               onClick={handleQuickFixActiveLayout}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] text-[#FCA5A5] bg-[#3B1519] hover:bg-[#521C22] border border-[#F87171]/50 rounded cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[10px] text-[#fb7185] bg-[#fb7185]/15 border border-[#fb7185]/40 rounded cursor-pointer whitespace-nowrap"
             >
-              <ShieldAlert className="w-3 h-3" />{tVis('visual:photoCarousel.fix')}{activeLayoutIssues.length})
+              <ShieldAlert className="w-3 h-3" />
+              {tVis('visual:photoCarousel.fix')}
+              {activeLayoutIssues.length})
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Quick Aspect Ratio Switcher */}
-          <div
-            data-testid="canvas-aspect-ratio-toggle"
-            role="group"
-            aria-label={tVis('visual:photoCarousel.canvasAspectRatioPreview')}
-            className="hidden md:inline-flex items-center rounded border border-[#24353F] bg-[#070B0E] p-0.5"
-          >
-            {(['4:5', '3:4', '16:9'] as const).map((ratio) => (
-              <button
-                key={ratio}
-                type="button"
-                data-testid={`canvas-ratio-${ratio.replace(':', '-')}-btn`}
-                aria-pressed={aspectRatio === ratio}
-                onClick={() =>
-                  onSaveDeck({
-                    ...deck,
-                    aspectRatio: ratio,
-                    updatedAt: new Date().toISOString(),
-                  })
-                }
-                className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded cursor-pointer whitespace-nowrap ${
-                  aspectRatio === ratio
-                    ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
-                    : 'text-[#8CA0AB] hover:text-white'
-                }`}
-              >
-                {ratio}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            data-testid="toggle-ai-lines-btn"
-            onClick={() => setShowSafeZones((prev) => !prev)}
-            aria-pressed={showSafeZones}
-            title={tVis('visual:photoCarousel.toggleAiAnalysisLinesAnd')}
-            className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded border cursor-pointer whitespace-nowrap ${
-              showSafeZones
-                ? 'bg-[#2BB3C0]/20 text-[#7DE3ED] border-[#2BB3C0]'
-                : 'bg-[#0D1418] text-[#8CA0AB] border-[#1E2E37] hover:text-[#F1F5F6]'
-            }`}
-          >
-            {showSafeZones ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}{tVis('visual:photoCarousel.guides')}</button>
-
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             disabled={undoStack.length === 0}
             onClick={handleUndo}
             aria-label={tVis('visual:photoCarousel.undoEdit')}
-            className="p-1.5 text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#1E2E37] rounded disabled:opacity-30 cursor-pointer"
+            className="p-2 text-[#8a8f98] hover:text-[#f7f8f8] bg-[#111215] border border-[#191a1f] rounded-lg disabled:opacity-30 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -3359,65 +3468,134 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             disabled={redoStack.length === 0}
             onClick={handleRedo}
             aria-label={tVis('visual:photoCarousel.redoEdit')}
-            className="p-1.5 text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#1E2E37] rounded disabled:opacity-30 cursor-pointer"
+            className="p-2 text-[#8a8f98] hover:text-[#f7f8f8] bg-[#111215] border border-[#191a1f] rounded-lg disabled:opacity-30 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
 
-          <button
-            type="button"
-            data-testid="toolbar-snapshot-btn"
-            onClick={handleQuickSnapshot}
-            title={tVis('visual:photoCarousel.saveVersionSnapshot')}
-            className={`hidden md:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border cursor-pointer whitespace-nowrap ${
-              snapshotSavedPulse
-                ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
-                : 'text-[#E2EBEE] bg-[#0D1418] border-[#24353F] hover:border-[#2BB3C0]'
-            }`}
-          >
-            {snapshotSavedPulse ? <Check className="w-3 h-3" /> : <Camera className="w-3 h-3 text-[#2BB3C0]" />}
-            <span>{snapshotSavedPulse ? tVis('visual:auto.saved') : tVis('visual:auto.snapshot')}</span>
-          </button>
+          {/* Mobile Canvas Options Popover */}
+          <div ref={mobileOptionsMenuRef} className="relative">
+            <button
+              type="button"
+              data-testid="carousel-mobile-options-btn"
+              aria-expanded={mobileOptionsMenuOpen}
+              aria-label={tVis('visual:photoCarousel.canvasOptions')}
+              onClick={() => setMobileOptionsMenuOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-2 py-2 text-[11px] font-medium text-[#d0d6e0] bg-[#111215] border border-[#191a1f] rounded-lg cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+            </button>
 
-          <button
-            type="button"
-            data-testid="carousel-expand-preview-btn"
-            onClick={() => setIsPreviewExpanded(true)}
-            aria-label={tVis('visual:photoCarousel.expandFullscreenPreview')}
-            title={tVis('visual:photoCarousel.expandFullscreenPreviewEscTo')}
-            className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-0 px-2 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0D1418] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer whitespace-nowrap"
-          >
-            <Maximize2 className="w-3 h-3 text-[#2BB3C0]" />
-            <span className="sm:hidden">{tVis('visual:photoCarousel.full')}</span>
-            <span className="hidden sm:inline">{tVis('visual:photoCarousel.zoom')}</span>
-          </button>
+            {mobileOptionsMenuOpen && (
+              <div
+                role="menu"
+                data-testid="carousel-mobile-options-popover"
+                className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 rounded-xl bg-[#111215] border border-[#191a1f] shadow-[0_18px_48px_rgba(0,0,0,0.8)] p-2 space-y-1.5"
+              >
+                <div
+                  data-testid="canvas-aspect-ratio-toggle"
+                  role="group"
+                  aria-label={tVis('visual:photoCarousel.canvasAspectRatioPreview')}
+                  className="grid grid-cols-3 gap-1 rounded-lg bg-[#08090a] border border-[#191a1f] p-0.5"
+                >
+                  {(['4:5', '3:4', '16:9'] as const).map((ratio) => (
+                    <button
+                      key={ratio}
+                      type="button"
+                      data-testid={`canvas-ratio-${ratio.replace(':', '-')}-btn`}
+                      aria-pressed={aspectRatio === ratio}
+                      onClick={() =>
+                        onSaveDeck({
+                          ...deck,
+                          aspectRatio: ratio,
+                          updatedAt: new Date().toISOString(),
+                        })
+                      }
+                      className={`py-1.5 text-[11px] font-mono tabular-nums rounded-md cursor-pointer ${
+                        aspectRatio === ratio
+                          ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                          : 'text-[#8a8f98] hover:text-[#f7f8f8]'
+                      }`}
+                    >
+                      {ratio}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="toggle-ai-lines-btn"
+                  onClick={() => setShowSafeZones((prev) => !prev)}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {showSafeZones ? <Eye className="w-3.5 h-3.5 text-[#38bdf8]" /> : <EyeOff className="w-3.5 h-3.5 text-[#8a8f98]" />}
+                    <span>{tVis('visual:photoCarousel.guides')}</span>
+                  </span>
+                  <span className={`w-2 h-2 rounded-full ${showSafeZones ? 'bg-[#22c55e]' : 'bg-[#8a8f98]/40'}`} />
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="carousel-expand-preview-btn"
+                  onClick={() => {
+                    setMobileOptionsMenuOpen(false);
+                    setIsPreviewExpanded(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span>{tVis('visual:photoCarousel.zoom')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="toolbar-snapshot-btn"
+                  onClick={() => {
+                    handleQuickSnapshot();
+                    setMobileOptionsMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-[#d0d6e0] hover:bg-[#191a1f] cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span>{snapshotSavedPulse ? tVis('visual:auto.saved') : tVis('visual:auto.snapshot')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isExportingZip}
+                  onClick={() => {
+                    setMobileOptionsMenuOpen(false);
+                    void handleExportAllZip();
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#38bdf8] hover:bg-[#38bdf8]/10 cursor-pointer disabled:opacity-50"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FolderArchive className="w-3.5 h-3.5" />
+                    <span>{tVis('visual:photoCarousel.downloadAllZip')}</span>
+                  </span>
+                  <span className="font-mono text-[10px]">{deck.slides.length}</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
             disabled={isExportingSingle}
             onClick={() => void handleExportActivePng()}
-            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#18262F] border border-[#24353F] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-2 text-[11px] font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e7e9ee] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isExportingSingle ? (
               <Loader2 className="w-3 h-3 animate-spin" />
             ) : (
-              <Download className="w-3 h-3 text-[#2BB3C0]" />
+              <Download className="w-3 h-3" />
             )}
             <span>{tVis('visual:photoCarousel.png')}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isExportingZip}
-            onClick={() => void handleExportAllZip()}
-            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
-          >
-            {isExportingZip ? (
-              <Loader2 className="w-3 h-3 animate-spin" />
-            ) : (
-              <FolderArchive className="w-3 h-3" />
-            )}
-            <span>{tVis('visual:photoCarousel.zip')}</span>
           </button>
         </div>
       </div>
@@ -4106,14 +4284,11 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         );
       })()}
 
-      {/* Bottom Categorized Tool Dock — floating glass pill on desktop (>=768px), mobile stuck bar untouched */}
+      {/* Bottom Categorized Tool Dock — 5 scannable primary groups with in-tray sub-tabs */}
       <StudioBottomDock
         items={carouselDockItems}
-        activeGroup={activeDockGroup}
-        onSelectGroup={(id) => {
-          const next = toggleDockGroup(activeDockGroup, id);
-          setActiveDockGroup(next.activeGroup);
-        }}
+        activeGroup={activePrimaryDock}
+        onSelectGroup={selectGroupedDock}
         onCollapse={() => setActiveDockGroup(null)}
         testIdPrefix="carousel-dock"
         variant="floating-pill"
@@ -4121,13 +4296,83 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         isTallTray={isTallTray}
         onToggleTallTray={() => setIsTallTray((prev) => !prev)}
         trayHeaderActions={
-          activeDockGroup === "slides" ? (
+          activePrimaryDock === 'slides' ? (
             <button
               type="button"
               onClick={() => bulkUploadInputRef.current?.click()}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold text-[#0B0D10] md:bg-[#38bdf8] md:hover:bg-sky-400 bg-[#10242D] text-[#7DE3ED] md:text-[#0B0D10] border border-[#2BB3C0]/55 md:border-transparent rounded-lg cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold bg-[#ffffff] text-[#08090a] hover:bg-[#e7e9ee] rounded-lg cursor-pointer whitespace-nowrap transition-colors"
             >
-              <Upload className="w-3 h-3" />{tVis('visual:photoCarousel.upload')}</button>
+              <Upload className="w-3 h-3" />
+              {tVis('visual:photoCarousel.upload')}
+            </button>
+          ) : activePrimaryDock === 'typography' ? (
+            <div
+              data-testid="carousel-dock-subtabs-typography"
+              role="tablist"
+              aria-label={tVis('visual:photoCarousel.dock.typography')}
+              className="inline-flex items-center rounded-lg bg-[#08090a] border border-[#191a1f] p-0.5"
+            >
+              {(
+                [
+                  { id: 'text' as const, label: tVis('visual:photoCarousel.dock.tabText') },
+                  { id: 'fonts' as const, label: tVis('visual:photoCarousel.dock.tabFonts') },
+                  { id: 'colors' as const, label: tVis('visual:photoCarousel.dock.tabColors') },
+                  { id: 'styles' as const, label: tVis('visual:photoCarousel.dock.tabStyles') },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeDockGroup === sub.id}
+                  data-testid={`carousel-dock-subtab-${sub.id}`}
+                  onClick={() => {
+                    setLastTypographySubTab(sub.id);
+                    setActiveDockGroup(sub.id);
+                  }}
+                  className={`px-2 py-1 text-[10px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    activeDockGroup === sub.id
+                      ? 'bg-[#ffffff] text-[#08090a]'
+                      : 'text-[#8a8f98] hover:text-[#f7f8f8]'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          ) : activePrimaryDock === 'canvas' ? (
+            <div
+              data-testid="carousel-dock-subtabs-canvas"
+              role="tablist"
+              aria-label={tVis('visual:photoCarousel.dock.canvas')}
+              className="inline-flex items-center rounded-lg bg-[#08090a] border border-[#191a1f] p-0.5"
+            >
+              {(
+                [
+                  { id: 'visual' as const, label: tVis('visual:photoCarousel.dock.tabVisual') },
+                  { id: 'layout' as const, label: tVis('visual:photoCarousel.dock.tabLayout') },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeDockGroup === sub.id}
+                  data-testid={`carousel-dock-subtab-${sub.id}`}
+                  onClick={() => {
+                    setLastCanvasSubTab(sub.id);
+                    setActiveDockGroup(sub.id);
+                  }}
+                  className={`px-2.5 py-1 text-[10px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    activeDockGroup === sub.id
+                      ? 'bg-[#ffffff] text-[#08090a]'
+                      : 'text-[#8a8f98] hover:text-[#f7f8f8]'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
           ) : null
         }
       >

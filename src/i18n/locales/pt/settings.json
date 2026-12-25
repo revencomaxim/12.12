@@ -490,7 +490,12 @@
       "typographyLabel": "Combinação de fontes do carrossel",
       "watermarkHandleLabel": "Handle da marca d'água"
     },
-    "voiceDnaSectionTitle": "DNA de Voz e Memória do Criador"
+    "voiceDnaSectionTitle": "DNA de Voz e Memória do Criador",
+    "settingsLink": {
+      "title": "Idioma do app, Modo Pro e preferências",
+      "description": "Idioma da interface, Modo Avançado, integrações e preferências do espaço ficam nas Configurações do estúdio.",
+      "openBtn": "Abrir Configurações do estúdio"
+    }
   },
   "studioSettings": {
     "adminProvider": {
@@ -693,6 +698,11 @@
       "increaseDoneAria": "Aumentar vídeos feitos",
       "syncBtn": "Sincronizar ({{count}})",
       "targetLabel": "Meta de Vídeos"
+    },
+    "profileDnaLink": {
+      "title": "Identidade do criador, Voice DNA e equipamento",
+      "description": "Gerencie seu nicho, estilo de escrita, DNA do público e equipamento de gravação no espaço dedicado de Perfil e DNA.",
+      "openBtn": "Abrir Perfil e DNA"
     }
   },
   "voiceDna": {

@@ -1149,7 +1149,26 @@
     "versionSnapshots": "Snapshot versioni",
     "zip": "ZIP",
     "zoom": "Zoom",
-    "zoomFullscreenPreviewEscTo": "Zoom anteprima a tutto schermo (Esc per chiudere)"
+    "zoomFullscreenPreviewEscTo": "Zoom anteprima a tutto schermo (Esc per chiudere)",
+    "canvasOptions": "Opzioni area",
+    "dock": {
+      "slides": "Diapositive",
+      "slidesSub": "Ordine e numero",
+      "typography": "Testo e stile",
+      "typographySub": "Testo, caratteri, colori e preset",
+      "canvas": "Tavola",
+      "canvasSub": "Sfondo, spaziature e allineamento",
+      "ai": "Design IA",
+      "aiSub": "Riscrittura e immagine IA",
+      "export": "Esporta",
+      "exportSub": "Diapositive PNG e pubblicazione",
+      "tabText": "Testo",
+      "tabFonts": "Caratteri",
+      "tabColors": "Colori",
+      "tabStyles": "Stili",
+      "tabVisual": "Grafica",
+      "tabLayout": "Disposizione"
+    }
   },
   "plurals": {
     "cuts": "{count, plural, one {# taglio} other {# tagli}}",

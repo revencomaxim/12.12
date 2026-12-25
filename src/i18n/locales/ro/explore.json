@@ -1543,7 +1543,13 @@
     "topicNiche": "SUBIECT / NIȘĂ",
     "unseenVideosReadyInYourLibrary": "clipuri noi gata în biblioteca ta",
     "videoFormat": "FORMAT VIDEO",
-    "videoradarLanguageMode": "Mod limbă VideoRadar"
+    "videoradarLanguageMode": "Mod limbă VideoRadar",
+    "groups": {
+      "primary": "Sortare, limbă și interval",
+      "formatNiche": "Format, nișă și canale",
+      "metrics": "Metrici și căutare după cuvinte",
+      "tools": "Memoria feed-ului și import"
+    }
   },
   "weeklyPlan": {
     "focus": {

@@ -1149,7 +1149,26 @@
     "versionSnapshots": "Instantáneas de versión",
     "zip": "ZIP",
     "zoom": "Zoom",
-    "zoomFullscreenPreviewEscTo": "Zoom en vista previa (Esc para cerrar)"
+    "zoomFullscreenPreviewEscTo": "Zoom en vista previa (Esc para cerrar)",
+    "canvasOptions": "Opciones del lienzo",
+    "dock": {
+      "slides": "Diapositivas",
+      "slidesSub": "Orden y cantidad",
+      "typography": "Texto y estilo",
+      "typographySub": "Copia, fuentes, colores y estilos",
+      "canvas": "Lienzo",
+      "canvasSub": "Fondo, espaciado y alineación",
+      "ai": "Diseño IA",
+      "aiSub": "Reescritura y arte con IA",
+      "export": "Exportar",
+      "exportSub": "Diapositivas PNG y publicar",
+      "tabText": "Texto",
+      "tabFonts": "Fuentes",
+      "tabColors": "Colores",
+      "tabStyles": "Estilos",
+      "tabVisual": "Aspecto",
+      "tabLayout": "Diseño"
+    }
   },
   "plurals": {
     "cuts": "{count, plural, one {# corte} other {# cortes}}",

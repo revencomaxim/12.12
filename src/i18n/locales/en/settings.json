@@ -598,6 +598,11 @@
       "signingInBtn": "Signing in...",
       "signInGoogleBtn": "Sign In with Google",
       "exitGuestBtn": "Exit Guest Session"
+    },
+    "settingsLink": {
+      "title": "App Language, Pro Mode & Account Preferences",
+      "description": "Interface language, Advanced Mode, integrations, and workspace preferences live in Studio Settings.",
+      "openBtn": "Open Studio Settings"
     }
   },
   "studioSettings": {
@@ -801,6 +806,11 @@
       "vertexAi": "Vertex AI",
       "vertexNote": "[NOTE] {{warning}} Using credentials.project_id instead.",
       "vertexLocationOk": "[OK] GOOGLE_CLOUD_LOCATION={{location}}"
+    },
+    "profileDnaLink": {
+      "title": "Creator Identity, Voice DNA & Camera Gear",
+      "description": "Manage your creator niche, writing voice, audience DNA, and filming setup in your dedicated Profile & DNA workspace.",
+      "openBtn": "Open Profile & DNA"
     }
   },
   "legacySettings": {

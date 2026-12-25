@@ -40,7 +40,6 @@ import {
 } from '../utils/calibrationMemory';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { getUiLanguageMeta } from '../i18n/supportedLanguages';
-import { VoiceDnaSettingsTab } from './VoiceDnaSettingsTab';
 import {
   aiFetch,
   clearStoredByokGeminiKey,
@@ -106,6 +105,7 @@ interface StudioSettingsModalProps {
   creatorMemory?: CreatorMemoryStore | null;
   onUpdateCreatorMemory?: (next: CreatorMemoryStore) => void;
   onOpenDmInbox?: () => void;
+  onOpenProfileDna?: () => void;
 }
 
 export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
@@ -145,10 +145,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
   advancedMode = false,
   onToggleAdvancedMode,
   voiceDna = null,
-  onUpdateVoiceDna,
-  creatorMemory = null,
-  onUpdateCreatorMemory,
   onOpenDmInbox,
+  onOpenProfileDna,
 }) => {
   const { language, setLanguage, supportedLanguages, t } = useLanguage();
   useRequireNamespace('settings');
@@ -160,7 +158,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
       }
     : undefined;
   const [activeSettingsTab, setActiveSettingsTab] = useState<
-    'general' | 'voice-dna' | 'ai-engine' | 'integrations'
+    'general' | 'ai-engine' | 'integrations'
   >('general');
   const [byokInput, setByokInput] = useState<string>(() => getStoredByokGeminiKey());
   const [hasSavedByok, setHasSavedByok] = useState<boolean>(() => Boolean(getStoredByokGeminiKey()));
@@ -598,29 +596,29 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         aria-modal="true"
         aria-label={t('settings:studioSettings.dialogAria')}
         data-testid="studio-settings-modal"
-        className="w-full max-w-2xl bg-[#0D1418] border border-[#24353F] rounded-xl shadow-2xl overflow-hidden transition-all"
+        className="w-full max-w-2xl bg-[#111215] border border-[#191a1f] rounded-xl shadow-2xl overflow-hidden transition-all"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[#1A2830] flex items-center justify-between gap-3 bg-[#090F13]">
+        <div className="px-5 py-4 border-b border-[#191a1f] flex items-center justify-between gap-3 bg-[#08090a]">
           <div className="flex items-center gap-2">
             <Settings className="w-4 h-4 text-[#38bdf8]" aria-hidden="true" />
-            <h2 className="font-display text-xl font-bold text-[#F1F5F6]">{t('settings:legacySettings.settingsTitle')}</h2>
+            <h2 className="font-display text-xl font-bold text-[#f7f8f8]">{t('settings:legacySettings.settingsTitle')}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('settings:studioSettings.closeAria')}
-            className="p-1.5 text-[#8CA0AB] hover:text-[#F1F5F6] rounded-md cursor-pointer"
+            className="p-1.5 text-[#8a8f98] hover:text-[#f7f8f8] rounded-md cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Settings Tab Bar: General | Voice DNA | AI Engine & Quota | Integrations */}
+        {/* Settings Tab Bar: General | AI Engine & Quota | Integrations (Voice DNA lives cleanly in Profile / Creator DNA) */}
         <div
           role="tablist"
           aria-label={t('settings:studioSettings.tabsAria')}
-          className="px-4 pt-2.5 bg-[#090F13] border-b border-[#1A2830] flex items-center gap-1 overflow-x-auto no-scrollbar"
+          className="px-4 pt-2.5 bg-[#08090a] border-b border-[#191a1f] flex items-center gap-1 overflow-x-auto no-scrollbar"
         >
           <button
             type="button"
@@ -630,40 +628,12 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={() => setActiveSettingsTab('general')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'general'
-                ? 'text-[#F1F5F6] border-[#38bdf8]'
-                : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
+                ? 'text-[#f7f8f8] border-[#ffffff]'
+                : 'text-[#8a8f98] border-transparent hover:text-[#f7f8f8]'
             }`}
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t('settings:studioSettings.tabs.general')}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSettingsTab === 'voice-dna'}
-            data-testid="settings-tab-voice-dna"
-            onClick={() => setActiveSettingsTab('voice-dna')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              activeSettingsTab === 'voice-dna'
-                ? 'text-[#F1F5F6] border-[#38bdf8]'
-                : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
-            }`}
-          >
-            <Mic className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-            <span>{t('settings:studioSettings.tabs.voiceDna')}</span>
-            {voiceDna && (
-              <span
-                className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
-                  voiceDna.enabled
-                    ? 'bg-[#38bdf8]/15 text-[#38bdf8]'
-                    : 'bg-[#1A2830] text-[#8CA0AB]'
-                }`}
-              >
-                {voiceDna.enabled
-                  ? `${voiceDna.measuredWpm} WPM`
-                  : t('settings:studioSettings.tabs.voiceDnaOff')}
-              </span>
-            )}
           </button>
           <button
             type="button"
@@ -673,17 +643,17 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={() => setActiveSettingsTab('ai-engine')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'ai-engine'
-                ? 'text-[#F1F5F6] border-[#38bdf8]'
-                : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
+                ? 'text-[#f7f8f8] border-[#ffffff]'
+                : 'text-[#8a8f98] border-transparent hover:text-[#f7f8f8]'
             }`}
           >
-            <Cpu className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+            <Cpu className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
             <span>{t('settings:studioSettings.tabs.aiEngine')}</span>
             <span
               className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
                 hasSavedByok
-                  ? 'bg-[#34D399]/15 text-[#34D399]'
-                  : 'bg-[#2BB3C0]/15 text-[#7DE3ED]'
+                  ? 'bg-[#22c55e]/15 text-[#22c55e]'
+                  : 'bg-[#38bdf8]/15 text-[#38bdf8]'
               }`}
             >
               {hasSavedByok
@@ -699,8 +669,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             onClick={() => setActiveSettingsTab('integrations')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'integrations'
-                ? 'text-[#F1F5F6] border-[#38bdf8]'
-                : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
+                ? 'text-[#f7f8f8] border-[#ffffff]'
+                : 'text-[#8a8f98] border-transparent hover:text-[#f7f8f8]'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
@@ -712,15 +682,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         </div>
 
         <div className="p-5 space-y-5 max-h-[74dvh] overflow-y-auto">
-          {activeSettingsTab === 'voice-dna' ? (
-            <VoiceDnaSettingsTab
-              voiceDna={voiceDna}
-              onUpdateVoiceDna={(next) => onUpdateVoiceDna?.(next)}
-              creatorNiche={creatorProfile?.niche || ''}
-              creatorMemory={creatorMemory}
-              onUpdateCreatorMemory={onUpdateCreatorMemory}
-            />
-          ) : activeSettingsTab === 'integrations' ? (
+          {activeSettingsTab === 'integrations' ? (
             <div className="space-y-4" data-testid="settings-integrations-panel">
               <InstagramDmBotIntegrationsPanel
                 isAdmin={isEffectiveAdmin}
@@ -1876,27 +1838,49 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             )}
           </section>
 
-          {/* 2b. Optional Camera Gear & Lighting Kit */}
-          <section
-            data-testid="settings-camera-gear-section"
-            className="space-y-2 bg-[#090F13] border border-[#1A2830] rounded-lg p-4"
-          >
-            <label htmlFor="settings-camera-gear" className="block text-sm font-semibold text-[#F1F5F6]">
-              {t('settings:studioSettings.cameraGear.title')}
-            </label>
-            <p className="text-xs text-[#8CA0AB]">
-              {t('settings:studioSettings.cameraGear.desc')}
-            </p>
-            <input
-              id="settings-camera-gear"
-              data-testid="settings-camera-gear-input"
-              type="text"
-              value={settings.cameraGear || ''}
-              onChange={(e) => updateField('cameraGear', e.target.value)}
-              placeholder={t('settings:studioSettings.cameraGear.placeholder')}
-              className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-            />
-          </section>
+          {/* 2b. Single Cross-Link to Creator Profile, Voice DNA & Camera Kit (no duplicate forms) */}
+          {onOpenProfileDna && (
+            <section
+              data-testid="settings-open-profile-dna-card"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#08090a] border border-[#191a1f] rounded-xl p-4"
+            >
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Mic className="w-4 h-4 text-[#38bdf8] shrink-0" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-[#f7f8f8]">
+                    {t('settings:studioSettings.profileDnaLink.title')}
+                  </h3>
+                  {voiceDna && (
+                    <span
+                      className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
+                        voiceDna.enabled
+                          ? 'bg-[#22c55e]/15 text-[#22c55e]'
+                          : 'bg-[#191a1f] text-[#8a8f98]'
+                      }`}
+                    >
+                      {voiceDna.enabled
+                        ? `${voiceDna.measuredWpm} WPM`
+                        : t('settings:studioSettings.tabs.voiceDnaOff')}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#8a8f98] leading-relaxed">
+                  {t('settings:studioSettings.profileDnaLink.description')}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="settings-open-profile-dna-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenProfileDna();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 rounded-lg bg-[#ffffff] text-[#08090a] hover:bg-[#e7e9ee] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <span>{t('settings:studioSettings.profileDnaLink.openBtn')}</span>
+              </button>
+            </section>
+          )}
 
           {/* 2c. DaVinci Resolve · Gravity Master Prompt Template */}
           <section
@@ -2055,14 +2039,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             )}
           </section>
 
-          {/* Integrations: Instagram DM Bot */}
-          <InstagramDmBotIntegrationsPanel
-            isAdmin={isEffectiveAdmin}
-            isGuestSession={isGuestSession}
-            onOpenDmInbox={handleOpenDmInbox}
-          />
-
-          {/* 4. Auto Doc Sync & Carousel Image Sync */}
+          {/* 4. Auto Doc Sync & Carousel Image Sync (Instagram DM Bot lives cleanly in the Integrations tab) */}
           <section
             data-testid="settings-sync-section"
             className="space-y-3 bg-[#090F13] border border-[#1A2830] rounded-lg p-4"
@@ -2372,11 +2349,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[#1A2830] bg-[#090F13] flex justify-end">
+        <div className="px-5 py-3.5 border-t border-[#191a1f] bg-[#08090a] flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e7e9ee] rounded-lg transition-colors cursor-pointer"
           >
             {t('settings:studioSettings.doneBtn')}
           </button>

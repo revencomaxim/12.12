@@ -1149,7 +1149,26 @@
     "versionSnapshots": "Версии",
     "zip": "ZIP",
     "zoom": "Масштаб",
-    "zoomFullscreenPreviewEscTo": "Полноэкранный режим (Esc для выхода)"
+    "zoomFullscreenPreviewEscTo": "Полноэкранный режим (Esc для выхода)",
+    "canvasOptions": "Параметры холста",
+    "dock": {
+      "slides": "Слайды",
+      "slidesSub": "Порядок и количество",
+      "typography": "Текст и стиль",
+      "typographySub": "Текст, шрифты, цвета и пресеты",
+      "canvas": "Холст",
+      "canvasSub": "Фон, отступы и выравнивание",
+      "ai": "ИИ-дизайн",
+      "aiSub": "Редактура и ИИ-изображения",
+      "export": "Экспорт",
+      "exportSub": "PNG-слайды и публикация",
+      "tabText": "Текст",
+      "tabFonts": "Шрифты",
+      "tabColors": "Цвета",
+      "tabStyles": "Стили",
+      "tabVisual": "Оформление",
+      "tabLayout": "Макет"
+    }
   },
   "plurals": {
     "cuts": "{count, plural, one {# склейка} few {# склейки} many {# склеек} other {# склейки}}",

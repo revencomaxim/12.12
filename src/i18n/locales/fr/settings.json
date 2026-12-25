@@ -490,7 +490,12 @@
       "typographyLabel": "Typographie Carrousel",
       "watermarkHandleLabel": "Identifiant filigrane"
     },
-    "voiceDnaSectionTitle": "ADN vocal & Mémoire créateur"
+    "voiceDnaSectionTitle": "ADN vocal & Mémoire créateur",
+    "settingsLink": {
+      "title": "Langue de l'app, Mode Pro et préférences",
+      "description": "La langue de l'interface, le Mode Avancé, les intégrations et les préférences de l'espace se trouvent dans les Paramètres du studio.",
+      "openBtn": "Ouvrir Paramètres du studio"
+    }
   },
   "studioSettings": {
     "adminProvider": {
@@ -693,6 +698,11 @@
       "increaseDoneAria": "Augmenter le nombre de vidéos",
       "syncBtn": "Synchroniser ({{count}})",
       "targetLabel": "Objectif vidéo (Cible)"
+    },
+    "profileDnaLink": {
+      "title": "Identité créateur, Voice DNA et matériel",
+      "description": "Gérez votre niche, votre ton rédactionnel, l'ADN de votre audience et votre matériel vidéo dans l'espace Profil et ADN.",
+      "openBtn": "Ouvrir Profil et ADN"
     }
   },
   "voiceDna": {

@@ -490,7 +490,12 @@
       "typographyLabel": "Carousel-Typografie-Paarung",
       "watermarkHandleLabel": "Wasserzeichen-Handle"
     },
-    "voiceDnaSectionTitle": "Voice DNA & Creator-Gedächtnis"
+    "voiceDnaSectionTitle": "Voice DNA & Creator-Gedächtnis",
+    "settingsLink": {
+      "title": "App-Sprache, Profi-Modus & Kontoeinstellungen",
+      "description": "Sprache der Oberfläche, Erweiterter Modus, Integrationen und Arbeitsbereich-Einstellungen findest du in den Studio-Einstellungen.",
+      "openBtn": "Studio-Einstellungen öffnen"
+    }
   },
   "studioSettings": {
     "adminProvider": {
@@ -693,6 +698,11 @@
       "increaseDoneAria": "Erledigte Videos erhöhen",
       "syncBtn": "Sync ({{count}})",
       "targetLabel": "Video-Ziel (Soll)"
+    },
+    "profileDnaLink": {
+      "title": "Creator-Identität, Voice DNA & Kamera-Ausrüstung",
+      "description": "Verwalte deine Creator-Nische, Schreibstimme, Zielgruppen-DNA und dein Aufnahme-Setup im eigenen Profil-&-DNA-Bereich.",
+      "openBtn": "Profil & DNA öffnen"
     }
   },
   "voiceDna": {

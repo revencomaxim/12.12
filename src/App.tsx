@@ -18244,6 +18244,10 @@ export default function App() {
               setSettingsModalOpen(false);
               navigateTab('library', { libraryTab: 'dm-inbox' });
             }}
+            onOpenProfileDna={() => {
+              setSettingsModalOpen(false);
+              navigateWorkspace('dna', 'profile');
+            }}
           />
         </Suspense>
       )}
