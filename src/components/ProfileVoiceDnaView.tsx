@@ -17,7 +17,6 @@ import {
   Copy,
   Edit3,
   Globe,
-  HelpCircle,
   Inbox,
   Layers,
   Loader2,
@@ -190,7 +189,6 @@ interface ProfileVoiceDnaViewProps {
   onRecalibrateProfile: () => void;
   onRerunBrandAutoDetect?: () => void;
   onOpenFullSettings: () => void;
-  onStartTour: () => void;
   onOpenDmInbox: () => void;
   onOpenChannelPulse?: () => void;
   onOpenScriptStudio?: () => void;
@@ -234,7 +232,6 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onRecalibrateProfile,
   onRerunBrandAutoDetect,
   onOpenFullSettings,
-  onStartTour,
   onOpenDmInbox,
   onOpenChannelPulse,
   onOpenScriptStudio,
@@ -816,14 +813,6 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             >
               <Inbox className="w-3.5 h-3.5 text-[#8a8f98]" />
               <span>{t('settings:profileDna.dmInboxBtn')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onStartTour}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full bg-[#191a1f] border border-white/[0.09] hover:border-white/[0.16] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer"
-            >
-              <HelpCircle className="w-3.5 h-3.5 text-[#8a8f98]" />
-              <span>{t('settings:profileDna.replayTourBtn')}</span>
             </button>
             <button
               type="button"

@@ -207,9 +207,9 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
     return (
       <div
         data-testid="first-video-momentum-strip"
-        className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3"
+        className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-2 md:pt-3"
       >
-        <div className="rounded-xl border border-white/[0.08] bg-[#111419] px-3 py-2.5 md:px-4 flex flex-col gap-1.5">
+        <div className="rounded-xl border border-white/[0.08] bg-[#111419] px-2.5 py-1.5 md:px-4 md:py-2.5 flex flex-col gap-1">
           {/* DESKTOP: Responsive horizontal row with safe chevron clearance */}
           <div className="hidden md:flex items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0 flex-1">
@@ -424,13 +424,13 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
   return (
     <div
       data-testid="returning-user-resume-strip"
-      className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3"
+      className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-2 md:pt-3"
     >
       <button
         type="button"
         data-testid="resume-strip-action-btn"
         onClick={() => onResumeTarget(resumeTarget)}
-        className="w-full flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111419] hover:border-sky-500/40 px-3.5 py-2 text-left cursor-pointer transition-colors group min-w-0"
+        className="w-full flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111419] hover:border-sky-500/40 px-3 py-1.5 md:px-3.5 md:py-2 text-left cursor-pointer transition-colors group min-w-0"
       >
         <div className="flex items-center gap-2 min-w-0">
           <PlayCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />

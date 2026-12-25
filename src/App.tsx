@@ -16381,7 +16381,7 @@ export default function App() {
               totalGeneratedScriptsCount: savedScripts.length,
               dismissed: firstWinBannerDismissed,
             }) && discoverTopStrip}
-            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-3">
+            <div className="max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-1.5 md:py-3">
               <Suspense fallback={<LazyViewFallback />}>
                 <ReelsResearchFeedView
                   initialMode="feed"
@@ -18025,10 +18025,6 @@ export default function App() {
                 setOnboardingForceOpen(true);
               }}
               onOpenFullSettings={() => setSettingsModalOpen(true)}
-              onStartTour={() => {
-                navigateTab('videoradar');
-                setProductTourOpen(true);
-              }}
               onOpenDmInbox={() => navigateTab('library', { libraryTab: 'dm-inbox' })}
               onOpenChannelPulse={() => {
                 handleSelectWorkspaceSubTab('discover', 'tracked');

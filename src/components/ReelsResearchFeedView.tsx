@@ -7622,41 +7622,41 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           role="region"
           aria-label={tUi('explore:reelsResearchFeed.firstWinQuickStart')}
           data-testid="first-win-activation-banner"
-          className="mb-3 rounded-xl border border-white/[0.09] bg-[#111215] px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0 max-w-full overflow-hidden"
+          className="mb-1.5 sm:mb-3 rounded-xl border border-white/[0.09] bg-[#111215] px-2.5 py-1.5 sm:px-4 sm:py-3 flex flex-row flex-nowrap lg:flex-row lg:items-center justify-between gap-1.5 sm:gap-2.5 min-w-0 max-w-full overflow-hidden"
         >
-          <ol className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.14] bg-[#191a1f] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-semibold text-[#f7f8f8] min-w-0">
+          <ol className="flex flex-row flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-x-auto scrollbar-none">
+            <li className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-white/[0.14] bg-[#191a1f] px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-[#f7f8f8] shrink-0 sm:shrink sm:min-w-0 whitespace-nowrap">
               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ffffff] text-[10px] font-bold text-[#08090a]">
                 1
               </span>
-              <span className="truncate">{tUi('explore:reelsResearchFeed.pickAStarterReel')}</span>
+              <span className="sm:truncate">{tUi('explore:reelsResearchFeed.pickAStarterReel')}</span>
             </li>
             <li className="hidden sm:inline text-[#8a8f98] text-xs select-none" aria-hidden="true">
               →
             </li>
-            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#08090a] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-medium text-[#d0d6e0] min-w-0">
+            <li className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-white/[0.09] bg-[#08090a] px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-medium text-[#d0d6e0] shrink-0 sm:shrink sm:min-w-0 whitespace-nowrap">
               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#d0d6e0]">
                 2
               </span>
-              <span className="truncate">{tUi('explore:reelsResearchFeed.clickAdaptScript5Cr')}</span>
+              <span className="sm:truncate">{tUi('explore:reelsResearchFeed.clickAdaptScript5Cr')}</span>
             </li>
             <li className="hidden sm:inline text-[#8a8f98] text-xs select-none" aria-hidden="true">
               →
             </li>
-            <li className="inline-flex items-center gap-2 rounded-lg border border-white/[0.09] bg-[#08090a] px-2.5 py-1.5 text-[11.5px] sm:text-xs font-medium text-[#d0d6e0] min-w-0">
+            <li className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-white/[0.09] bg-[#08090a] px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-medium text-[#d0d6e0] shrink-0 sm:shrink sm:min-w-0 whitespace-nowrap">
               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-[10px] font-bold text-[#d0d6e0]">
                 3
               </span>
-              <span className="truncate">{tUi('explore:reelsResearchFeed.getYourDnaShootPlan')}</span>
+              <span className="sm:truncate">{tUi('explore:reelsResearchFeed.getYourDnaShootPlan')}</span>
             </li>
           </ol>
-          <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 min-w-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 min-w-0">
             {onStartBlankInStudio && (
               <button
                 type="button"
                 data-testid="first-win-start-blank-studio-btn"
                 onClick={onStartBlankInStudio}
-                className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center justify-center gap-1 min-h-[44px] px-3 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer whitespace-nowrap"
               >{tUi('explore:reelsResearchFeed.orStartFrom4Blueprints')}{' '}</button>
             )}
             {onDismissFirstWinActivationBanner && (
@@ -7665,7 +7665,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 data-testid="first-win-dismiss-btn"
                 onClick={onDismissFirstWinActivationBanner}
                 aria-label={tUi('explore:reelsResearchFeed.dismissActivationBanner')}
-                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center min-h-[34px] min-w-[34px] sm:min-h-[44px] sm:min-w-[44px] rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -7675,481 +7675,473 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       )}
 
       <main
-        className={`flex-1 max-w-[1440px] w-full mx-auto flex flex-col gap-4 ${
+        className={`flex-1 max-w-[1440px] w-full mx-auto flex flex-col gap-2 sm:gap-4 ${
           enableMobileCardSnap ? 'px-0 sm:px-0 py-0' : 'px-4 sm:px-6 py-5'
         }`}
       >
-        {/* Slim Stop-0 Top Controls: Discover | For You + Single Search | Filters | Batch New Row */}
+        {/* Compact Controls: Mobile strictly 2 rows (Search+Filters+Pull | Scrollable Pills+Formats); Desktop 3 rows */}
         {!(activeTab === 'tracked' && !isSearchActive && trackedHandles.length === 0) && (
         <section
           aria-label={tUi('explore:reelsResearchFeed.videoradarControls')}
           data-testid="videoradar-compact-controls"
           className={`scroll-mt-28 md:scroll-mt-20 ${
             enableMobileCardSnap ? 'max-md:snap-start md:snap-none ' : ''
-          }flex flex-col gap-2 pb-2.5 sm:pb-3 border-b border-white/[0.08] min-w-0 max-w-full`}
+          }flex flex-col gap-1.5 sm:gap-2 pb-2 sm:pb-3 border-b border-white/[0.08] min-w-0 max-w-full`}
         >
-          {/* Row 1: Unified DNA VideoRadar Scope Switcher (My Niche | Adjacent Craft) */}
-          {activeTab === 'all' && (
-            <div className="flex flex-row items-center justify-between gap-2 min-w-0">
-              <div className="hidden sm:flex items-center gap-2 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" />
-                <span
-                  data-testid="videoradar-dna-subtitle"
-                  className="font-mono text-[11px] text-[#8a8f98] truncate max-w-[300px] sm:max-w-[520px]"
-                >
-                  {radarScope === 'my_niche'
-                    ? getLocalizedNicheLabel(
-                        sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche),
-                        tUi
-                      ) || tUi('explore:reelsResearchFeed.dnaTailoredFallback')
-                    : tUi('explore:reelsResearchFeed.adjacentCraftFallback')}
-                </span>
+          {/* Mobile 2-row ceiling (< md): Row 1 = Search + Filters(lang badge) + Pull | Row 2 = Scrollable Scope + Memory + Tracked + Formats */}
+          {/* Desktop (>= md): Clean 3-row layout preserved */}
+          <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0 max-w-full">
+            {/* Search | Filters (with mobile language badge) | Desktop Language Pill | Pull Fresh */}
+            {activeTab === 'vault' ? (
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8a8f98]" />
+                  <input
+                    type="text"
+                    data-testid="vault-instant-search-input"
+                    value={vaultSearchQuery}
+                    onChange={(e) => setVaultSearchQuery(e.target.value)}
+                    placeholder={tUi('explore:reelsResearchFeed.searchSavedReelsHandlesTags')}
+                    aria-label={tUi('explore:reelsResearchFeed.searchSavedVaultReels')}
+                    className="w-full min-w-0 min-h-[40px] md:min-h-[40px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] pl-9 pr-11 md:pr-8 py-1.5 md:py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
+                  />
+                  {vaultSearchQuery && (
+                    <button
+                      type="button"
+                      aria-label={tUi('explore:reelsResearchFeed.clearVaultSearch')}
+                      onClick={() => setVaultSearchQuery('')}
+                      className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-[28px] md:min-h-[28px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 min-w-0">
-                {(() => {
-                  const totalSavedMemoryChips =
-                    feedMemory.niches.length +
-                    feedMemory.keywords.length +
-                    feedMemory.formats.length +
-                    feedMemory.creators.length;
-                  const memoryBadgeCount = Math.max(
-                    tastePositiveSignalCount,
-                    totalSavedMemoryChips
-                  );
-                  const personaShortLabel =
-                    normalizedCreatorPersona !== 'any'
-                      ? CREATOR_ON_CAMERA_PERSONA_OPTIONS.find(
-                          (opt) => opt.id === normalizedCreatorPersona
-                        )?.shortLabel || normalizedCreatorPersona
-                      : null;
-                  const isMemoryActive =
-                    tunedEnabled && (memoryBadgeCount > 0 || Boolean(personaShortLabel));
-                  const pillLabel = !tunedEnabled
-                    ? tUi('explore:feedMemory.pillOff')
-                    : memoryBadgeCount > 0
-                      ? tUi('explore:feedMemory.pillCount', { count: memoryBadgeCount })
-                      : personaShortLabel
-                        ? tUi('explore:feedMemory.pillPersona', { persona: personaShortLabel })
-                        : tUi('explore:feedMemory.pillDefault');
-
-                  return (
-                    <div ref={tunedPopoverRef} className="relative z-30 inline-flex items-center">
-                      <button
-                        type="button"
-                        data-testid="videoradar-feed-memory-btn"
-                        aria-expanded={showTunedPopover}
-                        aria-haspopup="dialog"
-                        onClick={() => setShowTunedPopover((prev) => !prev)}
-                        title={
-                          tunedEnabled
-                            ? tUi('explore:auto.inspectOrEditYourPermanent')
-                            : tUi('explore:auto.feedMemoryIsPaused100')
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitUniversalSearch(universalQuery, universalScope, {
+                    live: true,
+                  });
+                }}
+                className="flex flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0 md:order-2"
+              >
+                <div className="relative flex-1 min-w-0">
+                  <Search className="pointer-events-none absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#8a8f98]" />
+                  <input
+                    type="text"
+                    data-testid="videoradar-universal-search-input"
+                    value={universalQuery}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      setUniversalQuery(nextVal);
+                      if (nextVal.trim() === '') {
+                        if (activeMode === 'search') {
+                          handleExitSearchMode();
+                        } else {
+                          setLocalPreview(null);
                         }
-                        className={`inline-flex items-center gap-2 min-h-[44px] sm:min-h-[34px] px-3.5 sm:px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                          isMemoryActive
-                            ? 'bg-[#191a1f] border-white/[0.16] text-[#f7f8f8] hover:border-white/[0.26]'
-                            : tunedEnabled
-                              ? 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.18]'
-                              : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
-                        } ${showTunedPopover ? 'ring-1 ring-[#7c3aed]/60' : ''}`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            isMemoryActive
-                              ? 'bg-[#22c55e]'
-                              : tunedEnabled
-                                ? 'bg-[#8a8f98]'
-                                : 'bg-white/25'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span>{pillLabel}</span>
-                        <SlidersHorizontal
-                          className="w-3.5 h-3.5 text-[#8a8f98] shrink-0"
-                          aria-hidden="true"
-                        />
-                      </button>
-
-                      <FeedMemoryDrawer
-                        open={showTunedPopover}
-                        onClose={() => setShowTunedPopover(false)}
-                        memory={{
-                          ...feedMemory,
-                          memoryEnabled: tunedEnabled,
-                          signalCount: tasteSignalCount,
-                          positiveSignalCount: tastePositiveSignalCount,
-                        }}
-                        creatorPersona={normalizedCreatorPersona}
-                        diagnostics={tasteDiagnostics}
-                        isUpdating={isUpdatingFeedMemory}
-                        isResetting={isResettingTaste}
-                        onToggleEnabled={handleToggleFeedMemoryEnabled}
-                        onRemoveItem={handleRemoveFeedMemoryItem}
-                        onAddItem={handleAddFeedMemoryItem}
-                        onClearAll={handleResetTaste}
-                        onChangeCreatorPersona={onChangeCreatorPersona}
-                      />
-                    </div>
-                  );
-                })()}
+                      }
+                    }}
+                    placeholder={tUi('explore:reelsResearchFeed.searchTopicsNichesOrHandles')}
+                    aria-label={tUi('explore:reelsResearchFeed.searchTopicsCreatorsHashtagsOrAudio')}
+                    className="w-full min-w-0 min-h-[40px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] pl-8 sm:pl-9 pr-8 py-1.5 md:py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
+                  />
+                  {universalQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeMode === 'search') {
+                          handleExitSearchMode();
+                        } else {
+                          setUniversalQuery('');
+                          setLocalPreview(null);
+                        }
+                      }}
+                      aria-label={tUi('explore:reelsResearchFeed.clearSearchQuery')}
+                      className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[40px] min-h-[40px] md:min-w-[28px] md:min-h-[28px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
                 <button
                   type="button"
-                  data-testid="videoradar-tracked-only-pill"
-                  aria-pressed={trackedOnlyFilter}
-                  onClick={() => setTrackedOnlyFilter((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3.5 sm:px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    trackedOnlyFilter
-                      ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-[#38bdf8]'
-                      : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.18]'
+                  data-testid="videoradar-filters-btn"
+                  onClick={() => setShowFiltersPanel((v) => !v)}
+                  aria-expanded={showFiltersPanel}
+                  aria-haspopup="dialog"
+                  aria-label={tUi('explore:reelsResearchFeed.filters')}
+                  title={tUi('explore:auto.feedLanguageClickToSwitch', { v1: radarLanguagePillLabel })}
+                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[40px] px-2.5 sm:px-3 rounded-[8px] border text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer ${
+                    showFiltersPanel || extraFilterCount > 0
+                      ? 'bg-[#191a1f] border-white/[0.2] text-[#f7f8f8]'
+                      : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] text-[#d0d6e0] hover:text-[#f7f8f8]'
                   }`}
                 >
-                  <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{tUi('explore:reelsResearchFeed.trackedOnly')}{trackedHandlesSet.size > 0 ? ` (${trackedHandlesSet.size})` : ''}
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
+                  <span className="hidden sm:inline">{tUi('explore:reelsResearchFeed.filters')}</span>
+                  <span
+                    data-testid="videoradar-mobile-language-pill"
+                    className="md:hidden inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold text-[#38bdf8] leading-none"
+                  >
+                    {effectiveLanguageMode === 'all' ? (
+                      <Globe className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <span>
+                        {getUiLanguageMeta(effectiveTargetLanguage).shortBadge}
+                        {effectiveLanguageMode === 'smart_mix' ? '+' : ''}
+                      </span>
+                    )}
                   </span>
+                  {extraFilterCount > 0 && (
+                    <span
+                      data-testid="videoradar-filters-count-badge"
+                      className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#ffffff] text-[#08090a] tabular-nums leading-none"
+                    >
+                      {extraFilterCount}
+                    </span>
+                  )}
                 </button>
 
-                <div
-                  data-testid="videoradar-scope-switcher"
-                  role="tablist"
-                  aria-label={tUi('explore:reelsResearchFeed.creatorRadarScope')}
-                  className="relative z-20 w-fit inline-flex items-center p-1 rounded-full bg-[#111215] border border-white/[0.09] gap-1 shrink-0"
+                <button
+                  type="button"
+                  data-testid="videoradar-language-filter-badge"
+                  onClick={() => setShowFiltersPanel(true)}
+                  title={tUi('explore:auto.feedLanguageClickToSwitch', { v1: radarLanguagePillLabel })}
+                  className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] max-w-[185px] px-2.5 rounded-[8px] border border-white/[0.09] hover:border-white/[0.18] bg-[#111215] text-[11px] font-mono text-[#d0d6e0] hover:text-[#f7f8f8] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                 >
-                  {RADAR_SCOPE_OPTIONS.map((item) => {
-                    const isSelected = radarScope === item.id && activeMode === 'feed';
-                    return (
+                  <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
+                  <span className="truncate">{radarLanguagePillLabel}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="videoradar-batch-new-videos-btn"
+                  onClick={() => void handleBatchNewVideos()}
+                  disabled={isBatchingMore}
+                  className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-[40px] px-2.5 sm:px-3.5 rounded-[8px] font-body text-[11.5px] sm:text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer max-w-[155px] sm:max-w-none ${
+                    isRadarLockedForFree
+                      ? 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8] hover:border-white/[0.26]'
+                      : 'bg-[#ffffff] text-[#08090a] hover:bg-[#e7e9ee] disabled:opacity-60'
+                  }`}
+                >
+                  {isRadarLockedForFree ? (
+                    <>
+                      <Lock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
+                      <span className="hidden sm:inline">{tUi('explore:reelsResearchFeed.pullFreshVideos')}</span>
+                      <span className="sm:hidden truncate">{tUi('explore:reelsResearchFeed.pullFresh')}</span>
+                      <span className="hidden sm:inline rounded px-1 py-0.5 font-mono text-[10px] border border-white/[0.14] bg-[#111215] text-[#d0d6e0] tabular-nums">{tUi('explore:reelsResearchFeed.starter')}{' '}</span>
+                    </>
+                  ) : (
+                    <>
+                      {isBatchingMore && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
+                      <span className="hidden sm:inline">
+                        {isBatchingMore ? tUi('explore:auto.pulling') : tUi('explore:reelsResearchFeed.pullFreshVideos')}
+                      </span>
+                      <span className="sm:hidden truncate">
+                        {isBatchingMore ? tUi('explore:auto.pulling') : tUi('explore:reelsResearchFeed.pullFresh')}
+                      </span>
+                      {!isBatchingMore && (
+                        <span className="hidden sm:inline rounded px-1 py-0.5 font-mono text-[10px] border border-black/15 bg-black/10 text-[#08090a]/85 tabular-nums">
+                          3 cr
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {/* Mobile Row 2: Single horizontally scrollable strip merging Scope + Feed Memory + Tracked Only + Formats */}
+            {/* Desktop Row 1 & Row 3 via md:flex-col */}
+            {activeTab !== 'vault' && (
+              <div className="flex flex-nowrap md:flex-col items-center md:items-stretch gap-1.5 sm:gap-2 overflow-x-auto md:overflow-visible scrollbar-none pb-0.5 md:pb-0 min-w-0 max-w-full md:contents">
+                {activeTab === 'all' && (
+                  <div className="flex flex-nowrap md:flex-row items-center md:justify-between gap-1.5 md:gap-2 shrink-0 md:shrink min-w-0 md:order-1">
+                    <div className="hidden sm:flex items-center gap-2 min-w-0">
+                      <Sparkles className="w-3.5 h-3.5 text-[#7c3aed] shrink-0" />
+                      <span
+                        data-testid="videoradar-dna-subtitle"
+                        className="font-mono text-[11px] text-[#8a8f98] truncate max-w-[300px] sm:max-w-[520px]"
+                      >
+                        {radarScope === 'my_niche'
+                          ? getLocalizedNicheLabel(
+                              sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche),
+                              tUi
+                            ) || tUi('explore:reelsResearchFeed.dnaTailoredFallback')
+                          : tUi('explore:reelsResearchFeed.adjacentCraftFallback')}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 md:gap-2 shrink-0 md:w-auto min-w-0">
+                      <div
+                        data-testid="videoradar-scope-switcher"
+                        role="tablist"
+                        aria-label={tUi('explore:reelsResearchFeed.creatorRadarScope')}
+                        className="relative z-20 w-fit inline-flex items-center p-0.5 md:p-1 rounded-full bg-[#111215] border border-white/[0.09] gap-0.5 md:gap-1 shrink-0 md:order-3"
+                      >
+                        {RADAR_SCOPE_OPTIONS.map((item) => {
+                          const isSelected = radarScope === item.id && activeMode === 'feed';
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={isSelected}
+                              data-testid={item.testId}
+                              onClick={() => handleRadarScopeChange(item.id)}
+                              className={`relative min-h-[32px] px-2.5 md:px-3.5 py-1 rounded-full font-body text-[11px] md:text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
+                                isSelected
+                                  ? 'text-[#f7f8f8]'
+                                  : 'text-[#8a8f98] hover:text-[#f7f8f8]'
+                              }`}
+                            >
+                              {isSelected && (
+                                <motion.span
+                                  layoutId="videoradar-scope-pill"
+                                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                                  className="pointer-events-none absolute inset-0 rounded-full bg-[#191a1f] border border-white/[0.14]"
+                                />
+                              )}
+                              <span className="relative z-10 inline-flex items-center gap-1.5 pointer-events-none">
+                                <span>
+                                  {item.id === 'my_niche'
+                                    ? tUi('explore:auto.myNicheScope')
+                                    : tUi('explore:auto.creativeInspoScope')}
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {(() => {
+                        const totalSavedMemoryChips =
+                          feedMemory.niches.length +
+                          feedMemory.keywords.length +
+                          feedMemory.formats.length +
+                          feedMemory.creators.length;
+                        const memoryBadgeCount = Math.max(
+                          tastePositiveSignalCount,
+                          totalSavedMemoryChips
+                        );
+                        const personaShortLabel =
+                          normalizedCreatorPersona !== 'any'
+                            ? CREATOR_ON_CAMERA_PERSONA_OPTIONS.find(
+                                (opt) => opt.id === normalizedCreatorPersona
+                              )?.shortLabel || normalizedCreatorPersona
+                            : null;
+                        const isMemoryActive =
+                          tunedEnabled && (memoryBadgeCount > 0 || Boolean(personaShortLabel));
+                        const pillLabel = !tunedEnabled
+                          ? tUi('explore:feedMemory.pillOff')
+                          : memoryBadgeCount > 0
+                            ? tUi('explore:feedMemory.pillCount', { count: memoryBadgeCount })
+                            : personaShortLabel
+                              ? tUi('explore:feedMemory.pillPersona', { persona: personaShortLabel })
+                              : tUi('explore:feedMemory.pillDefault');
+
+                        return (
+                          <div ref={tunedPopoverRef} className="relative z-30 inline-flex items-center shrink-0 md:order-1">
+                            <button
+                              type="button"
+                              data-testid="videoradar-feed-memory-btn"
+                              aria-expanded={showTunedPopover}
+                              aria-haspopup="dialog"
+                              onClick={() => setShowTunedPopover((prev) => !prev)}
+                              title={
+                                tunedEnabled
+                                  ? tUi('explore:auto.inspectOrEditYourPermanent')
+                                  : tUi('explore:auto.feedMemoryIsPaused100')
+                              }
+                              className={`inline-flex items-center gap-1.5 md:gap-2 min-h-[34px] px-2.5 md:px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                                isMemoryActive
+                                  ? 'bg-[#191a1f] border-white/[0.16] text-[#f7f8f8] hover:border-white/[0.26]'
+                                  : tunedEnabled
+                                    ? 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.18]'
+                                    : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8]'
+                              } ${showTunedPopover ? 'ring-1 ring-[#7c3aed]/60' : ''}`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                  isMemoryActive
+                                    ? 'bg-[#22c55e]'
+                                    : tunedEnabled
+                                      ? 'bg-[#8a8f98]'
+                                      : 'bg-white/25'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span>{pillLabel}</span>
+                              <SlidersHorizontal
+                                className="w-3 h-3 md:w-3.5 md:h-3.5 text-[#8a8f98] shrink-0"
+                                aria-hidden="true"
+                              />
+                            </button>
+
+                            <FeedMemoryDrawer
+                              open={showTunedPopover}
+                              onClose={() => setShowTunedPopover(false)}
+                              memory={{
+                                ...feedMemory,
+                                memoryEnabled: tunedEnabled,
+                                signalCount: tasteSignalCount,
+                                positiveSignalCount: tastePositiveSignalCount,
+                              }}
+                              creatorPersona={normalizedCreatorPersona}
+                              diagnostics={tasteDiagnostics}
+                              isUpdating={isUpdatingFeedMemory}
+                              isResetting={isResettingTaste}
+                              onToggleEnabled={handleToggleFeedMemoryEnabled}
+                              onRemoveItem={handleRemoveFeedMemoryItem}
+                              onAddItem={handleAddFeedMemoryItem}
+                              onClearAll={handleResetTaste}
+                              onChangeCreatorPersona={onChangeCreatorPersona}
+                            />
+                          </div>
+                        );
+                      })()}
+
                       <button
-                        key={item.id}
                         type="button"
-                        role="tab"
-                        aria-selected={isSelected}
-                        data-testid={item.testId}
-                        onClick={() => handleRadarScopeChange(item.id)}
-                        className={`relative min-h-[44px] md:min-h-[32px] px-3.5 py-1 rounded-full font-body text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
-                          isSelected
-                            ? 'text-[#f7f8f8]'
-                            : 'text-[#8a8f98] hover:text-[#f7f8f8]'
+                        data-testid="videoradar-tracked-only-pill"
+                        aria-pressed={trackedOnlyFilter}
+                        onClick={() => setTrackedOnlyFilter((prev) => !prev)}
+                        className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 md:px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 md:order-2 ${
+                          trackedOnlyFilter
+                            ? 'bg-[#38bdf8]/12 border-[#38bdf8]/45 text-[#38bdf8]'
+                            : 'bg-[#111215] border-white/[0.09] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.18]'
                         }`}
                       >
-                        {isSelected && (
-                          <motion.span
-                            layoutId="videoradar-scope-pill"
-                            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                            className="pointer-events-none absolute inset-0 rounded-full bg-[#191a1f] border border-white/[0.14]"
-                          />
-                        )}
-                        <span className="relative z-10 inline-flex items-center gap-1.5 pointer-events-none">
-                          <span>
-                            {item.id === 'my_niche'
-                              ? tUi('explore:auto.myNicheScope')
-                              : tUi('explore:auto.creativeInspoScope')}
-                          </span>
+                        <Users className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{tUi('explore:reelsResearchFeed.trackedOnly')}{trackedHandlesSet.size > 0 ? ` (${trackedHandlesSet.size})` : ''}
                         </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {!isSearchActive && (
+                  <div
+                    data-testid="videoradar-format-filter-bar"
+                    role="group"
+                    aria-label={tUi('explore:reelsResearchFeed.filterByVideoFormat')}
+                    className="flex items-center flex-nowrap md:overflow-x-auto scrollbar-none gap-1.5 shrink-0 md:shrink min-w-0 md:max-w-full md:order-3 md:pb-0.5"
+                  >
+                    <span className="md:hidden h-4 w-px bg-white/[0.12] shrink-0 mx-0.5" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8a8f98] shrink-0 pr-0.5">
+                      <Film className="w-3 h-3 text-[#8a8f98]" />
+                      <span className="hidden md:inline">{tUi('explore:reelsResearchFeed.format')}</span>
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="videoradar-format-all"
+                      aria-pressed={selectedFormat === 'all'}
+                      onClick={() => handleFormatChange('all')}
+                      className={`inline-flex items-center justify-center min-h-[34px] md:min-h-0 px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                        selectedFormat === 'all'
+                          ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                          : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
+                      }`}
+                    >{tUi('explore:reelsResearchFeed.allFormats')}{' '}</button>
+                    {getLocalizedVideoRadarFormats(tUi).map((fmt) => {
+                      const isSelected = selectedFormat === fmt.id;
+                      return (
+                        <button
+                          key={fmt.id}
+                          type="button"
+                          data-testid={`videoradar-format-${fmt.id}`}
+                          aria-pressed={isSelected}
+                          title={fmt.description}
+                          onClick={() => handleFormatChange(fmt.id)}
+                          className={`inline-flex items-center justify-center min-h-[34px] md:min-h-0 px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                              : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
+                          }`}
+                        >
+                          {fmt.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Vault Category Bar */}
+            {activeTab === 'vault' && (
+              <div
+                data-testid="vault-auto-category-filter-bar"
+                className="flex flex-col gap-2 pt-0.5 min-w-0 max-w-full"
+              >
+                <div
+                  role="group"
+                  aria-label={tUi('explore:reelsResearchFeed.filterVaultByAutoDetectedCategory')}
+                  className="flex items-center flex-nowrap md:flex-wrap overflow-x-auto md:overflow-visible scrollbar-none gap-1.5 min-w-0"
+                >
+                  <button
+                    type="button"
+                    data-testid="vault-filter-all"
+                    aria-pressed={vaultCategoryFilter === 'all' && !vaultReadyOnly}
+                    onClick={() => {
+                      setVaultCategoryFilter('all');
+                      setVaultReadyOnly(false);
+                    }}
+                    className={`inline-flex items-center justify-center min-h-[34px] md:min-h-0 px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      vaultCategoryFilter === 'all' && !vaultReadyOnly
+                        ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                        : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
+                    }`}
+                  >{tUi('explore:reelsResearchFeed.allSaved')}{reels.length})
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="vault-filter-ready"
+                    aria-pressed={vaultReadyOnly}
+                    onClick={() => setVaultReadyOnly((prev) => !prev)}
+                    className={`inline-flex items-center justify-center gap-1 min-h-[34px] md:min-h-0 px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      vaultReadyOnly
+                        ? 'bg-[#22c55e]/15 border-[#22c55e]/45 text-[#22c55e] font-semibold'
+                        : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-[#22c55e]/45'
+                    }`}
+                  >
+                    <span className="text-[#22c55e]">✦</span>
+                    <span>{tUi('explore:reelsResearchFeed.readyToAdapt')}{vaultReadyCount})</span>
+                  </button>
+
+                  {vaultCategories.map(({ category, count }) => {
+                    const isSelected = vaultCategoryFilter.toLowerCase() === category.toLowerCase();
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        data-testid={`vault-category-chip-${category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setVaultCategoryFilter((prev) =>
+                            prev.toLowerCase() === category.toLowerCase() ? 'all' : category
+                          )
+                        }
+                        className={`inline-flex items-center justify-center min-h-[34px] md:min-h-0 px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
+                            : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
+                        }`}
+                      >
+                        {category}{' '}
+                        <span className="font-mono text-[10px] opacity-75">({count})</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
-            </div>
-          )}
-
-          {/* Row 2: Single Clean Search | Filters | Batch New Action Row */}
-          {activeTab === 'vault' ? (
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="relative flex-1 min-w-0">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8a8f98]" />
-                <input
-                  type="text"
-                  data-testid="vault-instant-search-input"
-                  value={vaultSearchQuery}
-                  onChange={(e) => setVaultSearchQuery(e.target.value)}
-                  placeholder={tUi('explore:reelsResearchFeed.searchSavedReelsHandlesTags')}
-                  aria-label={tUi('explore:reelsResearchFeed.searchSavedVaultReels')}
-                  className="w-full min-w-0 min-h-[44px] md:min-h-[40px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] pl-9 pr-11 md:pr-8 py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
-                />
-                {vaultSearchQuery && (
-                  <button
-                    type="button"
-                    aria-label={tUi('explore:reelsResearchFeed.clearVaultSearch')}
-                    onClick={() => setVaultSearchQuery('')}
-                    className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitUniversalSearch(universalQuery, universalScope, {
-                  live: true,
-                });
-              }}
-              className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0"
-            >
-              <div className="relative w-full sm:w-auto sm:flex-1 min-w-0">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8a8f98]" />
-                <input
-                  type="text"
-                  data-testid="videoradar-universal-search-input"
-                  value={universalQuery}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    setUniversalQuery(nextVal);
-                    if (nextVal.trim() === '') {
-                      if (activeMode === 'search') {
-                        handleExitSearchMode();
-                      } else {
-                        setLocalPreview(null);
-                      }
-                    }
-                  }}
-                  placeholder={tUi('explore:reelsResearchFeed.searchTopicsNichesOrHandles')}
-                  aria-label={tUi('explore:reelsResearchFeed.searchTopicsCreatorsHashtagsOrAudio')}
-                  className="w-full min-w-0 min-h-[44px] md:min-h-[40px] rounded-[8px] border border-white/[0.1] bg-[#191a1f] pl-9 pr-8 py-2 text-base sm:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98] focus:border-[#7c3aed] focus:outline-none"
-                />
-                {universalQuery && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeMode === 'search') {
-                        handleExitSearchMode();
-                      } else {
-                        setUniversalQuery('');
-                        setLocalPreview(null);
-                      }
-                    }}
-                    aria-label={tUi('explore:reelsResearchFeed.clearSearchQuery')}
-                    className="absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="button"
-                data-testid="videoradar-filters-btn"
-                onClick={() => setShowFiltersPanel((v) => !v)}
-                aria-expanded={showFiltersPanel}
-                aria-haspopup="dialog"
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 rounded-[8px] border text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer ${
-                  showFiltersPanel || extraFilterCount > 0
-                    ? 'bg-[#191a1f] border-white/[0.2] text-[#f7f8f8]'
-                    : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] text-[#d0d6e0] hover:text-[#f7f8f8]'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" />
-                <span>{tUi('explore:reelsResearchFeed.filters')}</span>
-                {extraFilterCount > 0 && (
-                  <span
-                    data-testid="videoradar-filters-count-badge"
-                    className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#ffffff] text-[#08090a] tabular-nums leading-none"
-                  >
-                    {extraFilterCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                data-testid="videoradar-language-filter-badge"
-                onClick={() => setShowFiltersPanel(true)}
-                title={tUi('explore:auto.feedLanguageClickToSwitch', { v1: radarLanguagePillLabel })}
-                className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] max-w-[185px] px-2.5 rounded-[8px] border border-white/[0.09] hover:border-white/[0.18] bg-[#111215] text-[11px] font-mono text-[#d0d6e0] hover:text-[#f7f8f8] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-              >
-                <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
-                <span className="truncate">{radarLanguagePillLabel}</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="videoradar-batch-new-videos-btn"
-                onClick={() => void handleBatchNewVideos()}
-                disabled={isBatchingMore}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 sm:px-3.5 rounded-[8px] font-body text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer ${
-                  isRadarLockedForFree
-                    ? 'border border-white/[0.14] bg-[#191a1f] text-[#f7f8f8] hover:border-white/[0.26]'
-                    : 'bg-[#ffffff] text-[#08090a] hover:bg-[#e7e9ee] disabled:opacity-60'
-                }`}
-              >
-                {isRadarLockedForFree ? (
-                  <>
-                    <Lock className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" aria-hidden="true" />
-                    <span className="hidden sm:inline">{tUi('explore:reelsResearchFeed.pullFreshVideos')}</span>
-                    <span className="sm:hidden">{tUi('explore:reelsResearchFeed.pullFresh')}</span>
-                    <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/[0.14] bg-[#111215] text-[#d0d6e0] tabular-nums">{tUi('explore:reelsResearchFeed.starter')}{' '}</span>
-                  </>
-                ) : (
-                  <>
-                    {isBatchingMore && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
-                    <span className="hidden sm:inline">
-                      {isBatchingMore ? tUi('explore:auto.pulling') : tUi('explore:reelsResearchFeed.pullFreshVideos')}
-                    </span>
-                    <span className="sm:hidden">
-                      {isBatchingMore ? tUi('explore:auto.pulling') : tUi('explore:reelsResearchFeed.pullFresh')}
-                    </span>
-                    {!isBatchingMore && (
-                      <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/15 bg-black/10 text-[#08090a]/85 tabular-nums">
-                        3 cr
-                      </span>
-                    )}
-                  </>
-                )}
-              </button>
-            </form>
-          )}
-
-          {/* Mobile Single-Line DNA Niche & Language Context Line (< md, hidden while searching or filtering) */}
-          {activeTab !== 'vault' && !isSearchActive && !showFiltersPanel && (
-            <div
-              data-testid="videoradar-mobile-context-strip"
-              className="md:hidden flex items-center justify-between gap-2 px-1 py-0.5 min-w-0 max-w-full overflow-hidden"
-            >
-              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                <Sparkles className="w-3 h-3 text-[#7c3aed] shrink-0" />
-                <span
-                  data-testid="videoradar-mobile-dna-niche-pill"
-                  className="font-mono text-[10px] text-[#8a8f98] truncate min-w-0"
-                >
-                  {radarScope === 'my_niche'
-                    ? getLocalizedNicheLabel(
-                        sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche),
-                        tUi
-                      ) || tUi('explore:reelsResearchFeed.yourNicheFeed')
-                    : tUi('explore:reelsResearchFeed.creativeInspo')}
-                </span>
-              </div>
-              <span className="h-2.5 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
-              <button
-                type="button"
-                data-testid="videoradar-mobile-language-pill"
-                onClick={() => setShowFiltersPanel(true)}
-                className="inline-flex items-center gap-1 max-w-[145px] font-mono text-[10px] text-[#d0d6e0] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Globe className="w-3 h-3 text-[#38bdf8] shrink-0" />
-                <span className="truncate">{radarLanguagePillLabel}</span>
-              </button>
-            </div>
-          )}
-
-          {/* Row 3: Auto-Categorized Vault Filter Bar (Vault mode) OR Video Format Filter Bar (Discover/Tracked) */}
-          {activeTab === 'vault' ? (
-            <div
-              data-testid="vault-auto-category-filter-bar"
-              className="flex flex-col gap-2 pt-0.5 min-w-0 max-w-full"
-            >
-              <div
-                role="group"
-                aria-label={tUi('explore:reelsResearchFeed.filterVaultByAutoDetectedCategory')}
-                className="flex items-center flex-wrap gap-1.5 min-w-0"
-              >
-                <button
-                  type="button"
-                  data-testid="vault-filter-all"
-                  aria-pressed={vaultCategoryFilter === 'all' && !vaultReadyOnly}
-                  onClick={() => {
-                    setVaultCategoryFilter('all');
-                    setVaultReadyOnly(false);
-                  }}
-                  className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    vaultCategoryFilter === 'all' && !vaultReadyOnly
-                      ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
-                      : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
-                  }`}
-                >{tUi('explore:reelsResearchFeed.allSaved')}{reels.length})
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="vault-filter-ready"
-                  aria-pressed={vaultReadyOnly}
-                  onClick={() => setVaultReadyOnly((prev) => !prev)}
-                  className={`inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    vaultReadyOnly
-                      ? 'bg-[#22c55e]/15 border-[#22c55e]/45 text-[#22c55e] font-semibold'
-                      : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-[#22c55e]/45'
-                  }`}
-                >
-                  <span className="text-[#22c55e]">✦</span>
-                  <span>{tUi('explore:reelsResearchFeed.readyToAdapt')}{vaultReadyCount})</span>
-                </button>
-
-                {vaultCategories.map(({ category, count }) => {
-                  const isSelected = vaultCategoryFilter.toLowerCase() === category.toLowerCase();
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      data-testid={`vault-category-chip-${category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-                      aria-pressed={isSelected}
-                      onClick={() =>
-                        setVaultCategoryFilter((prev) =>
-                          prev.toLowerCase() === category.toLowerCase() ? 'all' : category
-                        )
-                      }
-                      className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
-                          : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
-                      }`}
-                    >
-                      {category}{' '}
-                      <span className="font-mono text-[10px] opacity-75">({count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            !isSearchActive && (
-              <div
-                data-testid="videoradar-format-filter-bar"
-                role="group"
-                aria-label={tUi('explore:reelsResearchFeed.filterByVideoFormat')}
-                className="flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-1.5 pb-0.5 min-w-0 max-w-full"
-              >
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8a8f98] shrink-0 pr-1">
-                  <Film className="w-3 h-3 text-[#8a8f98]" />
-                  <span>{tUi('explore:reelsResearchFeed.format')}</span>
-                </span>
-                <button
-                  type="button"
-                  data-testid="videoradar-format-all"
-                  aria-pressed={selectedFormat === 'all'}
-                  onClick={() => handleFormatChange('all')}
-                  className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
-                    selectedFormat === 'all'
-                      ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
-                      : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
-                  }`}
-                >{tUi('explore:reelsResearchFeed.allFormats')}{' '}</button>
-                {getLocalizedVideoRadarFormats(tUi).map((fmt) => {
-                  const isSelected = selectedFormat === fmt.id;
-                  return (
-                    <button
-                      key={fmt.id}
-                      type="button"
-                      data-testid={`videoradar-format-${fmt.id}`}
-                      aria-pressed={isSelected}
-                      title={fmt.description}
-                      onClick={() => handleFormatChange(fmt.id)}
-                      className={`inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
-                          : 'bg-[#111215] border-white/[0.09] text-[#8a8f98] hover:text-[#f7f8f8] hover:border-white/[0.18]'
-                      }`}
-                    >
-                      {fmt.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          )}
+            )}
+          </div>
 
           {/* Instant 0-credit preview hint while typing a query (hidden once search results are active) */}
           {!isSearchActive && localPreview && localPreview.query === universalQuery.trim() && (

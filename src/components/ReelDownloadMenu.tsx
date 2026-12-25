@@ -111,18 +111,24 @@ function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
   }, 30_000);
 }
 
-export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
+export interface ReelDownloadMenuItemsProps {
+  shortcode: string;
+  creatorHandle?: string | null;
+  onNotify?: (message: string) => void;
+  testIdPrefix?: string;
+  onDone?: () => void;
+}
+
+export const ReelDownloadMenuItems: React.FC<ReelDownloadMenuItemsProps> = ({
   shortcode,
   creatorHandle,
-  variant = 'card',
   onNotify,
   testIdPrefix,
+  onDone,
 }) => {
   useRequireNamespace('explore');
   const { t } = useLanguage();
-  const [isOpen, setIsOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<ReelDownloadOptionMode | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -130,46 +136,6 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
     return () => {
       mountedRef.current = false;
     };
-  }, []);
-
-  // Auto-close on outside click/tap, Escape key, or any scroll
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleOutsidePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (containerRef.current && target && !containerRef.current.contains(target)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setIsOpen(false);
-      }
-    };
-
-    const handleScroll = () => {
-      setIsOpen(false);
-    };
-
-    document.addEventListener('pointerdown', handleOutsidePointerDown, true);
-    window.addEventListener('keydown', handleKeyDown, true);
-    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
-
-    return () => {
-      document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
-      window.removeEventListener('keydown', handleKeyDown, true);
-      window.removeEventListener('scroll', handleScroll, true);
-    };
-  }, [isOpen]);
-
-  const handleTriggerClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsOpen((prev) => !prev);
   }, []);
 
   const handleDownloadClick = useCallback(
@@ -238,7 +204,7 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
         );
 
         if (mountedRef.current) {
-          setIsOpen(false);
+          onDone?.();
         }
       } catch {
         onNotify?.(t('explore:reelDownload.networkError'));
@@ -249,23 +215,119 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
         }
       }
     },
-    [shortcode, creatorHandle, activeMode, onNotify]
+    [shortcode, creatorHandle, activeMode, onNotify, onDone, t]
   );
 
-  const prefix = testIdPrefix || (variant === 'modal' ? 'modal-reel-download' : `videoradar-more-menu-${shortcode}`);
+  const prefix = testIdPrefix || `reel-card-more-menu-${shortcode}-download`;
   const isDownloading = activeMode !== null;
+
+  return (
+    <div className="flex flex-col gap-0.5" data-testid={`${prefix}-section`}>
+      <div className="px-2.5 pt-1 pb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8a8f98] select-none">
+        {t('explore:reelDownloadMenu.download')}
+      </div>
+      {DOWNLOAD_OPTIONS.map((option) => {
+        const isThisLoading = activeMode === option.mode;
+        const Icon = option.Icon;
+        return (
+          <button
+            key={option.mode}
+            type="button"
+            role="menuitem"
+            data-testid={`${prefix}-option-${option.mode}`}
+            disabled={isDownloading}
+            onClick={(e) => void handleDownloadClick(e, option)}
+            className="w-full min-h-[44px] md:min-h-[34px] flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[#191a1f] active:bg-white/[0.08] text-left transition-colors duration-[110ms] cursor-pointer disabled:opacity-55 disabled:cursor-wait"
+          >
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-[#08090a] border border-white/[0.09] shrink-0">
+              {isThisLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
+              ) : (
+                <Icon className={`w-3.5 h-3.5 ${option.iconColorClass}`} />
+              )}
+            </span>
+            <span className="min-w-0 flex flex-col leading-tight">
+              <span className="font-body text-[12px] font-medium text-[#f7f8f8] truncate">
+                {t(`explore:reelDownload.modes.${option.mode}.label`)}
+              </span>
+              <span className="font-mono text-[10px] text-[#8a8f98] truncate">
+                {isThisLoading
+                  ? t(`explore:reelDownload.modes.${option.mode}.loading`)
+                  : t(`explore:reelDownload.modes.${option.mode}.subtitle`)}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
+  shortcode,
+  creatorHandle,
+  variant = 'card',
+  onNotify,
+  testIdPrefix,
+}) => {
+  useRequireNamespace('explore');
+  const { t } = useLanguage();
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-close on outside click/tap, Escape key, or any scroll
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (containerRef.current && target && !containerRef.current.contains(target)) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOpen(false);
+      }
+    };
+
+    const handleScroll = () => {
+      setIsOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown, true);
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [isOpen]);
+
+  const handleTriggerClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsOpen((prev) => !prev);
+  }, []);
+
+  const prefix = testIdPrefix || (variant === 'modal' ? 'modal-reel-download' : `videoradar-more-menu-${shortcode}`);
 
   const triggerClassName =
     variant === 'modal'
       ? `inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-[36px] md:min-h-[36px] rounded-[8px] md:rounded-[6px] border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
-          isOpen || isDownloading
-            ? 'bg-[#123138] border-[#38bdf8]/70 text-[#F3F5F7]'
-            : 'bg-[#0B0E11] border-[#222B35] text-[#CBD5E1] hover:text-[#F3F5F7] hover:border-[#3A4756] hover:bg-white/[0.06]'
+          isOpen
+            ? 'bg-[#191a1f] border-[#38bdf8]/70 text-[#f7f8f8]'
+            : 'bg-[#08090a] border-white/[0.12] text-[#d0d6e0] hover:text-[#f7f8f8] hover:border-white/[0.24] hover:bg-white/[0.06]'
         }`
       : `inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 md:rounded-[6px] md:border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
-          isOpen || isDownloading
-            ? 'md:bg-[#123138] md:border-[#38bdf8]/70 text-[#F3F5F7]'
-            : 'md:bg-[#0B0E11]/85 md:border-[#222B35] text-[#CBD5E1] md:hover:text-[#F3F5F7] md:hover:border-[#3A4756]'
+          isOpen
+            ? 'md:bg-[#191a1f] md:border-[#38bdf8]/70 text-[#f7f8f8]'
+            : 'md:bg-[#08090a]/85 md:border-white/[0.12] text-[#d0d6e0] md:hover:text-[#f7f8f8] md:hover:border-white/[0.24]'
         }`;
 
   return (
@@ -282,25 +344,19 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
         aria-label={t('explore:reelDownloadMenu.moreOptions')}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        title={isDownloading ? 'Downloading...' : t('explore:reelDownloadMenu.moreOptions')}
+        title={t('explore:reelDownloadMenu.moreOptions')}
         className={triggerClassName}
       >
         {variant === 'card' ? (
           <span
             className={`inline-flex items-center justify-center w-8 h-8 md:w-auto md:h-auto rounded-[8px] md:rounded-none border md:border-0 transition-colors duration-[120ms] ${
-              isOpen || isDownloading
-                ? 'bg-[#123138]/95 border-[#38bdf8]/70 md:bg-transparent'
-                : 'bg-[#0B0E11]/85 border-[#222B35] md:bg-transparent'
+              isOpen
+                ? 'bg-[#191a1f] border-[#38bdf8]/70 md:bg-transparent'
+                : 'bg-[#08090a]/85 border-white/[0.12] md:bg-transparent'
             }`}
           >
-            {isDownloading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
-            ) : (
-              <MoreHorizontal className="w-3.5 h-3.5" />
-            )}
+            <MoreHorizontal className="w-3.5 h-3.5" />
           </span>
-        ) : isDownloading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
         ) : (
           <MoreHorizontal className="w-4 h-4" />
         )}
@@ -312,44 +368,15 @@ export const ReelDownloadMenu: React.FC<ReelDownloadMenuProps> = ({
           aria-label={t('explore:reelDownloadMenu.downloadReelOptions')}
           data-testid={`${prefix}-dropdown`}
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-0 top-full mt-1.5 z-50 w-[212px] rounded-[10px] border border-[#25303D] bg-[#10151C]/95 backdrop-blur-md shadow-[0_14px_34px_rgba(0,0,0,0.68)] p-1.5 text-left"
+          className="absolute right-0 top-full mt-1.5 z-50 w-[216px] rounded-xl border border-white/[0.12] bg-[#111215] shadow-2xl p-1.5 text-left"
         >
-          <div className="px-2.5 pt-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8D99A6] select-none">{t('explore:reelDownloadMenu.download')}{' '}</div>
-          <div className="flex flex-col gap-0.5">
-            {DOWNLOAD_OPTIONS.map((option) => {
-              const isThisLoading = activeMode === option.mode;
-              const Icon = option.Icon;
-              return (
-                <button
-                  key={option.mode}
-                  type="button"
-                  role="menuitem"
-                  data-testid={`${prefix}-option-${option.mode}`}
-                  disabled={isDownloading}
-                  onClick={(e) => void handleDownloadClick(e, option)}
-                  className="w-full min-h-[44px] md:min-h-0 flex items-center gap-2.5 px-2.5 py-2 rounded-[7px] hover:bg-white/[0.06] active:bg-white/[0.09] text-left transition-colors duration-[110ms] cursor-pointer disabled:opacity-55 disabled:cursor-wait"
-                >
-                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-[#0B0E11] border border-[#222B35] shrink-0">
-                    {isThisLoading ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38bdf8]" />
-                    ) : (
-                      <Icon className={`w-3.5 h-3.5 ${option.iconColorClass}`} />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex flex-col leading-tight">
-                    <span className="font-body text-[12px] font-medium text-[#F3F5F7] truncate">
-                      {t(`explore:reelDownload.modes.${option.mode}.label`)}
-                    </span>
-                    <span className="font-mono text-[10px] text-[#8D99A6] truncate">
-                      {isThisLoading
-                        ? t(`explore:reelDownload.modes.${option.mode}.loading`)
-                        : t(`explore:reelDownload.modes.${option.mode}.subtitle`)}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <ReelDownloadMenuItems
+            shortcode={shortcode}
+            creatorHandle={creatorHandle}
+            testIdPrefix={prefix}
+            onNotify={onNotify}
+            onDone={() => setIsOpen(false)}
+          />
         </div>
       )}
     </div>

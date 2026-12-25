@@ -156,15 +156,16 @@ test('Wave 2 Part 3 — VideoRadar mobile cards expose Train Brain, visible Skip
     'Train Brain quick actions row must be visible on mobile (< md), not hidden md:flex'
   );
 
-  // Landscape hover-only Hide/Skip trap removed on mobile Skip button
+  // Duplicate top-right mobile Skip button removed (Hide lives inside the single ••• menu)
   assert.doesNotMatch(
     radarCard,
-    /videoradar-skip-btn-mobile-[\s\S]{0,400}sm:opacity-0/,
-    'Mobile Skip button must not have sm:opacity-0 hover trap on landscape phones'
+    /videoradar-skip-btn-mobile-/,
+    'Duplicate top-right mobile Skip button should stay removed in favor of ••• menu Hide action'
   );
 
-  // >= 44x44px tap targets on mobile top-right controls, More like this, Download menu, LinkToAgent, and footer CTAs
-  assert.match(radarCard, /videoradar-skip-btn-mobile-[\s\S]{0,450}min-w-\[44px\] min-h-\[44px\]/);
+  // >= 44x44px tap targets on mobile More/Hide menu, More like this, Download menu, LinkToAgent, and footer CTAs
+  assert.match(radarCard, /reel-card-more-btn-[\s\S]{0,450}min-w-\[44px\] min-h-\[44px\]/);
+  assert.match(radarCard, /videoradar-skip-btn-[\s\S]{0,450}min-h-\[44px\]/);
   assert.match(radarCard, /videoradar-more-like-this-btn-[\s\S]{0,650}min-h-\[44px\]/);
   assert.match(radarCard, /reel-save-vault-btn-[\s\S]{0,350}min-h-\[44px\]/);
   assert.match(radarCard, /reel-adapt-studio-btn-[\s\S]{0,450}min-h-\[44px\]/);
@@ -172,9 +173,8 @@ test('Wave 2 Part 3 — VideoRadar mobile cards expose Train Brain, visible Skip
   assert.match(downloadMenu, /min-w-\[44px\] min-h-\[44px\] md:min-w-0 md:min-h-0/);
   assert.match(linkToAgent, /min-w-\[44px\] min-h-\[44px\] md:min-w-0 md:min-h-0/);
 
-  // Language Auto-Filter & Creator DNA Niche surfaced in both mobile context strip and VideoRadarFiltersSheet
-  assert.match(feedView, /data-testid="videoradar-mobile-context-strip"/);
-  assert.match(feedView, /data-testid="videoradar-mobile-dna-niche-pill"/);
+  // Language Auto-Filter folded into localized Filters badge on mobile; Creator DNA Niche & Language surfaced in VideoRadarFiltersSheet
+  assert.match(feedView, /data-testid="videoradar-filters-btn"/);
   assert.match(feedView, /data-testid="videoradar-mobile-language-pill"/);
   assert.match(filtersSheet, /data-testid="videoradar-sheet-context-banner"/);
   assert.match(filtersSheet, /data-testid="videoradar-sheet-dna-niche-badge"/);

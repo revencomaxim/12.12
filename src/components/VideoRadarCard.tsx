@@ -18,7 +18,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { LinkToAgentButton } from './LinkToAgentButton';
-import { ReelDownloadMenu } from './ReelDownloadMenu';
+import { ReelDownloadMenuItems } from './ReelDownloadMenu';
 import {
   formatCompactMetric,
   formatEngagementPercent,
@@ -737,53 +737,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               data-testid={`videoradar-card-top-actions-${reel.shortcode}`}
               className="flex flex-nowrap items-center justify-end gap-0 md:gap-1 -mr-1.5 md:mr-0 -mt-1.5 md:mt-0 shrink-0 pointer-events-auto"
             >
-              <button
-                type="button"
-                data-testid={`videoradar-skip-btn-mobile-${reel.shortcode}`}
-                onClick={(e) => onSkipReel(e, reel)}
-                aria-label={t('explore:auto.hideAndSkip', { v1: reel.title })}
-                title={t('explore:videoRadarCard.hideSkip')}
-                className="inline-flex md:hidden items-center justify-center min-w-[44px] min-h-[44px] text-[#d0d6e0] hover:text-[#ef4444] transition-colors duration-[120ms] cursor-pointer shrink-0"
-              >
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-[8px] border bg-[#08090a]/85 border-white/[0.12] hover:border-[#ef4444]/60">
-                  <EyeOff className="w-3.5 h-3.5" />
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => onQuickVaultToggle(e, reel)}
-                aria-label={reel.vault_saved ? t('explore:auto.removeFromVault') : t('explore:vaultHookBank.saveToVault')}
-                title={reel.vault_saved ? t('explore:auto.savedInVault') : t('explore:vaultHookBank.saveToVault')}
-                className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 md:rounded-[6px] md:border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
-                  reel.vault_saved
-                    ? 'md:bg-[#ffffff] md:border-[#ffffff] text-[#08090a]'
-                    : 'md:bg-[#08090a]/85 md:border-white/[0.12] text-[#f7f8f8] md:hover:border-white/[0.26]'
-                }`}
-              >
-                <span
-                  className={`inline-flex items-center justify-center w-8 h-8 md:w-auto md:h-auto rounded-[8px] md:rounded-none border md:border-0 transition-colors duration-[120ms] ${
-                    reel.vault_saved
-                      ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] md:bg-transparent'
-                      : 'bg-[#08090a]/85 border-white/[0.12] md:bg-transparent'
-                  }`}
-                >
-                  {reel.vault_saved ? (
-                    <BookmarkCheck className="w-3.5 h-3.5" />
-                  ) : (
-                    <Bookmark className="w-3.5 h-3.5" />
-                  )}
-                </span>
-              </button>
               <LinkToAgentButton
                 variant="icon"
                 testId={`radar-link-agent-${reel.shortcode}`}
                 asset={linkToAgentAsset}
-              />
-              <ReelDownloadMenu
-                shortcode={reel.shortcode}
-                creatorHandle={reel.creator_handle}
-                variant="card"
-                onNotify={onShowToast}
               />
             </div>
           </div>
@@ -1050,7 +1007,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   aria-label={t('explore:videoRadarCard.reelQuickActions')}
                   data-testid={`reel-card-more-menu-${reel.shortcode}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 bottom-full mb-1.5 z-40 w-44 rounded-xl border border-white/[0.12] bg-[#111215] p-1 shadow-2xl space-y-0.5"
+                  className="absolute right-0 bottom-full mb-1.5 z-40 w-56 max-h-[70dvh] overflow-y-auto rounded-xl border border-white/[0.12] bg-[#111215] p-1.5 shadow-2xl space-y-0.5"
                 >
                   <button
                     type="button"
@@ -1120,6 +1077,18 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       </span>
                     </button>
                   )}
+
+                  <div className="my-1 border-t border-white/[0.08]" />
+
+                  <ReelDownloadMenuItems
+                    shortcode={reel.shortcode}
+                    creatorHandle={reel.creator_handle}
+                    testIdPrefix={`reel-card-more-menu-${reel.shortcode}-download`}
+                    onNotify={onShowToast}
+                    onDone={() => setCardMoreMenuOpen(false)}
+                  />
+
+                  <div className="my-1 border-t border-white/[0.08]" />
 
                   <button
                     type="button"

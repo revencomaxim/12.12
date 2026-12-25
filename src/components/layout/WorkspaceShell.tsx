@@ -878,46 +878,48 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             </ToolHintWrapper>
           )}
 
-          {/* Contextual Page Guide & 6-Step Tour Trigger */}
-          <div ref={guideMenuRef} className="relative">
-            <ToolHintWrapper
-              enabled={toolHintsEnabled && !guidePopoverOpen}
-              label={t('nav.shell.pageGuideHintLabel')}
-              hint={t('nav.shell.pageGuideHintDesc')}
-            >
-              <button
-                type="button"
-                data-testid="desktop-guide-btn"
-                onClick={() => {
-                  setQuickCreateMenuOpen(false);
-                  setAccountMenuOpen(false);
-                  setGuidePopoverOpen((open) => !open);
-                }}
-                aria-label={t('guide.pageGuideAria')}
-                aria-expanded={guidePopoverOpen}
-                aria-haspopup="dialog"
-                className={`youtumax-float-pill relative w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
-                  guidePopoverOpen
-                    ? 'border-white/[0.20] text-[#f7f8f8] bg-[#191a1f]'
-                    : tourStatus === 'pending'
-                      ? 'border-[#7c3aed]/50 text-[#e9d5ff] hover:border-[#7c3aed]/80'
-                      : 'border-white/[0.09] text-[#8a8f98] hover:border-white/[0.16] hover:text-[#f7f8f8]'
-                }`}
+          {/* Contextual Page Guide & 6-Step Tour Trigger (auto-hidden once tour is completed; Replay Tour stays in Account Menu & Studio Settings) */}
+          {tourStatus !== 'completed' && (
+            <div ref={guideMenuRef} className="relative">
+              <ToolHintWrapper
+                enabled={toolHintsEnabled && !guidePopoverOpen}
+                label={t('nav.shell.pageGuideHintLabel')}
+                hint={t('nav.shell.pageGuideHintDesc')}
               >
-                <HelpCircle className="w-4 h-4" />
-              </button>
-            </ToolHintWrapper>
+                <button
+                  type="button"
+                  data-testid="desktop-guide-btn"
+                  onClick={() => {
+                    setQuickCreateMenuOpen(false);
+                    setAccountMenuOpen(false);
+                    setGuidePopoverOpen((open) => !open);
+                  }}
+                  aria-label={t('guide.pageGuideAria')}
+                  aria-expanded={guidePopoverOpen}
+                  aria-haspopup="dialog"
+                  className={`youtumax-float-pill relative w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-[#111215]/90 backdrop-blur-md border flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7c3aed]/70 ${
+                    guidePopoverOpen
+                      ? 'border-white/[0.20] text-[#f7f8f8] bg-[#191a1f]'
+                      : tourStatus === 'pending'
+                        ? 'border-[#7c3aed]/50 text-[#e9d5ff] hover:border-[#7c3aed]/80'
+                        : 'border-white/[0.09] text-[#8a8f98] hover:border-white/[0.16] hover:text-[#f7f8f8]'
+                  }`}
+                >
+                  <HelpCircle className="w-4 h-4" />
+                </button>
+              </ToolHintWrapper>
 
-            <WorkspaceTooltipGuidePopover
-              open={guidePopoverOpen}
-              onClose={() => setGuidePopoverOpen(false)}
-              surfaceKey={activeSurfaceKey}
-              tourCompleted={tourStatus === 'completed'}
-              toolHintsEnabled={toolHintsEnabled}
-              onToggleToolHints={handleToggleToolHints}
-              onStartTour={onStartProductTour ? handleLaunchTour : undefined}
-            />
-          </div>
+              <WorkspaceTooltipGuidePopover
+                open={guidePopoverOpen}
+                onClose={() => setGuidePopoverOpen(false)}
+                surfaceKey={activeSurfaceKey}
+                tourCompleted={false}
+                toolHintsEnabled={toolHintsEnabled}
+                onToggleToolHints={handleToggleToolHints}
+                onStartTour={onStartProductTour ? handleLaunchTour : undefined}
+              />
+            </div>
+          )}
 
           {/* Unified + New Quick Create Menu */}
           <div ref={quickCreateMenuRef} className="relative">
@@ -1393,29 +1395,31 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     }}
                   />
 
-                  <button
-                    type="button"
-                    data-testid="mobile-guide-btn"
-                    onClick={() => {
-                      setMobileHubOpen(false);
-                      setMobileHelperSheetOpen(false);
-                      setMobileQuickCreateOpen(false);
-                      setAccountMenuOpen(false);
-                      setMobileGuideOpen(true);
-                    }}
-                    aria-label={t('guide.pageGuideAria')}
-                    aria-expanded={mobileGuideOpen}
-                    aria-haspopup="dialog"
-                    className={`hidden min-[430px]:inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#111215] transition-colors cursor-pointer ${
-                      mobileGuideOpen
-                        ? 'border-white/[0.20] text-[#f7f8f8] bg-[#191a1f]'
-                        : tourStatus === 'pending'
-                          ? 'border-[#7c3aed]/50 text-[#e9d5ff]'
-                          : 'border-white/[0.09] text-[#8a8f98]'
-                    }`}
-                  >
-                    <HelpCircle className="w-4 h-4 shrink-0" />
-                  </button>
+                  {tourStatus !== 'completed' && (
+                    <button
+                      type="button"
+                      data-testid="mobile-guide-btn"
+                      onClick={() => {
+                        setMobileHubOpen(false);
+                        setMobileHelperSheetOpen(false);
+                        setMobileQuickCreateOpen(false);
+                        setAccountMenuOpen(false);
+                        setMobileGuideOpen(true);
+                      }}
+                      aria-label={t('guide.pageGuideAria')}
+                      aria-expanded={mobileGuideOpen}
+                      aria-haspopup="dialog"
+                      className={`hidden min-[430px]:inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#111215] transition-colors cursor-pointer ${
+                        mobileGuideOpen
+                          ? 'border-white/[0.20] text-[#f7f8f8] bg-[#191a1f]'
+                          : tourStatus === 'pending'
+                            ? 'border-[#7c3aed]/50 text-[#e9d5ff]'
+                            : 'border-white/[0.09] text-[#8a8f98]'
+                      }`}
+                    >
+                      <HelpCircle className="w-4 h-4 shrink-0" />
+                    </button>
+                  )}
 
                   <div ref={mobileAccountMenuRef} className="relative">
                     <button
@@ -1719,7 +1723,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         onQuickPhotoNote={onOpenImageNoteCapture}
         onQuickIgStories={onOpenQuickIgStories}
         onQuickGuidedScript={onOpenGuidedScript}
-        onStartTour={onStartProductTour ? handleLaunchTour : undefined}
+        onStartTour={onStartProductTour && tourStatus !== 'completed' ? handleLaunchTour : undefined}
       />
 
       {/* Mobile OS Full Daily Brief Sheet (strictly unmounted when closed) */}
