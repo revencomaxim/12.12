@@ -3,6 +3,87 @@
  * Search Intent Gate, Reference Video Filter, and Canonical YouTuMax Route Manifest.
  */
 
+import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
+import { foldForMatch } from '../src/utils/textFoldUtils.ts';
+
+function detectPolicyTextLanguage(text: string, languageHint?: string | null): UiLanguage {
+  const hint = String(languageHint || '').trim().toLowerCase();
+  if (hint) {
+    if (hint === 'ru' || hint === 'rus' || hint.startsWith('ru-') || hint.startsWith('ru_') || /russian|русск/i.test(hint)) {
+      return 'ru';
+    }
+    if (hint === 'de' || hint === 'deu' || hint === 'ger' || hint.startsWith('de-') || hint.startsWith('de_') || /german|deutsch/i.test(hint)) {
+      return 'de';
+    }
+    if (hint === 'ro' || hint === 'ron' || hint === 'rum' || hint.startsWith('ro-') || hint.startsWith('ro_') || /romanian|rom[âa]n/i.test(hint)) {
+      return 'ro';
+    }
+    if (hint === 'es' || hint === 'spa' || hint.startsWith('es-') || hint.startsWith('es_') || /spanish|espa[ñn]ol/i.test(hint)) {
+      return 'es';
+    }
+    if (hint === 'fr' || hint === 'fra' || hint === 'fre' || hint.startsWith('fr-') || hint.startsWith('fr_') || /french|fran[çc]ais/i.test(hint)) {
+      return 'fr';
+    }
+    if (hint === 'it' || hint === 'ita' || hint.startsWith('it-') || hint.startsWith('it_') || /italian|italiano/i.test(hint)) {
+      return 'it';
+    }
+    if (hint === 'pt' || hint === 'por' || hint.startsWith('pt-') || hint.startsWith('pt_') || /portuguese|portugu[êe]s/i.test(hint)) {
+      return 'pt';
+    }
+    if (hint === 'en' || hint === 'eng' || hint.startsWith('en-') || hint.startsWith('en_') || /english/i.test(hint)) {
+      return 'en';
+    }
+    const normalized = normalizeUiLanguage(hint);
+    if (normalized !== 'en') return normalized;
+  }
+
+  const sample = String(text || '');
+  if (/[\u0400-\u04FF]/.test(sample)) return 'ru';
+  if (
+    /(?<![\p{L}\p{N}])(?:dauer|sekunden|wörter|worte|gesprochen|visuell|bildschirmtext|nicht|aber|oder|über)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'de';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:durat[ăa]|secunde|cuvinte|vizual|text\s+pe\s+ecran|pentru|despre|replic[ăa])(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'ro';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:duraci[óo]n|segundos|palabras|guion|gui[óo]n|locuci[óo]n|hablado|texto\s+en\s+pantalla)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'es';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:dur[ée]e|secondes|mots|voix\s+off|visuel|texte\s+[àa]\s+l['’][ée]cran|parl[ée])(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'fr';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:durata|secondi|parole|visivo|testo\s+(?:su|a)\s+schermo|parlato|voce\s+fuori\s+campo)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'it';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:dura[çc][ãa]o|palavras|roteiro|locu[çc][ãa]o|falado|texto\s+na\s+tela|c[âa]mera)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'pt';
+  }
+  return 'en';
+}
+
 export interface TabooScanResult {
   matched: string[];
   clean: boolean;
@@ -136,43 +217,58 @@ const NEUTRAL_TABOO_REPLACEMENTS: Array<[RegExp, string]> = [
  */
 export function sanitizeTabooWordsDeterministic(
   text: string,
-  tabooWords: string[]
+  tabooWords: string[],
+  languageHint?: string | null
 ): { text: string; matched: string[]; modified: boolean } {
   const matched = scanTextForTabooWords(text, tabooWords);
   if (matched.length === 0) {
     return { text, matched: [], modified: false };
   }
 
+  const detectedLang = detectPolicyTextLanguage(text, languageHint);
   let next = text;
   for (const term of matched) {
     const rx = buildTabooTermRegex(term);
     if (!rx) continue;
 
-    // Check if we have a clean natural replacement
-    let replacement = 'key upgrade';
-    for (const [pattern, neutral] of NEUTRAL_TABOO_REPLACEMENTS) {
-      if (pattern.test(term)) {
-        replacement = neutral;
+    // Check if we have a clean natural replacement (English-only buzzwords)
+    let replacement: string | null = null;
+    if (detectedLang === 'en' && !/[^\x00-\x7F]/.test(term)) {
+      for (const [pattern, neutral] of NEUTRAL_TABOO_REPLACEMENTS) {
+        if (pattern.test(term)) {
+          replacement = neutral;
+          pattern.lastIndex = 0;
+          break;
+        }
         pattern.lastIndex = 0;
-        break;
       }
-      pattern.lastIndex = 0;
+      if (replacement === null) {
+        replacement = 'practical shift';
+      }
+    } else {
+      // Non-English text or non-ASCII taboo term: omit cleanly rather than injecting English words
+      replacement = '';
     }
 
     // Replace quoted occurrences cleanly first (e.g. `"GAME-CHANGER"` -> `practical shift`)
     const quotedRx = new RegExp(
-      `["'“”‘’]\\s*${rx.source}\\s*["'“”‘’]`,
+      `["'“”‘’«»„]\\s*${rx.source}\\s*["'“”‘’«»„]`,
       'giu'
     );
     next = next.replace(quotedRx, replacement);
     next = next.replace(rx, replacement);
   }
 
-  // Clean up any double spaces or awkward article collisions ("a key upgrade" / "an practical")
+  // Clean up double spaces, dangling punctuation spacing, or English article collisions
   next = next
-    .replace(/\b(an)\s+(?=[bcdfghjklmnpqrstvwxyz])/gi, 'a ')
     .replace(/[ \t]{2,}/g, ' ')
-    .replace(/ +([,.;:!?])/g, '$1');
+    .replace(/ +([,.;:!?])/g, '$1')
+    .replace(/([(\[«„])\s+/g, '$1')
+    .replace(/\s+([)\]»”])/g, '$1')
+    .replace(/^\s+/gm, (m) => (m.includes('\n') ? m : ''));
+  if (detectedLang === 'en') {
+    next = next.replace(/\b(an)\s+(?=[bcdfghjklmnpqrstvwxyz])/gi, 'a ');
+  }
 
   return { text: next, matched, modified: next !== text };
 }
@@ -249,18 +345,18 @@ export async function enforceTabooPolicy(params: {
 /* -------------------------------------------------------------------------- */
 
 const NON_SPOKEN_LABEL_LINE_RE =
-  /^\s*(?:[-*•]\s*)?(?:\*{1,2})?(?:visual(?:\s+cue|\s+direction|\s+shot|\s+hook)?|camera(?:\s*&\s*framing)?|framing|lighting|b-?roll|audio(?:\s*\/\s*(?:sfx|cut\s+cue))?|sfx|music|on-?screen\s+text|text\s+overlay|caption\s+overlay|sticker|interactive\s+sticker|goal|target\s+length|runtime|word\s+count|estimated\s+duration|notes?|source\s+asset|format|why\s+it\s+works|cta\s+note|delivery\s+cue)(?:\*{1,2})?\s*:/i;
+  /^\s*(?:[-*•]\s*)?(?:\*{1,2})?(?:visual(?:\s+cue|\s+direction|\s+shot|\s+hook)?|camera(?:\s*&\s*framing)?|framing|lighting|b-?roll|audio(?:\s*\/\s*(?:sfx|cut\s+cue))?|sfx|music|on-?screen\s+text|ost|text\s+overlay|caption\s+overlay|sticker|interactive\s+sticker|goal|target\s+length|runtime|word\s+count|estimated\s+duration|notes?|source\s+asset|format|why\s+it\s+works|cta\s+note|delivery\s+cue|visuell(?:e[rs]?\s+(?:hinweis|aufnahme|anweisung))?|kamera(?:\s*&\s*bildausschnitt)?|bildschirmtext|text\s+im\s+bild|einblendung|ton|musik|ziel|dauer|wortzahl|hinweis(?:e)?|vizual|camer[ăa](?:\s*și\s*încadrare)?|text\s+pe\s+ecran|suprapunere\s+text|sunet|muzic[ăa]|obiectiv|durat[ăa]|num[ăa]r\s+de\s+cuvinte|not[ăae]|c[áa]mara|texto\s+en\s+pantalla|sonido|m[úu]sica|objetivo|duraci[óo]n|conteo\s+de\s+palabras|visuel|cam[ée]ra|texte\s+[àa]\s+l['’][ée]cran|son|musique|objectif|dur[ée]e|nombre\s+de\s+mots|visivo|inquadratura|testo\s+(?:su|a)\s+schermo|suono|obiettivo|durata|conteggio\s+parole|c[âa]mera|texto\s+na\s+tela|som|dura[çc][ãa]o|contagem\s+de\s+palavras|визуал(?:ьн\p{L}*)?|кадр|камера|план|свет|монтаж|текст\s+на\s+экране|титр\p{L}*|на\s+экране|звук|музыка|аудио|цель|длительность|хронометраж|количество\s+слов|заметк\p{L}*|формат|почему\s+это\s+работает)(?:\*{1,2})?\s*:/iu;
 
 const SPOKEN_LABEL_PREFIX_RE =
-  /^\s*(?:[-*•>]\s*)?(?:\*{1,2})?(?:spoken(?:\s+line|\s+script|\s+dialogue|\s+hook)?|voiceover|vo|dialogue|narration|say|script|hook\s+line|cta\s+line|hablado|guion|guión|locución)(?:\s*\([^)]*\))?(?:\*{1,2})?\s*:\s*/i;
+  /^\s*(?:[-*•>]\s*)?(?:\*{1,2})?(?:spoken(?:\s+line|\s+script|\s+dialogue|\s+hook)?|voiceover|vo|dialogue|narration|say|script|hook\s+line|cta\s+line|gesprochen(?:er\s+text)?|sprecher(?:text)?|off-?stimme|stimme|vorbit|text\s+vorbit|replic[ăa]|voce|nara[țt]iune|discurs|hablado|guion|gui[óo]n|locuci[óo]n|di[áa]logo|voz\s+en\s+off|parl[ée]|texte\s+parl[ée]|voix\s+off|parlato|testo\s+parlato|voce\s+fuori\s+campo|dialogo|narrazione|falado|locu[çc][ãa]o|roteiro|voz\s+off|narra[çc][ãa]o|речь|голос(?:\s+за\s+кадром)?|озвучка|текст\s+в\s+кадре|реплика|диалог|слова|сценарий)(?:\s*\([^)]*\))?(?:\*{1,2})?\s*:\s*/iu;
 
 const BEAT_HEADING_PREFIX_RE =
-  /^\s*(?:#{1,6}\s*)?(?:\*{1,2})?(?:(?:hook|beat|scene|shot|step|slide|frame|part|intro|body|proof|payoff|cta|outro)\s*(?:\d{0,2})?(?:\s*[—–\-:|·]\s*[^:\n]{0,45})?)(?:\(\s*\d+[:.]?\d*\s*[–—-]\s*\d+[:.]?\d*s?\s*\))?(?:\*{1,2})?\s*$/i;
+  /^\s*(?:#{1,6}\s*)?(?:\*{1,2})?(?:(?:hook|beat|scene|shot|step|slide|frame|part|intro|body|proof|payoff|cta|outro|szene|schritt|einstieg|scen[ăa]|escena|sc[èe]ne|scena|cena|сцена|бит|шаг|кадр|хук|вступление|основная\s+часть|финал)\s*(?:\d{0,2})?(?:\s*[—–\-:|·]\s*[^:\n]{0,45})?)(?:\(\s*\d+[:.]?\d*\s*[–—-]\s*\d+[:.]?\d*s?\s*\))?(?:\*{1,2})?\s*$/iu;
 
 /**
  * Extracts only the speakable dialogue from a script/reply, stripping stage directions,
  * bracketed `[visual cues]`, parenthetical delivery notes `(pause 0.5s)`, Markdown headings,
- * beat labels, and visual/camera/metadata lines.
+ * beat labels, and visual/camera/metadata lines across all 8 supported languages.
  */
 export function extractSpokenDialogueForCounting(rawText: string): string {
   const normalized = String(rawText || '').replace(/\r\n/g, '\n');
@@ -280,7 +376,7 @@ export function extractSpokenDialogueForCounting(rawText: string): string {
 
     // Skip summary/meta lines that discuss word counts or runtimes rather than spoken script
     if (
-      /^\s*(?:[-*•]\s*)?(?:\*{1,2})?(?:total\s+)?(?:spoken\s+words?|word\s+count|estimated\s+(?:runtime|duration)|pacing|wpm|timing\s+check|duración|conteo\s+de\s+palabras)/i.test(
+      /^\s*(?:[-*•]\s*)?(?:\*{1,2})?(?:total\s+)?(?:spoken\s+words?|word\s+count|estimated\s+(?:runtime|duration)|pacing|wpm|timing\s+check|zeitcheck|gesch[äa]tzte\s+dauer|wortanzahl|verificare\s+durat[ăa]|durat[ăa]\s+estimat[ăa]|control\s+de\s+duraci[óo]n|duraci[óo]n|conteo\s+de\s+palabras|v[ée]rification\s+dur[ée]e|dur[ée]e\s+estim[ée]e|controllo\s+durata|durata\s+stimata|checagem\s+de\s+tempo|dura[çc][ãa]o\s+estimada|проверка\s+хронометража|длительность|хронометраж|количество\s+слов)/iu.test(
         trimmed
       )
     ) {
@@ -308,9 +404,9 @@ export function extractSpokenDialogueForCounting(rawText: string): string {
     .join(' ')
     // Strip bracketed [visual / stage cues]
     .replace(/\[[^\]]*\]/g, ' ')
-    // Strip parenthetical stage/delivery directions like (pause 0.5s), (warm tone), (0:00-0:03)
+    // Strip parenthetical stage/delivery directions like (pause 0.5s), (warm tone), (0:00-0:03), (пауза 0.5с)
     .replace(
-      /\((?:[^)]*(?:pause|beat|smile|lean|cut|zoom|camera|shot|tone|pace|whisper|sigh|sec|second|0:\d|s\b|b-roll|music|sfx|slow|fast|gentle|soft|calm)[^)]*)\)/gi,
+      /\((?:[^)]*(?:pause|beat|smile|lean|cut|zoom|camera|shot|tone|pace|whisper|sigh|sec|second|0:\d|s\b|b-roll|music|sfx|slow|fast|gentle|soft|calm|l[äa]cheln|pauz[ăa]|pausa|пауза|улыбка|ш[её]пот|сек|камера|крупный\s+план)[^)]*)\)/giu,
       ' '
     )
     // Strip markdown bold/italic/backtick markers
@@ -398,16 +494,69 @@ export function validateSpokenDuration(
   };
 }
 
+const LOCALIZED_TIMING_FORMATTERS: Readonly<
+  Record<
+    UiLanguage,
+    {
+      inlineRuntime: (sec: string, words: number, wpm: number) => string;
+      approxRuntime: (sec: string, words: number, wpm: number) => string;
+      timingCheck: (sec: string, words: number, wpm: number) => string;
+    }
+  >
+> = {
+  en: {
+    inlineRuntime: (sec, words, wpm) => `${sec}s (${words} spoken words at ${wpm} WPM)`,
+    approxRuntime: (sec, words, wpm) => `~${sec}s (${words} spoken words at ${wpm} WPM)`,
+    timingCheck: (sec, words, wpm) => `Timing check: ${words} spoken words at ${wpm} WPM = ${sec}s.`,
+  },
+  de: {
+    inlineRuntime: (sec, words, wpm) => `${sec} s (${words} gesprochene Wörter bei ${wpm} WPM)`,
+    approxRuntime: (sec, words, wpm) => `~${sec} s (${words} gesprochene Wörter bei ${wpm} WPM)`,
+    timingCheck: (sec, words, wpm) => `Zeitcheck: ${words} gesprochene Wörter bei ${wpm} WPM = ${sec} s.`,
+  },
+  ro: {
+    inlineRuntime: (sec, words, wpm) => `${sec}s (${words} cuvinte vorbite la ${wpm} WPM)`,
+    approxRuntime: (sec, words, wpm) => `~${sec}s (${words} cuvinte vorbite la ${wpm} WPM)`,
+    timingCheck: (sec, words, wpm) => `Verificare durată: ${words} cuvinte vorbite la ${wpm} WPM = ${sec}s.`,
+  },
+  es: {
+    inlineRuntime: (sec, words, wpm) => `${sec}s (${words} palabras habladas a ${wpm} WPM)`,
+    approxRuntime: (sec, words, wpm) => `~${sec}s (${words} palabras habladas a ${wpm} WPM)`,
+    timingCheck: (sec, words, wpm) => `Control de duración: ${words} palabras habladas a ${wpm} WPM = ${sec}s.`,
+  },
+  fr: {
+    inlineRuntime: (sec, words, wpm) => `${sec}s (${words} mots parlés à ${wpm} MPM)`,
+    approxRuntime: (sec, words, wpm) => `~${sec}s (${words} mots parlés à ${wpm} MPM)`,
+    timingCheck: (sec, words, wpm) => `Vérification durée : ${words} mots parlés à ${wpm} MPM = ${sec}s.`,
+  },
+  it: {
+    inlineRuntime: (sec, words, wpm) => `${sec}s (${words} parole parlate a ${wpm} WPM)`,
+    approxRuntime: (sec, words, wpm) => `~${sec}s (${words} parole parlate a ${wpm} WPM)`,
+    timingCheck: (sec, words, wpm) => `Controllo durata: ${words} parole parlate a ${wpm} WPM = ${sec}s.`,
+  },
+  pt: {
+    inlineRuntime: (sec, words, wpm) => `${sec}s (${words} palavras faladas a ${wpm} PPM)`,
+    approxRuntime: (sec, words, wpm) => `~${sec}s (${words} palavras faladas a ${wpm} PPM)`,
+    timingCheck: (sec, words, wpm) => `Checagem de tempo: ${words} palavras faladas a ${wpm} PPM = ${sec}s.`,
+  },
+  ru: {
+    inlineRuntime: (sec, words, wpm) => `${sec} с (${words} произносимых слов при ${wpm} слов/мин)`,
+    approxRuntime: (sec, words, wpm) => `~${sec} с (${words} произносимых слов при ${wpm} слов/мин)`,
+    timingCheck: (sec, words, wpm) => `Проверка хронометража: ${words} произносимых слов при ${wpm} слов/мин = ${sec} с.`,
+  },
+};
+
 /**
  * Deterministically reconciles any self-reported word count or spoken runtime claim inside the
  * Agent reply against the real verified spoken word count and WPM formula so false claims
  * (e.g. "36 words" when there are 56, or "strictly 20.0s" when 42 words @ 125 WPM = 20.2s)
- * are corrected honestly.
+ * are corrected honestly in the reply's own language.
  */
 export function reconcileClaimedRuntimeAndWordCounts(
   text: string,
   wpm: number,
-  targetSeconds?: number | null
+  targetSeconds?: number | null,
+  languageHint?: string | null
 ): { text: string; metrics: SpokenRuntimeMetrics; reconciled: boolean } {
   const spokenWords = countSpokenWords(text);
   const metrics = computeSpokenRuntime(spokenWords, wpm);
@@ -415,8 +564,10 @@ export function reconcileClaimedRuntimeAndWordCounts(
     return { text, metrics, reconciled: false };
   }
 
+  const lang = detectPolicyTextLanguage(text, languageHint);
+  const fmt = LOCALIZED_TIMING_FORMATTERS[lang];
   let next = text;
-  const runtimeLabel = `${metrics.actualSeconds.toFixed(1)}s`;
+  const secStr = metrics.actualSeconds.toFixed(1);
 
   // Fix explicit claimed word counts like "(36 words)", "32 palabras", "40 слов", "38 mots"
   next = next.replace(
@@ -434,31 +585,31 @@ export function reconcileClaimedRuntimeAndWordCounts(
 
   // Fix false "strictly 20.0s" / "exact 20s" claims when actual decimal runtime differs
   next = next.replace(
-    /(?<![\p{L}\p{N}])(?:strictly|exactly|genau|exactamente|exactement|esattamente|exatamente|ровно|точно)\s+(\d{1,3}(?:\.\d)?)\s*(?:s|sec(?:ond)?s?|sek(?:unden)?|secunde|segundos?|secondes?|secondi|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/giu,
+    /(?<![\p{L}\p{N}])(?:strictly|exactly|genau|exactamente|exactement|esattamente|exatamente|ровно|точно)\s+(\d{1,3}(?:\.\d)?)\s*(?:s|sec(?:ond)?s?|sek(?:unden)?|secunde|segundos?|secondes?|secondi|с|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/giu,
     (full, claimedSecRaw) => {
       const claimedSec = Number.parseFloat(claimedSecRaw);
       if (Number.isFinite(claimedSec) && Math.abs(claimedSec - metrics.actualSeconds) >= 0.1) {
-        return `~${runtimeLabel} (${spokenWords} spoken words at ${metrics.wpm} WPM)`;
+        return fmt.approxRuntime(secStr, spokenWords, metrics.wpm);
       }
       return full;
     }
   );
 
   // If the reply contains an explicit runtime summary line (e.g. "Estimated runtime: 15s" or "Длительность: 20 сек"),
-  // replace its seconds with the verified decimal runtime.
+  // replace its seconds with the verified decimal runtime in the localized language.
   next = next.replace(
-    /((?:estimated\s+)?(?:spoken\s+)?(?:runtime|duration|pacing|timing|duración|dauer|durată|durée|durata|duração|длительность|хронометраж)\s*[:—-]\s*~?\s*)(\d{1,3}(?:\.\d)?)\s*(?:s|sec(?:ond)?s?|segundos?|sekunden?|secunde|secondes?|secondi|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/giu,
-    (_m, prefix) => `${prefix}${runtimeLabel} (${spokenWords} spoken words at ${metrics.wpm} WPM)`
+    /((?:estimated\s+)?(?:spoken\s+)?(?:runtime|duration|pacing|timing|duración|dauer|durată|durée|durata|duração|длительность|хронометраж)\s*[:—-]\s*~?\s*)(\d{1,3}(?:\.\d)?)\s*(?:s|sec(?:ond)?s?|segundos?|sekunden?|secunde|segundos?|secondes?|secondi|с|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/giu,
+    (_m, prefix) => `${prefix}${fmt.inlineRuntime(secStr, spokenWords, metrics.wpm)}`
   );
 
-  // If a target duration was requested and there's no runtime summary yet, append a concise verified timing note
+  // If a target duration was requested and there's no runtime summary yet, append a concise localized timing note
   if (
     targetSeconds &&
     Math.abs(metrics.actualSeconds - targetSeconds) >= 0.1 &&
-    !/\d+(?:\.\d)?s\s*\(\d+\s+(?:spoken\s+)?words/i.test(next) &&
-    !/\b\d+\s+WPM\b/i.test(next)
+    !/\d+(?:\.\d)?\s*(?:s|с)\s*\(\d+\s+(?:spoken\s+words|gesprochene\s+wörter|cuvinte\s+vorbite|palabras\s+habladas|mots\s+parlés|parole\s+parlate|palavras\s+faladas|произносимых\s+слов)/iu.test(next) &&
+    !/(?<![\p{L}\p{N}])\d+\s+(?:WPM|MPM|PPM|слов\/мин)(?![\p{L}\p{N}])/iu.test(next)
   ) {
-    next = `${next.trim()}\n\nTiming check: ${spokenWords} spoken words at ${metrics.wpm} WPM = ${runtimeLabel}.`;
+    next = `${next.trim()}\n\n${fmt.timingCheck(secStr, spokenWords, metrics.wpm)}`;
   }
 
   return {
@@ -691,10 +842,24 @@ const OFF_TOPIC_RECIPE_FOOD_RE =
   /\b(french\s+toast|rice\s+bowl|fried\s+rice|pancake\s+recipe|nasi\s+goreng|mie\s+goreng|pasta\s+recipe|chicken\s+curry|brownie\s+recipe|smoothie\s+bowl)\b/i;
 
 const NICHE_STOP_WORDS = new Set([
+  // English
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'about', 'into', 'how',
   'what', 'why', 'creator', 'content', 'video', 'videos', 'reel', 'reels', 'short', 'shorts',
   'instagram', 'tiktok', 'youtube', 'social', 'media', 'tips', 'guide', 'daily', 'channel',
-  'для', 'как', 'что', 'про', 'видео', 'контент', 'канал', 'рилс', 'шортс', 'советы',
+  // German (folded)
+  'fur', 'tipps', 'mit', 'der', 'die', 'das', 'und', 'von', 'uber', 'ein', 'eine', 'kanal', 'inhalte',
+  // Romanian (folded)
+  'pentru', 'despre', 'cum', 'din', 'sau', 'sfaturi', 'continut', 'clipuri', 'canal',
+  // Spanish (folded)
+  'para', 'sobre', 'con', 'los', 'las', 'del', 'consejos', 'contenido', 'guion',
+  // French (folded)
+  'pour', 'sur', 'avec', 'les', 'des', 'conseils', 'contenu', 'chaine',
+  // Italian (folded)
+  'per', 'degli', 'delle', 'consigli', 'contenuto', 'canale',
+  // Portuguese (folded)
+  'com', 'dos', 'das', 'dicas', 'conteudo',
+  // Russian
+  'для', 'как', 'что', 'про', 'это', 'без', 'при', 'или', 'видео', 'контент', 'канал', 'рилс', 'шортс', 'советы', 'идеи',
 ]);
 
 export function extractNicheKeywords(nicheText: string): string[] {
@@ -702,7 +867,7 @@ export function extractNicheKeywords(nicheText: string): string[] {
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .map((t) => t.trim())
-    .filter((t) => t.length >= 3 && !NICHE_STOP_WORDS.has(t));
+    .filter((t) => t.length >= 3 && !NICHE_STOP_WORDS.has(t) && !NICHE_STOP_WORDS.has(foldForMatch(t)));
   return Array.from(new Set(tokens)).slice(0, 12);
 }
 
@@ -711,10 +876,32 @@ function matchesTargetLanguageHeuristic(text: string, targetLanguage: string): b
   const sample = String(text || '').trim();
   if (!sample) return true;
 
+  const isCyrillicTarget =
+    lang === 'ru' ||
+    lang === 'rus' ||
+    lang.startsWith('ru-') ||
+    lang.startsWith('ru_') ||
+    /russian|русск|cyrillic|ukrainian|bulgarian/i.test(lang);
+  if (isCyrillicTarget) {
+    const cyrillicChars = sample.match(/[\u0400-\u04FF]/g)?.length ?? 0;
+    const latinChars = sample.match(/[a-zA-Z]/g)?.length ?? 0;
+    const otherNonCyrillic = sample.match(/[\u0600-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g)?.length ?? 0;
+    if (otherNonCyrillic >= 3) {
+      return false;
+    }
+    // Reject purely Latin/English reference clips when the creator specifically targets Russian/Cyrillic
+    if (latinChars >= 12 && cyrillicChars < 2) {
+      return false;
+    }
+    return true;
+  }
+
   // Reject non-Latin scripts (CJK, Cyrillic, Arabic, Thai, Devanagari) when target is a Latin-script language
-  const isLatinTarget = /english|spanish|español|german|deutsch|french|français|italian|italiano|portuguese|português|romanian|română/i.test(
-    lang
-  );
+  const isLatinTarget =
+    /^(?:en|de|ro|es|fr|it|pt)(?:[-_][a-z]+)?$/i.test(lang) ||
+    /english|spanish|espa[ñn]ol|german|deutsch|french|fran[çc]ais|italian|italiano|portuguese|portugu[êe]s|romanian|rom[âa]n[ăa]?/i.test(
+      lang
+    );
   if (isLatinTarget) {
     const nonLatinChars = sample.match(/[\u0400-\u04FF\u0600-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g);
     if (nonLatinChars && nonLatinChars.length >= 3) {
@@ -780,9 +967,13 @@ export function filterDiscoveredReferenceVideos<T extends FilterableReferenceVid
   const nicheKeywords = extractNicheKeywords(options.nicheText || '');
   const queryKeywords = extractNicheKeywords(options.queryText || '');
   const requiredKeywords = nicheKeywords.length > 0 ? nicheKeywords : queryKeywords;
-  const nicheIsCooking = /cook|recipe|food|chef|baking|kitchen|culinary|meal/i.test(
-    `${options.nicheText || ''} ${options.queryText || ''}`
-  );
+  const nicheIsCooking =
+    /(?:cook|recipe|food|chef|baking|kitchen|culinary|meal|koch\p{L}*|rezept\p{L}*|kuche|backen|essen|retet\p{L}*|bucatar\p{L}*|gatit|mancare|receta\p{L}*|cocin\p{L}*|comida|recette\p{L}*|cuisin\p{L}*|ricett\p{L}*|cucin\p{L}*|receita\p{L}*|cozinh\p{L}*|рецепт\p{L}*|готовк\p{L}*|кухн\p{L}*|кулинар\p{L}*|еда|выпечк\p{L}*)/iu.test(
+      foldForMatch(`${options.nicheText || ''} ${options.queryText || ''}`)
+    );
+
+  const requiredKeywordsFolded = requiredKeywords.map((kw) => foldForMatch(kw).toLowerCase());
+  const queryKeywordsFolded = queryKeywords.map((kw) => foldForMatch(kw).toLowerCase());
 
   return (videos || []).filter((v) => {
     const views = parseViewsForFilter(v);
@@ -793,11 +984,11 @@ export function filterDiscoveredReferenceVideos<T extends FilterableReferenceVid
 
     if (!nicheIsCooking && OFF_TOPIC_RECIPE_FOOD_RE.test(hay)) return false;
 
-    if (requiredKeywords.length > 0) {
-      const hayLower = hay.toLowerCase();
+    if (requiredKeywordsFolded.length > 0) {
+      const hayFoldedLower = foldForMatch(hay).toLowerCase();
       const hasMatch =
-        requiredKeywords.some((kw) => hayLower.includes(kw)) ||
-        queryKeywords.some((kw) => hayLower.includes(kw));
+        requiredKeywordsFolded.some((kw) => hayFoldedLower.includes(kw)) ||
+        queryKeywordsFolded.some((kw) => hayFoldedLower.includes(kw));
       if (!hasMatch) return false;
     }
 

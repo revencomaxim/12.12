@@ -98,8 +98,8 @@ const NON_LATIN_SCRIPT_PATTERNS: ReadonlyArray<{
   { script: 'ethiopic', regex: /[\u1200-\u137F]/g },
   {
     script: 'vietnamese_diacritics',
-    regex: /[ăâđêôơưĂÂĐÊÔƠƯảẻỉỏủỳỷỹỵạẹịọụậệộựớờởỡợấầẩẫậếềểễệốồổỗộứừửữự]/g,
-    minCount: 3,
+    regex: /[đơưĐƠƯảẻỉỏủỳỷỹỵạẹịọụằắẳẵặậệộựớờởỡợấầẩẫậếềểễệốồổỗộứừửữự]/g,
+    minCount: 2,
   },
 ];
 
@@ -1030,7 +1030,14 @@ function getAllowedNonLatinScriptsForLanguage(targetLanguage: string): ReadonlyS
   if (/malayalam/.test(norm)) {
     return new Set<ScriptFamily>(['malayalam']);
   }
-  if (/(russian|ukrainian|bulgarian|serbian|belarusian|kazakh|cyrillic)/.test(norm)) {
+  if (
+    norm === 'ru' ||
+    norm === 'rus' ||
+    norm.startsWith('ru-') ||
+    norm.startsWith('ru_') ||
+    norm.includes('русск') ||
+    /(russian|ukrainian|bulgarian|serbian|belarusian|kazakh|cyrillic)/.test(norm)
+  ) {
     return new Set<ScriptFamily>(['cyrillic']);
   }
   if (/(japanese|chinese|mandarin|cantonese|korean|cjk|hangul)/.test(norm)) {
@@ -1075,6 +1082,75 @@ function getAllowedNonLatinScriptsForLanguage(targetLanguage: string): ReadonlyS
 
 function foldDiacritics(str: string): string {
   return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function resolveTargetLatinClusterLang(targetLanguage?: string | null): string | null {
+  const norm = foldDiacritics(normalizeTargetLanguage(targetLanguage)).toLowerCase();
+  if (
+    norm === 'de' ||
+    norm === 'deu' ||
+    norm === 'ger' ||
+    norm === 'german' ||
+    norm === 'deutsch' ||
+    norm.startsWith('de-') ||
+    norm.startsWith('de_') ||
+    norm.startsWith('german ')
+  ) {
+    return 'german';
+  }
+  if (
+    norm === 'ro' ||
+    norm === 'ron' ||
+    norm === 'rum' ||
+    norm.includes('romanian') ||
+    norm.includes('romana') ||
+    norm.startsWith('ro-') ||
+    norm.startsWith('ro_')
+  ) {
+    return 'romanian';
+  }
+  if (
+    norm === 'es' ||
+    norm === 'spa' ||
+    norm.includes('spanish') ||
+    norm.includes('espanol') ||
+    norm.startsWith('es-') ||
+    norm.startsWith('es_')
+  ) {
+    return 'spanish';
+  }
+  if (
+    norm === 'fr' ||
+    norm === 'fra' ||
+    norm === 'fre' ||
+    norm.includes('french') ||
+    norm.includes('francais') ||
+    norm.startsWith('fr-') ||
+    norm.startsWith('fr_')
+  ) {
+    return 'french';
+  }
+  if (
+    norm === 'it' ||
+    norm === 'ita' ||
+    norm.includes('italian') ||
+    norm.includes('italiano') ||
+    norm.startsWith('it-') ||
+    norm.startsWith('it_')
+  ) {
+    return 'italian';
+  }
+  if (
+    norm === 'pt' ||
+    norm === 'por' ||
+    norm.includes('portuguese') ||
+    norm.includes('portugues') ||
+    norm.startsWith('pt-') ||
+    norm.startsWith('pt_')
+  ) {
+    return 'portuguese';
+  }
+  return null;
 }
 
 export function extractHashtagsFromText(text?: string | null): string[] {
@@ -1181,7 +1257,9 @@ export function evaluateReelLanguageAndQuality(
   const effectiveLang = normalizeTargetLanguage(targetLanguage);
   const targetIsEnglish = isEnglishTargetLanguage(effectiveLang);
   const targetIsGerman = isGermanTargetLanguage(effectiveLang);
-  const enforceWesternLatinRegionalGate = targetIsEnglish || targetIsGerman;
+  const targetLatinClusterLang = resolveTargetLatinClusterLang(effectiveLang);
+  const enforceWesternLatinRegionalGate =
+    targetIsEnglish || targetIsGerman || targetLatinClusterLang !== null;
 
   const caption = String(reel.caption || '');
   const transcript = String(reel.transcript || '');
@@ -1363,10 +1441,23 @@ export function evaluateReelLanguageAndQuality(
             englishHits += 1;
           }
         }
-        const englishRatio = englishHits / tokens.length;
+        const targetClusterWords = targetLatinClusterLang
+          ? NON_ENGLISH_LATIN_CLUSTERS.find((c) => c.lang === targetLatinClusterLang)?.words
+          : undefined;
+        let targetClusterHits = 0;
+        if (targetClusterWords) {
+          for (const token of tokens) {
+            if (targetClusterWords.has(token)) {
+              targetClusterHits += 1;
+            }
+          }
+        }
+        const anchorHits = Math.max(englishHits, targetClusterHits);
+        const anchorRatio = anchorHits / tokens.length;
 
         for (const cluster of NON_ENGLISH_LATIN_CLUSTERS) {
           if (targetIsGerman && cluster.lang === 'german') continue;
+          if (targetLatinClusterLang && cluster.lang === targetLatinClusterLang) continue;
           const matchedDistinct = new Set<string>();
           let matchedHits = 0;
           for (const token of tokens) {
@@ -1377,7 +1468,8 @@ export function evaluateReelLanguageAndQuality(
           }
           if (
             matchedDistinct.size >= 4 &&
-            (englishRatio < 0.08 || matchedHits >= Math.max(4, englishHits * 2))
+            (targetClusterHits === 0 || matchedHits > targetClusterHits * 1.5) &&
+            (anchorRatio < 0.08 || matchedHits >= Math.max(4, anchorHits * 2))
           ) {
             return {
               allowed: false,

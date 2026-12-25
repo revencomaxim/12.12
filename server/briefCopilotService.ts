@@ -242,7 +242,10 @@ function cleanStrList(val: unknown, maxItems: number, maxItemLen: number): strin
 /**
  * Strictly validates & whitelists incoming request body for `POST /api/scripts/brief-copilot`.
  */
-export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestPayload {
+export function parseBriefCopilotRequest(
+  rawBody: unknown,
+  uiLanguage: UiLanguage | string = 'en'
+): BriefCopilotRequestPayload {
   const body =
     rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
       ? (rawBody as Record<string, unknown>)
@@ -250,7 +253,11 @@ export function parseBriefCopilotRequest(rawBody: unknown): BriefCopilotRequestP
 
   const userMessage = cleanStr(body.userMessage, BRIEF_COPILOT_MAX_MESSAGE_CHARS);
   if (!userMessage) {
-    throw new BriefCopilotError('INVALID_INPUT', 400, 'Please enter a message for Ask AI.');
+    throw new BriefCopilotError(
+      'INVALID_INPUT',
+      400,
+      localizeServerError('INVALID_INPUT', uiLanguage, 'Please enter a message for Ask AI.').error
+    );
   }
 
   const mode: 'express' | 'advanced' = body.mode === 'advanced' ? 'advanced' : 'express';
@@ -720,11 +727,20 @@ export function buildBriefCopilotPrompt(
 
 export function extractCopilotJsonObject(
   rawText: string,
-  mode: 'express' | 'advanced' = 'express'
+  mode: 'express' | 'advanced' = 'express',
+  uiLanguage: UiLanguage | string = 'en'
 ): Record<string, unknown> {
   const trimmed = (rawText || '').trim();
   if (!trimmed) {
-    throw new BriefCopilotError('UPSTREAM_EMPTY', 503, 'Ask AI returned an empty reply. Please retry.');
+    throw new BriefCopilotError(
+      'UPSTREAM_EMPTY',
+      503,
+      localizeServerError(
+        'UPSTREAM_EMPTY',
+        uiLanguage,
+        'Ask AI returned an empty reply. Please retry.'
+      ).error
+    );
   }
   const parsed = parseBriefCopilotResponse(trimmed, mode);
   return {
@@ -884,7 +900,8 @@ export async function generateBriefCopilotReply(
 ): Promise<BriefCopilotResponsePayload> {
   const nowFn = deps?.nowMs ?? Date.now;
   const startedAt = nowFn();
-  const payload = parseBriefCopilotRequest(rawBody);
+  const uiLanguage: UiLanguage = normalizeUiLanguage(deps?.uiLanguage);
+  const payload = parseBriefCopilotRequest(rawBody, uiLanguage);
   const resolvedProfileId =
     payload.profileId && payload.profileId !== 'default'
       ? payload.profileId
@@ -899,7 +916,12 @@ export async function generateBriefCopilotReply(
       throw new BriefCopilotError(
         'RATE_LIMITED',
         429,
-        `Guest preview limit reached (${BRIEF_COPILOT_GUEST_RATE_LIMIT_MAX} messages per 10 min). Sign in for higher limits or wait ${guestRate.retryAfterSeconds}s.`
+        localizeServerError(
+          'COPILOT_GUEST_RATE_LIMITED',
+          uiLanguage,
+          `Guest preview limit reached (${BRIEF_COPILOT_GUEST_RATE_LIMIT_MAX} messages per 10 min). Sign in for higher limits or wait ${guestRate.retryAfterSeconds}s.`,
+          { limit: BRIEF_COPILOT_GUEST_RATE_LIMIT_MAX, wait: guestRate.retryAfterSeconds }
+        ).error
       );
     }
   } else {
@@ -909,7 +931,12 @@ export async function generateBriefCopilotReply(
       throw new BriefCopilotError(
         'RATE_LIMITED',
         429,
-        `You hit the Ask AI fair-use limit (${BRIEF_COPILOT_RATE_LIMIT_MAX} messages per 10 min). Wait ${rate.retryAfterSeconds}s and try again.`
+        localizeServerError(
+          'COPILOT_FAIR_USE_LIMIT',
+          uiLanguage,
+          `You hit the Ask AI fair-use limit (${BRIEF_COPILOT_RATE_LIMIT_MAX} messages per 10 min). Wait ${rate.retryAfterSeconds}s and try again.`,
+          { limit: BRIEF_COPILOT_RATE_LIMIT_MAX, wait: rate.retryAfterSeconds }
+        ).error
       );
     }
   }
@@ -988,21 +1015,6 @@ export async function generateBriefCopilotReply(
   ]
     .filter(Boolean)
     .join('. ');
-  const uiLanguage: UiLanguage = normalizeUiLanguage(deps?.uiLanguage);
-  const liveStrategistCtx = buildLiveStrategistTurnContext({
-    message: payload.userMessage,
-    draftText: draftBriefSnippet || undefined,
-    targetDurationSec:
-      typeof payload.currentBrief?.targetDurationSec === 'number'
-        ? payload.currentBrief.targetDurationSec
-        : undefined,
-    language: uiLanguage,
-  });
-  const archetypeMasteryLine = payload.creatorDna
-    ? buildArchetypeAndMasteryPromptLine(payload.creatorDna)
-    : '';
-  const extraStrategistBlocks = [archetypeMasteryLine, liveStrategistCtx].filter(Boolean).join('\n');
-  const prompt = extraStrategistBlocks ? `${basePrompt}\n\n${extraStrategistBlocks}` : basePrompt;
   const dynamicPlaybook = routeDynamicPlaybookModules({
     agent: 'adapt_copilot',
     message: payload.userMessage,
@@ -1014,12 +1026,40 @@ export async function generateBriefCopilotReply(
     modalMode: payload.modalMode,
     preferredLanguage: uiLanguage,
   });
+  const detectedMsgLang: UiLanguage | null =
+    dynamicPlaybook.securityFlags.detectedLanguage &&
+    dynamicPlaybook.securityFlags.detectedLanguage !== 'bilingual'
+      ? normalizeUiLanguage(dynamicPlaybook.securityFlags.detectedLanguage)
+      : null;
+  const effectiveTurnLang: UiLanguage = detectedMsgLang ?? uiLanguage;
+  const explicitContentLang =
+    cleanStr(payload.creatorDna?.contentOutputLanguage, 48) ||
+    cleanStr(brainCtx?.dna?.contentOutputLanguage, 48) ||
+    null;
+
+  const liveStrategistCtx = buildLiveStrategistTurnContext({
+    message: payload.userMessage,
+    draftText: draftBriefSnippet || undefined,
+    targetDurationSec:
+      typeof payload.currentBrief?.targetDurationSec === 'number'
+        ? payload.currentBrief.targetDurationSec
+        : undefined,
+    language: effectiveTurnLang,
+  });
+  const archetypeMasteryLine = payload.creatorDna
+    ? buildArchetypeAndMasteryPromptLine(payload.creatorDna)
+    : '';
+  const extraStrategistBlocks = [archetypeMasteryLine, liveStrategistCtx].filter(Boolean).join('\n');
+  const prompt = extraStrategistBlocks ? `${basePrompt}\n\n${extraStrategistBlocks}` : basePrompt;
+
   const langDirective = buildAiLanguageDirective({
-    uiLanguage,
+    uiLanguage: effectiveTurnLang,
+    contentLanguage: explicitContentLang,
     scope: 'all_fields',
   });
   const finalLangReminder = buildAiLanguageFinalReminder({
-    uiLanguage,
+    uiLanguage: effectiveTurnLang,
+    contentLanguage: explicitContentLang,
     scope: 'all_fields',
   });
   const finalPrompt = finalLangReminder ? `${prompt}\n\n${finalLangReminder}` : prompt;
@@ -1035,8 +1075,8 @@ export async function generateBriefCopilotReply(
       'UPSTREAM_UNAVAILABLE',
       503,
       localizeServerError(
-        uiLanguage,
         'GENERATION_FAILED_SHORT',
+        effectiveTurnLang,
         'Ask AI is temporarily busy. Your brief is untouched — try again in a moment.'
       ).error
     );
@@ -1047,8 +1087,8 @@ export async function generateBriefCopilotReply(
       'UPSTREAM_UNAVAILABLE',
       503,
       localizeServerError(
-        uiLanguage,
-        'GENERATION_FAILED_SHORT',
+        'UPSTREAM_EMPTY',
+        effectiveTurnLang,
         'Ask AI returned an empty response. Your brief is untouched — try again.'
       ).error
     );
@@ -1062,7 +1102,7 @@ export async function generateBriefCopilotReply(
     {
       modalMode: payload.modalMode,
       audioStyle: payload.audioStyle ?? null,
-      uiLanguage,
+      uiLanguage: effectiveTurnLang,
     }
   );
   const reply = cleanStr(guarded.reply, 2400);
@@ -1072,7 +1112,7 @@ export async function generateBriefCopilotReply(
       503,
       localizeServerError(
         'UPSTREAM_UNAVAILABLE',
-        uiLanguage,
+        effectiveTurnLang,
         'Ask AI returned an incomplete response. Your brief is untouched — try again.'
       ).error
     );
@@ -1106,8 +1146,8 @@ export async function generateBriefCopilotReply(
     reply:
       reply ||
       (guarded.ideaOptions.length > 0
-        ? localizedFallbackIdeas[uiLanguage](guarded.ideaOptions.length)
-        : localizedFallbackPatch[uiLanguage]),
+        ? localizedFallbackIdeas[effectiveTurnLang](guarded.ideaOptions.length)
+        : localizedFallbackPatch[effectiveTurnLang]),
     ideaOptions: guarded.ideaOptions,
     suggestedPatch: guarded.suggestedPatch,
     ...(guarded.briefPatch ? { briefPatch: guarded.briefPatch } : {}),

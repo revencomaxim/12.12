@@ -19,6 +19,8 @@ import {
   type CreatorMemoryStore,
 } from '../src/utils/creatorMemoryUtils.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
+import { foldForMatch } from '../src/utils/textFoldUtils.ts';
 
 export type BrainPreferenceCategory =
   | 'taboo_word'
@@ -59,6 +61,244 @@ export const BRAIN_PREFERENCE_CATEGORY_LABELS: Record<BrainPreferenceCategory, s
   disliked_archetype: 'Avoid Archetype',
   memory_rule: 'Creative Rule',
 };
+
+interface LocalizedBrainPreferenceStrings {
+  categoryLabels: Record<BrainPreferenceCategory, string>;
+  avoidWordLabel: (value: string) => string;
+  avoidFormatRule: (value: string) => string;
+  avoidStyleRule: (value: string) => string;
+  avoidArchetypeRule: (value: string) => string;
+  avoidGenericRule: (value: string) => string;
+  reasonTaboo: string;
+  reasonFormat: string;
+  reasonStyle: string;
+  reasonArchetype: string;
+  reasonDurableRule: string;
+  reasonDislike: string;
+}
+
+const LOCALIZED_BRAIN_PREFERENCE_STRINGS: Readonly<Record<UiLanguage, LocalizedBrainPreferenceStrings>> = {
+  en: {
+    categoryLabels: BRAIN_PREFERENCE_CATEGORY_LABELS,
+    avoidWordLabel: (v) => `Avoid word: "${v}"`,
+    avoidFormatRule: (v) => `Avoid script/video format: ${v}`,
+    avoidStyleRule: (v) => `Avoid editing style: ${v}`,
+    avoidArchetypeRule: (v) => `Avoid content archetype: ${v}`,
+    avoidGenericRule: (v) => `Avoid ${v}`,
+    reasonTaboo: 'Requested to never use this word/phrase',
+    reasonFormat: 'Expressed dislike for this video/script format',
+    reasonStyle: 'Expressed dislike for this editing/visual style',
+    reasonArchetype: 'Expressed dislike for this content archetype',
+    reasonDurableRule: 'Durable creative rule shared in chat',
+    reasonDislike: 'Expressed dislike in chat',
+  },
+  de: {
+    categoryLabels: {
+      taboo_word: 'Tabuwort',
+      disliked_format: 'Format vermeiden',
+      disliked_style: 'Stil vermeiden',
+      disliked_archetype: 'Archetyp vermeiden',
+      memory_rule: 'Kreativregel',
+    },
+    avoidWordLabel: (v) => `Wort vermeiden: „${v}“`,
+    avoidFormatRule: (v) => `Skript-/Videoformat vermeiden: ${v}`,
+    avoidStyleRule: (v) => `Schnittstil vermeiden: ${v}`,
+    avoidArchetypeRule: (v) => `Content-Archetyp vermeiden: ${v}`,
+    avoidGenericRule: (v) => `Vermeiden: ${v}`,
+    reasonTaboo: 'Wunsch, dieses Wort bzw. diese Formulierung nie zu verwenden',
+    reasonFormat: 'Abneigung gegen dieses Video-/Skriptformat geäußert',
+    reasonStyle: 'Abneigung gegen diesen Schnitt-/Visual-Stil geäußert',
+    reasonArchetype: 'Abneigung gegen diesen Content-Archetyp geäußert',
+    reasonDurableRule: 'Dauerhafte Kreativregel aus dem Chat',
+    reasonDislike: 'Abneigung im Chat geäußert',
+  },
+  ro: {
+    categoryLabels: {
+      taboo_word: 'Cuvânt tabu',
+      disliked_format: 'Evită formatul',
+      disliked_style: 'Evită stilul',
+      disliked_archetype: 'Evită arhetipul',
+      memory_rule: 'Regulă creativă',
+    },
+    avoidWordLabel: (v) => `Evită cuvântul: „${v}”`,
+    avoidFormatRule: (v) => `Evită formatul de script/video: ${v}`,
+    avoidStyleRule: (v) => `Evită stilul de montaj: ${v}`,
+    avoidArchetypeRule: (v) => `Evită arhetipul de conținut: ${v}`,
+    avoidGenericRule: (v) => `Evită ${v}`,
+    reasonTaboo: 'Ai cerut să nu mai folosim acest cuvânt/expresie',
+    reasonFormat: 'Ai exprimat preferința de a evita acest format video/script',
+    reasonStyle: 'Ai exprimat preferința de a evita acest stil vizual/de montaj',
+    reasonArchetype: 'Ai exprimat preferința de a evita acest arhetip de conținut',
+    reasonDurableRule: 'Regulă creativă permanentă menționată în chat',
+    reasonDislike: 'Preferință negativă exprimată în chat',
+  },
+  es: {
+    categoryLabels: {
+      taboo_word: 'Palabra tabú',
+      disliked_format: 'Evitar formato',
+      disliked_style: 'Evitar estilo',
+      disliked_archetype: 'Evitar arquetipo',
+      memory_rule: 'Regla creativa',
+    },
+    avoidWordLabel: (v) => `Evitar palabra: «${v}»`,
+    avoidFormatRule: (v) => `Evitar formato de guion/video: ${v}`,
+    avoidStyleRule: (v) => `Evitar estilo de edición: ${v}`,
+    avoidArchetypeRule: (v) => `Evitar arquetipo de contenido: ${v}`,
+    avoidGenericRule: (v) => `Evitar ${v}`,
+    reasonTaboo: 'Pediste no usar nunca esta palabra o frase',
+    reasonFormat: 'Expresaste preferencia por evitar este formato de video/guion',
+    reasonStyle: 'Expresaste preferencia por evitar este estilo de edición/visual',
+    reasonArchetype: 'Expresaste preferencia por evitar este arquetipo de contenido',
+    reasonDurableRule: 'Regla creativa permanente compartida en el chat',
+    reasonDislike: 'Preferencia negativa expresada en el chat',
+  },
+  fr: {
+    categoryLabels: {
+      taboo_word: 'Mot tabou',
+      disliked_format: 'Éviter le format',
+      disliked_style: 'Éviter le style',
+      disliked_archetype: 'Éviter l’archétype',
+      memory_rule: 'Règle créative',
+    },
+    avoidWordLabel: (v) => `Éviter le mot : « ${v} »`,
+    avoidFormatRule: (v) => `Éviter le format de script/vidéo : ${v}`,
+    avoidStyleRule: (v) => `Éviter le style de montage : ${v}`,
+    avoidArchetypeRule: (v) => `Éviter l’archétype de contenu : ${v}`,
+    avoidGenericRule: (v) => `Éviter ${v}`,
+    reasonTaboo: 'Demande de ne jamais utiliser ce mot ou cette expression',
+    reasonFormat: 'Préférence exprimée pour éviter ce format vidéo/script',
+    reasonStyle: 'Préférence exprimée pour éviter ce style de montage/visuel',
+    reasonArchetype: 'Préférence exprimée pour éviter cet archétype de contenu',
+    reasonDurableRule: 'Règle créative durable partagée dans le chat',
+    reasonDislike: 'Préférence négative exprimée dans le chat',
+  },
+  it: {
+    categoryLabels: {
+      taboo_word: 'Parola tabù',
+      disliked_format: 'Evita formato',
+      disliked_style: 'Evita stile',
+      disliked_archetype: 'Evita archetipo',
+      memory_rule: 'Regola creativa',
+    },
+    avoidWordLabel: (v) => `Evita parola: «${v}»`,
+    avoidFormatRule: (v) => `Evita formato script/video: ${v}`,
+    avoidStyleRule: (v) => `Evita stile di montaggio: ${v}`,
+    avoidArchetypeRule: (v) => `Evita archetipo di contenuto: ${v}`,
+    avoidGenericRule: (v) => `Evita ${v}`,
+    reasonTaboo: 'Richiesta di non usare mai questa parola o frase',
+    reasonFormat: 'Preferenza espressa per evitare questo formato video/script',
+    reasonStyle: 'Preferenza espressa per evitare questo stile visivo/di montaggio',
+    reasonArchetype: 'Preferenza espressa per evitare questo archetipo di contenuto',
+    reasonDurableRule: 'Regola creativa permanente condivisa in chat',
+    reasonDislike: 'Preferenza negativa espressa in chat',
+  },
+  pt: {
+    categoryLabels: {
+      taboo_word: 'Palavra tabu',
+      disliked_format: 'Evitar formato',
+      disliked_style: 'Evitar estilo',
+      disliked_archetype: 'Evitar arquétipo',
+      memory_rule: 'Regra criativa',
+    },
+    avoidWordLabel: (v) => `Evitar palavra: «${v}»`,
+    avoidFormatRule: (v) => `Evitar formato de roteiro/vídeo: ${v}`,
+    avoidStyleRule: (v) => `Evitar estilo de edição: ${v}`,
+    avoidArchetypeRule: (v) => `Evitar arquétipo de conteúdo: ${v}`,
+    avoidGenericRule: (v) => `Evitar ${v}`,
+    reasonTaboo: 'Pedido para nunca usar esta palavra ou frase',
+    reasonFormat: 'Preferência expressa por evitar este formato de vídeo/roteiro',
+    reasonStyle: 'Preferência expressa por evitar este estilo de edição/visual',
+    reasonArchetype: 'Preferência expressa por evitar este arquétipo de conteúdo',
+    reasonDurableRule: 'Regra criativa permanente compartilhada no chat',
+    reasonDislike: 'Preferência negativa expressada no chat',
+  },
+  ru: {
+    categoryLabels: {
+      taboo_word: 'Табу-слово',
+      disliked_format: 'Избегать формат',
+      disliked_style: 'Избегать стиль',
+      disliked_archetype: 'Избегать архетип',
+      memory_rule: 'Творческое правило',
+    },
+    avoidWordLabel: (v) => `Не использовать слово: «${v}»`,
+    avoidFormatRule: (v) => `Избегать формат видео/сценария: ${v}`,
+    avoidStyleRule: (v) => `Избегать стиль монтажа: ${v}`,
+    avoidArchetypeRule: (v) => `Избегать архетип контента: ${v}`,
+    avoidGenericRule: (v) => `Избегать: ${v}`,
+    reasonTaboo: 'Запрос никогда не использовать это слово или фразу',
+    reasonFormat: 'Выражено нежелание использовать этот формат видео/сценария',
+    reasonStyle: 'Выражено нежелание использовать этот визуальный/монтажный стиль',
+    reasonArchetype: 'Выражено нежелание использовать этот архетип контента',
+    reasonDurableRule: 'Постоянное творческое правило из чата',
+    reasonDislike: 'Выражено предпочтение избегать это в чате',
+  },
+};
+
+export function getBrainPreferenceCategoryLabel(
+  category: BrainPreferenceCategory,
+  uiLanguage?: UiLanguage | string | null
+): string {
+  const lang = uiLanguage ? normalizeUiLanguage(uiLanguage) : 'en';
+  return LOCALIZED_BRAIN_PREFERENCE_STRINGS[lang].categoryLabels[category];
+}
+
+function detectPreferenceLanguage(
+  text: string,
+  preferredLanguage?: UiLanguage | string | null
+): UiLanguage {
+  const sample = foldForMatch(String(text || '').trim());
+  if (/[\u0400-\u04FF]/.test(sample)) return 'ru';
+  if (
+    /(?<![\p{L}\p{N}])(?:merk(?:e)?\s+dir|benutze\s+nie|verwende\s+nie|nutze\s+nie|hor\s+auf|ich\s+(?:hasse|mag\s+keine?|bevorzuge)|schnelle\s+schnitte|bildschirmaufnahme|vorher[- ]?nachher|strasseninterview)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'de';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:tine\s+minte|retine\s+ca|nu\s+(?:mai\s+)?(?:folosi|folosesti|folositi|scrie|face|spune)|niciodata|intotdeauna|urasc|nu-mi\s+plac|cuvant(?:ul)?|fara\s+fata)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'ro';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:recuerda\s+que|nunca\s+(?:uses?|digas?|escribas?|hagas?)|siempre\s+(?:usa|escribe|manten)|deja\s+de\s+(?:usar|hacer|decir)|no\s+me\s+gustan?|prefiero|palabra|mis\s+guiones)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'es';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:retiens\s+que|souviens-toi|n'utilise\s+jamais|arrete\s+(?:de|d')|je\s+(?:deteste|n'aime\s+pas|prefere)|sans\s+visage|mes\s+scripts)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'fr';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:ricorda\s+che|non\s+(?:usare|dire|fare|scrivere)\s+mai|smetti\s+di|non\s+mi\s+piac(?:e|ciono)|preferisco|senza\s+volto|parola)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'it';
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:lembre(?:-se)?\s+(?:de\s+)?que|nunca\s+(?:use|diga|escreva|faca)|pare\s+de\s+(?:usar|fazer|dizer)|odeio|nao\s+gosto\s+de|prefiro|meus\s+roteiros|sem\s+rosto)(?![\p{L}\p{N}])/iu.test(
+      sample
+    )
+  ) {
+    return 'pt';
+  }
+  if (preferredLanguage) {
+    return normalizeUiLanguage(preferredLanguage);
+  }
+  return 'en';
+}
+
+function hasLeadingAvoidPrefix(value: string): boolean {
+  return /^(?:avoid|vermeid|evit[ăae]|évit|не\s+используй|избегай)/iu.test(value.trim());
+}
 
 const VALID_CATEGORIES = new Set<string>(BRAIN_PREFERENCE_CATEGORIES);
 
@@ -141,7 +381,8 @@ function buildDeterministicProposalId(category: BrainPreferenceCategory, value: 
 }
 
 export function normalizePreferenceProposal(
-  raw: unknown
+  raw: unknown,
+  uiLanguage?: UiLanguage | string | null
 ): BrainPreferenceProposal | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
@@ -152,6 +393,11 @@ export function normalizePreferenceProposal(
   const rawValue = cleanText(obj.value, 160);
   if (!rawValue) return null;
 
+  const lang = uiLanguage
+    ? normalizeUiLanguage(uiLanguage)
+    : detectPreferenceLanguage(`${rawValue} ${typeof obj.reason === 'string' ? obj.reason : ''}`);
+  const strings = LOCALIZED_BRAIN_PREFERENCE_STRINGS[lang];
+
   let finalCategory: BrainPreferenceCategory = category;
   let finalValue = rawValue;
   let defaultDisplayLabel = rawValue;
@@ -159,7 +405,7 @@ export function normalizePreferenceProposal(
   if (category === 'taboo_word') {
     finalValue = rawValue.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim().slice(0, 48);
     if (!finalValue) return null;
-    defaultDisplayLabel = `Avoid word: "${finalValue}"`;
+    defaultDisplayLabel = strings.avoidWordLabel(finalValue);
   } else if (category === 'disliked_format') {
     const norm = normalizeVideoFormat(rawValue);
     if (norm) {
@@ -167,9 +413,9 @@ export function normalizePreferenceProposal(
       defaultDisplayLabel = getVideoFormatLabel(norm);
     } else {
       finalCategory = 'memory_rule';
-      finalValue = rawValue.toLowerCase().startsWith('avoid')
+      finalValue = hasLeadingAvoidPrefix(rawValue)
         ? rawValue.slice(0, 160)
-        : `Avoid script/video format: ${rawValue}`.slice(0, 160);
+        : strings.avoidFormatRule(rawValue).slice(0, 160);
       defaultDisplayLabel = finalValue;
     }
   } else if (category === 'disliked_style') {
@@ -179,9 +425,9 @@ export function normalizePreferenceProposal(
       defaultDisplayLabel = getEditingStyleLabel(norm);
     } else {
       finalCategory = 'memory_rule';
-      finalValue = rawValue.toLowerCase().startsWith('avoid')
+      finalValue = hasLeadingAvoidPrefix(rawValue)
         ? rawValue.slice(0, 160)
-        : `Avoid editing style: ${rawValue}`.slice(0, 160);
+        : strings.avoidStyleRule(rawValue).slice(0, 160);
       defaultDisplayLabel = finalValue;
     }
   } else if (category === 'disliked_archetype') {
@@ -191,9 +437,9 @@ export function normalizePreferenceProposal(
       defaultDisplayLabel = getContentArchetypeLabel(norm);
     } else {
       finalCategory = 'memory_rule';
-      finalValue = rawValue.toLowerCase().startsWith('avoid')
+      finalValue = hasLeadingAvoidPrefix(rawValue)
         ? rawValue.slice(0, 160)
-        : `Avoid content archetype: ${rawValue}`.slice(0, 160);
+        : strings.avoidArchetypeRule(rawValue).slice(0, 160);
       defaultDisplayLabel = finalValue;
     }
   } else {
@@ -269,13 +515,14 @@ export function isPreferenceAlreadySaved(
 export function sanitizeAndDedupeProposals(
   rawList: unknown[],
   existing?: ExistingPreferencesFilterContext | null,
-  maxItems = 3
+  maxItems = 3,
+  uiLanguage?: UiLanguage | string | null
 ): BrainPreferenceProposal[] {
   const out: BrainPreferenceProposal[] = [];
   const seen = new Set<string>();
 
   for (const item of rawList) {
-    const normalized = normalizePreferenceProposal(item);
+    const normalized = normalizePreferenceProposal(item, uiLanguage);
     if (!normalized) continue;
     const dedupeKey = `${normalized.category}:${normalized.value.toLowerCase()}`;
     if (seen.has(dedupeKey)) continue;
@@ -289,9 +536,9 @@ export function sanitizeAndDedupeProposals(
 }
 
 const ONE_OFF_LOCAL_EDIT_PATTERNS = [
-  /(?<![\p{L}\p{N}])(?:make|change|shorten|rewrite|tweak|fix|edit|ändere|kürze|schreib|schimbă|scurtează|rescrie|cambia|acorta|reescribe|modifie|raccourcis|cambia|accorcia|mude|encurte|измени|сократи|перепиши)\s+(?:line|sentence|beat|frame|slide|hook|shot|word|paragraph|zeile|satz|linie|propoziție|línea|frase|ligne|riga|linha|строк\p{L}*|фраз\p{L}*|бит|кадр|хук)\s+\d+/iu,
-  /(?<![\p{L}\p{N}])(?:change|switch|ändere|schimbă|cambia|change|mude|поменяй|измени)\s+(?:this|the|dieses|acest|este|ce|questo|эту|этот)\s+(?:topic|subject|title|example|thema|titel|subiect|tema|sujet|argomento|тему|заголовок)\s+(?:to|auf|în|a|en|in|para|на)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:for\s+this\s+(?:one|video|draft|post|script|reel)\s+only|nur\s+für\s+dieses\s+(?:video|skript|reel)|doar\s+pentru\s+acest\s+(?:video|script|reel)|solo\s+para\s+este\s+(?:video|guion|reel)|seulement\s+pour\s+(?:cette\s+vidéo|ce\s+script|ce\s+reel)|solo\s+per\s+questo\s+(?:video|script|reel)|apenas\s+para\s+este\s+(?:vídeo|roteiro|reel)|только\s+для\s+этого\s+(?:видео|сценария|ролика|reel))(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:make|change|shorten|rewrite|tweak|fix|edit|andere|kurze|schreib|schimba|scurteaza|rescrie|cambia|acorta|reescribe|modifie|raccourcis|accorcia|mude|encurte|измени|сократи|перепиши)\s+(?:line|sentence|beat|frame|slide|hook|shot|word|paragraph|zeile|satz|linie|propozitie|linea|frase|ligne|riga|linha|строк\p{L}*|фраз\p{L}*|бит|кадр|хук)\s+\d+/iu,
+  /(?<![\p{L}\p{N}])(?:change|switch|andere|schimba|cambia|mude|поменяй|измени)\s+(?:this|the|dieses|acest|este|ce|questo|эту|этот)\s+(?:topic|subject|title|example|thema|titel|subiect|tema|sujet|argomento|тему|заголовок)\s+(?:to|auf|in|a|en|para|на)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:for\s+this\s+(?:one|video|draft|post|script|reel)\s+only|nur\s+fur\s+dieses\s+(?:video|skript|reel)|doar\s+pentru\s+acest\s+(?:video|script|reel)|solo\s+para\s+este\s+(?:video|guion|reel)|seulement\s+pour\s+(?:cette\s+video|ce\s+script|ce\s+reel)|solo\s+per\s+questo\s+(?:video|script|reel)|apenas\s+para\s+este\s+(?:video|roteiro|reel)|только\s+для\s+этого\s+(?:видео|сценария|ролика|reel))(?![\p{L}\p{N}])/iu,
   /(?<![\p{L}\p{N}])just\s+for\s+this\s+(?:one|video|draft|post|script)(?![\p{L}\p{N}])/iu,
 ];
 
@@ -302,15 +549,19 @@ const ONE_OFF_LOCAL_EDIT_PATTERNS = [
  */
 export function detectDurablePreferenceProposals(
   userMessage: string,
-  existing?: ExistingPreferencesFilterContext | null
+  existing?: ExistingPreferencesFilterContext | null,
+  uiLanguage?: UiLanguage | string | null
 ): BrainPreferenceProposal[] {
   const text = String(userMessage || '').trim();
   if (text.length < 8) return [];
+  const foldedText = foldForMatch(text);
+  const resolvedLang = detectPreferenceLanguage(text, uiLanguage);
+  const strings = LOCALIZED_BRAIN_PREFERENCE_STRINGS[resolvedLang];
 
   // Skip diagnostic questions asking what is currently saved (8 languages)
   if (
-    /^(?:what|which|list|show|welche|zeig|liste|care|arată|cuáles|muestra|lista|quels|quelles|montre|quali|mostra|quais|mostre|какие|покажи|перечисли)(?![\p{L}\p{N}]).*(?:taboo|avoid|disliked|memory|saved|rules?|verboten\p{L}*|tabu|interzis\p{L}*|prohibid\p{L}*|interdit\p{L}*|vietat\p{L}*|proibid\p{L}*|запрещ\p{L}*|табу|правил\p{L}*|сохранен\p{L}*)/iu.test(
-      text
+    /^(?:what|which|list|show|welche|zeig|liste|care|arata|cuales|muestra|lista|quels|quelles|montre|quali|mostra|quais|mostre|какие|покажи|перечисли)(?![\p{L}\p{N}]).*(?:taboo|avoid|disliked|memory|saved|rules?|verboten\p{L}*|tabu|interzis\p{L}*|prohibid\p{L}*|interdit\p{L}*|vietat\p{L}*|proibid\p{L}*|запрещ\p{L}*|табу|правил\p{L}*|сохранен\p{L}*)/iu.test(
+      foldedText
     )
   ) {
     return [];
@@ -318,15 +569,15 @@ export function detectDurablePreferenceProposals(
 
   // Skip purely local one-off edits unless user explicitly expresses a durable preference across all 8 languages
   const hasDurableSignal =
-    /(?<![\p{L}\p{N}])(?:never|always|hate|can't\s+stand|cannot\s+stand|dislike|don't\s+like|do\s+not\s+like|stop\s+(?:using|doing|saying|making|writing|suggesting)|avoid\s+using|no\s+more|ban\s+the\s+word|remember\s+that|i\s+prefer|prefer\s+to|merk\s+dir|merke\s+dir|benutze\s+nie(?:mals)?|verwende\s+nie(?:mals)?|nutze\s+nie(?:mals)?|hör\s+auf|immer\s+(?:kurz|ohne|mit|starte|schreibe|nutze|halte|verwende)|ich\s+(?:hasse|mag\s+keine?|bevorzuge)|nie\s+wieder|ține\s+minte|reține\s+că|nu\s+mai\s+(?:folosi|scrie|face|spune)|niciodată|întotdeauna|urăsc|nu-mi\s+plac(?:e)?|prefer\s+(?:să)?|recuerda\s+que|nunca\s+(?:uses?|digas?|escribas?|hagas?)|siempre\s+(?:usa|escribe|mantén|empieza|haz)|deja\s+de\s+(?:usar|hacer|decir)|odio|no\s+me\s+gustan?|prefiero|retiens\s+que|souviens-toi\s+que|n'utilise\s+jamais|ne\s+(?:fais|mets|dis|utilise)\s+jamais|toujours\s+(?:garder|utiliser|écrire|commencer)|arrête\s+(?:de|d')|je\s+(?:déteste|n'aime\s+pas|préfère)|ricorda\s+che|non\s+(?:usare|dire|fare|scrivere)\s+mai|sempre\s+(?:usa|scrivi|mantieni|inizia)|smetti\s+di|odio|non\s+mi\s+piac(?:e|ciono)|preferisco|lembre(?:-se)?\s+(?:de\s+)?que|nunca\s+(?:use|diga|escreva|faça)|sempre\s+(?:use|escreva|mantenha|comece)|pare\s+de\s+(?:usar|fazer|dizer)|odeio|não\s+gosto\s+de|prefiro|запомни(?:,\s*что)?|никогда\s+не|всегда\s+(?:пиши|используй|делай|держи|начинай|оставляй|сохраняй)|перестань|хватит\s+(?:использовать|писать|делать)|ненавижу|не\s+люблю|предпочитаю|запрети\s+слово)(?![\p{L}\p{N}])/iu.test(
-      text
+    /(?<![\p{L}\p{N}])(?:never|always|hate|can't\s+stand|cannot\s+stand|dislike|don't\s+like|do\s+not\s+like|stop\s+(?:using|doing|saying|making|writing|suggesting)|avoid\s+using|no\s+more|ban\s+the\s+word|remember\s+that|i\s+prefer|prefer\s+to|merk\s+dir|merke\s+dir|benutze\s+nie(?:mals)?|verwende\s+nie(?:mals)?|nutze\s+nie(?:mals)?|hor\s+auf|immer\s+(?:kurz|ohne|mit|starte|schreibe|nutze|halte|verwende)|ich\s+(?:hasse|mag\s+keine?|bevorzuge)|nie\s+wieder|tine\s+minte|retine\s+ca|nu\s+(?:mai\s+)?(?:folosi|folosesti|folositi|scrie|scrii|face|faci|spune|spui)|niciodata|intotdeauna|urasc|nu-mi\s+plac(?:e)?|prefer\s+(?:sa)?|recuerda\s+que|nunca\s+(?:uses?|digas?|escribas?|hagas?)|siempre\s+(?:usa|escribe|manten|empieza|haz)|deja\s+de\s+(?:usar|hacer|decir)|odio|no\s+me\s+gustan?|prefiero|retiens\s+que|souviens-toi\s+que|n'utilise\s+jamais|ne\s+(?:fais|mets|dis|utilise)\s+jamais|toujours\s+(?:garder|utiliser|ecrire|commencer)|arrete\s+(?:de|d')|je\s+(?:deteste|n'aime\s+pas|prefere)|ricorda\s+che|non\s+(?:usare|dire|fare|scrivere)\s+mai|sempre\s+(?:usa|scrivi|mantieni|inizia)|smetti\s+di|non\s+mi\s+piac(?:e|ciono)|preferisco|lembre(?:-se)?\s+(?:de\s+)?que|nunca\s+(?:use|diga|escreva|faca)|sempre\s+(?:use|escreva|mantenha|comece)|pare\s+de\s+(?:usar|fazer|dizer)|odeio|nao\s+gosto\s+de|prefiro|запомни(?:,\s*что)?|никогда\s+не|всегда\s+(?:пиши|используй|делай|держи|начинай|оставляй|сохраняй)|перестань|хватит\s+(?:использовать|писать|делать)|ненавижу|не\s+люблю|предпочитаю|запрети\s+слово)(?![\p{L}\p{N}])/iu.test(
+      foldedText
     );
   if (!hasDurableSignal) return [];
 
   if (
-    ONE_OFF_LOCAL_EDIT_PATTERNS.some((re) => re.test(text)) &&
-    !/(?<![\p{L}\p{N}])(?:never|always|in\s+general|from\s+now\s+on|remember\s+that|merk\s+dir|immer|nie(?:mals)?|ține\s+minte|întotdeauna|niciodată|recuerda\s+que|siempre|nunca|retiens\s+que|toujours|jamais|ricorda\s+che|sempre|mai|lembre(?:-se)?\s+(?:de\s+)?que|запомни|всегда|никогда)(?![\p{L}\p{N}])/iu.test(
-      text
+    ONE_OFF_LOCAL_EDIT_PATTERNS.some((re) => re.test(foldedText)) &&
+    !/(?<![\p{L}\p{N}])(?:never|always|in\s+general|from\s+now\s+on|remember\s+that|merk\s+dir|immer|nie(?:mals)?|tine\s+minte|intotdeauna|niciodata|recuerda\s+que|siempre|nunca|retiens\s+que|toujours|jamais|ricorda\s+che|sempre|mai|lembre(?:-se)?\s+(?:de\s+)?que|запомни|всегда|никогда)(?![\p{L}\p{N}])/iu.test(
+      foldedText
     )
   ) {
     return [];
@@ -334,27 +585,30 @@ export function detectDurablePreferenceProposals(
 
   const rawProposals: BrainPreferenceProposal[] = [];
 
-  // 1. Taboo words / phrases across all 8 languages
+  // 1. Taboo words / phrases across all 8 languages (conjugation- & diacritic-tolerant)
   const tabooPatterns = [
-    /(?<![\p{L}\p{N}])(?:never\s+(?:use|say|write|include)|don't\s+(?:ever\s+)?(?:use|say)|do\s+not\s+(?:use|say)|stop\s+(?:using|saying)|ban|hate|benutze\s+nie(?:mals)?|verwende\s+nie(?:mals)?|sag\s+nie(?:mals)?|verbiete|nu\s+(?:mai\s+)?(?:folosi|spune)|interzice|nunca\s+(?:uses?|digas?)|deja\s+de\s+(?:usar|decir)|prohíbe|n'utilise\s+jamais|ne\s+dis\s+jamais|arrête\s+d'utiliser|non\s+(?:usare|dire)\s+mai|smetti\s+di\s+(?:usare|dire)|nunca\s+(?:use|diga)|pare\s+de\s+(?:usar|dizer)|никогда\s+не\s+(?:используй|пиши|говори)|не\s+используй|перестань\s+(?:использовать|писать|говорить)|запрети)\s+(?:(?:the|das|die|cuvântul|expresia|la|el|le|il|a|o)\s+)?(?:word|phrase|term|wort|begriff|cuvânt(?:ul)?|expresi[ae]|palabra|frase|mot|expression|parola|palavra|слово|фразу|выражение)s?\s*["'«»„“”]?([^"'«»„“”.,;!?\n]{2,42})["'«»„“”]?/giu,
-    /(?<![\p{L}\p{N}])(?:never\s+say|never\s+use|stop\s+saying|stop\s+using|benutze\s+nie(?:mals)?|verwende\s+nie(?:mals)?|nu\s+mai\s+(?:folosi|spune)|nunca\s+(?:uses?|digas?)|n'utilise\s+jamais|non\s+usare\s+mai|nunca\s+use|никогда\s+не\s+(?:используй|пиши|говори)|перестань\s+(?:использовать|писать|говорить))\s+["'«»„“”]([^"'«»„“”.,;!?\n]{2,42})["'«»„“”]/giu,
+    /(?<![\p{L}\p{N}])(?:never\s+(?:use|say|write|include)|don't\s+(?:ever\s+)?(?:use|say)|do\s+not\s+(?:use|say)|stop\s+(?:using|saying)|ban|hate|benutze\s+nie(?:mals)?|verwende\s+nie(?:mals)?|nutze\s+nie(?:mals)?|sag\s+nie(?:mals)?|verbiete|nu\s+(?:mai\s+)?(?:folosi|folosesti|folositi|spune|spui|scrie|scrii)|interzice|nunca\s+(?:uses?|digas?|utilices?)|deja\s+de\s+(?:usar|decir|utilizar)|prohibe|n'utilise\s+jamais|ne\s+(?:dis|mets|utilise)\s+jamais|arrete\s+d'utiliser|non\s+(?:usare|dire|utilizzare)\s+mai|smetti\s+di\s+(?:usare|dire)|nunca\s+(?:use|diga|utilize)|pare\s+de\s+(?:usar|dizer)|никогда\s+не\s+(?:используй|пиши|говори)|не\s+используй|перестань\s+(?:использовать|писать|говорить)|запрети)\s+(?:(?:the|das|die|der|cuvantul|expresia|la|el|le|il|a|o)\s+)?(?:word|phrase|term|wort|begriff|cuvant(?:ul)?|expresi[ae]|palabra|frase|mot|expression|parola|palavra|слово|фразу|выражение)s?\s*["'«»„“”]?([^"'«»„“”.,;!?\n]{2,42})["'«»„“”]?/giu,
+    /(?<![\p{L}\p{N}])(?:never\s+say|never\s+use|stop\s+saying|stop\s+using|benutze\s+nie(?:mals)?|verwende\s+nie(?:mals)?|nutze\s+nie(?:mals)?|nu\s+(?:mai\s+)?(?:folosi|folosesti|folositi|spune|spui)|nunca\s+(?:uses?|digas?)|n'utilise\s+jamais|non\s+usare\s+mai|nunca\s+use|никогда\s+не\s+(?:используй|пиши|говори)|перестань\s+(?:использовать|писать|говорить))\s+["'«»„“”]([^"'«»„“”.,;!?\n]{2,42})["'«»„“”]/giu,
   ];
   for (const re of tabooPatterns) {
     let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
+    while ((m = re.exec(foldedText)) !== null) {
       const candidate = cleanText(m[1], 48)
         .replace(
-          /(?<![\p{L}\p{N}])(?:anymore|again|in\s+my\s+scripts?|please|mehr|bitte|în\s+scripturile\s+mele|en\s+mis\s+guiones|dans\s+mes\s+scripts|nei\s+miei\s+script|nos\s+meus\s+roteiros|в\s+моих\s+сценариях|пожалуйста|больше)(?![\p{L}\p{N}]).*$/iu,
+          /(?<![\p{L}\p{N}])(?:anymore|again|ever|never|in\s+my\s+scripts?|please|mehr|bitte|nie(?:mals)?|niciodata|in\s+(?:scripturile|scenariile)\s+mele|en\s+mis\s+guiones|nunca\s+mas|dans\s+mes\s+scripts|jamais|nei\s+miei\s+script|mai\s+piu|nos\s+meus\s+roteiros|в\s+моих\s+сценариях|пожалуйста|больше|никогда)(?![\p{L}\p{N}]).*$/iu,
           ''
         )
         .trim();
       if (candidate.length >= 2 && candidate.split(/\s+/).length <= 5) {
-        const norm = normalizePreferenceProposal({
-          category: 'taboo_word',
-          value: candidate,
-          displayLabel: `Avoid word: "${candidate}"`,
-          reason: 'Requested to never use this word/phrase',
-        });
+        const norm = normalizePreferenceProposal(
+          {
+            category: 'taboo_word',
+            value: candidate,
+            displayLabel: strings.avoidWordLabel(candidate),
+            reason: strings.reasonTaboo,
+          },
+          resolvedLang
+        );
         if (norm) rawProposals.push(norm);
       }
     }
@@ -362,71 +616,122 @@ export function detectDurablePreferenceProposals(
 
   // 2. Disliked video formats / editing styles / archetypes when paired with dislike/avoid phrasing
   const dislikeContext =
-    /(?<![\p{L}\p{N}])(?:hate|dislike|don't\s+like|do\s+not\s+like|can't\s+stand|cannot\s+stand|stop\s+(?:making|giving|writing|using|suggesting|doing)|no\s+more|avoid|never\s+(?:give|write|make|use|suggest)|hasse|mag\s+keine?|keine\s+mehr|hör\s+auf|nie\s+(?:wieder|mehr)|urăsc|nu-mi\s+plac(?:e)?|nu\s+mai\s+(?:face|folosi|da)|odio|no\s+me\s+gustan?|deja\s+de|nunca\s+(?:hagas|uses|des)|déteste|n'aime\s+pas|arrête\s+(?:de|d')|jamais|non\s+mi\s+piac(?:e|ciono)|smetti\s+di|non\s+fare\s+mai|odeio|não\s+gosto\s+de|pare\s+de|ненавижу|не\s+люблю|терпеть\s+не\s+могу|перестань|хватит|никогда\s+не\s+(?:делай|предлагай|пиши|используй))(?![\p{L}\p{N}])/iu.test(
-      text
+    /(?<![\p{L}\p{N}])(?:hate|dislike|don't\s+like|do\s+not\s+like|can't\s+stand|cannot\s+stand|stop\s+(?:making|giving|writing|using|suggesting|doing)|no\s+more|avoid|never\s+(?:give|write|make|use|suggest)|hasse|mag\s+keine?|keine\s+mehr|hor\s+auf|nie\s+(?:wieder|mehr)|vermeide|urasc|nu-mi\s+plac(?:e)?|nu\s+(?:mai\s+)?(?:face|faci|folosi|folosesti|da|propune)|evita|odio|no\s+me\s+gustan?|deja\s+de|nunca\s+(?:hagas|uses|des)|evitar|deteste|n'aime\s+pas|arrete\s+(?:de|d')|jamais|evite|non\s+mi\s+piac(?:e|ciono)|smetti\s+di|non\s+fare\s+mai|odeio|nao\s+gosto\s+de|pare\s+de|ненавижу|не\s+люблю|терпеть\s+не\s+могу|перестань|хватит|избегай|никогда\s+не\s+(?:делай|предлагай|пиши|используй))(?![\p{L}\p{N}])/iu.test(
+      foldedText
     );
   if (dislikeContext) {
     const formatMatchers: Array<{ id: string; re: RegExp }> = [
-      { id: 'talking_head', re: /(?<![\p{L}\p{N}])(?:talking[\s-]?head|говорящ\p{L}*\s+голов\p{L}*|перед\s+камерой\s+в\s+лоб|kopf[- ]?format|vor\s+der\s+kamera\s+reden|busto\s+parlante|cabeza\s+parlante|face\s+caméra)(?![\p{L}\p{N}])/iu },
-      { id: 'first_person_pov', re: /(?<![\p{L}\p{N}])(?:first[\s-]?person\s+pov|hands\s+pov|от\s+первого\s+лица)(?![\p{L}\p{N}])/iu },
-      { id: 'faceless_broll_text', re: /(?<![\p{L}\p{N}])(?:faceless|b[\s-]?roll\s*\+\s*(?:minimal\s+)?text|без\s+лица|fără\s+față|sin\s+rostro|sans\s+visage|senza\s+volto|sem\s+rosto)(?![\p{L}\p{N}])/iu },
-      { id: 'screen_recording', re: /(?<![\p{L}\p{N}])(?:screen[\s-]?recording(?:s)?|bildschirmaufnahme|înregistrare\s+ecran|grabación\s+de\s+pantalla|enregistrement\s+d'écran|registrazione\s+schermo|gravação\s+de\s+tela|запис\p{L}*\s+экрана)(?![\p{L}\p{N}])/iu },
-      { id: 'green_screen', re: /(?<![\p{L}\p{N}])(?:green[\s-]?screen|хромакей|fond\s+vert|pantalla\s+verde|tela\s+verde)(?![\p{L}\p{N}])/iu },
-      { id: 'split_screen', re: /(?<![\p{L}\p{N}])(?:split[\s-]?screen|разделенн\p{L}*\s+экран|écran\s+partagé|pantalla\s+dividida|tela\s+dividida)(?![\p{L}\p{N}])/iu },
+      { id: 'talking_head', re: /(?<![\p{L}\p{N}])(?:talking[\s-]?head|говорящ\p{L}*\s+голов\p{L}*|перед\s+камерой\s+в\s+лоб|kopf[- ]?format|vor\s+der\s+kamera\s+reden|busto\s+parlante|cabeza\s+parlante|face\s+camera)(?![\p{L}\p{N}])/iu },
+      { id: 'first_person_pov', re: /(?<![\p{L}\p{N}])(?:first[\s-]?person\s+pov|hands\s+pov|от\s+первого\s+лица|perspectiva\s+persoanei\s+intai|ego-?perspektive|premiere\s+personne)(?![\p{L}\p{N}])/iu },
+      { id: 'faceless_broll_text', re: /(?<![\p{L}\p{N}])(?:faceless|b[\s-]?roll\s*\+\s*(?:minimal\s+)?text|без\s+лица|fara\s+fata|sin\s+rostro|sans\s+visage|senza\s+volto|sem\s+rosto)(?![\p{L}\p{N}])/iu },
+      { id: 'screen_recording', re: /(?<![\p{L}\p{N}])(?:screen[\s-]?recording(?:s)?|bildschirmaufnahme|inregistrare\s+ecran|grabacion\s+de\s+pantalla|enregistrement\s+d'ecran|registrazione\s+schermo|gravacao\s+de\s+tela|запис\p{L}*\s+экрана)(?![\p{L}\p{N}])/iu },
+      { id: 'green_screen', re: /(?<![\p{L}\p{N}])(?:green[\s-]?screen|хромакей|fond\s+vert|pantalla\s+verde|tela\s+verde|ecran\s+verde|schermo\s+verde)(?![\p{L}\p{N}])/iu },
+      { id: 'split_screen', re: /(?<![\p{L}\p{N}])(?:split[\s-]?screen|разделенн\p{L}*\s+экран|ecran\s+partage|pantalla\s+dividida|tela\s+dividida|ecran\s+impartit|schermo\s+diviso)(?![\p{L}\p{N}])/iu },
       { id: 'handheld_vlog', re: /(?<![\p{L}\p{N}])(?:handheld\s+vlog|day[\s-]?in[\s-]?the[\s-]?life|vlogs?|влог\p{L}*)(?![\p{L}\p{N}])/iu },
-      { id: 'before_after', re: /(?<![\p{L}\p{N}])(?:before[\s-]?(?:and|&)[\s-]?after|vorher[\s-]?nachher|înainte\s+și\s+după|antes\s+y\s+después|avant[\s/-]?après|prima\s+e\s+dopo|antes\s+e\s+depois|до\s+и\s+после)(?![\p{L}\p{N}])/iu },
-      { id: 'skit_roleplay', re: /(?<![\p{L}\p{N}])(?:comedy\s+skits?|skits?|roleplay|скетч\p{L}*|ролев\p{L}*\s+сценк\p{L}*)(?![\p{L}\p{N}])/iu },
-      { id: 'street_interview', re: /(?<![\p{L}\p{N}])(?:street\s+interviews?|vox\s+pop|straßeninterview|interviu\s+pe\s+stradă|entrevista\s+callejera|micro[- ]?trottoir|intervista\s+in\s+strada|entrevista\s+na\s+rua|уличн\p{L}*\s+интервью)(?![\p{L}\p{N}])/iu },
+      { id: 'before_after', re: /(?<![\p{L}\p{N}])(?:before[\s-]?(?:and|&)[\s-]?after|vorher[\s-]?nachher|inainte\s+si\s+dupa|antes\s+y\s+despues|avant[\s/-]?apres|prima\s+e\s+dopo|antes\s+e\s+depois|до\s+и\s+после)(?![\p{L}\p{N}])/iu },
+      { id: 'skit_roleplay', re: /(?<![\p{L}\p{N}])(?:comedy\s+skits?|skits?|roleplay|скетч\p{L}*|ролев\p{L}*\s+сценк\p{L}*|scenete|sketches?)(?![\p{L}\p{N}])/iu },
+      { id: 'street_interview', re: /(?<![\p{L}\p{N}])(?:street\s+interviews?|vox\s+pop|strasseninterview|interviu\s+pe\s+strada|entrevista\s+callejera|micro[- ]?trottoir|intervista\s+in\s+strada|entrevista\s+na\s+rua|уличн\p{L}*\s+интервью)(?![\p{L}\p{N}])/iu },
       { id: 'silent_text_loop', re: /(?<![\p{L}\p{N}])(?:silent\s+text\s+loops?|немой\s+текстов\p{L}*\s+луп)(?![\p{L}\p{N}])/iu },
-      { id: 'episodic_series', re: /(?<![\p{L}\p{N}])(?:episodic\s+series|сериал\p{L}*\s+формат)(?![\p{L}\p{N}])/iu },
+      { id: 'episodic_series', re: /(?<![\p{L}\p{N}])(?:episodic\s+series|сериал\p{L}*\s+формат|serie\s+episodica|series?\s+episodiques?)(?![\p{L}\p{N}])/iu },
     ];
     for (const fm of formatMatchers) {
-      if (fm.re.test(text)) {
-        const norm = normalizePreferenceProposal({
-          category: 'disliked_format',
-          value: fm.id,
-          reason: 'Expressed dislike for this video/script format',
-        });
+      if (fm.re.test(foldedText)) {
+        const norm = normalizePreferenceProposal(
+          {
+            category: 'disliked_format',
+            value: fm.id,
+            reason: strings.reasonFormat,
+          },
+          resolvedLang
+        );
         if (norm) rawProposals.push(norm);
       }
     }
 
     const styleMatchers: Array<{ id: string; re: RegExp }> = [
-      { id: 'fast_cut_retention', re: /(?<![\p{L}\p{N}])(?:fast[\s-]?cut(?:\s+(?:edits?|editing|retention|style))?|быстр\p{L}*\s+монтаж|schnelle\s+schnitte|montaj\s+rapid|cortes\s+rápidos|montage\s+rapide|tagli\s+veloci)(?![\p{L}\p{N}])/iu },
-      { id: 'quiet_minimalist', re: /(?<![\p{L}\p{N}])(?:quiet\s+minimalist|minimalist\s+(?:edits?|style)|минималистичн\p{L}*\s+стил)(?![\p{L}\p{N}])/iu },
-      { id: 'aesthetic_montage', re: /(?<![\p{L}\p{N}])(?:aesthetic\s+montage|montage\s+edits?|эстетичн\p{L}*\s+монтаж)(?![\p{L}\p{N}])/iu },
-      { id: 'mini_doc', re: /(?<![\p{L}\p{N}])(?:mini[\s-]?doc|documentary\s+style|мини[- ]?док|документальн\p{L}*\s+стил)(?![\p{L}\p{N}])/iu },
-      { id: 'whiteboard_explainer', re: /(?<![\p{L}\p{N}])whiteboard\s+(?:explainer|style)(?![\p{L}\p{N}])/iu },
-      { id: 'raw_native_phone', re: /(?<![\p{L}\p{N}])(?:raw\s+unpolished|native\s+phone\s+style|lo[\s-]?fi\s+style)(?![\p{L}\p{N}])/iu },
-      { id: 'night_moody', re: /(?<![\p{L}\p{N}])(?:night\s+moody|moody\s+dark\s+style)(?![\p{L}\p{N}])/iu },
+      {
+        id: 'fast_cut_retention',
+        re: /(?<![\p{L}\p{N}])(?:fast[\s-]?cut(?:\s+(?:edits?|editing|retention|style))?|быстр\p{L}*\s+(?:монтаж|нарезк\p{L}*)|schnell\p{L}*\s+schnitt\p{L}*|montaj\s+rapid|taieturi\s+rapide|cortes?\s+rapidos?|edicion\s+rapida|montage\s+rapide|coupes?\s+rapides?|tagli\s+veloci|montaggio\s+veloce|edicao\s+rapida)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'quiet_minimalist',
+        re: /(?<![\p{L}\p{N}])(?:quiet\s+minimalist|minimalist\s+(?:edits?|style)|ruhig\p{L}*\s+minimalist\p{L}*|minimalistisch\p{L}*\s+stil|stil\s+minimalist|estilo\s+minimalista|style\s+minimaliste|stile\s+minimalista|минималистичн\p{L}*\s+(?:стил\p{L}*|монтаж))(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'aesthetic_montage',
+        re: /(?<![\p{L}\p{N}])(?:aesthetic\s+montage|montage\s+edits?|asthetisch\p{L}*\s+montage|montaj\s+estetic|montaje\s+estetico|montage\s+esthetique|montaggio\s+estetico|montagem\s+estetica|эстетичн\p{L}*\s+монтаж)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'mini_doc',
+        re: /(?<![\p{L}\p{N}])(?:mini[\s-]?doc(?:umentary|s)?|documentary\s+style|dokumentarstil|mini[- ]?doku|stil\s+documentar|estilo\s+documental|style\s+documentaire|stile\s+documentario|мини[- ]?док|документальн\p{L}*\s+стил\p{L}*)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'whiteboard_explainer',
+        re: /(?<![\p{L}\p{N}])(?:whiteboard\s+(?:explainer|style|videos?)|tafel[- ]?erklarung|whiteboard[- ]?erklar\p{L}*|tabla\s+alba|pizarra\s+blanca|tableau\s+blanc|lavagna\s+bianca|quadro\s+branco|вайтборд|бел\p{L}*\s+доск\p{L}*)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'raw_native_phone',
+        re: /(?<![\p{L}\p{N}])(?:raw\s+unpolished|native\s+phone\s+style|lo[\s-]?fi\s+style|roher?\s+handy[- ]?stil|stil\s+brut\s+de\s+telefon|estilo\s+crudo\s+de\s+telefono|style\s+brut\s+telephone|stile\s+grezzo\s+telefono|estilo\s+cru\s+de\s+celular|сырой\s+телефонн\p{L}*\s+стиль|лоу[- ]?фай\s+стиль)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'night_moody',
+        re: /(?<![\p{L}\p{N}])(?:night\s+moody|moody\s+dark\s+style|dunkl\p{L}*\s+nacht[- ]?stil|stil\s+intunecat\s+de\s+noapte|estilo\s+oscuro\s+nocturno|style\s+sombre\s+nocturne|stile\s+scuro\s+notturno|estilo\s+sombrio\s+noturno|мрачн\p{L}*\s+ночн\p{L}*\s+стиль)(?![\p{L}\p{N}])/iu,
+      },
     ];
     for (const sm of styleMatchers) {
-      if (sm.re.test(text)) {
-        const norm = normalizePreferenceProposal({
-          category: 'disliked_style',
-          value: sm.id,
-          reason: 'Expressed dislike for this editing/visual style',
-        });
+      if (sm.re.test(foldedText)) {
+        const norm = normalizePreferenceProposal(
+          {
+            category: 'disliked_style',
+            value: sm.id,
+            reason: strings.reasonStyle,
+          },
+          resolvedLang
+        );
         if (norm) rawProposals.push(norm);
       }
     }
 
     const archetypeMatchers: Array<{ id: string; re: RegExp }> = [
-      { id: 'quick_fix', re: /(?<![\p{L}\p{N}])30[\s-]?second\s+quick\s+fix(?![\p{L}\p{N}])/iu },
-      { id: 'myth_busting', re: /(?<![\p{L}\p{N}])(?:myth[\s-]?busting|hot[\s-]?take(?:\s+hooks?)?|разбор\s+мифов)(?![\p{L}\p{N}])/iu },
-      { id: 'micro_tutorial', re: /(?<![\p{L}\p{N}])(?:micro[\s-]?tutorials?|step[\s-]?by[\s-]?step\s+tutorials?|пошагов\p{L}*\s+туториал)(?![\p{L}\p{N}])/iu },
-      { id: 'listicle_ranking', re: /(?<![\p{L}\p{N}])(?:listicles?|tier[\s-]?list|ranking\s+videos?|списк\p{L}*\s+советов|рейтинг\p{L}*\s+видео)(?![\p{L}\p{N}])/iu },
-      { id: 'behind_the_scenes', re: /(?<![\p{L}\p{N}])(?:behind[\s-]?the[\s-]?scenes\s+(?:process|scripts?)|закулисье)(?![\p{L}\p{N}])/iu },
-      { id: 'case_study', re: /(?<![\p{L}\p{N}])(?:case\s+stud(?:y|ies)|разбор\s+кейс\p{L}*)(?![\p{L}\p{N}])/iu },
-      { id: 'challenge_experiment', re: /(?<![\p{L}\p{N}])(?:challenge\s+videos?|experiment\s+videos?|челлендж\p{L}*)(?![\p{L}\p{N}])/iu },
+      {
+        id: 'quick_fix',
+        re: /(?<![\p{L}\p{N}])(?:30[\s-]?second\s+quick\s+fix|quick[\s-]?fix\s+videos?|schnell\p{L}*\s+loesung\p{L}*|schnell\p{L}*\s+losung\p{L}*|solutie\s+rapida|solucion\s+rapida|solution\s+rapide|soluzione\s+rapida|solucao\s+rapida|быстр\p{L}*\s+решени\p{L}*)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'myth_busting',
+        re: /(?<![\p{L}\p{N}])(?:myth[\s-]?busting|hot[\s-]?take(?:\s+hooks?)?|mythen[- ]?(?:check|entlarv\p{L}*|zerstor\p{L}*)|demontare\s+de\s+mituri|desmontar\s+mitos|casser\s+les\s+mythes|sfatare\s+miti|quebrar\s+mitos|разбор\s+мифов|развенчан\p{L}*\s+мифов)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'micro_tutorial',
+        re: /(?<![\p{L}\p{N}])(?:micro[\s-]?tutorials?|step[\s-]?by[\s-]?step\s+tutorials?|schritt[- ]?fur[- ]?schritt[- ]?tutorials?|tutoriale?\s+pas\s+cu\s+pas|tutoriales?\s+paso\s+a\s+paso|tutoriels?\s+etape\s+par\s+etape|tutorial\s+passo\s+dopo\s+passo|tutoriais?\s+passo\s+a\s+passo|пошагов\p{L}*\s+туториал\p{L}*)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'listicle_ranking',
+        re: /(?<![\p{L}\p{N}])(?:listicles?|tier[\s-]?list|ranking\s+videos?|listen[- ]?videos?|ranking[- ]?videos?|videoclipuri\s+tip\s+lista|clasamente|videos?\s+de\s+ranking|videos?\s+de\s+listas|videos?\s+classement|video\s+classifica|videos?\s+de\s+classificacao|списк\p{L}*\s+советов|рейтинг\p{L}*\s+видео)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'behind_the_scenes',
+        re: /(?<![\p{L}\p{N}])(?:behind[\s-]?the[\s-]?scenes(?:\s+(?:process|scripts?|videos?))?|blick\s+hinter\s+die\s+kulissen|hinter\s+den\s+kulissen|din\s+culise|detras\s+de\s+camaras|coulisses|dietro\s+le\s+quinte|bastidores|закулисье)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'case_study',
+        re: /(?<![\p{L}\p{N}])(?:case\s+stud(?:y|ies)|fallstudien?|studii?\s+de\s+caz|estudios?\s+de\s+caso|etudes?\s+de\s+cas|casi\s+studio|estudos?\s+de\s+caso|разбор\s+кейс\p{L}*)(?![\p{L}\p{N}])/iu,
+      },
+      {
+        id: 'challenge_experiment',
+        re: /(?<![\p{L}\p{N}])(?:challenge\s+videos?|experiment\s+videos?|challenge[- ]?videos?|provocari|videos?\s+de\s+retos?|videos?\s+defi|video\s+sfida|videos?\s+de\s+desafio|челлендж\p{L}*)(?![\p{L}\p{N}])/iu,
+      },
     ];
     for (const am of archetypeMatchers) {
-      if (am.re.test(text)) {
-        const norm = normalizePreferenceProposal({
-          category: 'disliked_archetype',
-          value: am.id,
-          reason: 'Expressed dislike for this content archetype',
-        });
+      if (am.re.test(foldedText)) {
+        const norm = normalizePreferenceProposal(
+          {
+            category: 'disliked_archetype',
+            value: am.id,
+            reason: strings.reasonArchetype,
+          },
+          resolvedLang
+        );
         if (norm) rawProposals.push(norm);
       }
     }
@@ -434,56 +739,62 @@ export function detectDurablePreferenceProposals(
 
   // 3. Explicit durable memory rules across all 8 languages when nothing specific above matched
   if (rawProposals.length === 0) {
-    const explicitRuleMatch = text.match(
-      /(?<![\p{L}\p{N}])(?:remember\s+(?:that\s+)?|always\s+(?:keep|use|start|write|frame|open|end)\s+|never\s+(?:start|open|end|use|write|include|suggest)\s+|stop\s+doing\s+|i\s+prefer\s+|merk(?:e)?\s+dir(?:,\s*dass)?\s+|immer\s+|nie(?:mals)?\s+|hör\s+auf(?:,\s*)?\s+|ich\s+bevorzuge\s+|ține\s+minte(?:\s+că)?\s+|reține(?:\s+că)?\s+|întotdeauna\s+|niciodată\s+|nu\s+mai\s+|prefer\s+|recuerda\s+que\s+|siempre\s+|nunca\s+|deja\s+de\s+|prefiero\s+|retiens\s+que\s+|souviens-toi\s+que\s+|toujours\s+|ne\s+jamais\s+|arrête\s+(?:de|d')\s*|je\s+préfère\s+|ricorda\s+che\s+|sempre\s+|non\s+(?:usare|fare|dire|scrivere)\s+mai\s+|smetti\s+di\s+|preferisco\s+|lembre(?:-se)?\s+(?:de\s+)?que\s+|sempre\s+|nunca\s+|pare\s+de\s+|prefiro\s+|запомни(?:,\s*что)?\s+|всегда\s+|никогда\s+не\s+|перестань\s+|предпочитаю\s+)([^.!?\n]{5,130})/iu
+    const explicitRuleMatch = foldedText.match(
+      /(?<![\p{L}\p{N}])(?:remember\s+(?:that\s+)?|always\s+(?:keep|use|start|write|frame|open|end)\s+|never\s+(?:start|open|end|use|write|include|suggest)\s+|stop\s+doing\s+|i\s+prefer\s+|merk(?:e)?\s+dir(?:,\s*dass)?\s+|immer\s+|nie(?:mals)?\s+|hor\s+auf(?:,\s*)?\s+|ich\s+bevorzuge\s+|tine\s+minte(?:\s+ca)?\s+|retine(?:\s+ca)?\s+|intotdeauna\s+|niciodata\s+|nu\s+mai\s+|prefer\s+|recuerda\s+que\s+|siempre\s+|nunca\s+|deja\s+de\s+|prefiero\s+|retiens\s+que\s+|souviens-toi\s+que\s+|toujours\s+|ne\s+jamais\s+|arrete\s+(?:de|d')\s*|je\s+prefere\s+|ricorda\s+che\s+|sempre\s+|non\s+(?:usare|fare|dire|scrivere)\s+mai\s+|smetti\s+di\s+|preferisco\s+|lembre(?:-se)?\s+(?:de\s+)?que\s+|sempre\s+|nunca\s+|pare\s+de\s+|prefiro\s+|запомни(?:,\s*что)?\s+|всегда\s+|никогда\s+не\s+|перестань\s+|предпочитаю\s+)([^.!?\n]{5,130})/iu
     );
     if (explicitRuleMatch?.[0]) {
       const cleanedRule = cleanText(
         explicitRuleMatch[0].replace(
-          /^(?:remember\s+(?:that\s+)?|merk(?:e)?\s+dir(?:,\s*dass)?\s+|ține\s+minte(?:\s+că)?\s+|reține(?:\s+că)?\s+|recuerda\s+que\s+|retiens\s+que\s+|souviens-toi\s+que\s+|ricorda\s+che\s+|lembre(?:-se)?\s+(?:de\s+)?que\s+|запомни(?:,\s*что)?\s+)/iu,
+          /^(?:remember\s+(?:that\s+)?|merk(?:e)?\s+dir(?:,\s*dass)?\s+|tine\s+minte(?:\s+ca)?\s+|retine(?:\s+ca)?\s+|recuerda\s+que\s+|retiens\s+que\s+|souviens-toi\s+que\s+|ricorda\s+che\s+|lembre(?:-se)?\s+(?:de\s+)?que\s+|запомни(?:,\s*что)?\s+)/iu,
           ''
         ),
         150
       );
       if (cleanedRule.length >= 8) {
         const ruleText = cleanedRule.charAt(0).toUpperCase() + cleanedRule.slice(1);
-        const norm = normalizePreferenceProposal({
-          category: 'memory_rule',
-          value: ruleText,
-          displayLabel: ruleText,
-          reason: 'Durable creative rule shared in chat',
-        });
+        const norm = normalizePreferenceProposal(
+          {
+            category: 'memory_rule',
+            value: ruleText,
+            displayLabel: ruleText,
+            reason: strings.reasonDurableRule,
+          },
+          resolvedLang
+        );
         if (norm) rawProposals.push(norm);
       }
     } else if (
-      /(?<![\p{L}\p{N}])(?:i\s+(?:hate|dislike|don't\s+like|do\s+not\s+like)|ich\s+(?:hasse|mag\s+keine?)|urăsc|nu-mi\s+plac(?:e)?|odio|no\s+me\s+gustan?|je\s+(?:déteste|n'aime\s+pas)|non\s+mi\s+piac(?:e|ciono)|odeio|não\s+gosto\s+de|(?:я\s+)?(?:ненавижу|не\s+люблю))\s+([^.!?\n]{5,90})/iu.test(
-        text
+      /(?<![\p{L}\p{N}])(?:i\s+(?:hate|dislike|don't\s+like|do\s+not\s+like)|ich\s+(?:hasse|mag\s+keine?)|urasc|nu-mi\s+plac(?:e)?|odio|no\s+me\s+gustan?|je\s+(?:deteste|n'aime\s+pas)|non\s+mi\s+piac(?:e|ciono)|odeio|nao\s+gosto\s+de|(?:я\s+)?(?:ненавижу|не\s+люблю))\s+([^.!?\n]{5,90})/iu.test(
+        foldedText
       )
     ) {
-      const m = text.match(
-        /(?<![\p{L}\p{N}])(?:i\s+(?:hate|dislike|don't\s+like|do\s+not\s+like)|ich\s+(?:hasse|mag\s+keine?)|urăsc|nu-mi\s+plac(?:e)?|odio|no\s+me\s+gustan?|je\s+(?:déteste|n'aime\s+pas)|non\s+mi\s+piac(?:e|ciono)|odeio|não\s+gosto\s+de|(?:я\s+)?(?:ненавижу|не\s+люблю))\s+([^.!?\n]{5,90})/iu
+      const m = foldedText.match(
+        /(?<![\p{L}\p{N}])(?:i\s+(?:hate|dislike|don't\s+like|do\s+not\s+like)|ich\s+(?:hasse|mag\s+keine?)|urasc|nu-mi\s+plac(?:e)?|odio|no\s+me\s+gustan?|je\s+(?:deteste|n'aime\s+pas)|non\s+mi\s+piac(?:e|ciono)|odeio|nao\s+gosto\s+de|(?:я\s+)?(?:ненавижу|не\s+люблю))\s+([^.!?\n]{5,90})/iu
       );
       const target = cleanText(m?.[1] || '', 90);
       // Skip vague deictics like "this" or "this script type" unless the LLM supplies concrete context
       if (
         target.length >= 5 &&
-        !/^(?:this|that|it|these|those|das|dies|asta|esto|eso|ça|ceci|questo|isso|это)(?:\s+(?:one|line|part|sentence|draft|zeile|linie|línea|ligne|riga|linha|строку))?$/iu.test(
+        !/^(?:this|that|it|these|those|das|dies|asta|esto|eso|ca|ceci|questo|isso|это)(?:\s+(?:one|line|part|sentence|draft|zeile|linie|linea|ligne|riga|linha|строку))?$/iu.test(
           target
         )
       ) {
-        const ruleText = `Avoid ${target}`.slice(0, 150);
-        const norm = normalizePreferenceProposal({
-          category: 'memory_rule',
-          value: ruleText,
-          displayLabel: ruleText,
-          reason: 'Expressed dislike in chat',
-        });
+        const ruleText = strings.avoidGenericRule(target).slice(0, 150);
+        const norm = normalizePreferenceProposal(
+          {
+            category: 'memory_rule',
+            value: ruleText,
+            displayLabel: ruleText,
+            reason: strings.reasonDislike,
+          },
+          resolvedLang
+        );
         if (norm) rawProposals.push(norm);
       }
     }
   }
 
-  return sanitizeAndDedupeProposals(rawProposals, existing, 3);
+  return sanitizeAndDedupeProposals(rawProposals, existing, 3, resolvedLang);
 }
 
 /**
@@ -530,16 +841,18 @@ export function isAffirmativePreferenceConfirmation(
   pendingProposals?: unknown[]
 ): boolean {
   if (!Array.isArray(pendingProposals) || pendingProposals.length === 0) return false;
-  const clean = String(userMessage || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[.!?]+$/g, '')
-    .trim();
+  const clean = foldForMatch(
+    String(userMessage || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[.!?]+$/g, '')
+      .trim()
+  );
   if (!clean || clean.length > 90) return false;
 
   // Reject explicit negatives or caveats across all 8 languages
   if (
-    /(?<![\p{L}\p{N}])(?:no|nope|nah|don't|do\s+not|cancel|dismiss|skip|never\s*mind|wait|not\s+now|nein|nicht|abbrechen|überspringen|nu|anulează|cancelar|ahora\s+no|non|annuler|pas\s+maintenant|annulla|não|agora\s+não|нет|не\s+надо|не\s+сохраняй|отмен[аи]|пропусти)(?![\p{L}\p{N}])/iu.test(
+    /(?<![\p{L}\p{N}])(?:no|nope|nah|don't|do\s+not|cancel|dismiss|skip|never\s*mind|wait|not\s+now|nein|nicht|abbrechen|uberspringen|nu|anuleaza|cancelar|ahora\s+no|non|annuler|pas\s+maintenant|annulla|nao|agora\s+nao|нет|не\s+надо|не\s+сохраняй|отмен[аи]|пропусти)(?![\p{L}\p{N}])/iu.test(
       clean
     )
   ) {
@@ -547,10 +860,10 @@ export function isAffirmativePreferenceConfirmation(
   }
 
   return (
-    /^(?:yes|yeah|yep|yup|sure|ok|okay|please|definitely|absolutely|go\s+ahead|do\s+it|save\s+it|save\s+them|save\s+to\s+brain|yes\s+please|yes,?\s+save(?:\s+it|\s+them|\s+that|\s+those|\s+to\s+brain)?|sure,?\s+save(?:\s+it|\s+them|\s+that|\s+those)?|yeah,?\s+save(?:\s+it|\s+them|\s+that|\s+those)?|please\s+save(?:\s+it|\s+them|\s+that|\s+those)?|add\s+(?:it|them)\s+to\s+(?:my\s+)?brain|ja|ja,?\s+bitte|ja,?\s+speicher(?:n|e)?(?:\s+es|\s+das)?|speichern|klar|gerne|da|da,?\s+salveaz[ăa](?:\s+în\s+brain)?|salveaz[ăa]|sigur|s[íi]|s[íi],?\s+por\s+favor|s[íi],?\s+gu[áa]rdalo|guardar|claro|oui|oui,?\s+s'il\s+te\s+pla[îi]t|oui,?\s+enregistre(?:-le)?|enregistre|bien\s+s[ûu]r|s[ìi]|s[ìi],?\s+salva(?:lo)?|salva|certo|sim|sim,?\s+por\s+favor|sim,?\s+salv[ae]|salvar|да|да,?\s+пожалуйста|да,?\s+сохрани(?:\s+в\s+мозг)?|сохрани(?:\s+это)?|конечно|ладно)(?![\p{L}\p{N}])/iu.test(
+    /^(?:yes|yeah|yep|yup|sure|ok|okay|please|definitely|absolutely|go\s+ahead|do\s+it|save\s+it|save\s+them|save\s+to\s+brain|yes\s+please|yes,?\s+save(?:\s+it|\s+them|\s+that|\s+those|\s+to\s+brain)?|sure,?\s+save(?:\s+it|\s+them|\s+that|\s+those)?|yeah,?\s+save(?:\s+it|\s+them|\s+that|\s+those)?|please\s+save(?:\s+it|\s+them|\s+that|\s+those)?|add\s+(?:it|them)\s+to\s+(?:my\s+)?brain|ja|ja,?\s+bitte|ja,?\s+speicher(?:n|e)?(?:\s+es|\s+das)?|speichern|klar|gerne|da|da,?\s+salveaza(?:\s+in\s+brain)?|salveaza|sigur|si|si,?\s+por\s+favor|si,?\s+guardalo|guardar|claro|oui|oui,?\s+s'il\s+te\s+plait|oui,?\s+enregistre(?:-le)?|enregistre|bien\s+sur|si,?\s+salva(?:lo)?|salva|certo|sim|sim,?\s+por\s+favor|sim,?\s+salv[ae]|salvar|да|да,?\s+пожалуйста|да,?\s+сохрани(?:\s+в\s+мозг)?|сохрани(?:\s+это)?|конечно|ладно)(?![\p{L}\p{N}])/iu.test(
       clean
     ) ||
-    /(?<![\p{L}\p{N}])(?:yes|sure|yeah|yep|please|ja|da|s[íi]|oui|s[ìi]|sim|да|конечно)(?![\p{L}\p{N}]).*(?<![\p{L}\p{N}])(?:save|remember|add|speicher\p{L}*|merk\p{L}*|salveaz\p{L}*|guard\p{L}*|enregistr\p{L}*|salv\p{L}*|сохран\p{L}*|запомн\p{L}*|добав\p{L}*)(?![\p{L}\p{N}])/iu.test(
+    /(?<![\p{L}\p{N}])(?:yes|sure|yeah|yep|please|ja|da|si|oui|sim|да|конечно)(?![\p{L}\p{N}]).*(?<![\p{L}\p{N}])(?:save|remember|add|speicher\p{L}*|merk\p{L}*|salveaz\p{L}*|guard\p{L}*|enregistr\p{L}*|salv\p{L}*|сохран\p{L}*|запомн\p{L}*|добав\p{L}*)(?![\p{L}\p{N}])/iu.test(
       clean
     )
   );
@@ -562,13 +875,16 @@ export function isAffirmativePreferenceConfirmation(
  */
 export function applyPreferenceProposalsToSnapshot(
   current: ProfileBrainPreferencesSnapshot,
-  rawProposals: unknown[]
+  rawProposals: unknown[],
+  uiLanguage?: UiLanguage | string | null
 ): {
   savedCount: number;
   appliedProposals: BrainPreferenceProposal[];
   updatedPreferences: ProfileBrainPreferencesSnapshot;
 } {
-  const normalizedList = sanitizeAndDedupeProposals(rawProposals, null, 5);
+  const resolvedLang = uiLanguage ? normalizeUiLanguage(uiLanguage) : 'en';
+  const strings = LOCALIZED_BRAIN_PREFERENCE_STRINGS[resolvedLang];
+  const normalizedList = sanitizeAndDedupeProposals(rawProposals, null, 5, uiLanguage);
 
   const tabooWords = [...dedupeStringsCaseInsensitive(current.tabooWords, 30, 48)];
   const dislikedFormats = [...dedupeStringsCaseInsensitive(current.dislikedFormats, 20, 64)];
@@ -607,7 +923,7 @@ export function applyPreferenceProposalsToSnapshot(
           appliedProposals.push({ ...proposal, value: norm, displayLabel: getVideoFormatLabel(norm) });
         }
       } else {
-        const fallbackRule = `Avoid script/video format: ${proposal.value}`.slice(0, 160);
+        const fallbackRule = strings.avoidFormatRule(proposal.value).slice(0, 160);
         if (!existingMemoryRuleTexts.some((r) => r.toLowerCase() === fallbackRule.toLowerCase())) {
           const newRule: CreatorMemoryRule = {
             id: `pref-rule-${Date.now()}-${appliedProposals.length + 1}`,
@@ -639,7 +955,7 @@ export function applyPreferenceProposalsToSnapshot(
           appliedProposals.push({ ...proposal, value: norm, displayLabel: getEditingStyleLabel(norm) });
         }
       } else {
-        const fallbackRule = `Avoid editing style: ${proposal.value}`.slice(0, 160);
+        const fallbackRule = strings.avoidStyleRule(proposal.value).slice(0, 160);
         if (!existingMemoryRuleTexts.some((r) => r.toLowerCase() === fallbackRule.toLowerCase())) {
           const newRule: CreatorMemoryRule = {
             id: `pref-rule-${Date.now()}-${appliedProposals.length + 1}`,
@@ -675,7 +991,7 @@ export function applyPreferenceProposalsToSnapshot(
           });
         }
       } else {
-        const fallbackRule = `Avoid content archetype: ${proposal.value}`.slice(0, 160);
+        const fallbackRule = strings.avoidArchetypeRule(proposal.value).slice(0, 160);
         if (!existingMemoryRuleTexts.some((r) => r.toLowerCase() === fallbackRule.toLowerCase())) {
           const newRule: CreatorMemoryRule = {
             id: `pref-rule-${Date.now()}-${appliedProposals.length + 1}`,
@@ -1141,7 +1457,7 @@ export function buildConversationalPreferenceDetectionPrompt(params: {
     `- Whenever the user expresses a DURABLE, general preference or dislike about a word/phrase they never want used ("taboo_word"), a video/script format they dislike ("disliked_format"), an editing/visual style they dislike ("disliked_style"), a content archetype/hook style they dislike ("disliked_archetype"), or a recurring creative rule ("memory_rule"):`,
     `  1. Acknowledge it naturally in your reply and ask one short, direct confirmation question (e.g., "Want me to save 'avoid fast-cut edits' and 'never use hustle' to ${profileLabel}'s Creator Brain so all tools remember?").`,
     mode === 'global_agent'
-      ? '  2. Call the read-only `propose_brain_preferences` tool with up to 3 structured items (NEVER silently mutate Creator DNA or Creator Memory without confirmation). NEVER print raw JSON or internal taxonomy IDs in visible chat text.'
+      ? '  2. Call the `memory_and_preferences` tool with `action: "propose_preference"` and up to 3 structured items in `proposals` (NEVER silently mutate Creator DNA or Creator Memory without confirmation). NEVER print raw JSON or internal taxonomy IDs in visible chat text.'
       : '  2. Append a hidden tag at the very end of your response (it is stripped before showing the user) with up to 3 structured items: <brain_preference_proposals>[{"category":"disliked_style","value":"fast_cut_retention","displayLabel":"Fast-Cut Retention Edit","reason":"User dislikes fast-cut edits"}]</brain_preference_proposals>. NEVER mention this tag or print raw JSON/IDs in your visible prose.',
     `- Canonical Format IDs: ${formatList}`,
     `- Canonical Editing Style IDs: ${styleList}`,

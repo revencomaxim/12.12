@@ -1,4 +1,6 @@
 import type { ScriptBlueprint } from '../types/script.ts';
+import { foldForMatch } from './textFoldUtils.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../i18n/supportedLanguages.ts';
 
 export interface ChatTurnLike {
   id?: string;
@@ -57,7 +59,7 @@ function stripWrappingQuotes(raw: string): string {
  * or initial board welcome cards) so they are NEVER parsed as video scripts.
  */
 export function isMetaConfirmationMessage(text: string): boolean {
-  const clean = stripChatMarkdown(text || '').toLowerCase();
+  const clean = foldForMatch(stripChatMarkdown(text || '')).toLowerCase();
   if (!clean) return true;
 
   const metaPatterns: RegExp[] = [
@@ -80,7 +82,7 @@ export function isMetaConfirmationMessage(text: string): boolean {
   // Very short confirmation bubbles with no real script content (8 languages)
   if (
     clean.length < 48 &&
-    /^(?:done|ok|okay|sure|saved|created|updated|sent|fertig|gespeichert|gata|salvat|listo|guardado|terminé|enregistré|fatto|salvato|pronto|salvo|готово|сохранено|отправлено)(?![\p{L}\p{N}])/iu.test(
+    /^(?:done|ok|okay|sure|saved|created|updated|sent|fertig|gespeichert|gata|salvat|listo|guardado|termine|enregistre|fatto|salvato|pronto|salvo|готово|сохранено|отправлено)(?![\p{L}\p{N}])/iu.test(
       clean
     )
   ) {
@@ -98,7 +100,7 @@ export function detectDoneToScriptCommand(raw: string): {
   customNote: string;
 } {
   const trimmed = (raw || '').trim();
-  const normalized = trimmed
+  const normalized = foldForMatch(trimmed)
     .toLowerCase()
     .replace(/[’']/g, "'")
     .replace(/[.!?]+$/g, '')
@@ -140,25 +142,24 @@ export function detectDoneToScriptCommand(raw: string): {
     'wir sind fertig',
     'ans skript senden',
     'ins skript senden',
-    // Romanian
+    // Romanian (folded)
     'gata',
     'sunt gata',
     'am terminat',
-    'trimite în script',
+    'trimite in script',
     'trimite la script',
-    // Spanish
+    // Spanish (folded)
     'listo',
     'lista',
     'estoy listo',
     'estoy lista',
-    'terminé',
+    'termine',
     'he terminado',
     'enviar al guion',
     'enviar a guion',
-    // French
-    'terminé',
+    // French (folded)
     "j'ai fini",
-    "j'ai terminé",
+    "j'ai termine",
     "c'est bon",
     'envoyer vers le script',
     // Italian
@@ -188,11 +189,11 @@ export function detectDoneToScriptCommand(raw: string): {
 
   // Catch natural phrasings across all 8 languages ("I'm done, take that to script", "Готово, отправь в сценарий", "Fertig, ins Skript")
   if (
-    /^(?:i[' ]?m done|i am done|we[' ]?re done|we are done|done|fertig|ich bin fertig|gata|sunt gata|am terminat|listo|estoy list[oa]|terminé|j'ai fini|j'ai terminé|fatto|ho finito|pronto|estou pront[oa]|terminei|готово|я закончил[а]?)(?![\p{L}\p{N}])/iu.test(
+    /^(?:i[' ]?m done|i am done|we[' ]?re done|we are done|done|fertig|ich bin fertig|gata|sunt gata|am terminat|listo|estoy list[oa]|termine|j'ai fini|j'ai termine|fatto|ho finito|pronto|estou pront[oa]|terminei|готово|я закончил[а]?)(?![\p{L}\p{N}])/iu.test(
       normalized
     ) &&
     normalized.length <= 80 &&
-    /(?<![\p{L}\p{N}])(?:script|ready\s+post|studio|done|finish|finalize|save|send|take|skript|speichern|senden|salvează|trimite|guion|guardar|enviar|enregistrer|envoyer|salva|invia|roteiro|salve|сценарий|скрипт|готово|сохрани|отправь|перенеси)(?![\p{L}\p{N}])/iu.test(
+    /(?<![\p{L}\p{N}])(?:script|ready\s+post|studio|done|finish|finalize|save|send|take|skript|speichern|senden|salveaza|trimite|guion|guardar|enviar|enregistrer|envoyer|salva|invia|roteiro|salve|сценарий|скрипт|готово|сохрани|отправь|перенеси)(?![\p{L}\p{N}])/iu.test(
       normalized
     )
   ) {
@@ -323,6 +324,67 @@ interface ParsedBeatDraft {
   spokenScript: string;
 }
 
+const LOCALIZED_DEFAULT_CAPTION_STRINGS: Readonly<
+  Record<UiLanguage, { breakdownHeading: string; saveCta: string; defaultVisualCue: string }>
+> = {
+  en: {
+    breakdownHeading: "Here's the breakdown:",
+    saveCta: 'Save this post to revisit later.',
+    defaultVisualCue: 'Clean talking-head anchor with a visual cut matching the spoken beat.',
+  },
+  de: {
+    breakdownHeading: 'Hier ist die Übersicht:',
+    saveCta: 'Speichere diesen Beitrag für später.',
+    defaultVisualCue: 'Klarer Talking-Head-Anker mit visuellem Schnitt passend zum gesprochenen Beat.',
+  },
+  ro: {
+    breakdownHeading: 'Iată structura pe scurt:',
+    saveCta: 'Salvează această postare ca să revii la ea mai târziu.',
+    defaultVisualCue: 'Cadru clar la cameră cu o tăietură vizuală sincronizată cu ideea vorbită.',
+  },
+  es: {
+    breakdownHeading: 'Aquí tienes el desglose:',
+    saveCta: 'Guarda esta publicación para volver a verla después.',
+    defaultVisualCue: 'Plano directo a cámara con un corte visual alineado al ritmo hablado.',
+  },
+  fr: {
+    breakdownHeading: 'Voici le récapitulatif :',
+    saveCta: 'Enregistre ce post pour y revenir plus tard.',
+    defaultVisualCue: 'Plan face caméra net avec une coupe visuelle synchronisée sur le passage parlé.',
+  },
+  it: {
+    breakdownHeading: 'Ecco il riepilogo:',
+    saveCta: 'Salva questo post per rivederlo più tardi.',
+    defaultVisualCue: 'Inquadratura diretta in camera con stacco visivo sincronizzato al parlato.',
+  },
+  pt: {
+    breakdownHeading: 'Aqui está o resumo:',
+    saveCta: 'Salve este post para consultar depois.',
+    defaultVisualCue: 'Enquadramento direto para a câmera com corte visual acompanhando a fala.',
+  },
+  ru: {
+    breakdownHeading: 'Короткий разбор по шагам:',
+    saveCta: 'Сохраните этот пост, чтобы вернуться к нему позже.',
+    defaultVisualCue: 'Чистый кадр на камеру с визуальной перебивкой в такт фразе.',
+  },
+};
+
+function detectMarkdownScriptLanguage(
+  rawText: string,
+  uiLanguage?: UiLanguage | string | null
+): UiLanguage {
+  if (uiLanguage) return normalizeUiLanguage(uiLanguage);
+  const folded = foldForMatch(rawText);
+  if (/[\u0400-\u04FF]/.test(folded)) return 'ru';
+  if (/(?<![\p{L}\p{N}])(?:einstieg|bildschirmtext|gesprochen|abschluss|szene)(?![\p{L}\p{N}])/iu.test(folded)) return 'de';
+  if (/(?<![\p{L}\p{N}])(?:text\s+pe\s+ecran|actiune\s+vizuala|vorbire|incheiere)(?![\p{L}\p{N}])/iu.test(folded)) return 'ro';
+  if (/(?<![\p{L}\p{N}])(?:gancho|texto\s+en\s+pantalla|accion\s+visual|cierre)(?![\p{L}\p{N}])/iu.test(folded)) return 'es';
+  if (/(?<![\p{L}\p{N}])(?:accroche|texte\s+a\s+l'ecran|action\s+visuelle|conclusion)(?![\p{L}\p{N}])/iu.test(folded)) return 'fr';
+  if (/(?<![\p{L}\p{N}])(?:gancio|testo\s+su\s+schermo|azione\s+visiva|chiusura)(?![\p{L}\p{N}])/iu.test(folded)) return 'it';
+  if (/(?<![\p{L}\p{N}])(?:texto\s+na\s+tela|acao\s+visual|fechamento|roteiro)(?![\p{L}\p{N}])/iu.test(folded)) return 'pt';
+  return 'en';
+}
+
 /**
  * Parses structured markdown scripts (like numbered beats with On-Screen Text, Visual Action,
  * and quoted spoken lines) cleanly into a real ScriptBlueprint without any placeholders.
@@ -333,17 +395,21 @@ export function parseStructuredScriptFromMarkdown(params: {
   brandName?: string;
   dayNumber?: number;
   seriesTotal?: number;
+  uiLanguage?: UiLanguage | string | null;
 }): ScriptBlueprint | null {
   const raw = (params.content || '').replace(/\r\n/g, '\n').trim();
   if (!raw || isMetaConfirmationMessage(raw)) return null;
+
+  const resolvedLang = detectMarkdownScriptLanguage(raw, params.uiLanguage);
+  const captionStrings = LOCALIZED_DEFAULT_CAPTION_STRINGS[resolvedLang] || LOCALIZED_DEFAULT_CAPTION_STRINGS.en;
 
   // Extract Shoot & Pacing Specs if present
   let framingAndLighting = '';
   let bRollNeeded = '';
   let targetLength = '';
   const hasExplicitZeroCta =
-    /(?<![\p{L}\p{N}])(?:zero\s+cta|no\s+cta|no\s+prompt|pure\s+value[,—\s-]*no|kein\s+cta|ohne\s+cta|fără\s+cta|sin\s+cta|sans\s+cta|senza\s+cta|sem\s+cta|без\s+cta|без\s+призыва\s+к\s+действию)(?![\p{L}\p{N}])/iu.test(
-      raw
+    /(?<![\p{L}\p{N}])(?:zero\s+cta|no\s+cta|no\s+prompt|pure\s+value[,—\s-]*no|kein\s+cta|ohne\s+cta|fara\s+cta|sin\s+cta|sans\s+cta|senza\s+cta|sem\s+cta|без\s+cta|без\s+призыва\s+к\s+действию)(?![\p{L}\p{N}])/iu.test(
+      foldForMatch(raw)
     );
 
   const runtimeMatch = raw.match(/\*{0,2}Runtime\s*(?:&|and)?\s*Framing:?\*{0,2}\s*([^\n]+)/i);
@@ -360,35 +426,49 @@ export function parseStructuredScriptFromMarkdown(params: {
     bRollNeeded = stripChatMarkdown(rhythmMatch[1]);
   }
 
-  // Extract explicit Caption section if present at bottom
+  // Extract explicit Caption section if present at bottom (8 languages)
   let extractedCaption = '';
   let bodyForBeats = raw;
-  const captionSplit = raw.split(/(?:^|\n)#{1,4}\s*(?:Social\s+)?Caption[^\n]*\n/i);
+  const captionSplit = raw.split(
+    /(?:^|\n)#{1,4}\s*(?:Social\s+Caption|Caption|Описание|Подпись|Descriere|Descripción|Légende|Didascalia|Legenda)[^\n]*\n/iu
+  );
   if (captionSplit.length > 1) {
     bodyForBeats = captionSplit[0];
     extractedCaption = stripChatMarkdown(captionSplit.slice(1).join('\n'));
   }
 
-  // Split into structured beat headings:
-  // Matches:
-  //   ### 1. Hook — The Missed Focus Problem (0:00–0:11)
-  //   ### Beat 1: Visual Hook (0:00-0:04)
-  //   **1. Hook — Room Light (0:00–0:07)**
-  //   1. Hook — Room Light (0:00–0:07)
-  const beatHeadingRegex =
-    /(?:^|\n)(?:#{1,4}\s*|\*{2}\s*)?(?:(?:Beat\s+)?(\d+)[.):\s]+)?((?:Hook|Visual Hook|Shape|Agitate|Setup|Problem|Step\s*\d+|Point\s*\d+|Proof|Demo|Escalation|Twist|Secret Sauce|Payoff|Ending|CTA|Outro|Scene\s*\d+|Part\s*\d+)[^\n]{0,95}?)(?:\s*\(\s*(\d+:\d+\s*[–—-]\s*\d+:\d+)\s*\))?\*{0,2}\s*(?=\n|$)/gi;
+  // Split into structured beat headings across all 8 languages via line scan + foldForMatch
+  const beatHeadingLineRe =
+    /^(?:#{1,4}\s*|\*{2}\s*)?(?:(?:beat|бит|шаг|paso|etape|passo|schritt)\s+)?(?:(\d+)[.):\s]+)?((?:hook|visual\s+hook|body|main\s+part|shape|agitate|setup|problem|step\s*\d+|point\s*\d+|proof|demo|escalation|twist|secret\s+sauce|payoff|ending|cta|outro|scene\s*\d+|part\s*\d+|einstieg|aufhanger|hauptteil|kern|beweis|loesung|losung|abschluss|szene\s*\d+|cuprins|corp|dovada|problema|solutie|incheiere|gancho|cuerpo|desarrollo|prueba|solucion|cierre|escena\s*\d+|accroche|corps|developpement|preuve|conclusion|gancio|corpo|sviluppo|prova|chiusura|scena\s*\d+|desenvolvimento|fechamento|cena\s*\d+|хук|зацепка|основная\s+часть|тело|суть|развитие|проблема|доказательство|демо|шаг\s*\d+|пункт\s*\d+|развязка|финал|концовка|призыв|сцена\s*\d+|кадр\s*\d+|часть\s*\d+)[^\n]{0,95}?)(?:\s*\(\s*(\d+:\d+\s*[–—-]\s*\d+:\d+)\s*\))?\*{0,2}\s*$/iu;
 
   const matches: Array<{ index: number; fullLen: number; section: string; timeSegment: string }> = [];
-  let m: RegExpExecArray | null;
-  while ((m = beatHeadingRegex.exec(bodyForBeats)) !== null) {
-    const rawSection = stripChatMarkdown(m[2] || '').replace(/\s*\(\d+:\d+.*\)\s*$/, '').trim();
-    // Skip non-beat spec lines like "Ending: Cuts out on a crisp lift"
-    if (/^ending\s*:/i.test(rawSection)) continue;
-    const rawTime = (m[3] || '').replace(/\s*[-—–]\s*/, '–').trim();
+  const rawLinesWithOffsets: Array<{ text: string; start: number; end: number }> = [];
+  let cursor = 0;
+  for (const part of bodyForBeats.split('\n')) {
+    rawLinesWithOffsets.push({ text: part, start: cursor, end: cursor + part.length });
+    cursor += part.length + 1;
+  }
+
+  for (const lineObj of rawLinesWithOffsets) {
+    const foldedLine = foldForMatch(lineObj.text.trim());
+    if (!foldedLine) continue;
+    const hm = foldedLine.match(beatHeadingLineRe);
+    if (!hm) continue;
+    // Extract display section from original (non-folded) line so Cyrillic & diacritics remain intact
+    const originalTrim = lineObj.text.trim();
+    const cleanedOriginal = stripChatMarkdown(originalTrim)
+      .replace(/^(?:(?:beat|бит|шаг|paso|étape|etape|passo|schritt)\s+)?(?:\d+[.):\s]+)/iu, '')
+      .replace(/\s*\(\s*\d+:\d+\s*[–—-]\s*\d+:\d+\s*\)\s*$/, '')
+      .trim();
+    if (/^(?:ending|abschluss|incheiere|cierre|conclusion|chiusura|fechamento|концовка)\s*:/iu.test(foldForMatch(cleanedOriginal))) {
+      continue;
+    }
+    const timeMatchOriginal = originalTrim.match(/\(\s*(\d+:\d+\s*[–—-]\s*\d+:\d+)\s*\)/);
+    const rawTime = (timeMatchOriginal?.[1] || hm[3] || '').replace(/\s*[-—–]\s*/, '–').trim();
     matches.push({
-      index: m.index,
-      fullLen: m[0].length,
-      section: rawSection,
+      index: lineObj.start,
+      fullLen: lineObj.text.length,
+      section: cleanedOriginal || stripChatMarkdown(hm[2] || '').trim(),
       timeSegment: rawTime,
     });
   }
@@ -416,39 +496,56 @@ export function parseStructuredScriptFromMarkdown(params: {
       const line = rawLine.trim();
       if (!line || /^---+$/.test(line)) continue;
 
-      const ostMatch = line.match(/^(?:[-*•]\s*)?\*{0,2}On[- ]?Screen Text:?\*{0,2}\s*(.+)$/i);
-      if (ostMatch) {
-        onScreenText = stripWrappingQuotes(ostMatch[1]).toUpperCase();
-        continue;
+      const colonIdx = line.indexOf(':');
+      if (colonIdx > 0 && colonIdx < 48) {
+        const rawKey = line
+          .slice(0, colonIdx)
+          .replace(/^(?:[-*•]\s*)?/, '')
+          .replace(/\*{1,2}/g, '')
+          .trim();
+        const foldedKey = foldForMatch(rawKey).toLowerCase();
+        // Strip leading bold markers like `**On-Screen Text:** VALUE` cleanly so `**` never leaks into values
+        const afterColon = line.slice(colonIdx + 1).replace(/^\*{1,2}\s*/, '').trim();
+
+        if (
+          /^(?:on[- ]?screen\s+text|text\s+overlay|ost|bildschirmtext|text\s+im\s+bild|text\s+pe\s+ecran|texto\s+en\s+pantalla|texte\s+a\s+l'ecran|testo\s+su\s+schermo|texto\s+na\s+tela|текст\s+на\s+экране|титр\p{L}*)$/iu.test(
+            foldedKey
+          )
+        ) {
+          onScreenText = stripWrappingQuotes(stripChatMarkdown(afterColon)).toUpperCase();
+          continue;
+        }
+
+        if (
+          /^(?:visual\s+action|visual\s+cue|visual|b[- ]?roll|camera|shot|bild|bildaktion|kamera|vizual|actiune\s+vizuala|cadru|accion\s+visual|visuel|action\s+visuelle|azione\s+visiva|inquadratura|acao\s+visual|визуал|визуальное\s+действие|картинка|видеоряд|кадр|съемка)$/iu.test(
+            foldedKey
+          )
+        ) {
+          const cleanVis = stripChatMarkdown(afterColon);
+          if (cleanVis) {
+            visualCue = visualCue ? `${visualCue} ${cleanVis}` : cleanVis;
+          }
+          continue;
+        }
+
+        if (
+          /^(?:spoken(?:\s+script|\s+line)?|voiceover|vo|audio|line|script|gesprochen|text|sprechen|vorbire|replica|hablado|voz|guion|parle|voix|parlato|fala|falado|речь|озвучка|голос|текст|слова|говорим)$/iu.test(
+            foldedKey
+          )
+        ) {
+          const cleaned = stripWrappingQuotes(stripChatMarkdown(afterColon));
+          if (cleaned) spokenLines.push(cleaned);
+          continue;
+        }
+
+        if (/^(?:runtime|retention\s+rhythm|ending|pacing)$/i.test(foldedKey)) {
+          continue;
+        }
       }
 
-      const visMatch = line.match(
-        /^(?:[-*•]\s*)?\*{0,2}(?:Visual Action|Visual Cue|Visual|B[- ]?Roll|Camera|Shot):?\*{0,2}\s*(.+)$/i
-      );
-      if (visMatch) {
-        visualCue = visualCue
-          ? `${visualCue} ${stripChatMarkdown(visMatch[1])}`
-          : stripChatMarkdown(visMatch[1]);
-        continue;
-      }
-
-      const spokenLabelMatch = line.match(
-        /^(?:[-*•]\s*)?\*{0,2}(?:Spoken(?: Script)?|Voiceover|VO|Audio|Line|Script):?\*{0,2}\s*(.+)$/i
-      );
-      if (spokenLabelMatch) {
-        const cleaned = stripWrappingQuotes(spokenLabelMatch[1]);
-        if (cleaned) spokenLines.push(cleaned);
-        continue;
-      }
-
-      if (line.startsWith('>') || /^[“"'].*[”"']$/.test(line)) {
+      if (line.startsWith('>') || /^[“"«'].*[”"»']$/.test(line)) {
         const cleaned = stripWrappingQuotes(line);
         if (cleaned) spokenLines.push(cleaned);
-        continue;
-      }
-
-      // Skip spec bullet lines that accidentally fell inside a beat block
-      if (/^(?:[-*•]\s*)?\*{0,2}(?:Runtime|Retention Rhythm|Ending|Pacing):/i.test(line)) {
         continue;
       }
 
@@ -479,7 +576,7 @@ export function parseStructuredScriptFromMarkdown(params: {
       onScreenText ||
       clampText(
         (spokenScript || cur.section)
-          .replace(/[^\w\s'-]/g, ' ')
+          .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')
           .split(/\s+/)
           .filter(Boolean)
           .slice(0, 4)
@@ -492,10 +589,7 @@ export function parseStructuredScriptFromMarkdown(params: {
       section: clampText(cur.section, 64),
       timeSegment,
       onScreenText: clampText(derivedOst, 52),
-      visualCue: clampText(
-        visualCue || 'Clean talking-head anchor with a visual cut matching the spoken beat.',
-        420
-      ),
+      visualCue: clampText(visualCue || captionStrings.defaultVisualCue, 420),
       spokenScript: clampText(spokenScript || cur.section, 900),
     });
   }
@@ -528,7 +622,7 @@ export function parseStructuredScriptFromMarkdown(params: {
     .join('\n');
   const defaultCaption = hasExplicitZeroCta
     ? `${resolvedTitle}\n\n${defaultCaptionPoints}\n\n#${brandSlug} #contentcreator`
-    : `${resolvedTitle}\n\nHere's the breakdown:\n\n${defaultCaptionPoints}\n\nSave this post to revisit later.\n\n#${brandSlug} #contentcreator`;
+    : `${resolvedTitle}\n\n${captionStrings.breakdownHeading}\n\n${defaultCaptionPoints}\n\n${captionStrings.saveCta}\n\n#${brandSlug} #contentcreator`;
 
   return {
     id: `script-board-${stamp}`,

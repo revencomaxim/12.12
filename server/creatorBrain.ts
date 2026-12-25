@@ -202,6 +202,8 @@ export interface CompileBrainPromptBlockOptions {
   skipVoicePlaybookRules?: boolean;
   /** Suppress conversational Creative Director Check instructions during strict JSON script generation. */
   structuredJsonMode?: boolean;
+  /** Optional turn-resolved language hint used only when Creator DNA has no explicit contentOutputLanguage. */
+  resolvedLanguage?: string | null;
 }
 
 const MIN_PATTERN_VIEWS_FLOOR = 25_000;
@@ -522,12 +524,11 @@ export function normalizeBrainDnaSnapshot(
     asRecord(dna?.aiContext)?.visualFramingGuidance
   );
 
-  const contentOutputLanguage =
-    firstNonEmptyString(
-      dna?.contentOutputLanguage,
-      dna?.outputLanguage,
-      persIdentity?.contentOutputLanguage
-    ) || 'English';
+  const contentOutputLanguage = firstNonEmptyString(
+    dna?.contentOutputLanguage,
+    dna?.outputLanguage,
+    persIdentity?.contentOutputLanguage
+  );
 
   const rawWpm = Number(
     dna?.wpm ?? dna?.speakingPaceWpm ?? persGear?.speakingPaceWpm ?? voiceDna?.measuredWpm
@@ -1263,14 +1264,23 @@ function scrubPromptLine(text: unknown, tabooWords: string[], maxLen = 220): str
   return safe.slice(0, maxLen).trim();
 }
 
+function foldForPillarMatch(value: string): string {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/gi, 'ss')
+    .toLowerCase()
+    .trim();
+}
+
 function scorePillarBreakdownMatch(
   breakdown: NichePillarBreakdown,
   topicHint: string
 ): number {
-  const cleanTopic = topicHint.toLowerCase().trim();
+  const cleanTopic = foldForPillarMatch(topicHint);
   if (!cleanTopic) return 0;
 
-  const pillarLower = String(breakdown.niche || '').toLowerCase().trim();
+  const pillarLower = foldForPillarMatch(breakdown.niche || '');
   let score = 0;
   if (pillarLower && cleanTopic.includes(pillarLower)) {
     score += 40;
@@ -1279,11 +1289,13 @@ function scorePillarBreakdownMatch(
   const STOP = new Set([
     'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'about', 'into',
     'how', 'what', 'why', 'when', 'where', 'video', 'reel', 'script', 'hook', 'idea',
+    'для', 'как', 'что', 'или', 'про', 'без', 'und', 'der', 'die', 'das', 'für', 'fur',
+    'pentru', 'despre', 'para', 'con', 'pour', 'avec', 'per', 'che', 'com',
   ]);
   const topicWords = Array.from(
     new Set(
       cleanTopic
-        .replace(/[^a-z0-9\s]+/g, ' ')
+        .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
         .split(/\s+/)
         .filter((w) => w.length >= 3 && !STOP.has(w))
     )
@@ -1291,17 +1303,17 @@ function scorePillarBreakdownMatch(
   if (topicWords.length === 0) return score;
 
   const nicheWords = pillarLower
-    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3);
-  const metaHaystack = [
-    pillarLower,
-    ...(breakdown.topFormats || []),
-    ...(breakdown.winningHooks || []),
-    breakdown.angleNotes || '',
-  ]
-    .join(' ')
-    .toLowerCase();
+    .filter((w) => w.length >= 3 && !STOP.has(w));
+  const metaHaystack = foldForPillarMatch(
+    [
+      pillarLower,
+      ...(breakdown.topFormats || []),
+      ...(breakdown.winningHooks || []),
+      breakdown.angleNotes || '',
+    ].join(' ')
+  );
 
   for (const w of topicWords) {
     if (nicheWords.some((nw) => nw === w || nw.includes(w) || w.includes(nw))) {
@@ -1666,15 +1678,21 @@ export function compileBrainPromptBlock(
 ): string {
   const { dna } = context;
 
+  const effectiveOutputLanguage =
+    dna.contentOutputLanguage ||
+    (options?.resolvedLanguage ? String(options.resolvedLanguage).trim() : '');
+  const tabooRuleSuffix =
+    dna.tabooWords.length > 0
+      ? ` NEVER output any taboo phrase or variant: ${dna.tabooWords.join(', ')}.`
+      : '';
+
   const universalManners = [
     'YOUTUMAX CREATOR BRAIN — UNIVERSAL OPERATING RULES:',
     '1. IMMUTABLE USER TRUTH > PLAYBOOK: Saved Creator DNA (gear, NLE, tone, core offers, output language, filming slots, taboo words) ALWAYS overrides learned playbook heuristics.',
     '2. ZERO OTHER-NICHE LEAKAGE: Transfer ONLY structural pacing, hooks, and retention mechanics from the playbook—never copy external brands, products, or niche nouns.',
-    `3. STRICT LANGUAGE & TABOO PURITY: Write strictly in ${dna.contentOutputLanguage} (zero unrequested English translations).${
-      dna.tabooWords.length > 0
-        ? ` NEVER output any taboo phrase or variant: ${dna.tabooWords.join(', ')}.`
-        : ''
-    }`,
+    effectiveOutputLanguage
+      ? `3. STRICT LANGUAGE & TABOO PURITY: Write strictly in ${effectiveOutputLanguage} (zero unrequested translations).${tabooRuleSuffix}`
+      : `3. STRICT LANGUAGE & TABOO PURITY: Match the active language directive and the user's conversation language natively (zero unrequested translations).${tabooRuleSuffix}`,
     buildAntiFabricationAndGroundingPrompt(),
   ].join('\n');
 
@@ -1694,7 +1712,7 @@ export function compileBrainPromptBlock(
   if (dna.gearFormat) dnaLines.push(`- Saved Gear & Format: ${dna.gearFormat}`);
   if (dna.nle) dnaLines.push(`- Editing Software (NLE): ${dna.nle}`);
   if (dna.visualVibe) dnaLines.push(`- Visual Vibe: ${dna.visualVibe}`);
-  dnaLines.push(`- Output Language: ${dna.contentOutputLanguage}`);
+  if (effectiveOutputLanguage) dnaLines.push(`- Output Language: ${effectiveOutputLanguage}`);
   dnaLines.push(`- Speaking Pace: ${dna.wpm} WPM`);
   if (dna.publishingFrequency) dnaLines.push(`- Publishing Cadence: ${dna.publishingFrequency}`);
   if (dna.filmingSlots.length > 0) dnaLines.push(`- Filming Slots: ${dna.filmingSlots.join(', ')}`);
@@ -1875,14 +1893,14 @@ export function compileBrainPromptBlock(
     universalManners,
     dnaLines.join('\n'),
     learnedDislikesLines.join('\n'),
-    pulseLines.join('\n'),
-    workspaceLines.join('\n'),
+    voicePlaybookBlock,
+    perfRulesBlock,
+    episodicBlock,
     taskContract,
     taxonomyBlock,
+    pulseLines.join('\n'),
+    workspaceLines.join('\n'),
     playbookSlice,
-    perfRulesBlock,
-    voicePlaybookBlock,
-    episodicBlock,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -1932,7 +1950,11 @@ export function applyBrainPolicy(
   let current = original;
 
   if (shouldEnforceTaboo && tabooHits.length > 0) {
-    current = sanitizeTabooWordsDeterministic(current, tabooWords).text;
+    current = sanitizeTabooWordsDeterministic(
+      current,
+      tabooWords,
+      context.dna.contentOutputLanguage || undefined
+    ).text;
   }
 
   const beforeHygiene = current;
@@ -1944,7 +1966,11 @@ export function applyBrainPolicy(
 
   // Re-verify taboo purity after hygiene transformations
   if (shouldEnforceTaboo) {
-    current = sanitizeTabooWordsDeterministic(current, tabooWords).text;
+    current = sanitizeTabooWordsDeterministic(
+      current,
+      tabooWords,
+      context.dna.contentOutputLanguage || undefined
+    ).text;
   }
 
   const hygieneApplied = current !== beforeHygiene;

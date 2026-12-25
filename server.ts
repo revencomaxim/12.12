@@ -492,7 +492,9 @@ import {
   buildAiLanguageDirective,
   buildAiLanguageFinalReminder,
   getRequestUiLanguage,
+  localizeServerError,
 } from './server/requestLanguage.ts';
+import type { UiLanguage } from './src/i18n/supportedLanguages.ts';
 import { buildArchetypeAndMasteryPromptLine } from './src/utils/creatorMasteryProfile.ts';
 import {
   YOUTUMAX_PRODUCT_MAP_PROMPT,
@@ -13985,16 +13987,18 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         boardBrainCtx.dna
       );
       let replyText = boardExtractedPrefs.cleanText || rawBoardReply;
+      const boardUiLang = getRequestUiLanguage(req);
       const boardProposedPreferences: BrainPreferenceProposal[] =
         boardCommittedPreferences.length > 0
           ? []
           : sanitizeAndDedupeProposals(
               [
                 ...boardExtractedPrefs.proposals,
-                ...detectDurablePreferenceProposals(message, boardBrainCtx.dna),
+                ...detectDurablePreferenceProposals(message, boardBrainCtx.dna, boardUiLang),
               ],
               boardBrainCtx.dna,
-              3
+              3,
+              boardUiLang
             );
 
       const boardGateRewrite = async (prompt: string): Promise<string> => {
@@ -14041,13 +14045,23 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
             replyText = trimmed;
           }
         }
-        replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, boardRequestedDurationSec).text;
+        replyText = reconcileClaimedRuntimeAndWordCounts(
+          replyText,
+          boardWpm,
+          boardRequestedDurationSec,
+          boardEffectiveOutputLanguage || boardUiLang
+        ).text;
       } else if (
         /(?<![\p{L}\p{N}])\d+\s*(?:words?|wörter|worte|cuvinte|palabras?|mots?|parole|palavras?|слов[ао]?|seconds?|secs?|sekunden|secunde|segundos?|secondes?|secondi|секунд\p{L}*|wpm)(?![\p{L}\p{N}])/iu.test(
           replyText
         )
       ) {
-        replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, null).text;
+        replyText = reconcileClaimedRuntimeAndWordCounts(
+          replyText,
+          boardWpm,
+          null,
+          boardEffectiveOutputLanguage || boardUiLang
+        ).text;
       }
       replyText = applyBrainPolicy(replyText, boardBrainCtx, {
         allowTabooRecall: boardIsTabooRecall,
@@ -14881,8 +14895,15 @@ ${normalizedSourceHooks
       } = req.body ?? {};
 
       const cleanMessage = typeof message === 'string' ? message.trim().slice(0, 3000) : '';
+      const earlyCopilotUiLang = getRequestUiLanguage(req);
       if (!cleanMessage) {
-        return res.status(400).json({ error: 'Type a question or click one of the contextual prompts.' });
+        return res.status(400).json(
+          localizeServerError(
+            'COPILOT_MESSAGE_REQUIRED',
+            earlyCopilotUiLang,
+            'Type a question or click one of the contextual prompts.'
+          )
+        );
       }
 
       const VALID_LINKED_TYPES = new Set<LinkedAssetType>([
@@ -15283,6 +15304,7 @@ ${normalizedSourceHooks
               : effectiveBoardScope === 'entire_board'
                 ? normalizedAllBoardCards.slice(0, 6)
                 : [],
+          uiLanguage: earlyCopilotUiLang,
         });
 
         let briefCard: BrainstormBriefCardData = fallbackBrief;
@@ -15299,7 +15321,25 @@ ${normalizedSourceHooks
           ]
             .filter(Boolean)
             .join('\n\n');
-          const briefPrompt = `${tierContextForBrief}
+          const branchAContentLang =
+            copilotBrainCtx?.dna?.contentOutputLanguage ||
+            (typeof copilotPersonalization?.identityVoice?.contentOutputLanguage === 'string' &&
+            copilotPersonalization.identityVoice.contentOutputLanguage.trim()
+              ? copilotPersonalization.identityVoice.contentOutputLanguage.trim()
+              : null);
+          const branchALangDirective = buildAiLanguageDirective({
+            uiLanguage: earlyCopilotUiLang,
+            contentLanguage: branchAContentLang,
+            scope: 'all_fields',
+          });
+          const branchALangReminder = buildAiLanguageFinalReminder({
+            uiLanguage: earlyCopilotUiLang,
+            contentLanguage: branchAContentLang,
+            scope: 'all_fields',
+          });
+          const briefPrompt = `${branchALangDirective}
+
+${tierContextForBrief}
 
 TASK: You are a senior short-form creative director running a rapid 4-Question Strategy Brief before writing a script.
 USER'S CORE IDEA (TIER 1 AUTHORITY): "${cleanMessage}"
@@ -15313,7 +15353,7 @@ Generate a sharp, non-generic 4-question strategy brief tailored specifically to
 6. q3RecommendedFormat: Choose best fit among EXACTLY: "talking_head" | "voiceover_broll" | "hybrid" | "cinematic_shot_list". (Never pick "cinematic_shot_list" unless the user wants silent/wordless visuals.)
 7. q3FormatReason: 1 crisp sentence explaining why that format wins for this specific idea.
 8. q4ProofEndingQuestion: Sharp question asking what visual proof/story moment backs the claim and what ending/CTA closes it.
-9. q4SuggestedProofEnding: One concrete suggested proof + ending pair tailored to the idea.`;
+9. q4SuggestedProofEnding: One concrete suggested proof + ending pair tailored to the idea.${branchALangReminder ? `\n\n${branchALangReminder}` : ''}`;
 
           const aiBrief = (await Promise.race([
             generateStructuredJson({
@@ -15396,8 +15436,26 @@ Generate a sharp, non-generic 4-question strategy brief tailored specifically to
           console.warn('[copilot] Brainstorm brief AI fallback used:', briefErr);
         }
 
+        const localizedBrainstormLead: Record<UiLanguage, (idea: string) => string> = {
+          en: (idea) =>
+            `Before we lock the script for "${idea}", let’s dial in 4 fast strategy choices so the hook, format, and ending hit without drift. Answer inside the brief card below or reply naturally in chat.`,
+          de: (idea) =>
+            `Bevor wir das Skript für „${idea}“ festlegen, klären wir 4 kurze Strategie-Fragen, damit Hook, Format und Ende sitzen. Antworte direkt in der Brief-Karte unten oder normal im Chat.`,
+          ro: (idea) =>
+            `Înainte să blocăm scenariul pentru „${idea}”, hai să stabilim 4 alegeri rapide de strategie ca hook-ul, formatul și finalul să lovească la țintă. Răspunde în cardul de mai jos sau direct în chat.`,
+          es: (idea) =>
+            `Antes de cerrar el guion para «${idea}», definamos 4 decisiones rápidas de estrategia para que el gancho, el formato y el cierre funcionen sin rodeos. Responde en la tarjeta de abajo o en el chat.`,
+          fr: (idea) =>
+            `Avant de verrouiller le script pour « ${idea} », réglons 4 choix stratégiques rapides pour que l’accroche, le format et la fin fassent mouche. Réponds dans la carte ci-dessous ou directement dans le chat.`,
+          it: (idea) =>
+            `Prima di bloccare lo script per «${idea}», definiamo 4 scelte strategiche rapide così hook, formato e finale centrano l’obiettivo. Rispondi nella scheda qui sotto o in chat.`,
+          pt: (idea) =>
+            `Antes de fechar o roteiro para «${idea}», vamos alinhar 4 decisões rápidas de estratégia para o gancho, formato e final acertarem em cheio. Responda no cartão abaixo ou diretamente no chat.`,
+          ru: (idea) =>
+            `Перед тем как зафиксировать сценарий для «${idea}», давайте быстро уточним 4 стратегических параметра, чтобы хук, формат и финал попали точно в цель. Ответьте в карточке ниже или прямо в чате.`,
+        };
         const brainstormPayload = {
-          reply: `Before we lock the script for "${briefCard.ideaSummary}", let’s dial in 4 fast strategy choices so the hook, format, and ending hit without drift. Answer inside the brief card below or reply naturally in chat.`,
+          reply: localizedBrainstormLead[earlyCopilotUiLang](briefCard.ideaSummary),
           brainstormBrief: briefCard,
           reasoningIntent: 'brainstorm_questions',
           resolvedBoardScope: effectiveBoardScope,
@@ -15525,6 +15583,7 @@ Return JSON:
             brandNames: personalHandlesToStrip,
             platformHint: cleanMessage,
             isDiscoveryMode,
+            uiLanguage: earlyCopilotUiLang,
           });
           videoPlatformLabel = decomposed.platformLabel;
           refinedVideoRetryChips = decomposed.suggestedRetryChips;
@@ -16043,10 +16102,11 @@ MANDATORY RESPONSE RULES:
           ? { mimeType: attachMatch[1], data: attachMatch[2] }
           : null;
 
-      const copilotTurnUiLang = getRequestUiLanguage(req);
+      const copilotTurnUiLang = reqUiLanguage;
       const copilotFinalReminder = buildAiLanguageFinalReminder({
         uiLanguage: copilotTurnUiLang,
-        scope: 'all_fields',
+        contentLanguage: agentContentLanguage,
+        scope: 'chat_and_coaching',
       });
 
       const composedCopilot = composePrefixCachedChatPrompt({
@@ -16218,10 +16278,11 @@ MANDATORY RESPONSE RULES:
               [
                 ...collectedPreferenceProposals,
                 ...copilotExtractedPrefs.proposals,
-                ...detectDurablePreferenceProposals(cleanMessage, copilotBrainCtx?.dna),
+                ...detectDurablePreferenceProposals(cleanMessage, copilotBrainCtx?.dna, reqUiLanguage),
               ],
               copilotBrainCtx?.dna,
-              3
+              3,
+              reqUiLanguage
             );
 
       // Deterministic taboo check (<5ms). ONLY if a hard taboo word actually appeared, run 1 bounded Flash (`low`) repair pass.
@@ -16258,18 +16319,25 @@ MANDATORY RESPONSE RULES:
         }
       }
 
+      const copilotReconcileLang = agentContentLanguage || reqUiLanguage;
       if (requestedDurationSec) {
         gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
           gatedReplyText,
           activeWpm,
-          requestedDurationSec
+          requestedDurationSec,
+          copilotReconcileLang
         ).text;
       } else if (
         /(?<![\p{L}\p{N}])\d+\s*(?:words?|wörter|worte|cuvinte|palabras?|mots?|parole|palavras?|слов[ао]?|seconds?|secs?|sekunden|secunde|segundos?|secondes?|secondi|секунд\p{L}*|wpm)(?![\p{L}\p{N}])/iu.test(
           gatedReplyText
         )
       ) {
-        gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
+        gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
+          gatedReplyText,
+          activeWpm,
+          null,
+          copilotReconcileLang
+        ).text;
       }
 
       gatedReplyText = copilotBrainCtx
@@ -16332,6 +16400,7 @@ MANDATORY RESPONSE RULES:
         : buildCopilotTurnNextMoveChips({
             activeViewContext: safeActiveViewContext,
             executedSteps: twoTierResult.steps,
+            uiLanguage: earlyCopilotUiLang,
           });
 
       // Phase 3: Persist cloud thread + server-side transactional Undo ledger batch (all mutations in 1 batch)

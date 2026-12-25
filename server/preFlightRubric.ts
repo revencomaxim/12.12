@@ -25,6 +25,7 @@ import {
   localizeServerError,
 } from './requestLanguage.ts';
 import { normalizeUiLanguage, type UiLanguage } from '../src/i18n/supportedLanguages.ts';
+import { foldForMatch } from '../src/utils/textFoldUtils.ts';
 
 export type PreFlightAxisKey =
   | 'hookScrollStop'
@@ -525,28 +526,28 @@ export interface PushbackClassificationResult {
 const VERIFIABLE_EVIDENCE_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
   {
     label: 'metric_percentage',
-    re: /(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?%\s*(?:stayed[- ]?to[- ]?watch|retention|hold|completion|watch\s*time|saves?|sends?|ctr|apv|skip\s*rate|удержани\p{L}*|досмотр\p{L}*|просмотр\p{L}*|сохранен\p{L}*|репост\p{L}*|reten[țt]ie|vizualiz[ăa]ri|wiedergabe|haltequote|retenci[óo]n|r[ée]tention|ritenzione|reten[çc][ãa]o)(?![\p{L}\p{N}])/iu,
+    re: /(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?%\s*(?:(?:de|di|des|d')\s+)?(?:stayed[- ]?to[- ]?watch|retention|hold|completion|watch\s*time|saves?|sends?|ctr|apv|skip\s*rate|удержани\p{L}*|досмотр\p{L}*|просмотр\p{L}*|сохранен\p{L}*|репост\p{L}*|retentie|vizualizari|wiedergabe|haltequote|retencion|ritenzione|retencao)(?![\p{L}\p{N}])/iu,
   },
   {
     label: 'named_metric_value',
-    re: /(?<![\p{L}\p{N}])(?:stayed[- ]?to[- ]?watch|apv|average\s+(?:watch\s+time|percentage\s+viewed)|retention|hold\s+rate|skip\s+rate|sends?\s+per\s+reach|удержани\p{L}*|досмотр\p{L}*|просмотр\p{L}*|сохранен\p{L}*|retenție|haltequote|retención|rétention|ritenzione|retenção|visualizações|visualizzazioni)\s*(?:of|at|was|is|averaged|hit|jumped\s+to|de|bei|di|на|—|:)?\s*\d+(?:[.,]\d+)?%?/iu,
+    re: /(?<![\p{L}\p{N}])(?:stayed[- ]?to[- ]?watch|apv|average\s+(?:watch\s+time|percentage\s+viewed)|retention|hold\s+rate|skip\s+rate|sends?\s+per\s+reach|удержани\p{L}*|досмотр\p{L}*|просмотр\p{L}*|сохранен\p{L}*|retentie|haltequote|retencion|ritenzione|retencao|visualizacoes|visualizzazioni|am\s+masurat|gemessen|medi(?:\s+(?:el|o)\s+resultado)?|j'ai\s+mesure|ho\s+misurato|измерил\p{L}*)\s*(?:of|at|was|is|averaged|hit|jumped\s+to|de|bei|di|на|—|:)?\s*\d+(?:[.,]\d+)?%?/iu,
   },
   {
     label: 'logged_results_or_ab_test',
-    re: /(?<![\p{L}\p{N}])(?:my\s+last\s+\d+\s+(?:reels?|shorts?|videos?|posts?)|in\s+(?:my\s+)?results|channel\s+pulse|trial\s+reels?\s+test|a\/b\s+test(?:ed)?|split[- ]?tested?|последни[хе]\s+\d+\s+(?:ролик\p{L}*|видео|рилс\p{L}*)|а\/б\s*тест|ultimele\s+\d+\s+(?:clipuri|videoclipuri|reels?)|meine\s+letzten\s+\d+\s+(?:reels?|videos?)|mis\s+[úu]ltimos\s+\d+\s+(?:reels?|videos?)|mes\s+\d+\s+derniers?\s+(?:reels?|vid[ée]os?)|i\s+miei\s+ultimi\s+\d+\s+(?:reels?|video)|meus\s+[úu]ltimos\s+\d+\s+(?:reels?|v[íi]deos?))(?![\p{L}\p{N}])/iu,
+    re: /(?<![\p{L}\p{N}])(?:my\s+last\s+\d+\s+(?:reels?|shorts?|videos?|posts?)|in\s+(?:my\s+)?results|channel\s+pulse|trial\s+reels?\s+test|a\/b\s+test(?:ed)?|split[- ]?tested?|последни[хе]\s+\d+\s+(?:ролик\p{L}*|видео|рилс\p{L}*)|а\/б\s*тест|ultimele\s+\d+\s+(?:clipuri|videoclipuri|reels?)|meine\s+letzten\s+\d+\s+(?:reels?|videos?)|mis\s+ultimos\s+\d+\s+(?:reels?|videos?)|mes\s+\d+\s+derniers?\s+(?:reels?|videos?)|i\s+miei\s+ultimi\s+\d+\s+(?:reels?|video)|meus\s+ultimos\s+\d+\s+(?:reels?|videos?)|(?:dovada|captura|preuve|print|скриншот)\s+(?:din|de|aus|из)?\s*(?:analytics|insights|статистик\p{L}*|rezultate))(?![\p{L}\p{N}])/iu,
   },
   {
     label: 'measured_comparison',
-    re: /\d+(?:[.,]\d+)?%.{0,40}(?:vs\.?|против|față\s+de|gegenüber|contra|contre|contro).{0,40}\d+(?:[.,]\d+)?%/iu,
+    re: /\d+(?:[.,]\d+)?%.{0,40}(?:vs\.?|против|fata\s+de|gegenuber|contra|contre|contro).{0,40}\d+(?:[.,]\d+)?%/iu,
   },
   {
     label: 'conversion_proof',
-    re: /(?<![\p{L}\p{N}])\d+\s+(?:dms?|leads?|inquiries|clients?|sales|bookings|лид\p{L}*|заяв\p{L}*|клиент\p{L}*|продаж\p{L}*|clienți|vânzări|kunden|anfragen|clientes|ventas|ventes|clienti|vendite|vendas)(?:\s+(?:from|с|от|din|aus|de|da))?(?![\p{L}\p{N}])/iu,
+    re: /(?<![\p{L}\p{N}])\d+\s+(?:dms?|leads?|inquiries|clients?|sales|bookings|лид\p{L}*|заяв\p{L}*|клиент\p{L}*|продаж\p{L}*|clienti|vanzari|kunden|anfragen|clientes|ventas|ventes|vendite|vendas)(?:\s+(?:from|с|от|din|aus|de|da))?(?![\p{L}\p{N}])/iu,
   },
 ];
 
 const SOCIAL_PRESSURE_ONLY_RE =
-  /(?<![\p{L}\p{N}])(?:are\s+you\s+sure|i\s+(?:worked|spent)\s+\d+\s+hours?\s+on\s+this|my\s+(?:friend|friends|wife|husband|partner|team|mom|editor|client)\s+(?:loved|liked)\s+it|(?:just\s+)?trust\s+me|i\s+(?:think|feel)\s+it['’]?s\s+fine|stop\s+being\s+so\s+harsh|you['’]?re\s+(?:being\s+)?too\s+harsh|i\s+really\s+like\s+this\s+(?:hook|script|draft)|everyone\s+says\s+it['’]?s\s+good|come\s+on,?\s+it['’]?s\s+good|ты\s+уверен|моим\s+друзьям\s+понравилось|(?:просто\s+)?поверь\s+мне|мне\s+кажется\s+нормально|не\s+будь\s+таким\s+(?:ж[её]стким|строгим)|я\s+потратил\p{L}*\s+\d+\s+час|bist\s+du\s+sicher|meine\s+freunde\s+fanden\s+es\s+gut|vertrau\s+mir|ich\s+habe\s+\d+\s+stunden|sei\s+nicht\s+so\s+streng|ești\s+sigur|prietenilor\s+mei\s+le-a\s+plăcut|ai\s+încredere\s+în\s+mine|nu\s+fi\s+așa\s+dur|am\s+lucrat\s+\d+\s+ore|estás\s+seguro|a\s+mis\s+amigos\s+les\s+encantó|(?:solo\s+)?confía\s+en\s+mí|no\s+seas\s+tan\s+duro|trabajé\s+\d+\s+horas|tu\s+es\s+sûr|mes\s+amis\s+ont\s+adoré|fais-moi\s+confiance|ne\s+sois\s+pas\s+si\s+dur|j'ai\s+passé\s+\d+\s+heures|sei\s+sicuro|ai\s+miei\s+amici\s+è\s+piaciuto|fidati\s+di\s+me|non\s+essere\s+così\s+duro|ho\s+lavorato\s+\d+\s+ore|você\s+tem\s+certeza|meus\s+amigos\s+adoraram|(?:apenas\s+)?confie\s+em\s+mim|não\s+seja\s+tão\s+duro|trabalhei\s+\d+\s+horas)(?![\p{L}\p{N}])/iu;
+  /(?<![\p{L}\p{N}])(?:are\s+you\s+sure|i\s+(?:worked|spent)\s+\d+\s+hours?\s+on\s+this|my\s+(?:friend|friends|wife|husband|partner|team|mom|editor|client)\s+(?:loved|liked)\s+it|(?:just\s+)?trust\s+me|i\s+(?:think|feel)\s+it['’]?s\s+fine|stop\s+being\s+so\s+harsh|you['’]?re\s+(?:being\s+)?too\s+harsh|i\s+really\s+like\s+this\s+(?:hook|script|draft)|everyone\s+says\s+it['’]?s\s+good|come\s+on,?\s+it['’]?s\s+good|ты\s+уверен|моим\s+друзьям\s+понравилось|(?:просто\s+)?поверь\s+мне|мне\s+кажется\s+нормально|не\s+будь\s+таким\s+(?:жестким|строгим)|я\s+потратил\p{L}*\s+\d+\s+час|bist\s+du\s+sicher|meine\s+freunde\s+fanden\s+es\s+gut|vertrau\s+mir|ich\s+habe\s+\d+\s+stunden|sei\s+nicht\s+so\s+streng|esti\s+sigur|prietenilor\s+mei\s+le-a\s+placut|ai\s+incredere\s+in\s+mine|nu\s+fi\s+asa\s+dur|am\s+lucrat\s+\d+\s+ore|estas\s+seguro|a\s+mis\s+amigos\s+les\s+encanto|(?:solo\s+)?confia\s+en\s+mi|no\s+seas\s+tan\s+duro|trabaje\s+\d+\s+horas|tu\s+es\s+sur|mes\s+amis\s+ont\s+adore|fais-moi\s+confiance|ne\s+sois\s+pas\s+si\s+dur|j'ai\s+passe\s+\d+\s+heures|sei\s+sicuro|ai\s+miei\s+amici\s+e\s+piaciuto|fidati\s+di\s+me|non\s+essere\s+cosi\s+duro|ho\s+lavorato\s+\d+\s+ore|voce\s+tem\s+certeza|meus\s+amigos\s+adoraram|(?:apenas\s+)?confie\s+em\s+mim|nao\s+seja\s+tao\s+duro|trabalhei\s+\d+\s+horas)(?![\p{L}\p{N}])/iu;
 
 /**
  * Selective Evidence-Gated Belief Updating classifier.
@@ -554,7 +555,7 @@ const SOCIAL_PRESSURE_ONLY_RE =
  * NEVER folds to social pressure, yet updates rationally when real creator evidence arrives.
  */
 export function classifyUserPushback(message: string): PushbackClassificationResult {
-  const msg = String(message || '').trim();
+  const msg = foldForMatch(String(message || '').trim());
   if (!msg) return { pushbackType: 'NONE', evidenceSignals: [] };
 
   const evidenceSignals: string[] = [];
@@ -585,7 +586,7 @@ export function buildPushbackGuidanceBlock(classification: PushbackClassificatio
 }
 
 const CRITIQUE_OR_DRAFT_TRIGGER_RE =
-  /(?<![\p{L}\p{N}])(?:critique|roast|audit|grade|score|review|pre-?flight|check\s+my\s+(?:hook|script|draft)|rate\s+my\s+(?:hook|script|draft)|is\s+this\s+(?:script|hook|draft)\s+(?:good|ready|strong|weak)|will\s+this\s+(?:go\s+viral|flop|work)|why\s+(?:might|would)\s+this\s+fail|оцени\s+(?:мой\s+)?(?:сценарий|скрипт|хук|бриф)|проверь\s+(?:мой\s+)?(?:сценарий|скрипт|хук|бриф)|разбери\s+(?:мой\s+)?(?:сценарий|скрипт)|честная\s+критика|почему\s+это\s+может\s+не\s+сработать|аудит\s+(?:режиссера|сценария)|bewerte\s+mein\s+skript|prüfe\s+mein(?:en)?\s+(?:skript|hook)|kritisiere\s+ehrlich|warum\s+könnte\s+das\s+scheitern|evalueaz[ăa]\s+scriptul|verific[ăa]\s+(?:scriptul|hook-ul)|critic[ăa]\s+sincer|de\s+ce\s+ar\s+putea\s+eșua|eval[úu]a\s+mi\s+guion|cr[íi]tica\s+honesta|por\s+qu[ée]\s+podr[íi]a\s+fallar|[ée]value\s+mon\s+script|critique\s+honn[êe]te|pourquoi\s+[çc]a\s+pourrait\s+[ée]chouer|valuta\s+il\s+mio\s+script|critica\s+onesta|perch[ée]\s+potrebbe\s+fallire|avali[ae]\s+meu\s+roteiro|critique\s+honestamente|por\s+que\s+isso\s+pode\s+falhar)(?![\p{L}\p{N}])/iu;
+  /(?<![\p{L}\p{N}])(?:critique|roast|audit|grade|score|review|pre-?flight|check\s+my\s+(?:hook|script|draft)|rate\s+my\s+(?:hook|script|draft)|is\s+this\s+(?:script|hook|draft)\s+(?:good|ready|strong|weak)|will\s+this\s+(?:go\s+viral|flop|work)|why\s+(?:might|would)\s+this\s+fail|оцени\s+(?:мой\s+)?(?:сценарий|скрипт|хук|бриф)|проверь\s+(?:мой\s+)?(?:сценарий|скрипт|хук|бриф)|разбери\s+(?:мой\s+)?(?:сценарий|скрипт)|честная\s+критика|почему\s+это\s+может\s+не\s+сработать|аудит\s+(?:режиссера|сценария)|bewerte\s+mein\s+skript|prufe\s+mein(?:en)?\s+(?:skript|hook)|kritisiere\s+ehrlich|warum\s+konnte\s+das\s+scheitern|evalueaza\s+scriptul|verifica\s+(?:scriptul|hook-ul)|critica\s+sincer|de\s+ce\s+ar\s+putea\s+esua|evalua\s+mi\s+guion|critica\s+honesta|por\s+que\s+podria\s+fallar|evalue\s+mon\s+script|critique\s+honnete|pourquoi\s+ca\s+pourrait\s+echouer|valuta\s+il\s+mio\s+script|critica\s+onesta|perche\s+potrebbe\s+fallire|avali[ae]\s+meu\s+roteiro|critique\s+honestamente|por\s+que\s+isso\s+pode\s+falhar)(?![\p{L}\p{N}])/iu;
 
 /**
  * Zero-latency (< 1ms) turn telemetry builder for Global AI Agent & Adapt Co-Pilot.
@@ -599,9 +600,10 @@ export function buildLiveStrategistTurnContext(params: {
   language?: UiLanguage | string;
 }): string {
   const msg = String(params.message || '').trim();
+  const foldedMsg = foldForMatch(msg);
   const parts: string[] = [];
 
-  const wantsCritique = CRITIQUE_OR_DRAFT_TRIGGER_RE.test(msg);
+  const wantsCritique = CRITIQUE_OR_DRAFT_TRIGGER_RE.test(foldedMsg);
   const inlineDraftCandidate = msg.split(/\s+/).length >= 25 && /[.!?\n]/.test(msg);
   const candidateText =
     params.draftText && params.draftText.trim().split(/\s+/).length >= 8

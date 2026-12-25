@@ -1,6 +1,7 @@
 import type { InstagramDailySnapshot, InstagramPulseAnalysis } from './instagramPulseUtils.ts';
 import type { CreatorProfile } from './onboardingUtils.ts';
 import { buildProfileStorageKey, getActiveStorageScope } from './scopedStorage.ts';
+import { foldForMatch } from './textFoldUtils.ts';
 
 export type CreatorMemoryCategory = 'provenPatterns' | 'avoidList' | 'activeContext';
 export type CreatorMemorySource =
@@ -79,7 +80,7 @@ function normalizeRuleText(raw: unknown): string {
 }
 
 function normalizeTextKey(text: string): string {
-  return text
+  return foldForMatch(text)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -421,24 +422,24 @@ export function buildCreatorMemoryCacheSignature(
 
 const OPPOSITE_DIRECTIVE_PAIRS: ReadonlyArray<[RegExp, RegExp]> = [
   [
-    /(?<![\p{L}\p{N}])(?:always|use|include|start\s+with|open\s+with|keep|prefer|shoot|immer|nutze|verwende|behalte|bevorzuge|întotdeauna|mereu|folosește|foloseste|păstrează|pastreaza|prefer|siempre|usa|utiliza|incluye|mantén|manten|prefiero|toujours|utilise|inclus|garde|préfère|prefere|sempre|usa|includi|mantieni|preferisco|sempre|use|inclua|mantenha|prefiro|всегда|используй|включай|начинай\s+с|сохраняй|предпочитаю)(?![\p{L}\p{N}])/iu,
-    /(?<![\p{L}\p{N}])(?:never|avoid|no|stop|skip|ban|drop|cut\s+out|do\s+not|don't|nie|niemals|vermeide|kein[e]?|stopp|hör\s+auf|niciodată|niciodata|evită|evita|fără|fara|nu\s+folosi|oprește|nunca|jamás|jamas|evita|sin|deja\s+de|no\s+uses|jamais|évite|evite|sans|arrête|arrete|ne\s+pas\s+utiliser|mai|evita|senza|smetti|non\s+usare|nunca|evite|sem|pare\s+de|não\s+use|nao\s+use|никогда|избегай|без|не\s+используй|перестань|убери|исключи)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:always|use|include|start\s+with|open\s+with|keep|prefer|shoot|immer|nutze\p{L}*|verwende\p{L}*|behalte|bevorzuge\p{L}*|intotdeauna|mereu|foloseste|pastreaza|siempre|usa|utiliza|incluye|manten|prefiero|toujours|utilise|inclus|garde|prefere|sempre|includi|mantieni|preferisco|inclua|mantenha|prefiro|всегда|используй|включай|начинай\s+с|сохраняй|предпочитаю)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:never|avoid|no|stop|skip|ban|drop|cut\s+out|do\s+not|don't|nie|niemals|vermeide\p{L}*|kein[e]?|stopp|hor\s+auf|niciodata|evita|fara|nu\s+folosi|opreste|nunca|jamas|sin|deja\s+de|no\s+uses|jamais|evite|sans|arrete|ne\s+pas\s+utiliser|mai|senza|smetti|non\s+usare|sem|pare\s+de|nao\s+use|никогда|избегай|без|не\s+используй|перестань|убери|исключи)(?![\p{L}\p{N}])/iu,
   ],
   [
-    /(?<![\p{L}\p{N}])(?:fast|quick|rapid|short|punchy|tight|under\s+\d+s|schnell|kurz|knackig|rapid|scurt|rápido|rapido|corto|rapide|court|veloce|breve|rápido|curto|быстр\p{L}*|коротк\p{L}*|динамичн\p{L}*)(?![\p{L}\p{N}])/iu,
-    /(?<![\p{L}\p{N}])(?:slow|long|unhurried|cinematic\s+pause|extended|langsam|lang|lent|lung|lento|largo|lent|long|lento|lungo|lento|longo|медленн\p{L}*|длинн\p{L}*|неспешн\p{L}*)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:fast|quick|rapid|short|punchy|tight|under\s+\d+s|schnell\p{L}*|kurz\p{L}*|knackig\p{L}*|scurt\p{L}*|rapid[oa]?s?|cort[oa]s?|rapides?|court[es]?|veloc[ei]|brev[ei]|curt[oa]s?|быстр\p{L}*|коротк\p{L}*|динамичн\p{L}*)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:slow|long|unhurried|cinematic\s+pause|extended|langsam\p{L}*|lang[es]?|lent[oa]?s?|lung[oa]?|larg[oa]s?|long[oa]?s?|медленн\p{L}*|длинн\p{L}*|неспешн\p{L}*)(?![\p{L}\p{N}])/iu,
   ],
   [
-    /(?<![\p{L}\p{N}])(?:text\s+overlay|captions?\s+on\s+screen|on-screen\s+text|texteinblendung|untertitel|text\s+pe\s+ecran|subtitrări|texto\s+en\s+pantalla|subtítulos|texte\s+à\s+l'écran|sous-titres|testo\s+su\s+schermo|sottotitoli|texto\s+na\s+tela|legendas|текст\s+на\s+экране|субтитр\p{L}*)(?![\p{L}\p{N}])/iu,
-    /(?<![\p{L}\p{N}])(?:no\s+text|clean\s+frame|zero\s+captions|no\s+overlays|kein\s+text|ohne\s+untertitel|fără\s+text|fara\s+text|sin\s+texto|sin\s+subtítulos|sans\s+texte|pas\s+de\s+texte|senza\s+testo|sem\s+texto|без\s+текста|без\s+субтитров)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:text\s+overlay|captions?\s+on\s+screen|on-screen\s+text|texteinblendung|untertitel|text\s+pe\s+ecran|subtitrari|texto\s+en\s+pantalla|subtitulos|texte\s+a\s+l'ecran|sous-titres|testo\s+su\s+schermo|sottotitoli|texto\s+na\s+tela|legendas|текст\s+на\s+экране|субтитр\p{L}*)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:no\s+text|clean\s+frame|zero\s+captions|no\s+overlays|kein\s+text|ohne\s+untertitel|fara\s+text|fara\s+subtitrari|sin\s+texto|sin\s+subtitulos|sans\s+texte|pas\s+de\s+texte|senza\s+testo|sem\s+texto|без\s+текста|без\s+субтитров)(?![\p{L}\p{N}])/iu,
   ],
   [
-    /(?<![\p{L}\p{N}])(?:music|soundtrack|beat\s+drop|musik|muzică|muzica|música|musica|musique|музык\p{L}*|саундтрек\p{L}*)(?![\p{L}\p{N}])/iu,
-    /(?<![\p{L}\p{N}])(?:no\s+music|raw\s+audio\s+only|silent|no\s+soundtrack|keine\s+musik|ohne\s+musik|fără\s+muzică|fara\s+muzica|sin\s+música|sin\s+musica|sans\s+musique|senza\s+musica|sem\s+música|sem\s+musica|без\s+музыки)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:music|soundtrack|beat\s+drop|musik|muzica|musica|musique|музык\p{L}*|саундтрек\p{L}*)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:no\s+music|raw\s+audio\s+only|silent|no\s+soundtrack|keine\s+musik|ohne\s+musik|fara\s+muzica|sin\s+musica|sans\s+musique|senza\s+musica|sem\s+musica|без\s+музыки)(?![\p{L}\p{N}])/iu,
   ],
   [
-    /(?<![\p{L}\p{N}])(?:talking\s+head|face\s+to\s+camera|selfie|direkt\s+in\s+die\s+kamera|vorbit\s+la\s+cameră|frente\s+a\s+cámara|face\s+caméra|faccia\s+in\s+camera|falando\s+para\s+a\s+câmera|говорящ\p{L}*\s+голов\p{L}*|в\s+камеру)(?![\p{L}\p{N}])/iu,
-    /(?<![\p{L}\p{N}])(?:faceless|b-roll\s+only|no\s+talking\s+head|ohne\s+gesicht|nur\s+b-roll|fără\s+față|sin\s+rostro|sans\s+visage|senza\s+volto|sem\s+rosto|без\s+лица|только\s+b-?roll|без\s+говорящей\s+головы)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:talking\s+head|face\s+to\s+camera|selfie|direkt\s+in\s+die\s+kamera|vorbit\s+la\s+camera|frente\s+a\s+camara|face\s+camera|faccia\s+in\s+camera|falando\s+para\s+a\s+camera|говорящ\p{L}*\s+голов\p{L}*|в\s+камеру)(?![\p{L}\p{N}])/iu,
+    /(?<![\p{L}\p{N}])(?:faceless|b-roll\s+only|no\s+talking\s+head|ohne\s+gesicht|nur\s+b-roll|fara\s+fata|sin\s+rostro|sans\s+visage|senza\s+volto|sem\s+rosto|без\s+лица|только\s+b-?roll|без\s+говорящей\s+головы)(?![\p{L}\p{N}])/iu,
   ],
 ];
 
@@ -447,24 +448,26 @@ const SUBJECT_ANCHOR_PATTERNS: ReadonlyArray<RegExp> = [
   /(?<![\p{L}\p{N}])(?:hashtags?|хэштег\p{L}*|хештег\p{L}*)(?![\p{L}\p{N}])/iu,
   /(?<![\p{L}\p{N}])(?:moody|b-?roll|перебивк\p{L}*)(?![\p{L}\p{N}])/iu,
   /(?<![\p{L}\p{N}])(?:talking[- ]?head|selfie|говорящ\p{L}*\s+голов\p{L}*|селфи)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:camera|kamera|cameră|cámara|caméra|câmera|камер\p{L}*|gear|phone|iphone|sony|fx3|canon|gimbal|tripod|штатив|объектив|микрофон)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:pacing|cuts?|seconds?|wpm|tempo|ritm|ritmo|rythme|темп|ритм|секунд\p{L}*|монтаж)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:hooks?|intro|opener|einstieg|cârlig\p{L}*|carlig\p{L}*|ganchos?|accroches?|хук\p{L}*|зацепк\p{L}*|вступлен\p{L}*)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:cta|comment|save|kommentar|comentariu|comentario|commentaire|commento|comentário|призыв|комментар\p{L}*|сохран\p{L}*)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:music|musik|muzică|muzica|música|musica|musique|музык\p{L}*|voiceover|озвучк\p{L}*|audio|аудио)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:captions?|on[- ]?screen|untertitel|subtitrări|subtítulos|sous-titres|sottotitoli|legendas|субтитр\p{L}*|титр\p{L}*)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:camera|kamera|camara|камер\p{L}*|gear|phone|iphone|sony|fx3|canon|gimbal|tripod|штатив|объектив|микрофон)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:pacing|cuts?|schnitte?|cortes?|coupes?|tagli|seconds?|wpm|tempo|ritm|ritmo|rythme|темп|ритм|секунд\p{L}*|монтаж|нарезк\p{L}*)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:hooks?|intro|opener|einstieg|carlig\p{L}*|ganchos?|accroches?|хук\p{L}*|зацепк\p{L}*|вступлен\p{L}*)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:cta|comment|save|kommentar|comentariu|comentario|commentaire|commento|призыв|комментар\p{L}*|сохран\p{L}*)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:music|musik|muzica|musica|musique|музык\p{L}*|voiceover|озвучк\p{L}*|audio|аудио)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:captions?|on[- ]?screen|text\s+overlay|texteinblendung|untertitel|text\s+pe\s+ecran|subtitrari|texto\s+en\s+pantalla|subtitulos|texte\s+a\s+l'ecran|sous-titres|testo\s+su\s+schermo|sottotitoli|texto\s+na\s+tela|legendas|текст\s+на\s+экране|субтитр\p{L}*|титр\p{L}*)(?![\p{L}\p{N}])/iu,
   /(?<![\p{L}\p{N}])(?:primary\s+goal|current\s+goal|focus\s+goal|hauptziel|obiectiv\s+principal|objetivo\s+principal|objectif\s+principal|obiettivo\s+principale|главн\p{L}*\s+цел\p{L}*)(?![\p{L}\p{N}])/iu,
-  /(?<![\p{L}\p{N}])(?:primary\s+pillars?|content\s+pillars?|content-säulen|piloni\s+de\s+conținut|pilares\s+de\s+contenido|piliers\s+de\s+contenu|pilastri\s+di\s+contenuto|pilares\s+de\s+conteúdo|столпы\s+контента|рубрик\p{L}*)(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])(?:primary\s+pillars?|content\s+pillars?|content-saulen|piloni\s+de\s+continut|pilares\s+de\s+contenido|piliers\s+de\s+contenu|pilastri\s+di\s+contenuto|pilares\s+de\s+conteudo|столпы\s+контента|рубрик\p{L}*)(?![\p{L}\p{N}])/iu,
 ];
 
 function detectSharedTopic(aText: string, bText: string): boolean {
+  const aFold = foldForMatch(aText);
+  const bFold = foldForMatch(bText);
   for (const pattern of SUBJECT_ANCHOR_PATTERNS) {
-    if (pattern.test(aText) && pattern.test(bText)) {
+    if (pattern.test(aFold) && pattern.test(bFold)) {
       return true;
     }
   }
-  const tokensA = tokenizeRuleWords(aText);
-  const tokensB = tokenizeRuleWords(bText);
+  const tokensA = tokenizeRuleWords(aFold);
+  const tokensB = tokenizeRuleWords(bFold);
   const directiveStrip = new Set([
     'always',
     'never',
@@ -486,29 +489,30 @@ function detectSharedTopic(aText: string, bText: string): boolean {
     'keine',
     'ohne',
     'nutze',
+    'nutzen',
     'verwende',
+    'bevorzuge',
+    'bevorzugen',
     'mereu',
-    'întotdeauna',
-    'niciodată',
-    'evită',
-    'fără',
-    'folosește',
+    'intotdeauna',
+    'niciodata',
+    'evita',
+    'fara',
+    'foloseste',
     'siempre',
     'nunca',
-    'evita',
     'sin',
     'usa',
     'utiliza',
     'toujours',
     'jamais',
-    'évite',
+    'evite',
     'sans',
     'utilise',
     'sempre',
     'mai',
     'senza',
     'sem',
-    'evite',
     'всегда',
     'никогда',
     'избегай',
@@ -542,10 +546,13 @@ export function rulesAreConflicting(
   const b = incomingRule.text;
   if (!a || !b) return false;
 
+  const aFold = foldForMatch(a);
+  const bFold = foldForMatch(b);
+
   // Same singleton activeContext prefix (e.g. "Camera Gear:", "Primary Goal:", "Content Pillars:")
   if (existingRule.category === 'activeContext' && incomingRule.category === 'activeContext') {
-    const prefixA = a.split(':')[0]?.trim().toLowerCase();
-    const prefixB = b.split(':')[0]?.trim().toLowerCase();
+    const prefixA = aFold.split(':')[0]?.trim().toLowerCase();
+    const prefixB = bFold.split(':')[0]?.trim().toLowerCase();
     if (
       prefixA &&
       prefixA === prefixB &&
@@ -557,7 +564,7 @@ export function rulesAreConflicting(
     }
   }
 
-  if (!detectSharedTopic(a, b)) {
+  if (!detectSharedTopic(aFold, bFold)) {
     return false;
   }
 
@@ -570,7 +577,7 @@ export function rulesAreConflicting(
   }
 
   for (const [posRe, negRe] of OPPOSITE_DIRECTIVE_PAIRS) {
-    if ((posRe.test(a) && negRe.test(b)) || (negRe.test(a) && posRe.test(b))) {
+    if ((posRe.test(aFold) && negRe.test(bFold)) || (negRe.test(aFold) && posRe.test(bFold))) {
       return true;
     }
   }
@@ -913,21 +920,21 @@ export function saveStoredCreatorMemory(
 export function inferAgentMemoryUiGroup(rule: CreatorMemoryRule): AgentMemoryUiGroup {
   if (rule.memoryGroup) return rule.memoryGroup;
   if (rule.source === 'dm_taste_dna') return 'visual_taste_dna';
-  const lower = (rule.text || '').toLowerCase();
+  const lower = foldForMatch(rule.text || '').toLowerCase();
   if (lower.startsWith('[visual taste dna]') || lower.startsWith('visual taste:')) {
     return 'visual_taste_dna';
   }
   if (rule.category === 'avoidList') return 'rules_preferences';
   if (rule.category === 'activeContext') {
     if (
-      /(?<![\p{L}\p{N}])(camera\s+gear|camera|kamera|cameră|cámara|caméra|câmera|камер\p{L}*|lens|objektiv|obiectiv|lente|objectif|объектив|mic|microphone|mikrofon|microfon|micrófono|microfono|микрофон|lighting|beleuchtung|iluminare|iluminación|éclairage|illuminazione|iluminação|освещен\p{L}*|workflow|b-roll|editing|schnitt|editare|edición|montage|montaggio|edição|монтаж|davinci|premiere|capcut|lut|fps|wpm|aspect\s+ratio)(?![\p{L}\p{N}])/iu.test(
+      /(?<![\p{L}\p{N}])(camera\s+gear|camera|kamera|camara|камер\p{L}*|lens|objektiv|obiectiv|lente|objectif|объектив|mic|microphone|mikrofon|microfon|microfono|микрофон|lighting|beleuchtung|iluminare|iluminacion|eclairage|illuminazione|iluminacao|освещен\p{L}*|workflow|b-roll|editing|schnitt|editare|edicion|montage|montaggio|edicao|монтаж|davinci|premiere|capcut|lut|fps|wpm|aspect\s+ratio)(?![\p{L}\p{N}])/iu.test(
         lower
       )
     ) {
       return 'workflow_gear';
     }
     if (
-      /(?<![\p{L}\p{N}])(project|projekt|proiect|proyecto|projet|progetto|projeto|проект\p{L}*|goal|ziel|obiectiv|objetivo|objectif|obiettivo|цел\p{L}*|milestone|series|serie|seria|série|сери\p{L}*|launching|launch|lansare|lanzamiento|lancement|lancio|lançamento|запуск|campaign|kampagne|campanie|campaña|campagne|campagna|campanha|кампани\p{L}*|sprint|upcoming|episode|deliverable)(?![\p{L}\p{N}])/iu.test(
+      /(?<![\p{L}\p{N}])(project|projekt|proiect|proyecto|projet|progetto|projeto|проект\p{L}*|goal|ziel|obiectiv|objetivo|objectif|obiettivo|цел\p{L}*|milestone|series|serie|seria|сери\p{L}*|launching|launch|lansare|lanzamiento|lancement|lancio|lancamento|запуск|campaign|kampagne|campanie|campana|campagne|campagna|campanha|кампани\p{L}*|sprint|upcoming|episode|deliverable)(?![\p{L}\p{N}])/iu.test(
         lower
       )
     ) {
@@ -936,7 +943,7 @@ export function inferAgentMemoryUiGroup(rule: CreatorMemoryRule): AgentMemoryUiG
     return 'workflow_gear';
   }
   if (
-    /(?<![\p{L}\p{N}])(always|never|rule|prefer|format|keep\s+under|duration|max|no\s+dialogue|immer|niemals|regel|bevorzuge|dauer|mereu|niciodată|regulă|durată|siempre|nunca|regla|prefiero|duración|toujours|jamais|règle|préfère|durée|sempre|mai|regola|durata|regra|duração|всегда|никогда|правил\p{L}*|предпочитаю|формат|длительност\p{L}*|без\s+диалога)(?![\p{L}\p{N}])/iu.test(
+    /(?<![\p{L}\p{N}])(always|never|rule|prefer|format|keep\s+under|duration|max|no\s+dialogue|immer|niemals|regel|bevorzuge|dauer|mereu|niciodata|regula|durata|siempre|nunca|regla|prefiero|duracion|toujours|jamais|regle|prefere|duree|sempre|mai|regola|regra|duracao|всегда|никогда|правил\p{L}*|предпочитаю|формат|длительност\p{L}*|без\s+диалога)(?![\p{L}\p{N}])/iu.test(
       lower
     )
   ) {

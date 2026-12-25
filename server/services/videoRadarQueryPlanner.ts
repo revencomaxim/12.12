@@ -26,6 +26,8 @@ export function getTargetMarketRegionsForLanguage(
   targetLanguage?: string | null
 ): readonly string[] {
   const norm = String(targetLanguage || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase();
   if (
@@ -44,7 +46,7 @@ export function getTargetMarketRegionsForLanguage(
     norm === 'ron' ||
     norm === 'rum' ||
     norm.includes('romanian') ||
-    norm.includes('română') ||
+    norm.includes('romana') ||
     norm.startsWith('ro-') ||
     norm.startsWith('ro_')
   ) {
@@ -54,7 +56,7 @@ export function getTargetMarketRegionsForLanguage(
     norm === 'es' ||
     norm === 'spa' ||
     norm.includes('spanish') ||
-    norm.includes('español') ||
+    norm.includes('espanol') ||
     norm.startsWith('es-') ||
     norm.startsWith('es_')
   ) {
@@ -65,7 +67,7 @@ export function getTargetMarketRegionsForLanguage(
     norm === 'fra' ||
     norm === 'fre' ||
     norm.includes('french') ||
-    norm.includes('français') ||
+    norm.includes('francais') ||
     norm.startsWith('fr-') ||
     norm.startsWith('fr_')
   ) {
@@ -85,7 +87,7 @@ export function getTargetMarketRegionsForLanguage(
     norm === 'pt' ||
     norm === 'por' ||
     norm.includes('portuguese') ||
-    norm.includes('português') ||
+    norm.includes('portugues') ||
     norm.startsWith('pt-') ||
     norm.startsWith('pt_')
   ) {
@@ -238,18 +240,18 @@ function escapeRegex(value: string): string {
 function containsWholeWord(text: string, phrase: string): boolean {
   const cleaned = String(phrase || '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (!cleaned) return false;
   const escaped = escapeRegex(cleaned).replace(/\s+/g, '\\s+');
-  return new RegExp(`\\b${escaped}\\b`, 'i').test(String(text || ''));
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu').test(String(text || ''));
 }
 
 function cleanPhrase(raw: unknown, maxWords = 4): string {
   const cleaned = String(raw || '')
     .replace(/[_/|+&,:;—–-]+/g, ' ')
-    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (!cleaned) return '';
@@ -276,7 +278,7 @@ function cleanStringList(raw: unknown, maxItems = 10, maxWords = 4): string[] {
 function tokenizeMeaningful(text: string): string[] {
   return String(text || '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
 }

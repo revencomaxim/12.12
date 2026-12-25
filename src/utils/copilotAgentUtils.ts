@@ -1,4 +1,5 @@
 import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../i18n/supportedLanguages.ts';
 import type {
   ScriptBlueprint,
   VideoAnalysisResult,
@@ -963,14 +964,214 @@ export function detectPulseOutlierInsight(
   return null;
 }
 
+interface LocalizedTurnNextMoveStrings {
+  sendShotsFilmingLabel: string;
+  sendShotsFilmingPrompt: string;
+  buildCarouselLabel: string;
+  copilotTurnCarouselPrompt: string;
+  draftStoriesLabel: string;
+  copilotTurnStoriesPrompt: string;
+  bpWriteScriptLabel: string;
+  bpRemixLabel: string;
+  bpRemixPrompt: string;
+  bpSendFilmingLabel: string;
+  bpSendFilmingPrompt: string;
+  ctxCarouselPrompt: (title: string) => string;
+  ctxStoriesPrompt: (title: string) => string;
+  ctxFilmingPrompt: (title: string) => string;
+  defaultScriptLabel: string;
+  defaultScriptPrompt: string;
+  defaultCarouselLabel: string;
+  defaultCarouselPrompt: string;
+}
+
+const LOCALIZED_TURN_NEXT_MOVE_STRINGS: Readonly<
+  Record<UiLanguage, LocalizedTurnNextMoveStrings>
+> = {
+  en: {
+    sendShotsFilmingLabel: 'Send Shots to Filming Mode',
+    sendShotsFilmingPrompt: 'Send the shots from this script directly to Filming Mode grouped by camera setup.',
+    buildCarouselLabel: 'Build 7-Slide Carousel',
+    copilotTurnCarouselPrompt: 'Turn this script into a 7-slide Instagram Carousel draft in my Voice DNA.',
+    draftStoriesLabel: 'Draft 3 Launch Stories',
+    copilotTurnStoriesPrompt: 'Draft a 3-frame Instagram Story launch sequence with interactive stickers for this script.',
+    bpWriteScriptLabel: 'Write Beat-Synced Script',
+    bpRemixLabel: 'Remix to My Niche',
+    bpRemixPrompt: 'Remix this active Visual Blueprint to my primary content pillar and update the recreation notes.',
+    bpSendFilmingLabel: 'Send Blueprint Shots to Filming',
+    bpSendFilmingPrompt: 'Send all shots from this Visual Blueprint directly to Filming Mode.',
+    ctxCarouselPrompt: (title) => `Turn my open script "${title}" into a 7-slide Carousel draft.`,
+    ctxStoriesPrompt: (title) => `Draft 3 launch Instagram Stories for my open script "${title}".`,
+    ctxFilmingPrompt: (title) => `Send the shots from "${title}" to Filming Mode.`,
+    defaultScriptLabel: 'Draft 30s Voice-DNA Script',
+    defaultScriptPrompt: 'Write a 30-second high-retention Reel script in my Voice DNA based on my proven patterns.',
+    defaultCarouselLabel: 'Generate 7-Slide Carousel',
+    defaultCarouselPrompt: 'Generate a 7-slide authority Carousel draft for my primary content pillar.',
+  },
+  de: {
+    sendShotsFilmingLabel: 'Shots in den Drehmodus senden',
+    sendShotsFilmingPrompt: 'Sende die Shots aus diesem Skript nach Kamera-Setup gruppiert direkt in den Drehmodus.',
+    buildCarouselLabel: '7-Slide-Karussell erstellen',
+    copilotTurnCarouselPrompt: 'Verwandle dieses Skript in einen 7-Slide-Instagram-Karussell-Entwurf in meiner Voice-DNA.',
+    draftStoriesLabel: '3 Launch-Stories entwerfen',
+    copilotTurnStoriesPrompt: 'Entwirf eine 3-teilige Instagram-Story-Launch-Sequenz mit interaktiven Stickern für dieses Skript.',
+    bpWriteScriptLabel: 'Beat-synchrones Skript schreiben',
+    bpRemixLabel: 'Für meine Nische remixen',
+    bpRemixPrompt: 'Remixe dieses aktive Visual Blueprint für meine Haupt-Content-Säule und aktualisiere die Drehnotizen.',
+    bpSendFilmingLabel: 'Blueprint-Shots in den Drehmodus',
+    bpSendFilmingPrompt: 'Sende alle Shots aus diesem Visual Blueprint direkt in den Drehmodus.',
+    ctxCarouselPrompt: (title) => `Verwandle mein offenes Skript „${title}“ in einen 7-Slide-Karussell-Entwurf.`,
+    ctxStoriesPrompt: (title) => `Entwirf 3 Launch-Instagram-Stories für mein offenes Skript „${title}“.`,
+    ctxFilmingPrompt: (title) => `Sende die Shots aus „${title}“ in den Drehmodus.`,
+    defaultScriptLabel: '30s Voice-DNA-Skript entwerfen',
+    defaultScriptPrompt: 'Schreibe ein 30-sekündiges High-Retention-Reel-Skript in meiner Voice-DNA basierend auf meinen bewährten Mustern.',
+    defaultCarouselLabel: '7-Slide-Karussell generieren',
+    defaultCarouselPrompt: 'Erstelle einen 7-Slide-Autoritäts-Karussell-Entwurf für meine Haupt-Content-Säule.',
+  },
+  ro: {
+    sendShotsFilmingLabel: 'Trimite cadrele la Filmare',
+    sendShotsFilmingPrompt: 'Trimite cadrele din acest script direct în Modul de Filmare, grupate după setup-ul camerei.',
+    buildCarouselLabel: 'Creează Carusel cu 7 slide-uri',
+    copilotTurnCarouselPrompt: 'Transformă acest script într-un draft de Carusel Instagram cu 7 slide-uri în Voice DNA-ul meu.',
+    draftStoriesLabel: 'Creează 3 Story-uri de lansare',
+    copilotTurnStoriesPrompt: 'Scrie o secvență de 3 Instagram Stories de lansare cu stickere interactive pentru acest script.',
+    bpWriteScriptLabel: 'Scrie script sincronizat pe ritm',
+    bpRemixLabel: 'Remixează pentru nișa mea',
+    bpRemixPrompt: 'Remixează acest Visual Blueprint activ pentru pilonul meu principal de conținut și actualizează notele de filmare.',
+    bpSendFilmingLabel: 'Trimite cadrele Blueprint la Filmare',
+    bpSendFilmingPrompt: 'Trimite toate cadrele din acest Visual Blueprint direct în Modul de Filmare.',
+    ctxCarouselPrompt: (title) => `Transformă scriptul meu deschis „${title}” într-un draft de Carusel cu 7 slide-uri.`,
+    ctxStoriesPrompt: (title) => `Scrie 3 Instagram Stories de lansare pentru scriptul meu deschis „${title}”.`,
+    ctxFilmingPrompt: (title) => `Trimite cadrele din „${title}” în Modul de Filmare.`,
+    defaultScriptLabel: 'Scrie script de 30s în Voice DNA',
+    defaultScriptPrompt: 'Scrie un script de Reel de 30 de secunde cu retenție mare în Voice DNA-ul meu, bazat pe tiparele mele validate.',
+    defaultCarouselLabel: 'Generează Carusel cu 7 slide-uri',
+    defaultCarouselPrompt: 'Generează un draft de Carusel de autoritate cu 7 slide-uri pentru pilonul meu principal de conținut.',
+  },
+  es: {
+    sendShotsFilmingLabel: 'Enviar planos a Modo Grabación',
+    sendShotsFilmingPrompt: 'Envía los planos de este guion directamente al Modo Grabación agrupados por configuración de cámara.',
+    buildCarouselLabel: 'Crear Carrusel de 7 láminas',
+    copilotTurnCarouselPrompt: 'Convierte este guion en un borrador de Carrusel de Instagram de 7 láminas con mi ADN de Voz.',
+    draftStoriesLabel: 'Redactar 3 Stories de lanzamiento',
+    copilotTurnStoriesPrompt: 'Redacta una secuencia de 3 Stories de Instagram de lanzamiento con stickers interactivos para este guion.',
+    bpWriteScriptLabel: 'Escribir guion sincronizado al ritmo',
+    bpRemixLabel: 'Adaptar a mi nicho',
+    bpRemixPrompt: 'Adapta este Blueprint Visual activo a mi pilar principal de contenido y actualiza las notas de grabación.',
+    bpSendFilmingLabel: 'Enviar planos del Blueprint a Grabación',
+    bpSendFilmingPrompt: 'Envía todos los planos de este Blueprint Visual directamente al Modo Grabación.',
+    ctxCarouselPrompt: (title) => `Convierte mi guion abierto «${title}» en un borrador de Carrusel de 7 láminas.`,
+    ctxStoriesPrompt: (title) => `Redacta 3 Stories de lanzamiento en Instagram para mi guion abierto «${title}».`,
+    ctxFilmingPrompt: (title) => `Envía los planos de «${title}» al Modo Grabación.`,
+    defaultScriptLabel: 'Redactar guion de 30s en mi ADN',
+    defaultScriptPrompt: 'Escribe un guion de Reel de 30 segundos de alta retención con mi ADN de Voz basado en mis patrones probados.',
+    defaultCarouselLabel: 'Generar Carrusel de 7 láminas',
+    defaultCarouselPrompt: 'Genera un borrador de Carrusel de autoridad de 7 láminas para mi pilar principal de contenido.',
+  },
+  fr: {
+    sendShotsFilmingLabel: 'Envoyer les plans en Mode Tournage',
+    sendShotsFilmingPrompt: 'Envoie les plans de ce script directement en Mode Tournage, regroupés par configuration caméra.',
+    buildCarouselLabel: 'Créer un Carrousel de 7 slides',
+    copilotTurnCarouselPrompt: 'Transforme ce script en brouillon de Carrousel Instagram de 7 slides avec mon ADN vocal.',
+    draftStoriesLabel: 'Rédiger 3 Stories de lancement',
+    copilotTurnStoriesPrompt: 'Rédige une séquence de 3 Stories Instagram de lancement avec stickers interactifs pour ce script.',
+    bpWriteScriptLabel: 'Écrire un script synchronisé au rythme',
+    bpRemixLabel: 'Remixer pour ma niche',
+    bpRemixPrompt: 'Remixe ce Visual Blueprint actif pour mon pilier de contenu principal et mets à jour les notes de tournage.',
+    bpSendFilmingLabel: 'Envoyer les plans du Blueprint en Tournage',
+    bpSendFilmingPrompt: 'Envoie tous les plans de ce Visual Blueprint directement en Mode Tournage.',
+    ctxCarouselPrompt: (title) => `Transforme mon script ouvert « ${title} » en brouillon de Carrousel de 7 slides.`,
+    ctxStoriesPrompt: (title) => `Rédige 3 Stories Instagram de lancement pour mon script ouvert « ${title} ».`,
+    ctxFilmingPrompt: (title) => `Envoie les plans de « ${title} » en Mode Tournage.`,
+    defaultScriptLabel: 'Script 30s dans mon ADN vocal',
+    defaultScriptPrompt: 'Écris un script Reel de 30 secondes à forte rétention dans mon ADN vocal à partir de mes modèles éprouvés.',
+    defaultCarouselLabel: 'Générer un Carrousel de 7 slides',
+    defaultCarouselPrompt: 'Génère un brouillon de Carrousel d’autorité de 7 slides pour mon pilier de contenu principal.',
+  },
+  it: {
+    sendShotsFilmingLabel: 'Invia inquadrature a Modalità Riprese',
+    sendShotsFilmingPrompt: 'Invia le inquadrature di questo script direttamente in Modalità Riprese raggruppate per setup camera.',
+    buildCarouselLabel: 'Crea Carosello da 7 slide',
+    copilotTurnCarouselPrompt: 'Trasforma questo script in una bozza di Carosello Instagram da 7 slide con il mio Voice DNA.',
+    draftStoriesLabel: 'Scrivi 3 Storie di lancio',
+    copilotTurnStoriesPrompt: 'Scrivi una sequenza di 3 Storie Instagram di lancio con sticker interattivi per questo script.',
+    bpWriteScriptLabel: 'Scrivi script sincronizzato al ritmo',
+    bpRemixLabel: 'Adatta alla mia nicchia',
+    bpRemixPrompt: 'Adatta questo Visual Blueprint attivo al mio pilastro principale di contenuti e aggiorna le note di ripresa.',
+    bpSendFilmingLabel: 'Invia inquadrature Blueprint alle Riprese',
+    bpSendFilmingPrompt: 'Invia tutte le inquadrature di questo Visual Blueprint direttamente in Modalità Riprese.',
+    ctxCarouselPrompt: (title) => `Trasforma il mio script aperto «${title}» in una bozza di Carosello da 7 slide.`,
+    ctxStoriesPrompt: (title) => `Scrivi 3 Storie Instagram di lancio per il mio script aperto «${title}».`,
+    ctxFilmingPrompt: (title) => `Invia le inquadrature di «${title}» in Modalità Riprese.`,
+    defaultScriptLabel: 'Bozza script 30s con Voice DNA',
+    defaultScriptPrompt: 'Scrivi uno script Reel da 30 secondi ad alta ritenzione nel mio Voice DNA basato sui miei schemi provati.',
+    defaultCarouselLabel: 'Genera Carosello da 7 slide',
+    defaultCarouselPrompt: 'Genera una bozza di Carosello di autorità da 7 slide per il mio pilastro principale di contenuti.',
+  },
+  pt: {
+    sendShotsFilmingLabel: 'Enviar cenas ao Modo Gravação',
+    sendShotsFilmingPrompt: 'Envie as cenas deste roteiro diretamente para o Modo Gravação agrupadas por setup de câmera.',
+    buildCarouselLabel: 'Criar Carrossel de 7 slides',
+    copilotTurnCarouselPrompt: 'Transforme este roteiro em um rascunho de Carrossel do Instagram com 7 slides no meu Voice DNA.',
+    draftStoriesLabel: 'Rascunhar 3 Stories de lançamento',
+    copilotTurnStoriesPrompt: 'Rascunhe uma sequência de 3 Stories de lançamento no Instagram com stickers interativos para este roteiro.',
+    bpWriteScriptLabel: 'Escrever roteiro sincronizado ao ritmo',
+    bpRemixLabel: 'Adaptar para o meu nicho',
+    bpRemixPrompt: 'Adapte este Visual Blueprint ativo para o meu pilar principal de conteúdo e atualize as notas de gravação.',
+    bpSendFilmingLabel: 'Enviar cenas do Blueprint à Gravação',
+    bpSendFilmingPrompt: 'Envie todas as cenas deste Visual Blueprint diretamente para o Modo Gravação.',
+    ctxCarouselPrompt: (title) => `Transforme meu roteiro aberto «${title}» em um rascunho de Carrossel de 7 slides.`,
+    ctxStoriesPrompt: (title) => `Rascunhe 3 Stories de lançamento no Instagram para meu roteiro aberto «${title}».`,
+    ctxFilmingPrompt: (title) => `Envie as cenas de «${title}» para o Modo Gravação.`,
+    defaultScriptLabel: 'Roteiro de 30s no meu Voice DNA',
+    defaultScriptPrompt: 'Escreva um roteiro de Reel de 30 segundos com alta retenção no meu Voice DNA com base nos meus padrões validados.',
+    defaultCarouselLabel: 'Gerar Carrossel de 7 slides',
+    defaultCarouselPrompt: 'Gere um rascunho de Carrossel de autoridade com 7 slides para o meu pilar principal de conteúdo.',
+  },
+  ru: {
+    sendShotsFilmingLabel: 'Отправить кадры в Режим съёмки',
+    sendShotsFilmingPrompt: 'Отправь кадры из этого сценария прямо в Режим съёмки, сгруппировав по сетапу камеры.',
+    buildCarouselLabel: 'Сделать карусель на 7 слайдов',
+    copilotTurnCarouselPrompt: 'Преврати этот сценарий в черновик карусели Instagram на 7 слайдов в моём Voice DNA.',
+    draftStoriesLabel: 'Написать 3 сторис для запуска',
+    copilotTurnStoriesPrompt: 'Напиши серию из 3 сторис Instagram для запуска этого сценария с интерактивными стикерами.',
+    bpWriteScriptLabel: 'Написать сценарий в ритм монтажа',
+    bpRemixLabel: 'Адаптировать под мою нишу',
+    bpRemixPrompt: 'Адаптируй этот активный Visual Blueprint под мой основной контент-столп и обнови заметки по съёмке.',
+    bpSendFilmingLabel: 'Отправить кадры Blueprint в Съёмку',
+    bpSendFilmingPrompt: 'Отправь все кадры из этого Visual Blueprint прямо в Режим съёмки.',
+    ctxCarouselPrompt: (title) => `Преврати мой открытый сценарий «${title}» в черновик карусели на 7 слайдов.`,
+    ctxStoriesPrompt: (title) => `Напиши 3 сторис Instagram для запуска моего открытого сценария «${title}».`,
+    ctxFilmingPrompt: (title) => `Отправь кадры из «${title}» в Режим съёмки.`,
+    defaultScriptLabel: 'Сценарий на 30 сек в Voice DNA',
+    defaultScriptPrompt: 'Напиши 30-секундный сценарий Reels с высоким удержанием в моём Voice DNA на основе моих проверенных паттернов.',
+    defaultCarouselLabel: 'Создать карусель на 7 слайдов',
+    defaultCarouselPrompt: 'Создай черновик экспертной карусели на 7 слайдов по моему основному контент-столпу.',
+  },
+};
+
 /**
  * Generates 2–3 contextual Next-Move Action Chips at the end of a Copilot agent turn (0 extra API calls).
+ * Localized across all 8 launch languages on both server and client.
  */
 export function buildCopilotTurnNextMoveChips(params: {
   activeViewContext?: CopilotActiveViewContext | null;
   executedSteps?: CopilotAgentStepEvent[];
+  uiLanguage?: UiLanguage | string | null;
 }): NextMoveActionChip[] {
-  const { activeViewContext, executedSteps = [] } = params;
+  const { activeViewContext, executedSteps = [], uiLanguage } = params;
+  const resolvedLang = uiLanguage ? normalizeUiLanguage(uiLanguage) : null;
+  const loc = resolvedLang ? LOCALIZED_TURN_NEXT_MOVE_STRINGS[resolvedLang] : null;
+  const pickText = (
+    locValue: string | undefined,
+    i18nKey: string,
+    vars: Record<string, string> | undefined,
+    enFallback: string
+  ): string => {
+    if (locValue) return locValue;
+    return translateFromActiveLanguage(i18nKey, vars, enFallback);
+  };
+
   const chips: NextMoveActionChip[] = [];
 
   const createdOrUpdatedScript = executedSteps.some(
@@ -991,35 +1192,53 @@ export function buildCopilotTurnNextMoveChips(params: {
     if (!sentToFilming) {
       chips.push({
         id: 'copilot-next-filming',
-        label: translateFromActiveLanguage('workspace:nextMoveChips.sendShotsFilmingLabel', undefined, 'Send Shots to Filming Mode'),
+        label: pickText(
+          loc?.sendShotsFilmingLabel,
+          'workspace:nextMoveChips.sendShotsFilmingLabel',
+          undefined,
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.sendShotsFilmingLabel
+        ),
         actionKind: 'copilot-prompt',
-        prompt: translateFromActiveLanguage(
+        prompt: pickText(
+          loc?.sendShotsFilmingPrompt,
           'workspace:nextMoveChips.sendShotsFilmingPrompt',
           undefined,
-          'Send the shots from this script directly to Filming Mode grouped by camera setup.'
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.sendShotsFilmingPrompt
         ),
       });
     }
     if (!createdCarousel) {
       chips.push({
         id: 'copilot-next-carousel',
-        label: translateFromActiveLanguage('workspace:nextMoveChips.buildCarouselLabel', undefined, 'Build 7-Slide Carousel'),
+        label: pickText(
+          loc?.buildCarouselLabel,
+          'workspace:nextMoveChips.buildCarouselLabel',
+          undefined,
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.buildCarouselLabel
+        ),
         actionKind: 'copilot-prompt',
-        prompt: translateFromActiveLanguage(
+        prompt: pickText(
+          loc?.copilotTurnCarouselPrompt,
           'workspace:nextMoveChips.copilotTurnCarouselPrompt',
           undefined,
-          'Turn this script into a 7-slide Instagram Carousel draft in my Voice DNA.'
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.copilotTurnCarouselPrompt
         ),
       });
     }
     chips.push({
       id: 'copilot-next-stories',
-      label: translateFromActiveLanguage('workspace:nextMoveChips.draftStoriesLabel', undefined, 'Draft 3 Launch Stories'),
+      label: pickText(
+        loc?.draftStoriesLabel,
+        'workspace:nextMoveChips.draftStoriesLabel',
+        undefined,
+        LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.draftStoriesLabel
+      ),
       actionKind: 'copilot-prompt',
-      prompt: translateFromActiveLanguage(
+      prompt: pickText(
+        loc?.copilotTurnStoriesPrompt,
         'workspace:nextMoveChips.copilotTurnStoriesPrompt',
         undefined,
-        'Draft a 3-frame Instagram Story launch sequence with interactive stickers for this script.'
+        LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.copilotTurnStoriesPrompt
       ),
     });
     return chips.slice(0, 3);
@@ -1060,50 +1279,70 @@ export function buildCopilotTurnNextMoveChips(params: {
         colorAndMoodOverview: bp.primaryFormat,
         audioStrategy: '',
       },
-    }).map((c) =>
-      c.actionKind === 'write-beat-script'
-        ? c
-        : {
-            ...c,
-            actionKind: 'copilot-prompt' as const,
-            prompt:
-              c.id === 'chip-bp-remix'
-                ? 'Remix this active Visual Blueprint to my primary content pillar and update the recreation notes.'
-                : 'Send all shots from this Visual Blueprint directly to Filming Mode.',
-          }
-    );
+    }).map((c) => {
+      if (c.actionKind === 'write-beat-script') {
+        return loc ? { ...c, label: loc.bpWriteScriptLabel } : c;
+      }
+      const isRemix = c.id === 'chip-bp-remix';
+      const fallbackLoc = loc || LOCALIZED_TURN_NEXT_MOVE_STRINGS.en;
+      return {
+        ...c,
+        ...(loc ? { label: isRemix ? loc.bpRemixLabel : loc.bpSendFilmingLabel } : {}),
+        actionKind: 'copilot-prompt' as const,
+        prompt: isRemix ? fallbackLoc.bpRemixPrompt : fallbackLoc.bpSendFilmingPrompt,
+      };
+    });
   }
 
   if (activeViewContext?.activeScript) {
+    const scriptTitle = activeViewContext.activeScript.title;
     return [
       {
         id: 'copilot-ctx-carousel',
-        label: translateFromActiveLanguage('workspace:nextMoveChips.buildCarouselLabel', undefined, 'Build 7-Slide Carousel'),
+        label: pickText(
+          loc?.buildCarouselLabel,
+          'workspace:nextMoveChips.buildCarouselLabel',
+          undefined,
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.buildCarouselLabel
+        ),
         actionKind: 'copilot-prompt',
-        prompt: translateFromActiveLanguage(
+        prompt: pickText(
+          loc?.ctxCarouselPrompt(scriptTitle),
           'workspace:nextMoveChips.ctxCarouselPrompt',
-          { title: activeViewContext.activeScript.title },
-          `Turn my open script "${activeViewContext.activeScript.title}" into a 7-slide Carousel draft.`
+          { title: scriptTitle },
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.ctxCarouselPrompt(scriptTitle)
         ),
       },
       {
         id: 'copilot-ctx-stories',
-        label: translateFromActiveLanguage('workspace:nextMoveChips.draftStoriesLabel', undefined, 'Draft 3 Launch Stories'),
+        label: pickText(
+          loc?.draftStoriesLabel,
+          'workspace:nextMoveChips.draftStoriesLabel',
+          undefined,
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.draftStoriesLabel
+        ),
         actionKind: 'copilot-prompt',
-        prompt: translateFromActiveLanguage(
+        prompt: pickText(
+          loc?.ctxStoriesPrompt(scriptTitle),
           'workspace:nextMoveChips.ctxStoriesPrompt',
-          { title: activeViewContext.activeScript.title },
-          `Draft 3 launch Instagram Stories for my open script "${activeViewContext.activeScript.title}".`
+          { title: scriptTitle },
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.ctxStoriesPrompt(scriptTitle)
         ),
       },
       {
         id: 'copilot-ctx-filming',
-        label: translateFromActiveLanguage('workspace:nextMoveChips.sendShotsFilmingLabel', undefined, 'Send Shots to Filming Mode'),
+        label: pickText(
+          loc?.sendShotsFilmingLabel,
+          'workspace:nextMoveChips.sendShotsFilmingLabel',
+          undefined,
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.sendShotsFilmingLabel
+        ),
         actionKind: 'copilot-prompt',
-        prompt: translateFromActiveLanguage(
+        prompt: pickText(
+          loc?.ctxFilmingPrompt(scriptTitle),
           'workspace:nextMoveChips.ctxFilmingPrompt',
-          { title: activeViewContext.activeScript.title },
-          `Send the shots from "${activeViewContext.activeScript.title}" to Filming Mode.`
+          { title: scriptTitle },
+          LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.ctxFilmingPrompt(scriptTitle)
         ),
       },
     ];
@@ -1112,22 +1351,34 @@ export function buildCopilotTurnNextMoveChips(params: {
   return [
     {
       id: 'copilot-default-script',
-      label: translateFromActiveLanguage('workspace:nextMoveChips.defaultScriptLabel', undefined, 'Draft 30s Voice-DNA Script'),
+      label: pickText(
+        loc?.defaultScriptLabel,
+        'workspace:nextMoveChips.defaultScriptLabel',
+        undefined,
+        LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.defaultScriptLabel
+      ),
       actionKind: 'copilot-prompt',
-      prompt: translateFromActiveLanguage(
+      prompt: pickText(
+        loc?.defaultScriptPrompt,
         'workspace:nextMoveChips.defaultScriptPrompt',
         undefined,
-        'Write a 30-second high-retention Reel script in my Voice DNA based on my proven patterns.'
+        LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.defaultScriptPrompt
       ),
     },
     {
       id: 'copilot-default-carousel',
-      label: translateFromActiveLanguage('workspace:nextMoveChips.defaultCarouselLabel', undefined, 'Generate 7-Slide Carousel'),
+      label: pickText(
+        loc?.defaultCarouselLabel,
+        'workspace:nextMoveChips.defaultCarouselLabel',
+        undefined,
+        LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.defaultCarouselLabel
+      ),
       actionKind: 'copilot-prompt',
-      prompt: translateFromActiveLanguage(
+      prompt: pickText(
+        loc?.defaultCarouselPrompt,
         'workspace:nextMoveChips.defaultCarouselPrompt',
         undefined,
-        'Generate a 7-slide authority Carousel draft for my primary content pillar.'
+        LOCALIZED_TURN_NEXT_MOVE_STRINGS.en.defaultCarouselPrompt
       ),
     },
   ];

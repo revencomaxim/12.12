@@ -6,6 +6,8 @@ import type {
   TimelineBeat,
 } from '../types/script.ts';
 import type { BrandIdentityProfile } from './brandDnaUtils.ts';
+import { foldForMatch } from './textFoldUtils.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../i18n/supportedLanguages.ts';
 
 export type BoardContextScope = 'selected' | 'chat_only' | 'entire_board';
 
@@ -352,18 +354,275 @@ export function detectStrictAgentScriptFormat(params: {
   return 'talking_head';
 }
 
+interface LocalizedBrainstormBriefTemplates {
+  defaultIdea: string;
+  defaultAudience: string;
+  defaultTone: string;
+  defaultBrand: string;
+  refNote: (title: string) => string;
+  q1AngleQuestion: (idea: string, brand: string) => string;
+  q1SuggestedAngles: (ideaShort: string) => string[];
+  q2HookQuestion: (audience: string, refNote: string) => string;
+  q2SuggestedHook: (toneHead: string) => string;
+  q3FormatQuestion: string;
+  q3FormatReasons: Record<AgentScriptFormat, string>;
+  q4ProofEndingQuestion: string;
+  q4SuggestedProofEnding: string;
+}
+
+const LOCALIZED_BRAINSTORM_BRIEF_TEMPLATES: Readonly<
+  Record<UiLanguage, LocalizedBrainstormBriefTemplates>
+> = {
+  en: {
+    defaultIdea: 'Your next short-form video',
+    defaultAudience: 'your core audience',
+    defaultTone: 'sharp, direct, zero-fluff',
+    defaultBrand: 'your brand',
+    refNote: (title) => ` (inspired by "${title}")`,
+    q1AngleQuestion: (idea, brand) =>
+      `What's the contrarian truth about "${idea}" that most creators in ${brand}'s space get backwards?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Call out the common myth around "${ideaShort}" and show what actually works`,
+      'Break down the 1 overlooked variable that changes the result immediately',
+      'Share the unfiltered lesson you learned the hard way',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `Who among ${audience} stops scrolling in the first 2 seconds—and what visual or verbal tension hooks them${refNote}?`,
+    q2SuggestedHook: (toneHead) =>
+      `Open mid-action with a bold, ${toneHead} claim showing the payoff first.`,
+    q3FormatQuestion: 'Which delivery format fits this story best?',
+    q3FormatReasons: {
+      talking_head: 'Direct-to-camera builds immediate trust and keeps your voice front and center.',
+      voiceover_broll: 'Narration over B-roll lets viewers see the visual proof while you explain.',
+      hybrid: 'Anchoring on camera with proof cutaways gives both personal authority and visual pace.',
+      cinematic_shot_list: 'Visual-first shot sequencing lets lighting, movement, and sound carry the emotion.',
+    },
+    q4ProofEndingQuestion:
+      'What real personal story, concrete example, or clip backs this up—and what feeling or CTA should viewers leave with?',
+    q4SuggestedProofEnding:
+      'Include 1 specific real-world proof moment and close with a save-worthy takeaway or natural comment prompt.',
+  },
+  de: {
+    defaultIdea: 'Dein nächstes Kurzvideo',
+    defaultAudience: 'deine Zielgruppe',
+    defaultTone: 'direkt, präzise, ohne Füllwörter',
+    defaultBrand: 'deine Marke',
+    refNote: (title) => ` (inspiriert von „${title}“)`,
+    q1AngleQuestion: (idea, brand) =>
+      `Was ist die unbequeme Wahrheit über „${idea}“, die die meisten Creator im Umfeld von ${brand} falsch machen?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Entlarve den häufigsten Mythos rund um „${ideaShort}“ und zeige, was wirklich funktioniert`,
+      'Zerlege den einen übersehenen Hebel, der das Ergebnis sofort verändert',
+      'Teile die ungeschönte Lektion, die du selbst auf die harte Tour gelernt hast',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `Wer aus ${audience} stoppt in den ersten 2 Sekunden das Scrollen – und welche visuelle oder verbale Spannung packt sie${refNote}?`,
+    q2SuggestedHook: (toneHead) =>
+      `Starte mitten in der Aktion mit einer klaren, ${toneHead} Aussage und zeige den Nutzen zuerst.`,
+    q3FormatQuestion: 'Welches Format passt am besten zu dieser Story?',
+    q3FormatReasons: {
+      talking_head: 'Direkt in die Kamera schafft sofort Vertrauen und stellt deine Stimme in den Mittelpunkt.',
+      voiceover_broll: 'Voiceover über B-Roll zeigt den visuellen Beweis, während du erklärst.',
+      hybrid: 'Kamera-Anker kombiniert mit Beweis-B-Roll liefert persönliche Autorität und hohes Tempo.',
+      cinematic_shot_list: 'Visuelles Shot-Sequencing lässt Licht, Bewegung und Sound die Emotion tragen.',
+    },
+    q4ProofEndingQuestion:
+      'Welche echte Erfahrung, welches konkrete Beispiel oder welcher Clip belegt das – und mit welchem Gefühl oder CTA sollen Zuschauer gehen?',
+    q4SuggestedProofEnding:
+      'Bau 1 konkreten Praxis-Beweis ein und schließe mit einem merkenswerten Fazit oder natürlichen Kommentar-Impuls ab.',
+  },
+  ro: {
+    defaultIdea: 'Următorul tău video scurt',
+    defaultAudience: 'publicul tău țintă',
+    defaultTone: 'direct, clar, fără umplutură',
+    defaultBrand: 'brandul tău',
+    refNote: (title) => ` (inspirat din „${title}”)`,
+    q1AngleQuestion: (idea, brand) =>
+      `Care este adevărul contrarian despre „${idea}” pe care majoritatea creatorilor din nișa ${brand} îl înțeleg greșit?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Demontează mitul comun despre „${ideaShort}” și arată ce funcționează cu adevărat`,
+      'Explică singura variabilă ignorată care schimbă rezultatul imediat',
+      'Împărtășește lecția reală pe care ai învățat-o pe propria piele',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `Cine din ${audience} oprește scroll-ul în primele 2 secunde — și ce tensiune vizuală sau verbală îi prinde${refNote}?`,
+    q2SuggestedHook: (toneHead) =>
+      `Deschide direct în acțiune cu o afirmație ${toneHead}, arătând rezultatul din prima secundă.`,
+    q3FormatQuestion: 'Ce format de filmare se potrivește cel mai bine acestei povești?',
+    q3FormatReasons: {
+      talking_head: 'Vorbitul direct la cameră construiește încredere rapid și pune vocea ta în prim-plan.',
+      voiceover_broll: 'Narațiunea peste B-roll le permite privitorilor să vadă dovada vizuală în timp ce explici.',
+      hybrid: 'Alternarea între cameră și cadre B-roll de dovadă oferă atât autoritate, cât și ritm vizual.',
+      cinematic_shot_list: 'Secvențierea pur vizuală lasă lumina, mișcarea și sunetul să transmită emoția.',
+    },
+    q4ProofEndingQuestion:
+      'Ce poveste personală reală, exemplu concret sau cadru susține ideea — și cu ce concluzie sau CTA să rămână privitorii?',
+    q4SuggestedProofEnding:
+      'Include 1 moment concret de dovadă din practică și încheie cu o concluzie de salvat sau o întrebare naturală pentru comentarii.',
+  },
+  es: {
+    defaultIdea: 'Tu próximo video corto',
+    defaultAudience: 'tu audiencia principal',
+    defaultTone: 'directo, claro, sin relleno',
+    defaultBrand: 'tu marca',
+    refNote: (title) => ` (inspirado en «${title}»)`,
+    q1AngleQuestion: (idea, brand) =>
+      `¿Cuál es la verdad contraria sobre «${idea}» que la mayoría de los creadores en el espacio de ${brand} entienden al revés?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Desmonta el mito común sobre «${ideaShort}» y muestra lo que realmente funciona`,
+      'Desglosa la única variable ignorada que cambia el resultado de inmediato',
+      'Comparte la lección sin filtro que aprendiste por las malas',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `¿Quién de ${audience} deja de hacer scroll en los primeros 2 segundos y qué tensión visual o verbal los atrapa${refNote}?`,
+    q2SuggestedHook: (toneHead) =>
+      `Abre en plena acción con una afirmación ${toneHead} mostrando el resultado desde el inicio.`,
+    q3FormatQuestion: '¿Qué formato de entrega encaja mejor con esta historia?',
+    q3FormatReasons: {
+      talking_head: 'Hablar directo a cámara genera confianza inmediata y mantiene tu voz al frente.',
+      voiceover_broll: 'La voz en off sobre B-roll deja ver la prueba visual mientras explicas.',
+      hybrid: 'Combinar cámara directa con cortes de B-roll aporta autoridad personal y ritmo visual.',
+      cinematic_shot_list: 'Una lista de planos visual deja que la luz, el movimiento y el sonido carguen la emoción.',
+    },
+    q4ProofEndingQuestion:
+      '¿Qué historia personal real, ejemplo concreto o clip respalda esto y con qué sensación o CTA deben irse los espectadores?',
+    q4SuggestedProofEnding:
+      'Incluye 1 momento específico de prueba real y cierra con una idea digna de guardar o un disparador natural de comentarios.',
+  },
+  fr: {
+    defaultIdea: 'Ta prochaine vidéo courte',
+    defaultAudience: 'ton audience principale',
+    defaultTone: 'direct, précis, sans détour',
+    defaultBrand: 'ta marque',
+    refNote: (title) => ` (inspiré par « ${title} »)`,
+    q1AngleQuestion: (idea, brand) =>
+      `Quelle est la vérité à contre-courant sur « ${idea} » que la plupart des créateurs dans l’univers de ${brand} comprennent de travers ?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Démonte le mythe courant autour de « ${ideaShort} » et montre ce qui marche vraiment`,
+      'Décortique la seule variable négligée qui change le résultat immédiatement',
+      'Partage la leçon sans filtre apprise à la dure',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `Qui dans ${audience} arrête de scroller dans les 2 premières secondes — et quelle tension visuelle ou verbale les accroche${refNote} ?`,
+    q2SuggestedHook: (toneHead) =>
+      `Ouvre en pleine action avec une affirmation ${toneHead} en montrant le résultat d’emblée.`,
+    q3FormatQuestion: 'Quel format de diffusion convient le mieux à cette histoire ?',
+    q3FormatReasons: {
+      talking_head: 'Le face caméra crée une confiance immédiate et met ta voix au centre.',
+      voiceover_broll: 'La voix off sur B-roll montre la preuve visuelle pendant que tu expliques.',
+      hybrid: 'Alterner face caméra et plans de preuve B-roll allie autorité personnelle et rythme visuel.',
+      cinematic_shot_list: 'Une séquence de plans visuelle laisse la lumière, le mouvement et le son porter l’émotion.',
+    },
+    q4ProofEndingQuestion:
+      'Quelle histoire personnelle réelle, quel exemple concret ou quel clip appuie ce point — et avec quel ressenti ou CTA laisser le spectateur ?',
+    q4SuggestedProofEnding:
+      'Ajoute 1 preuve concrète issue du réel et termine par un point à enregistrer ou une question naturelle pour les commentaires.',
+  },
+  it: {
+    defaultIdea: 'Il tuo prossimo video breve',
+    defaultAudience: 'il tuo pubblico principale',
+    defaultTone: 'diretto, incisivo, senza giri di parole',
+    defaultBrand: 'il tuo brand',
+    refNote: (title) => ` (ispirato a «${title}»)`,
+    q1AngleQuestion: (idea, brand) =>
+      `Qual è la verità controcorrente su «${idea}» che la maggior parte dei creator nel settore di ${brand} sbaglia?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Smonta il mito più comune su «${ideaShort}» e mostra cosa funziona davvero`,
+      'Analizza l’unica variabile trascurata che cambia subito il risultato',
+      'Condividi la lezione autentica imparata sul campo',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `Chi tra ${audience} smette di scorrere nei primi 2 secondi — e quale tensione visiva o verbale lo aggancia${refNote}?`,
+    q2SuggestedHook: (toneHead) =>
+      `Apri nel vivo dell’azione con un’affermazione ${toneHead} mostrando subito il risultato.`,
+    q3FormatQuestion: 'Quale formato si adatta meglio a questa storia?',
+    q3FormatReasons: {
+      talking_head: 'Parlare diretto in camera crea fiducia immediata e mette la tua voce al centro.',
+      voiceover_broll: 'La voce fuori campo sul B-roll mostra la prova visiva mentre spieghi.',
+      hybrid: 'Alternare camera diretta e B-roll di prova unisce autorevolezza personale e ritmo visivo.',
+      cinematic_shot_list: 'Una sequenza visiva lascia che luce, movimento e suono trasmettano l’emozione.',
+    },
+    q4ProofEndingQuestion:
+      'Quale storia personale reale, esempio concreto o clip dimostra il punto — e con quale sensazione o CTA vuoi chiudere?',
+    q4SuggestedProofEnding:
+      'Inserisci 1 prova concreta dal mondo reale e chiudi con un punto da salvare o uno spunto naturale per i commenti.',
+  },
+  pt: {
+    defaultIdea: 'Seu próximo vídeo curto',
+    defaultAudience: 'seu público principal',
+    defaultTone: 'direto, afiado, sem enrolação',
+    defaultBrand: 'sua marca',
+    refNote: (title) => ` (inspirado em «${title}»)`,
+    q1AngleQuestion: (idea, brand) =>
+      `Qual é a verdade contrária sobre «${idea}» que a maioria dos criadores no nicho de ${brand} entende ao contrário?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Derrube o mito comum sobre «${ideaShort}» e mostre o que realmente funciona`,
+      'Mostre a única variável ignorada que muda o resultado na hora',
+      'Compartilhe a lição real que você aprendeu na prática',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `Quem entre ${audience} para de rolar nos primeiros 2 segundos — e qual tensão visual ou verbal prende a atenção${refNote}?`,
+    q2SuggestedHook: (toneHead) =>
+      `Abra no meio da ação com uma afirmação ${toneHead} mostrando o resultado logo no início.`,
+    q3FormatQuestion: 'Qual formato de entrega combina melhor com essa história?',
+    q3FormatReasons: {
+      talking_head: 'Falar direto para a câmera gera confiança imediata e destaca sua voz.',
+      voiceover_broll: 'Narração sobre B-roll deixa o público ver a prova visual enquanto você explica.',
+      hybrid: 'Alternar câmera direta com cortes de B-roll une autoridade pessoal e ritmo visual.',
+      cinematic_shot_list: 'Sequência visual de planos deixa luz, movimento e som conduzirem a emoção.',
+    },
+    q4ProofEndingQuestion:
+      'Qual história pessoal real, exemplo concreto ou clipe comprova isso — e com qual sensação ou CTA o público deve sair?',
+    q4SuggestedProofEnding:
+      'Inclua 1 momento específico de prova real e feche com um insight digno de salvar ou um convite natural para comentários.',
+  },
+  ru: {
+    defaultIdea: 'Ваш следующий короткий ролик',
+    defaultAudience: 'ваша целевая аудитория',
+    defaultTone: 'прямой, чёткий, без воды',
+    defaultBrand: 'вашего бренда',
+    refNote: (title) => ` (по мотивам «${title}»)`,
+    q1AngleQuestion: (idea, brand) =>
+      `В чём неочевидная правда про «${idea}», которую большинство авторов в нише ${brand} понимают наоборот?`,
+    q1SuggestedAngles: (ideaShort) => [
+      `Разбери частый миф вокруг «${ideaShort}» и покажи, что работает на самом деле`,
+      'Разложи 1 упущенную деталь, которая сразу меняет результат',
+      'Поделись честным уроком из собственного опыта без прикрас',
+    ],
+    q2HookQuestion: (audience, refNote) =>
+      `Кто из ${audience} остановит скролл в первые 2 секунды — и какое визуальное или словесное напряжение его зацепит${refNote}?`,
+    q2SuggestedHook: (toneHead) =>
+      `Начни прямо в действии с сильного тезиса (${toneHead}) и покажи результат с первого кадра.`,
+    q3FormatQuestion: 'Какой формат подачи лучше всего раскроет эту историю?',
+    q3FormatReasons: {
+      talking_head: 'Разговор прямо в камеру быстрее всего строит доверие и держит фокус на вашем голосе.',
+      voiceover_broll: 'Озвучка поверх B-roll позволяет зрителям сразу видеть визуальное доказательство.',
+      hybrid: 'Сочетание говорящей головы и перебивок с доказательствами даёт и авторитет, и динамику.',
+      cinematic_shot_list: 'Визуальный шот-лист позволяет свету, движению и звуку передать эмоцию без лишних слов.',
+    },
+    q4ProofEndingQuestion:
+      'Какая реальная личная история, конкретный пример или кадр подтверждает идею — и с какой мыслью или CTA зритель должен уйти?',
+    q4SuggestedProofEnding:
+      'Добавь 1 конкретный реальный факт или пример и заверши выводом для сохранения или естественным вопросом в комментарии.',
+  },
+};
+
 export function buildBrandAwareBrainstormBrief(params: {
   ideaText: string;
   brandIdentity?: Partial<BrandIdentityProfile> | null;
   selectedCards?: SelectedBoardCardSummary[];
+  uiLanguage?: UiLanguage | string | null;
 }): BrainstormBriefCardData {
-  const cleanIdea = String(params.ideaText || '').trim().slice(0, 220) || 'Your next short-form video';
-  const audience = params.brandIdentity?.targetAudience?.trim() || 'your core audience';
-  const tone = params.brandIdentity?.toneOfVoice?.trim() || 'sharp, direct, zero-fluff';
-  const brandName = params.brandIdentity?.brandName?.trim() || 'your brand';
+  const lang = params.uiLanguage ? normalizeUiLanguage(params.uiLanguage) : 'en';
+  const tpl = LOCALIZED_BRAINSTORM_BRIEF_TEMPLATES[lang] || LOCALIZED_BRAINSTORM_BRIEF_TEMPLATES.en;
+
+  const cleanIdea = String(params.ideaText || '').trim().slice(0, 220) || tpl.defaultIdea;
+  const audience = params.brandIdentity?.targetAudience?.trim() || tpl.defaultAudience;
+  const tone = params.brandIdentity?.toneOfVoice?.trim() || tpl.defaultTone;
+  const brandName = params.brandIdentity?.brandName?.trim() || tpl.defaultBrand;
   const refNote =
     params.selectedCards && params.selectedCards.length > 0
-      ? ` (inspired by "${params.selectedCards[0].title}")`
+      ? tpl.refNote(params.selectedCards[0].title)
       : '';
 
   const recommendedFormat = detectStrictAgentScriptFormat({ userPrompt: cleanIdea });
@@ -371,28 +630,15 @@ export function buildBrandAwareBrainstormBrief(params: {
   return {
     id: `brief-${Date.now()}`,
     ideaSummary: cleanIdea,
-    q1AngleQuestion: `What's the contrarian truth about "${cleanIdea}" that most creators in ${brandName}'s space get backwards?`,
-    q1SuggestedAngles: [
-      `Call out the common myth around "${cleanIdea.slice(0, 48)}" and show what actually works`,
-      `Break down the 1 overlooked variable that changes the result immediately`,
-      `Share the unfiltered lesson you learned the hard way`,
-    ],
-    q2HookQuestion: `Who among ${audience} stops scrolling in the first 2 seconds—and what visual or verbal tension hooks them${refNote}?`,
-    q2SuggestedHook: `Open mid-action with a bold, ${tone.split(',')[0].toLowerCase()} claim showing the payoff first.`,
-    q3FormatQuestion: 'Which delivery format fits this story best?',
+    q1AngleQuestion: tpl.q1AngleQuestion(cleanIdea, brandName),
+    q1SuggestedAngles: tpl.q1SuggestedAngles(cleanIdea.slice(0, 48)),
+    q2HookQuestion: tpl.q2HookQuestion(audience, refNote),
+    q2SuggestedHook: tpl.q2SuggestedHook(tone.split(',')[0].trim().toLowerCase()),
+    q3FormatQuestion: tpl.q3FormatQuestion,
     q3RecommendedFormat: recommendedFormat,
-    q3FormatReason:
-      recommendedFormat === 'talking_head'
-        ? 'Direct-to-camera builds immediate trust and keeps your voice front and center.'
-        : recommendedFormat === 'voiceover_broll'
-          ? 'Narration over B-roll lets viewers see the visual proof while you explain.'
-          : recommendedFormat === 'hybrid'
-            ? 'Anchoring on camera with proof cutaways gives both personal authority and visual pace.'
-            : 'Visual-first shot sequencing lets lighting, movement, and sound carry the emotion.',
-    q4ProofEndingQuestion:
-      'What real personal story, concrete example, or clip backs this up—and what feeling or CTA should viewers leave with?',
-    q4SuggestedProofEnding:
-      'Include 1 specific real-world proof moment and close with a save-worthy takeaway or natural comment prompt.',
+    q3FormatReason: tpl.q3FormatReasons[recommendedFormat],
+    q4ProofEndingQuestion: tpl.q4ProofEndingQuestion,
+    q4SuggestedProofEnding: tpl.q4SuggestedProofEnding,
   };
 }
 
@@ -518,62 +764,81 @@ export function extractTypedScriptFromAssistantText(params: {
   };
 
   const sectionLabelRe =
-    /^(?:0?\d+[.)]?\s+)?(hook|opening|intro|beat\s*\d+|body|value|proof|shift|twist|story|payoff|cta|outro|ending|shot\s*\d+|scene\s*\d+|section\s*\d+)(?:\s*[-–—:(]\s*([^)\]]+)\)?)?/i;
-  const timecodeRe = /(\d+:\d{2}(?:\s*[-–—]\s*\d+:\d{2})?|\d+\s*[-–—]\s*\d+s)/i;
+    /^(?:0?\d+[.)]?\s+)?(hook|opening|intro|beat\s*\d+|body|value|proof|shift|twist|story|payoff|cta|outro|ending|shot\s*\d+|scene\s*\d+|section\s*\d+|einstieg|aufhanger|szene\s*\d+|abschluss|gancho|apertura|escena\s*\d+|cierre|accroche|ouverture|scene\s*\d+|conclusion|gancio|chiusura|cena\s*\d+|fechamento|хук|зацепка|открытие|интро|бит\s*\d+|основная\s+часть|развитие|доказательство|поворот|развязка|финал|концовка|призыв|кадр\s*\d+|сцена\s*\d+)(?:\s*[-–—:(]\s*([^)\]]+)\)?)?/iu;
+  const timecodeRe = /(\d+:\d{2}(?:\s*[-–—]\s*\d+:\d{2})?|\d+\s*[-–—]\s*\d+\s*(?:s|с|сек))/iu;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || /^---+$/.test(line)) continue;
+    const foldedLine = foldForMatch(line);
 
-    // Skip meta preamble lines like "Here is your Talking Head script:"
+    // Skip meta preamble lines like "Here is your Talking Head script:" (8 languages)
     if (
       sections.length === 0 &&
       currentSpoken.length === 0 &&
-      /^(here(?:'s| is)|locked|sure|great|absolutely|below is)/i.test(line) &&
+      /^(?:here(?:'s| is)|locked|sure|great|absolutely|below is|hier ist|iata|aqui tienes|voici|ecco|aqui esta|вот твой|вот ваш|ниже)/iu.test(
+        foldedLine
+      ) &&
       line.length < 130 &&
       /:$/.test(line)
     ) {
       continue;
     }
 
-    // Check title line (`# Title` or `**Title:** ...`)
+    // Check title line (`# Title` or `**Title:** ...` / localized equivalents)
     if (!extractedTitle) {
-      const titleMatch = line.match(/^(?:#\s+|\*\*title:?\*\*\s*|title:\s*)(.+)$/i);
-      if (titleMatch?.[1]) {
+      const titleMatch = line.match(
+        /^(?:#\s+|(?:\*\*)?(?:title|titel|titlu|titulo|título|titre|titolo|название|заголовок):?(?:\*\*)?\s*:?\s*)(.+)$/iu
+      );
+      if (titleMatch?.[1] && (/^#\s+/.test(line) || /:/.test(line))) {
         extractedTitle = cleanLineMarkdown(titleMatch[1]).slice(0, 110);
         continue;
       }
     }
 
-    // Detect labeled field lines (`* **Visual / Action:** ...`, `**Spoken:** ...`, `On-Screen Text: ...`, `Delivery: ...`)
-    const fieldMatch = line.match(
-      /^(?:[-*•]\s*)?(?:\*\*)?(spoken(?:\s+line|\s+script)?|dialogue|voiceover|vo|script|line|visual(?:\s*\/\s*action|\s+cue|\s+shot|\s+note)?|b-?roll|shot(?:\s*\/\s*framing)?|camera(?:\s*&\s*framing)?|framing|lighting|action|delivery(?:\s+note)?|tone|pacing|audio|sfx|on-?screen\s+text|text\s+overlay)(?:\*\*)?\s*:\s*(.+)$/i
-    );
-    if (fieldMatch) {
-      const key = fieldMatch[1].toLowerCase();
-      const val = cleanLineMarkdown(fieldMatch[2]);
-      if (!val) continue;
-      if (/spoken|dialogue|voiceover|^vo$|script|^line$/.test(key)) {
-        currentSpoken.push(val);
-      } else if (/delivery|tone|pacing/.test(key)) {
-        currentDelivery.push(val);
-      } else {
-        currentVisual.push(val);
+    // Detect labeled field lines across all 8 languages (`* **Visual / Action:** ...`, `**Spoken:** ...`, `Визуал:`, `Речь:`, `Текст на экране:`, `Bild:`, `Gesprochen:`, etc.)
+    const colonFieldIdx = line.indexOf(':');
+    if (colonFieldIdx > 0 && colonFieldIdx < 48) {
+      const rawPrefix = line
+        .slice(0, colonFieldIdx)
+        .replace(/^(?:[-*•]\s*)?/, '')
+        .replace(/\*{1,2}/g, '')
+        .trim();
+      const foldedKey = foldForMatch(rawPrefix).toLowerCase();
+      const isFieldKey =
+        /^(?:spoken(?:\s+line|\s+script)?|dialogue|voiceover|vo|script|line|gesprochen|text|sprechen|dialog|vorbire|replic[ae]|voce|hablado|voz|guion|parle|voix|parlato|dialogo|fala|falado|narracao|речь|текст|озвучка|голос|говорим|слова|диалог|visual(?:\s*\/\s*action|\s+cue|\s+shot|\s+note)?|b-?roll|shot(?:\s*\/\s*framing)?|camera(?:\s*&\s*framing)?|framing|lighting|action|bild(?:\s*\/\s*aktion)?|kamera|aktion|vizual(?:\s*\/\s*actiune)?|actiune|cadru|escena|camara|accion|visuel|plan|visivo|inquadratura|azione|cena|acao|визуал(?:\s*\/\s*действие)?|картинка|видеоряд|кадр|съемка|действие|delivery(?:\s+note)?|tone|pacing|audio|sfx|on-?screen\s+text|text\s+overlay|ost|tonfall|tempo|ton|ritm|ritmo|tono|текст\s+на\s+экране|титр\p{L}*|подача|интонация|темп|аудио|звук)$/iu.test(
+          foldedKey
+        );
+      if (isFieldKey) {
+        const val = cleanLineMarkdown(line.slice(colonFieldIdx + 1).replace(/^\*{1,2}\s*/, ''));
+        if (!val) continue;
+        if (
+          /^(?:spoken|dialogue|voiceover|vo$|script|line|gesprochen|text$|sprechen|dialog|vorbire|replic|voce|hablado|voz|guion|parle|voix|parlato|dialogo|fala|falado|narracao|речь|текст$|озвучка|голос|говорим|слова|диалог)/iu.test(
+            foldedKey
+          )
+        ) {
+          currentSpoken.push(val);
+        } else if (/^(?:delivery|tone|pacing|tonfall|tempo|ton$|ritm|ritmo|tono|подача|интонация|темп)/iu.test(foldedKey)) {
+          currentDelivery.push(val);
+        } else {
+          currentVisual.push(val);
+        }
+        continue;
       }
-      continue;
     }
 
-    // Detect section heading (`### HOOK (0:00–0:03)`, `### 01 HOOK (0-3s)`, `**BEAT 1 — The Mistake:** ...`)
+    // Detect section heading (`### HOOK (0:00–0:03)`, `### ХУК (0:00-0:03)`, `**BEAT 1 — The Mistake:** ...`)
     const cleanedHeading = line.replace(/^#{1,4}\s+/, '').replace(/^\*\*|\*\*$/g, '').trim();
+    const foldedHeading = foldForMatch(cleanedHeading);
     const isHeadingCandidate =
       /^#{1,4}\s+/.test(line) ||
-      (/^\*\*[^*]+\*\*/.test(line) && sectionLabelRe.test(cleanedHeading)) ||
+      (/^\*\*[^*]+\*\*/.test(line) && sectionLabelRe.test(foldedHeading)) ||
       /^\[\d+:\d{2}/.test(line) ||
-      (/^[A-Z0-9\s]{3,24}(?:\s*\([^)]+\))?\s*:$/.test(cleanedHeading) &&
-        sectionLabelRe.test(cleanedHeading));
+      (/^[\p{Lu}\p{N}\s—–-]{2,28}(?:\s*\([^)]+\))?\s*:?$/u.test(cleanedHeading) &&
+        sectionLabelRe.test(foldedHeading));
 
     if (isHeadingCandidate) {
-      const secMatch = cleanedHeading.match(sectionLabelRe);
+      const secMatch = foldedHeading.match(sectionLabelRe);
       if (secMatch || /^#{2,4}\s+/.test(line) || /^\[\d+:\d{2}/.test(line)) {
         // If we haven't seen an explicit section heading yet, any preceding paragraph was an AI intro overview — discard it so HOOK starts cleanly!
         if (!seenExplicitHeading && sections.length === 0) {
@@ -591,7 +856,7 @@ export function extractTypedScriptFromAssistantText(params: {
         const colonIdx = cleanedHeading.indexOf(':');
         if (colonIdx > 0 && colonIdx < 45 && !/\d:\d{2}/.test(cleanedHeading.slice(colonIdx - 1, colonIdx + 3))) {
           currentLabel = cleanLineMarkdown(cleanedHeading.slice(0, colonIdx)).toUpperCase() || `BEAT ${sections.length + 1}`;
-          const inlineBody = cleanLineMarkdown(cleanedHeading.slice(colonIdx + 1));
+          const inlineBody = cleanLineMarkdown(cleanedHeading.slice(colonIdx + 1).replace(/^\*{1,2}\s*/, ''));
           if (inlineBody) {
             if (format === 'cinematic_shot_list') {
               currentVisual.push(inlineBody);
@@ -602,7 +867,7 @@ export function extractTypedScriptFromAssistantText(params: {
         } else {
           const cleanLabel = cleanedHeading
             .replace(/\[?\d+:\d{2}(?:\s*[-–—]\s*\d+:\d{2})?\]?/g, '')
-            .replace(/\(?\d+\s*[-–—]\s*\d+s\)?/gi, '')
+            .replace(/\(?\d+\s*[-–—]\s*\d+\s*(?:s|с|сек)\)?/giu, '')
             .replace(/^\d{1,2}\s+/, '')
             .replace(/[()[\]]/g, '')
             .replace(/[:–—-]+$/, '')
@@ -615,7 +880,7 @@ export function extractTypedScriptFromAssistantText(params: {
 
     // Extract inline bracketed delivery notes like `[pause]` or `[lean in]` without stripping spoken text
     const deliveryBracketMatches = Array.from(
-      line.matchAll(/\[(pause|lean in|beat|slow down|whisper|smile|cut to b-?roll|emphatic|deadpan|look closer|punch in)\]/gi)
+      line.matchAll(/\[(pause|lean in|beat|slow down|whisper|smile|cut to b-?roll|emphatic|deadpan|look closer|punch in|пауза|ближе|шепот|улыбка)\]/giu)
     ).map((m) => `[${m[1].toLowerCase()}]`);
     if (deliveryBracketMatches.length > 0) {
       currentDelivery.push(...deliveryBracketMatches);
