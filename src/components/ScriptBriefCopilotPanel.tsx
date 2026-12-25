@@ -16,17 +16,20 @@ import {
 } from 'lucide-react';
 import {
   buildCleanPatchSummary,
+  dispatchCopilotFollowUpChipClick,
   formatBriefPatchPreviewItems,
   resolveCopilotPatchCtaLabel,
   sanitizeCopilotDisplayText,
+  toTypedCopilotActionChip,
   type BriefCopilotCurrentBriefSnapshot,
   type BriefCopilotIdeaOption,
   type BriefCopilotNormalizedPatch,
   type BriefPatchPreviewItem,
+  type CopilotActionChip,
   type CopilotIntentMode,
 } from '../utils/briefCopilotUtils';
 
-export type { BriefCopilotIdeaOption };
+export type { BriefCopilotIdeaOption, CopilotActionChip };
 export type BriefCopilotPatch = BriefCopilotNormalizedPatch;
 
 export interface BriefCopilotContextUsed {
@@ -43,7 +46,7 @@ export interface BriefCopilotMessage {
   ideaOptions?: BriefCopilotIdeaOption[];
   selectedIdeaIdx?: number | null;
   suggestedPatch?: BriefCopilotPatch | null;
-  followUpChips?: string[];
+  followUpChips?: Array<string | CopilotActionChip>;
   applied?: boolean;
   undone?: boolean;
 }
@@ -69,10 +72,13 @@ export function getPatchEntries(
   return formatBriefPatchPreviewItems(patch, currentBrief);
 }
 
+export const handleCopilotFollowUpChipClick = dispatchCopilotFollowUpChipClick;
+
 export interface ScriptBriefCopilotPanelProps {
   messages: BriefCopilotMessage[];
   inputValue: string;
   isLoading: boolean;
+  isGenerating?: boolean;
   errorMessage: string | null;
   canUndo: boolean;
   mode: 'express' | 'advanced';
@@ -82,6 +88,7 @@ export interface ScriptBriefCopilotPanelProps {
   groundedNiche?: string | null;
   onChangeInput: (val: string) => void;
   onSendMessage: (messageText?: string) => void;
+  onTriggerGenerate?: () => void;
   onSelectIdea?: (messageId: string, ideaIndex: number, idea: BriefCopilotIdeaOption) => void;
   onApplyPatch: (messageId: string, patch: BriefCopilotPatch) => void;
   onUndoPatch: (messageId?: string) => void;
@@ -94,6 +101,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   messages,
   inputValue,
   isLoading,
+  isGenerating = false,
   errorMessage,
   canUndo,
   mode,
@@ -103,6 +111,7 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   groundedNiche,
   onChangeInput,
   onSendMessage,
+  onTriggerGenerate,
   onSelectIdea,
   onApplyPatch,
   onUndoPatch,
@@ -113,6 +122,13 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
   useRequireNamespace('studio');
   const { t, language } = useLanguage();
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const generateClickLockRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!isGenerating) {
+      generateClickLockRef.current = false;
+    }
+  }, [isGenerating]);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const localizedStarterPrompts = BRIEF_COPILOT_STARTER_KEYS.map((key, idx) => {
     const val = t(key);
@@ -493,22 +509,59 @@ export const ScriptBriefCopilotPanel: React.FC<ScriptBriefCopilotPanelProps> = (
                   </div>
                 )}
 
-                {/* Follow-up Quick Chips (strictly <= 32 chars each, wraps cleanly on 390px) */}
+                {/* Follow-up Quick Chips (strictly typed actions: send_message | apply_patch | generate_script) */}
                 {showFollowUps && (
                   <div
                     data-testid="copilot-followup-chips"
                     className="flex flex-wrap gap-1.5 pt-0.5 pr-1"
                   >
-                    {msg.followUpChips!.map((chip) => (
-                      <button
-                        key={chip}
-                        type="button"
-                        onClick={() => onSendMessage(chip)}
-                        className="min-h-[44px] md:min-h-[30px] px-3 py-1.5 rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-[11.5px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer text-left leading-tight"
-                      >
-                        {chip}
-                      </button>
-                    ))}
+                    {msg.followUpChips!
+                      .map((rawChip) => toTypedCopilotActionChip(rawChip))
+                      .filter((chip): chip is CopilotActionChip => chip !== null)
+                      .map((typedChip, chipIdx) => {
+                        const isGenerateChip = typedChip.kind === 'generate_script';
+                        const isApplyPatchChip = typedChip.kind === 'apply_patch';
+                        return (
+                          <button
+                            key={`${typedChip.kind}-${typedChip.label}-${chipIdx}`}
+                            type="button"
+                            data-chip-kind={typedChip.kind}
+                            data-testid={
+                              isGenerateChip
+                                ? 'copilot-generate-action-chip'
+                                : isApplyPatchChip
+                                  ? 'copilot-apply-patch-chip'
+                                  : 'copilot-followup-chip'
+                            }
+                            disabled={isGenerateChip ? isGenerating : isLoading}
+                            onClick={() => {
+                              if (isGenerateChip) {
+                                if (isGenerating || generateClickLockRef.current) return;
+                                generateClickLockRef.current = true;
+                                window.setTimeout(() => {
+                                  generateClickLockRef.current = false;
+                                }, 1200);
+                              }
+                              handleCopilotFollowUpChipClick(typedChip, {
+                                onSendMessage,
+                                onApplyPatch: (patch) => onApplyPatch(msg.id, patch),
+                                onTriggerGenerate,
+                                isGenerating,
+                              });
+                            }}
+                            className={
+                              isGenerateChip
+                                ? 'min-h-[44px] md:min-h-[32px] px-3.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] border border-transparent text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer text-left leading-tight disabled:opacity-50 disabled:cursor-not-allowed'
+                                : 'min-h-[44px] md:min-h-[30px] px-3 py-1.5 rounded-lg border border-white/[0.09] bg-[#191a1f] hover:border-white/[0.2] text-[11.5px] font-medium text-[#d0d6e0] hover:text-[#f7f8f8] transition-colors cursor-pointer text-left leading-tight disabled:opacity-50'
+                            }
+                          >
+                            <span>{typedChip.label}</span>
+                            {isGenerateChip && (
+                              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            )}
+                          </button>
+                        );
+                      })}
                   </div>
                 )}
               </div>

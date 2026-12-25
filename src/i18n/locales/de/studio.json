@@ -812,6 +812,8 @@
   },
   "briefCopilot": {
     "applied": "Angewendet",
+    "autoUpdatedBrief": "Briefing aktualisiert — bereit zum Generieren.",
+    "fillTopicBeforeGenerate": "Gib oben zuerst dein Videothema oder Setup ein, bevor du generierst.",
     "askAiCoPilot": "KI-Co-Pilot fragen",
     "askForIdeasHooksOrBrief": "Nach Ideen, Hooks oder Briefing-Anpassungen fragen...",
     "brainstormNicheSpecificIdeasBreakDown": "Brainstorme nischenspezifische Ideen, analysiere, warum dieses Reel funktioniert hat, und sende die besten Ansätze direkt in dein Briefing – kostenlos, bevor du Skript-Credits verbrauchst.",

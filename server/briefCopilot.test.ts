@@ -790,3 +790,136 @@ test('briefPatch.keyPoints parses cleanly, switches Music + SFX Only to Short Vo
   assert.ok(shotListPrompt.includes('Rule 1 (One Thread)'));
   assert.ok(shotListPrompt.includes('Context vs. Content'));
 });
+
+test('P0 Bug A & C: kitchen practical proof remix recovers structured suggestedPatch and swaps away from Screen Recording', async () => {
+  const limiter = new BriefCopilotRateLimiter(10, 60_000);
+  let capturedPrompt = '';
+
+  const res = await generateBriefCopilotReply(
+    'kitchen-remix-user',
+    {
+      userMessage:
+        'okay so i want to remix this video, almos the exact order, ill be in the kitchen filming this as a proof.',
+      mode: 'express',
+      modalMode: 'adapt_script',
+      adaptFormatId: 'tutorial_breakdown',
+      formatModeValue: 'step_by_step_vo',
+      sourceReel: {
+        creatorHandle: 'blake.ridder',
+        title: '3-step lighting setup tutorial',
+        caption: 'How to set up moody key light in 30 seconds',
+        videoFormat: 'tutorial_breakdown',
+      },
+      currentBrief: {
+        expressDeliveryFormat: 'Screen Recording + Zoom Callouts',
+        tutorialMode: 'step_by_step_vo',
+      },
+    },
+    {
+      rateLimiter: limiter,
+      loadBrainContextFn: async () => null,
+      modelCaller: async (prompt) => {
+        capturedPrompt = prompt;
+        // Simulate the exact failure mode where the model claims it updated the brief
+        // but erroneously omitted `suggestedPatch`!
+        return JSON.stringify({
+          intentMode: 'brief_edit',
+          reply:
+            'I have updated the brief to reflect this setup. We will swap the screen recording for practical kitchen shots in the exact beat order.',
+          ideaOptions: [],
+          suggestedPatch: null,
+          followUpChips: ['Adapt Script (5 cr)', 'Tighten the opener'],
+        });
+      },
+    }
+  );
+
+  assert.ok(capturedPrompt.includes('ADAPT FORMAT: tutorial_breakdown'));
+  assert.ok(capturedPrompt.includes('Build Tutorial (5 cr)'));
+  assert.equal(res.intentMode, 'brief_edit');
+  assert.ok(res.suggestedPatch, 'Must recover a non-empty structured suggestedPatch');
+  assert.ok(
+    typeof res.suggestedPatch.expressTopic === 'string' && res.suggestedPatch.expressTopic.length >= 10,
+    'Recovered patch must populate expressTopic so Express submit button unlocks'
+  );
+  assert.ok(
+    typeof res.suggestedPatch.expressProof === 'string' && res.suggestedPatch.expressProof.length >= 5,
+    'Recovered patch must populate expressProof grounded in user stated kitchen proof'
+  );
+  assert.notEqual(
+    res.suggestedPatch.expressDeliveryFormat,
+    'Screen Recording + Zoom Callouts',
+    'Recovered patch must swap delivery away from Screen Recording + Zoom Callouts'
+  );
+  assert.equal(res.suggestedPatch.expressDeliveryFormat, 'On-Camera Walkthrough + Cutaways');
+  assert.equal(res.suggestedPatch.tutorialMode, 'camera_demo');
+});
+
+test('P0 Bug C: backend NEVER returns a reply claiming the brief was updated when suggestedPatch is null (across locales)', () => {
+  const enGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'clarification_or_qa',
+      reply:
+        'I have updated the brief to reflect this setup. Use the button below when ready.',
+      ideaOptions: [],
+      suggestedPatch: null,
+      followUpChips: [],
+    },
+    'What does retention mean in this context?',
+    {},
+    { uiLanguage: 'en' }
+  );
+  assert.equal(enGuarded.suggestedPatch, null);
+  assert.equal(
+    /updated\s+the\s+brief/i.test(enGuarded.reply),
+    false,
+    `Must strip false brief-update claim when suggestedPatch is null, got: "${enGuarded.reply}"`
+  );
+
+  const roGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'clarification_or_qa',
+      reply: 'Am actualizat brief-ul cu noile detalii.',
+      ideaOptions: [],
+      suggestedPatch: null,
+      followUpChips: [],
+    },
+    'Ce inseamna hook?',
+    {},
+    { uiLanguage: 'ro' }
+  );
+  assert.equal(roGuarded.suggestedPatch, null);
+  assert.equal(/am\s+actualizat\s+brief/i.test(roGuarded.reply), false);
+
+  const ruGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'clarification_or_qa',
+      reply: 'Я обновил бриф под ваш формат.',
+      ideaOptions: [],
+      suggestedPatch: null,
+      followUpChips: [],
+    },
+    'Что означает удержание?',
+    {},
+    { uiLanguage: 'ru' }
+  );
+  assert.equal(ruGuarded.suggestedPatch, null);
+  assert.equal(/обновил\s+бриф/i.test(ruGuarded.reply), false);
+
+  // Literal CTA button click sent as userMessage must stay clarification_or_qa with null patch & no false update claim
+  const ctaLoopGuarded = enforceCopilotIntentGuards(
+    {
+      intentMode: 'brief_edit',
+      reply: 'I have updated the brief. Click Adapt Script (5 cr) to generate.',
+      ideaOptions: [],
+      suggestedPatch: null,
+      followUpChips: [],
+    },
+    'Adapt Script (5 cr)',
+    {},
+    { uiLanguage: 'en' }
+  );
+  assert.equal(ctaLoopGuarded.intentMode, 'clarification_or_qa');
+  assert.equal(ctaLoopGuarded.suggestedPatch, null);
+  assert.equal(/updated\s+the\s+brief/i.test(ctaLoopGuarded.reply), false);
+});

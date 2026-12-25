@@ -22,6 +22,7 @@ export const BRIEF_COPILOT_CANONICAL_PATCH_FIELDS = [
   'moodOrBeat',
   'expressProof',
   'audioStyle',
+  'tutorialMode',
   'expressVideoGoal',
   'expressDeliveryFormat',
   'subject',
@@ -36,6 +37,7 @@ export const BRIEF_COPILOT_CANONICAL_PATCH_FIELDS = [
 
 export type BriefCopilotCanonicalPatchField = (typeof BRIEF_COPILOT_CANONICAL_PATCH_FIELDS)[number];
 export type BriefCopilotAudioStyle = 'music_sfx' | 'minimal_text' | 'short_vo';
+export type BriefCopilotTutorialMode = 'step_by_step_vo' | 'camera_demo' | 'silent_text_demo';
 export type BriefCopilotKeyPointsMode = 'append' | 'replace';
 
 export interface BriefCopilotIdeaOption {
@@ -52,6 +54,7 @@ export interface BriefCopilotNormalizedPatch {
   moodOrBeat?: string;
   expressProof?: string;
   audioStyle?: BriefCopilotAudioStyle;
+  tutorialMode?: BriefCopilotTutorialMode;
   expressVideoGoal?: string;
   expressDeliveryFormat?: string;
   subject?: string;
@@ -62,6 +65,7 @@ export interface BriefCopilotNormalizedPatch {
   storyAngleAnswer?: string;
   mustIncludeLine?: string;
   targetDurationSec?: ValidBriefCopilotDurationSec;
+  preserveExisting?: boolean;
   patchSummary?: string;
 }
 
@@ -72,6 +76,7 @@ export interface BriefCopilotCurrentBriefSnapshot {
   expressVideoGoal?: string;
   expressDeliveryFormat?: string;
   audioStyle?: string;
+  tutorialMode?: string;
   keyPoints?: string[];
   subject?: string;
   hook_angle?: string;
@@ -166,7 +171,7 @@ export interface UnifiedBriefDnaContext {
 
 type BriefCopilotStringPatchField = Exclude<
   BriefCopilotCanonicalPatchField,
-  'targetDurationSec' | 'keyPoints' | 'audioStyle'
+  'targetDurationSec' | 'keyPoints' | 'audioStyle' | 'tutorialMode'
 >;
 
 const STRING_PATCH_MAX_LEN: Readonly<Record<BriefCopilotStringPatchField, number>> = Object.freeze({
@@ -202,6 +207,12 @@ const AUDIO_STYLE_DISPLAY_LABELS: Readonly<Record<BriefCopilotAudioStyle, string
   short_vo: 'Short Voiceover',
 });
 
+const TUTORIAL_MODE_DISPLAY_LABELS: Readonly<Record<BriefCopilotTutorialMode, string>> = Object.freeze({
+  step_by_step_vo: 'Voiceover Demo',
+  camera_demo: 'On-Camera Demo',
+  silent_text_demo: 'Silent Visual + Text Steps',
+});
+
 const FORMAT_ENUM_DISPLAY_LABELS: Readonly<Record<string, string>> = Object.freeze({
   talking_head: 'Talking Head',
   cinematic_broll: 'Cinematic B-Roll',
@@ -215,7 +226,56 @@ const FORMAT_ENUM_DISPLAY_LABELS: Readonly<Record<string, string>> = Object.free
   street_interview: 'Street Interview',
   skit_character: 'Skit / Character',
   talking_head_broll: 'Talking Head + B-Roll',
+  screen_recording_zoom: 'Screen Recording + Zoom Callouts',
+  screen_recording: 'Screen Recording + Zoom Callouts',
+  overhead_hands_on: 'Overhead / Hands-On Demo',
+  hands_on_demo: 'Overhead / Hands-On Demo',
+  practical_demo: 'Overhead / Hands-On Demo',
+  practical_shots: 'On-Camera Walkthrough + Cutaways',
+  on_camera_walkthrough: 'On-Camera Walkthrough + Cutaways',
+  on_camera_demo: 'On-Camera Walkthrough + Cutaways',
+  fast_text_only: 'Fast Text-Only Step Demo',
 });
+
+export function normalizeCopilotTutorialMode(raw?: unknown): BriefCopilotTutorialMode | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim().toLowerCase().replace(/[\s/+&-]+/g, '_');
+  if (!clean) return undefined;
+  if (
+    clean === 'camera_demo' ||
+    clean === 'on_camera_demo' ||
+    clean === 'on_camera' ||
+    clean === 'on_camera_walkthrough' ||
+    clean === 'practical' ||
+    clean === 'practical_demo' ||
+    clean === 'practical_shots' ||
+    clean === 'hands_on' ||
+    clean === 'hands_on_demo' ||
+    clean === 'live_demo' ||
+    clean === 'in_person'
+  ) {
+    return 'camera_demo';
+  }
+  if (
+    clean === 'silent_text_demo' ||
+    clean === 'silent_steps' ||
+    clean === 'silent_visual' ||
+    clean === 'silent_visual_text_steps' ||
+    clean === 'text_only' ||
+    clean === 'fast_text_only'
+  ) {
+    return 'silent_text_demo';
+  }
+  if (
+    clean === 'step_by_step_vo' ||
+    clean === 'vo_demo' ||
+    clean === 'voiceover_demo' ||
+    clean === 'voiceover'
+  ) {
+    return 'step_by_step_vo';
+  }
+  return undefined;
+}
 
 export function normalizeCopilotAudioStyle(raw?: unknown): BriefCopilotAudioStyle | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -311,6 +371,10 @@ export function formatCopilotEnumLabel(fieldKey: string, rawValue: unknown): str
   if (fieldKey === 'audioStyle' || fieldKey === 'audioMode') {
     const normAudio = normalizeCopilotAudioStyle(str);
     if (normAudio) return AUDIO_STYLE_DISPLAY_LABELS[normAudio];
+  }
+  if (fieldKey === 'tutorialMode' || fieldKey === 'tutorialStyle') {
+    const normTut = normalizeCopilotTutorialMode(str);
+    if (normTut) return TUTORIAL_MODE_DISPLAY_LABELS[normTut];
   }
 
   const normalizedSlug = str.toLowerCase().replace(/[\s-]+/g, '_');
@@ -454,6 +518,17 @@ export function formatBriefPatchPreviewItems(
     });
   }
 
+  // 6b. Tutorial Style
+  const nextTutorialMode = normalizeCopilotTutorialMode(patch.tutorialMode);
+  const currTutorialMode = normalizeCopilotTutorialMode(currentBrief?.tutorialMode);
+  if (nextTutorialMode && nextTutorialMode !== currTutorialMode) {
+    items.push({
+      key: 'tutorialMode',
+      label: 'Tutorial Style',
+      value: TUTORIAL_MODE_DISPLAY_LABELS[nextTutorialMode],
+    });
+  }
+
   // 7. Video Goal (deduped across expressVideoGoal & video_goal, never raw snake_case!)
   const rawNextGoal = (patch.expressVideoGoal || patch.video_goal || '').trim();
   const rawCurrGoal = (currentBrief?.expressVideoGoal || currentBrief?.video_goal || '').trim();
@@ -527,6 +602,7 @@ export function buildCleanPatchSummary(
     if (item.key === 'keyPoints') return 'Video Core';
     if (item.key === 'topic') return 'topic';
     if (item.key === 'audioStyle') return 'audio style';
+    if (item.key === 'tutorialMode') return 'tutorial style';
     if (item.key === 'goal') return 'goal';
     if (item.key === 'delivery') return 'delivery';
     if (item.key === 'proof') return 'mood / proof';
@@ -556,9 +632,22 @@ const GENERIC_PLACEHOLDER_NICHES = new Set([
 
 const NICHE_SPLIT_RE = /\s*(?:[+|/,&]|\band\b)\s*/i;
 
+const UNRESOLVED_BRIEF_PLACEHOLDER_RE =
+  /(?:\[\s*(?:custom\s+niche|your\s+niche|niche|insert\s+[^[\]]{1,40}|your\s+(?:topic|skill|proof|result|handle|audience))\s*\]|\bcustom\s+niche\b)/gi;
+
+export function stripUnresolvedBriefPlaceholders(raw: string): string {
+  return String(raw || '')
+    .replace(UNRESOLVED_BRIEF_PLACEHOLDER_RE, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/^(?:[-–—·:,]\s*)+/, '')
+    .trim();
+}
+
 function cleanStr(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
-  return val.trim().slice(0, maxLen);
+  return stripUnresolvedBriefPlaceholders(val).slice(0, maxLen).trim();
 }
 
 function parseDurationNumber(val: unknown): number {
@@ -636,17 +725,35 @@ export function sanitizeCopilotSuggestedPatch(
         cleaned.audioStyle = normAudio;
         fieldCount += 1;
       }
+    } else if (key === 'tutorialMode') {
+      const normTut = normalizeCopilotTutorialMode(rawVal);
+      if (normTut) {
+        cleaned.tutorialMode = normTut;
+        fieldCount += 1;
+      }
     } else {
       setStringField(key as BriefCopilotStringPatchField, rawVal);
     }
   }
 
-  // 2. Semantic alias support (`topic`, `proof`, `moodOrStoryBeat`, `audioMode`, `format`, `duration`, `cta`, `goal`, `hook`, `videoCore`)
-  if (typeof rec.topic === 'string' && rec.topic.trim()) {
-    setStringField(mode === 'advanced' ? 'subject' : 'expressTopic', rec.topic);
+  // 2. Semantic alias support (`topic`, `skill`, `angle`, `workflow`, `proof`, `moodOrStoryBeat`, `audioMode`, `tutorialStyle`, `format`, `deliveryFormat`, `visualFormat`, `filmingSetup`, `duration`, `cta`, `goal`, `hook`, `videoCore`, `stepsAndValues`, `steps`)
+  const aliasTopic =
+    typeof rec.topic === 'string' && rec.topic.trim()
+      ? rec.topic
+      : typeof rec.skill === 'string' && rec.skill.trim()
+        ? rec.skill
+        : typeof rec.workflow === 'string' && rec.workflow.trim()
+          ? rec.workflow
+          : typeof rec.angle === 'string' && rec.angle.trim()
+            ? rec.angle
+            : '';
+  if (aliasTopic) {
+    setStringField(mode === 'advanced' ? 'subject' : 'expressTopic', aliasTopic);
   }
-  if (!cleaned.keyPoints && (rec.videoCore !== undefined || rec.key_points !== undefined)) {
-    const pts = sanitizeCopilotKeyPoints(rec.videoCore ?? rec.key_points);
+  const aliasKeyPointsRaw =
+    rec.videoCore ?? rec.key_points ?? rec.stepsAndValues ?? rec.steps;
+  if (!cleaned.keyPoints && aliasKeyPointsRaw !== undefined) {
+    const pts = sanitizeCopilotKeyPoints(aliasKeyPointsRaw);
     if (pts.length > 0) {
       cleaned.keyPoints = pts;
       cleaned.keyPointsMode = rec.keyPointsMode === 'replace' ? 'replace' : 'append';
@@ -666,8 +773,44 @@ export function sanitizeCopilotSuggestedPatch(
       fieldCount += 1;
     }
   }
-  if (typeof rec.format === 'string' && rec.format.trim()) {
-    setStringField(mode === 'advanced' ? 'shoot_style' : 'expressDeliveryFormat', rec.format);
+  const aliasTutorialRaw =
+    rec.tutorialStyle ??
+    rec.tutorial_style ??
+    rec.tutorial_mode ??
+    rec.formatMode ??
+    rec.deliveryMode ??
+    rec.delivery_mode;
+  if (!cleaned.tutorialMode && aliasTutorialRaw !== undefined) {
+    const normTut = normalizeCopilotTutorialMode(aliasTutorialRaw);
+    if (normTut) {
+      cleaned.tutorialMode = normTut;
+      fieldCount += 1;
+    }
+  }
+  const aliasDelivery =
+    typeof rec.format === 'string' && rec.format.trim()
+      ? rec.format
+      : typeof rec.deliveryFormat === 'string' && rec.deliveryFormat.trim()
+        ? rec.deliveryFormat
+        : typeof rec.deliveryMode === 'string' &&
+            rec.deliveryMode.trim() &&
+            !normalizeCopilotTutorialMode(rec.deliveryMode)
+          ? rec.deliveryMode
+          : typeof rec.visualFormat === 'string' && rec.visualFormat.trim()
+            ? rec.visualFormat
+            : typeof rec.filmingSetup === 'string' && rec.filmingSetup.trim()
+              ? rec.filmingSetup
+              : typeof rec.shootStyle === 'string' && rec.shootStyle.trim()
+                ? rec.shootStyle
+                : '';
+  if (aliasDelivery) {
+    setStringField(mode === 'advanced' ? 'shoot_style' : 'expressDeliveryFormat', aliasDelivery);
+  }
+  if (typeof rec.preserveExisting === 'boolean') {
+    cleaned.preserveExisting = rec.preserveExisting;
+    if (rec.preserveExisting && cleaned.keyPoints && !rec.keyPointsMode) {
+      cleaned.keyPointsMode = 'append';
+    }
   }
   const aliasGoal =
     typeof rec.cta === 'string' && rec.cta.trim()
@@ -1282,4 +1425,537 @@ export function resolveUnifiedBriefDnaContext(
     tabooWords: readList('tabooWords', 'avoidList').slice(0, 20),
     creatorMemoryRules: readList('creatorMemoryRules').slice(0, 10),
   };
+}
+
+function foldBriefChipText(raw: string): string {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .replace(/[«»"'`“”„]/g, '')
+    .replace(/\(\s*\d+\s*(?:cr|cred(?:its?)?|кр\.?)\s*\)/giu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const GENERATE_ACTION_CHIP_RE =
+  /^(?:adapt\s+script|build\s+(?:tutorial|shot\s+list|storyboard|transformation|pov\s+plan|listicle|comparison|interview\s+guide|skit(?:\s+script)?)|generate\s+(?:script|3\s+script\s+ideas|tutorial|shot\s+list)|develop\s+full\s+script|skript\s+adaptieren|tutorial\s+erstellen|shot\s+list\s+erstellen|skript\s+generieren|drehbuch\s+erstellen|adapteaza\s+script(?:ul)?|construieste\s+(?:tutorial(?:ul)?|shot\s+list)|genereaza\s+script(?:ul)?|adaptar\s+guion|crear\s+(?:tutorial|lista\s+de\s+planos)|generar\s+guion|adapter\s+le\s+script|creer\s+(?:un\s+|le\s+)?tutoriel|creer\s+la\s+shot\s+list|generer\s+le\s+script|adatta\s+(?:lo\s+)?script|crea\s+(?:il\s+)?tutorial|crea\s+(?:la\s+)?shot\s+list|genera\s+(?:lo\s+)?script|adaptar\s+roteiro|criar\s+(?:tutorial|lista\s+de\s+planos)|gerar\s+roteiro|адаптировать\s+(?:скрипт|сценарий)|создать\s+(?:туториал|шот-?лист|сценарий)|сгенерировать\s+(?:скрипт|сценарий))(?:\s+now)?[.!]?$/iu;
+
+/**
+ * Returns true when a Co-Pilot follow-up chip is actually an executable modal CTA
+ * (e.g. `Adapt Script (5 cr)`, `Build Tutorial (5 cr)`, `Build Shot List (5 cr)`, or
+ * any of the 8-locale equivalents). Clicking such a chip MUST execute script generation
+ * and NEVER send the label literally as a chat message.
+ */
+export function isBriefCopilotGenerateActionChip(chip: string): boolean {
+  const folded = foldBriefChipText(chip);
+  if (!folded) return false;
+  return GENERATE_ACTION_CHIP_RE.test(folded);
+}
+
+const PRACTICAL_ON_CAMERA_RE =
+  /\b(?:on[- ]?camera|walkthrough|kitchen|filming\s+(?:this|myself|in\s+the)|in[- ]?person|practical\s+(?:shots?|demo|kitchen|filming)|talking\s+to\s+camera|live\s+demo|real[- ]?world\s+proof|cutaways?)\b/i;
+
+const OVERHEAD_HANDS_ON_RE =
+  /\b(?:overhead|hands[- ]?on|top[- ]?down|countertop|tabletop|desk\s+demo|physical\s+demo)\b/i;
+
+const SILENT_TEXT_TUTORIAL_RE =
+  /\b(?:silent\s+(?:visual|steps?|demo)|text[- ]?only|no\s+voiceover|no\s+spoken)\b/i;
+
+const SCREEN_RECORDING_RE = /\b(?:screen\s*record(?:ing)?|zoom\s+callouts?|screencast)\b/i;
+
+export interface NormalizedExpressModeDelivery {
+  deliveryFormat: string;
+  formatModeValue: string;
+}
+
+/**
+ * Canonical reducer that keeps Express delivery format and tutorial/comparison/POV mode
+ * strictly consistent so contradictory states like `Silent Visual + Text Steps · VO Demo`
+ * or `Fast Text-Only Step Demo · VO Demo` are impossible whether triggered via Co-Pilot
+ * patch or direct UI button click.
+ */
+export function normalizeExpressModeAndDeliveryState(params: {
+  adaptFormatId?: string;
+  deliveryFormat: string;
+  formatModeValue: string;
+  changedField?: 'delivery' | 'mode' | 'patch';
+}): NormalizedExpressModeDelivery {
+  const { adaptFormatId, changedField = 'patch' } = params;
+  let deliveryFormat = String(params.deliveryFormat || '').trim();
+  let formatModeValue = String(params.formatModeValue || '').trim();
+
+  if (adaptFormatId === 'tutorial_breakdown') {
+    const isSilentDelivery = SILENT_TEXT_TUTORIAL_RE.test(deliveryFormat);
+    const isScreenDelivery = SCREEN_RECORDING_RE.test(deliveryFormat);
+    const isCameraOrHandsDelivery =
+      (PRACTICAL_ON_CAMERA_RE.test(deliveryFormat) || OVERHEAD_HANDS_ON_RE.test(deliveryFormat)) &&
+      !isScreenDelivery &&
+      !isSilentDelivery;
+
+    if (changedField === 'mode') {
+      if (formatModeValue === 'silent_text_demo') {
+        deliveryFormat = 'Fast Text-Only Step Demo';
+      } else if (formatModeValue === 'camera_demo') {
+        if (!isCameraOrHandsDelivery) {
+          deliveryFormat = 'On-Camera Walkthrough + Cutaways';
+        }
+      } else if (formatModeValue === 'step_by_step_vo') {
+        if (isSilentDelivery) {
+          deliveryFormat = 'Screen Recording + Zoom Callouts';
+        }
+      }
+    } else if (changedField === 'delivery') {
+      if (isSilentDelivery) {
+        formatModeValue = 'silent_text_demo';
+      } else if (isCameraOrHandsDelivery && formatModeValue !== 'step_by_step_vo') {
+        formatModeValue = 'camera_demo';
+      } else if (isCameraOrHandsDelivery && formatModeValue === 'step_by_step_vo') {
+        formatModeValue = 'camera_demo';
+      } else if (isScreenDelivery && formatModeValue === 'silent_text_demo') {
+        formatModeValue = 'step_by_step_vo';
+      }
+    } else {
+      // Joint reconciliation (e.g. after patch apply)
+      if (formatModeValue === 'silent_text_demo' && !isSilentDelivery) {
+        deliveryFormat = 'Fast Text-Only Step Demo';
+      } else if (isSilentDelivery && formatModeValue !== 'silent_text_demo') {
+        formatModeValue = 'silent_text_demo';
+      } else if (formatModeValue === 'camera_demo' && (isScreenDelivery || isSilentDelivery)) {
+        deliveryFormat = 'On-Camera Walkthrough + Cutaways';
+      }
+    }
+  } else if (adaptFormatId === 'split_screen_comparison') {
+    const isSilentSplit = /silent|text-labeled/i.test(deliveryFormat);
+    const isGreenScreen = /green[- ]?screen/i.test(deliveryFormat);
+    if (changedField === 'mode') {
+      if (formatModeValue === 'silent_visual_vs') {
+        deliveryFormat = 'Silent Text-Labeled Side-by-Side';
+      } else if (formatModeValue === 'green_screen_reaction') {
+        deliveryFormat = 'Green-Screen Reaction Overlay';
+      } else if (formatModeValue === 'side_by_side_vs' && (isSilentSplit || isGreenScreen)) {
+        deliveryFormat = 'Left / Right A-vs-B Comparison';
+      }
+    } else if (changedField === 'delivery') {
+      if (isSilentSplit) formatModeValue = 'silent_visual_vs';
+      else if (isGreenScreen) formatModeValue = 'green_screen_reaction';
+      else if (formatModeValue === 'silent_visual_vs') formatModeValue = 'side_by_side_vs';
+    } else if (formatModeValue === 'silent_visual_vs' && !isSilentSplit) {
+      deliveryFormat = 'Silent Text-Labeled Side-by-Side';
+    } else if (isSilentSplit && formatModeValue !== 'silent_visual_vs') {
+      formatModeValue = 'silent_visual_vs';
+    }
+  } else if (adaptFormatId === 'pov_day_in_life') {
+    const isAsmrDelivery = /asmr|ambient/i.test(deliveryFormat);
+    if (changedField === 'mode') {
+      if (formatModeValue === 'asmr_text') {
+        deliveryFormat = 'ASMR Ambient Day-in-Life';
+      } else if (formatModeValue === 'candid_vo' && isAsmrDelivery) {
+        deliveryFormat = 'Walk & Talk Mini-Vlog';
+      }
+    } else if (changedField === 'delivery') {
+      if (isAsmrDelivery) formatModeValue = 'asmr_text';
+      else if (formatModeValue === 'asmr_text') formatModeValue = 'pov_action';
+    } else if (formatModeValue === 'asmr_text' && !isAsmrDelivery) {
+      deliveryFormat = 'ASMR Ambient Day-in-Life';
+    } else if (isAsmrDelivery && formatModeValue !== 'asmr_text') {
+      formatModeValue = 'asmr_text';
+    }
+  }
+
+  return { deliveryFormat, formatModeValue };
+}
+
+export function resolveVisualDeliveryAndModeFromPatch(params: {
+  patch: BriefCopilotNormalizedPatch;
+  adaptFormatId?: string;
+  currentDeliveryFormat: string;
+  currentFormatModeValue: string;
+}): {
+  nextDeliveryFormat?: string;
+  nextFormatModeValue?: string;
+} {
+  const { patch, adaptFormatId, currentDeliveryFormat, currentFormatModeValue } = params;
+  const rawDelivery = (patch.expressDeliveryFormat || patch.shoot_style || '').trim();
+  const explicitAudio = normalizeCopilotAudioStyle(patch.audioStyle);
+  const explicitTutorialMode = normalizeCopilotTutorialMode(patch.tutorialMode);
+
+  let nextDeliveryFormat: string | undefined;
+  let nextFormatModeValue: string | undefined;
+
+  if (explicitAudio && adaptFormatId === 'cinematic_broll') {
+    nextFormatModeValue = explicitAudio;
+  } else if (explicitAudio && !adaptFormatId) {
+    nextFormatModeValue = explicitAudio;
+  }
+
+  const combinedContext = [
+    rawDelivery,
+    patch.expressTopic || '',
+    patch.subject || '',
+    patch.expressProof || '',
+    patch.personal_proof || '',
+    patch.moodOrBeat || '',
+    ...(Array.isArray(patch.keyPoints) ? patch.keyPoints : []),
+  ]
+    .join(' ')
+    .trim();
+
+  if (adaptFormatId === 'tutorial_breakdown') {
+    if (explicitTutorialMode) {
+      nextFormatModeValue = explicitTutorialMode;
+    }
+
+    if (rawDelivery) {
+      if (SILENT_TEXT_TUTORIAL_RE.test(rawDelivery)) {
+        nextDeliveryFormat = 'Fast Text-Only Step Demo';
+        if (!nextFormatModeValue) nextFormatModeValue = 'silent_text_demo';
+      } else if (OVERHEAD_HANDS_ON_RE.test(rawDelivery)) {
+        nextDeliveryFormat = 'Overhead / Hands-On Demo';
+        if (!nextFormatModeValue) nextFormatModeValue = 'camera_demo';
+      } else if (PRACTICAL_ON_CAMERA_RE.test(rawDelivery) && !SCREEN_RECORDING_RE.test(rawDelivery)) {
+        nextDeliveryFormat = 'On-Camera Walkthrough + Cutaways';
+        if (!nextFormatModeValue) nextFormatModeValue = 'camera_demo';
+      } else if (SCREEN_RECORDING_RE.test(rawDelivery)) {
+        nextDeliveryFormat = 'Screen Recording + Zoom Callouts';
+        if (!nextFormatModeValue) nextFormatModeValue = 'step_by_step_vo';
+      } else {
+        nextDeliveryFormat = formatCopilotEnumLabel('delivery', rawDelivery);
+        if (
+          !nextFormatModeValue &&
+          currentFormatModeValue === 'step_by_step_vo' &&
+          PRACTICAL_ON_CAMERA_RE.test(combinedContext)
+        ) {
+          nextFormatModeValue = 'camera_demo';
+        }
+      }
+    } else if (
+      SCREEN_RECORDING_RE.test(currentDeliveryFormat) &&
+      !SCREEN_RECORDING_RE.test(combinedContext)
+    ) {
+      if (SILENT_TEXT_TUTORIAL_RE.test(combinedContext)) {
+        nextDeliveryFormat = 'Fast Text-Only Step Demo';
+        if (!nextFormatModeValue) nextFormatModeValue = 'silent_text_demo';
+      } else if (OVERHEAD_HANDS_ON_RE.test(combinedContext)) {
+        nextDeliveryFormat = 'Overhead / Hands-On Demo';
+        if (!nextFormatModeValue) nextFormatModeValue = 'camera_demo';
+      } else if (PRACTICAL_ON_CAMERA_RE.test(combinedContext)) {
+        nextDeliveryFormat = 'On-Camera Walkthrough + Cutaways';
+        if (!nextFormatModeValue) nextFormatModeValue = 'camera_demo';
+      }
+    } else if (!nextFormatModeValue && explicitTutorialMode) {
+      nextFormatModeValue = explicitTutorialMode;
+    }
+  } else if (rawDelivery) {
+    nextDeliveryFormat = formatCopilotEnumLabel('delivery', rawDelivery);
+  }
+
+  const canonical = normalizeExpressModeAndDeliveryState({
+    adaptFormatId,
+    deliveryFormat: nextDeliveryFormat || currentDeliveryFormat,
+    formatModeValue: nextFormatModeValue || currentFormatModeValue,
+    changedField: explicitTutorialMode ? 'mode' : rawDelivery ? 'delivery' : 'patch',
+  });
+
+  return {
+    ...(canonical.deliveryFormat && canonical.deliveryFormat !== currentDeliveryFormat
+      ? { nextDeliveryFormat: canonical.deliveryFormat }
+      : {}),
+    ...(canonical.formatModeValue && canonical.formatModeValue !== currentFormatModeValue
+      ? { nextFormatModeValue: canonical.formatModeValue }
+      : {}),
+  };
+}
+
+export interface BriefModalPatchableState<TStoryAngleKey extends string = string> {
+  expressTopic: string;
+  expressProof: string;
+  expressVideoGoal: string;
+  expressDeliveryFormat: string;
+  expressDurationMode: 'match_reel' | ValidBriefCopilotDurationSec;
+  expressFormatModeValue: string;
+  briefKeyPoints: string[];
+  answers: Record<string, string>;
+  angleDrafts: Record<TStoryAngleKey, string>;
+  storyAngleKey: TStoryAngleKey;
+  mustIncludeLine: string;
+  targetDurationSec: ValidBriefCopilotDurationSec;
+  shootStyle: string;
+}
+
+export interface ApplyBriefCopilotPatchResult<TStoryAngleKey extends string = string> {
+  nextState: BriefModalPatchableState<TStoryAngleKey>;
+  changedHighlights: Record<string, boolean>;
+  hasChanges: boolean;
+  canSubmitExpress: boolean;
+}
+
+/**
+ * Pure, deterministic modal state hydrator that applies a validated Co-Pilot patch
+ * simultaneously to BOTH Express Adapt inputs and Advanced Brief state, keeping visual
+ * delivery format and Tutorial/Audio mode synchronized.
+ */
+export function applyBriefCopilotPatchToModalState<TStoryAngleKey extends string = string>(
+  current: BriefModalPatchableState<TStoryAngleKey>,
+  patch: BriefCopilotNormalizedPatch,
+  options?: { adaptFormatId?: string }
+): ApplyBriefCopilotPatchResult<TStoryAngleKey> {
+  const nextAnswers: Record<string, string> = { ...current.answers };
+  const nextAngleDrafts: Record<TStoryAngleKey, string> = { ...current.angleDrafts };
+  const changedHighlights: Record<string, boolean> = {};
+
+  let expressTopic = current.expressTopic;
+  let expressProof = current.expressProof;
+  let expressVideoGoal = current.expressVideoGoal;
+  let expressDeliveryFormat = current.expressDeliveryFormat;
+  let expressDurationMode = current.expressDurationMode;
+  let expressFormatModeValue = current.expressFormatModeValue;
+  let briefKeyPoints = [...current.briefKeyPoints];
+  let mustIncludeLine = current.mustIncludeLine;
+  let targetDurationSec = current.targetDurationSec;
+  let shootStyle = current.shootStyle;
+
+  const preserveExisting = patch.preserveExisting === true;
+
+  // 1. Primary topic / subject (synced bidirectionally; respects preserveExisting when non-empty)
+  const incomingTopic = stripUnresolvedBriefPlaceholders(patch.expressTopic || patch.subject || '');
+  if (incomingTopic && (!preserveExisting || !expressTopic.trim())) {
+    if (incomingTopic !== expressTopic.trim()) {
+      expressTopic = incomingTopic;
+      nextAnswers.subject = incomingTopic;
+      changedHighlights.expressTopic = true;
+      changedHighlights.subject = true;
+    } else if (incomingTopic !== (nextAnswers.subject || '').trim()) {
+      nextAnswers.subject = incomingTopic;
+      changedHighlights.subject = true;
+    }
+  }
+
+  // 2. Video Core / Key Points
+  if (Array.isArray(patch.keyPoints) && patch.keyPoints.length > 0) {
+    const cleanedIncomingPts = patch.keyPoints
+      .map((pt) => stripUnresolvedBriefPlaceholders(pt))
+      .filter(Boolean);
+    const mergedPts = mergeCopilotKeyPoints(
+      briefKeyPoints,
+      cleanedIncomingPts,
+      patch.keyPointsMode === 'replace' && !preserveExisting ? 'replace' : 'append'
+    );
+    const pointsChanged =
+      mergedPts.length !== briefKeyPoints.length ||
+      mergedPts.some((pt, idx) => pt !== briefKeyPoints[idx]);
+    if (pointsChanged) {
+      briefKeyPoints = mergedPts;
+      changedHighlights.keyPoints = true;
+    }
+  }
+
+  // 3. Proof / Mood / Steps detail (synced bidirectionally between Express & Advanced)
+  const incomingProof = stripUnresolvedBriefPlaceholders(
+    patch.moodOrBeat || patch.expressProof || patch.personal_proof || ''
+  );
+  if (incomingProof && (!preserveExisting || !expressProof.trim())) {
+    if (incomingProof !== expressProof.trim()) {
+      expressProof = incomingProof;
+      changedHighlights.expressProof = true;
+    }
+    if (incomingProof !== (nextAnswers.personal_proof || '').trim()) {
+      nextAnswers.personal_proof = incomingProof;
+      changedHighlights.personal_proof = true;
+    }
+  }
+
+  // 4. Visual delivery format + Tutorial / Audio mode (synced bidirectionally)
+  const { nextDeliveryFormat, nextFormatModeValue } = resolveVisualDeliveryAndModeFromPatch({
+    patch,
+    adaptFormatId: options?.adaptFormatId,
+    currentDeliveryFormat: expressDeliveryFormat,
+    currentFormatModeValue: expressFormatModeValue,
+  });
+  if (nextDeliveryFormat) {
+    expressDeliveryFormat = nextDeliveryFormat;
+    shootStyle = nextDeliveryFormat;
+    nextAnswers.shoot_style = nextDeliveryFormat;
+    changedHighlights.expressDeliveryFormat = true;
+    changedHighlights.shoot_style = true;
+  }
+  if (nextFormatModeValue) {
+    expressFormatModeValue = nextFormatModeValue;
+    changedHighlights.audioStyle = true;
+    changedHighlights.expressFormatModeValue = true;
+  }
+
+  // 5. Video Goal / CTA (synced bidirectionally)
+  const rawGoal = (patch.expressVideoGoal || patch.video_goal || '').trim();
+  if (rawGoal) {
+    const cleanGoal = formatCopilotEnumLabel('goal', rawGoal);
+    if (cleanGoal !== expressVideoGoal) {
+      expressVideoGoal = cleanGoal;
+      changedHighlights.expressVideoGoal = true;
+    }
+    if (cleanGoal !== (nextAnswers.video_goal || '')) {
+      nextAnswers.video_goal = cleanGoal;
+      changedHighlights.video_goal = true;
+    }
+  }
+
+  // 6. Opening hook
+  if (typeof patch.hook_angle === 'string' && patch.hook_angle.trim()) {
+    const cleanHook = patch.hook_angle.trim();
+    if (cleanHook !== (nextAnswers.hook_angle || '').trim()) {
+      nextAnswers.hook_angle = cleanHook;
+      changedHighlights.hook_angle = true;
+    }
+  }
+
+  // 7. Story Angle
+  if (typeof patch.storyAngleAnswer === 'string' && patch.storyAngleAnswer.trim()) {
+    const angleVal = patch.storyAngleAnswer.trim();
+    if (angleVal !== (nextAnswers.story_angle || '').trim()) {
+      nextAnswers.story_angle = angleVal;
+      nextAngleDrafts[current.storyAngleKey] = angleVal;
+      changedHighlights.storyAngleAnswer = true;
+    }
+  }
+
+  // 8. Must-Include Line
+  if (typeof patch.mustIncludeLine === 'string' && patch.mustIncludeLine.trim()) {
+    const cleanMust = patch.mustIncludeLine.trim();
+    if (cleanMust !== mustIncludeLine.trim()) {
+      mustIncludeLine = cleanMust;
+      changedHighlights.mustIncludeLine = true;
+    }
+  }
+
+  // 9. Duration
+  if (typeof patch.targetDurationSec === 'number') {
+    const snapped = snapCopilotDurationSec(patch.targetDurationSec);
+    if (snapped && (snapped !== targetDurationSec || snapped !== expressDurationMode)) {
+      targetDurationSec = snapped;
+      expressDurationMode = snapped;
+      changedHighlights.targetDurationSec = true;
+    }
+  }
+
+  const hasChanges = Object.keys(changedHighlights).length > 0;
+  return {
+    nextState: {
+      expressTopic,
+      expressProof,
+      expressVideoGoal,
+      expressDeliveryFormat,
+      expressDurationMode,
+      expressFormatModeValue,
+      briefKeyPoints,
+      answers: nextAnswers,
+      angleDrafts: nextAngleDrafts,
+      storyAngleKey: current.storyAngleKey,
+      mustIncludeLine,
+      targetDurationSec,
+      shootStyle,
+    },
+    changedHighlights,
+    hasChanges,
+    canSubmitExpress: expressTopic.trim().length >= 2,
+  };
+}
+
+export type CopilotActionChip =
+  | { kind: 'send_message'; label: string; text?: string }
+  | { kind: 'apply_patch'; label: string; patch: BriefCopilotNormalizedPatch }
+  | { kind: 'generate_script'; label: string };
+
+/**
+ * Normalizes a legacy string chip or structured action chip into an explicit
+ * discriminated `CopilotActionChip` union so UI click handlers dispatch strictly
+ * on `chip.kind` and NEVER echo generate CTA labels as chat messages.
+ */
+export function toTypedCopilotActionChip(
+  rawChip: string | CopilotActionChip | null | undefined
+): CopilotActionChip | null {
+  if (!rawChip) return null;
+  if (typeof rawChip === 'string') {
+    const label = rawChip.replace(/\s+/g, ' ').trim();
+    if (!label) return null;
+    if (isBriefCopilotGenerateActionChip(label)) {
+      return { kind: 'generate_script', label };
+    }
+    return { kind: 'send_message', label, text: label };
+  }
+  const label = String(rawChip.label || '').replace(/\s+/g, ' ').trim();
+  if (!label) return null;
+  if (rawChip.kind === 'generate_script' || isBriefCopilotGenerateActionChip(label)) {
+    return { kind: 'generate_script', label };
+  }
+  if (rawChip.kind === 'apply_patch' && rawChip.patch) {
+    return { kind: 'apply_patch', label, patch: rawChip.patch };
+  }
+  const text =
+    rawChip.kind === 'send_message' && typeof rawChip.text === 'string' && rawChip.text.trim()
+      ? rawChip.text.trim()
+      : label;
+  return { kind: 'send_message', label, text };
+}
+
+export function dispatchCopilotFollowUpChipClick(
+  chip: string | CopilotActionChip,
+  handlers: {
+    onSendMessage: (messageText?: string) => void;
+    onApplyPatch?: (patch: BriefCopilotNormalizedPatch) => void;
+    onTriggerGenerate?: () => void;
+    isGenerating?: boolean;
+  }
+): 'generate' | 'apply_patch' | 'chat' | 'blocked' {
+  const typed = toTypedCopilotActionChip(chip);
+  if (!typed) return 'blocked';
+  if (typed.kind === 'generate_script') {
+    if (handlers.isGenerating) return 'blocked';
+    handlers.onTriggerGenerate?.();
+    return 'generate';
+  }
+  if (typed.kind === 'apply_patch') {
+    handlers.onApplyPatch?.(typed.patch);
+    return 'apply_patch';
+  }
+  handlers.onSendMessage(typed.text || typed.label);
+  return 'chat';
+}
+
+/**
+ * Searches recent assistant messages (newest first) for an unapplied patch or selected/top
+ * idea that can hydrate an empty Express topic before executing a Generate CTA chip.
+ */
+export function findLatestCopilotHydratablePatch(
+  messages: ReadonlyArray<{
+    role: 'user' | 'assistant';
+    text?: string;
+    suggestedPatch?: BriefCopilotNormalizedPatch | null;
+    ideaOptions?: BriefCopilotIdeaOption[];
+    selectedIdeaIdx?: number | null;
+    undone?: boolean;
+  }>
+): BriefCopilotNormalizedPatch | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i];
+    if (msg.role !== 'assistant' || msg.undone) continue;
+    if (msg.suggestedPatch && (msg.suggestedPatch.expressTopic || msg.suggestedPatch.subject)) {
+      return msg.suggestedPatch;
+    }
+    if (Array.isArray(msg.ideaOptions) && msg.ideaOptions.length > 0) {
+      const idx =
+        typeof msg.selectedIdeaIdx === 'number' && msg.ideaOptions[msg.selectedIdeaIdx]
+          ? msg.selectedIdeaIdx
+          : msg.ideaOptions.length === 1
+            ? 0
+            : -1;
+      if (idx >= 0) {
+        const chosen = msg.ideaOptions[idx];
+        if (chosen?.topic?.trim()) {
+          return { expressTopic: chosen.topic.trim() };
+        }
+      }
+    }
+  }
+  return null;
 }

@@ -812,6 +812,8 @@
   },
   "briefCopilot": {
     "applied": "Applicato",
+    "autoUpdatedBrief": "Brief aggiornato — pronto per generare.",
+    "fillTopicBeforeGenerate": "Inserisci prima l'argomento o il setup del video qui sopra prima di generare.",
     "askAiCoPilot": "Chiedi all'AI Co-Pilot",
     "askForIdeasHooksOrBrief": "Chiedi idee, hook o modifiche al brief...",
     "brainstormNicheSpecificIdeasBreakDown": "Brainstorming di idee specifiche per la tua nicchia, analisi del perché questo Reel ha funzionato e invio degli angoli vincenti direttamente nel tuo brief — gratis prima di consumare i crediti script.",

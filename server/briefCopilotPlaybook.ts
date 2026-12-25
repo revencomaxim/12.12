@@ -8,6 +8,9 @@
 import {
   BRIEF_COPILOT_CANONICAL_PATCH_FIELDS,
   VALID_COPILOT_INTENT_MODES,
+  buildCleanPatchSummary,
+  formatBriefPatchPreviewItems,
+  isBriefCopilotGenerateActionChip,
   normalizeCopilotAudioStyle,
   normalizeCopilotIntentMode,
   type BriefCopilotIdeaOption,
@@ -390,6 +393,123 @@ const WHOLE_VIDEO_IDEAS_RE =
 const EXPLICIT_PROOF_CHANGE_RE =
   /(?<![\p{L}\p{N}])(?:proof|credibility|story\s+detail|personal\s+result|experiment|my\s+result|my\s+stats|beweis(?:detail)?|glaubwurdigkeit|mein\s+ergebnis|dovada|rezultatul\s+meu|prueba\s+real|mi\s+resultado|preuve\s+concrete|mon\s+resultat|prova\s+reale|il\s+mio\s+risultato|prova\s+real|meu\s+resultado|доказательств\p{L}*|мой\s+результат|реальный\s+пример|моя\s+статистика)(?![\p{L}\p{N}])/iu;
 
+const USER_REMIX_OR_SETUP_BRIEF_UPDATE_RE =
+  /(?<![\p{L}\p{N}])(?:remix\s+(?:this|the)\s+(?:video|reel)|exact\s+order|same\s+order|same\s+structure|in\s+the\s+(?:kitchen|gym|car|studio|office|workshop|garage|backyard)|filming\s+(?:this|it|myself)\s+(?:as\s+(?:a\s+)?proof|in\s+the|on\s+camera|practically|hands[- ]?on)|shoot(?:ing)?\s+(?:this|it)\s+(?:in\s+the|as\s+(?:a\s+)?proof|practically|on\s+camera|hands[- ]?on)|practical\s+(?:kitchen\s+|on[- ]?camera\s+)?shots?|swap\s+(?:the\s+)?screen\s*record(?:ing)?|instead\s+of\s+(?:a\s+)?screen\s*record(?:ing)?|film(?:e|en|ez|ando|ar)?\s+(?:das|asta|esto|ca|questo|isso)\s+(?:in|en|dans|na|no)|сним(?:ать|у)\s+(?:это\s+)?(?:на\s+кухне|вживую|как\s+доказательств\p{L}*|на\s+камеру)|ремикс(?:нуть|ировать)?\s+(?:это|этот)\s+(?:видео|ролик|рилс))(?![\p{L}\p{N}])/iu;
+
+const PRACTICAL_FILMING_SWAP_RE =
+  /(?<![\p{L}\p{N}])(?:kitchen|practical\s+(?:kitchen\s+)?shots?|on[- ]?camera|hands[- ]?on|overhead|walkthrough|filming\s+(?:this|it|myself)|swap.{0,30}screen\s*record|instead\s+of\s+(?:a\s+)?screen\s*record|kuche|bucatarie|cocina|cuisine|cucina|cozinha|кухн\p{L}*|вживую|на\s+камеру)(?![\p{L}\p{N}])/iu;
+
+const OVERHEAD_HANDS_ON_SWAP_RE =
+  /(?<![\p{L}\p{N}])(?:overhead|hands[- ]?on|top[- ]?down|countertop|tabletop|desk\s+demo)(?![\p{L}\p{N}])/iu;
+
+const BRIEF_UPDATE_CLAIM_RE =
+  /(?<![\p{L}\p{N}])(?:i(?:'ve|\s+have)?\s+(?:updated|applied|filled|saved|adjusted|changed|set)\s+(?:the\s+|your\s+)?brief|your\s+brief\s+(?:has\s+been|is\s+now)\s+updated|ich\s+habe\s+(?:das|dein)\s+brief\s+(?:aktualisiert|angepasst|ausgefullt)|am\s+(?:actualizat|completat|modificat)\s+brief-?ul|he\s+(?:actualizado|rellenado|cambiado)\s+(?:el|tu)\s+brief|j'ai\s+(?:mis\s+a\s+jour|actualise|rempli|modifie)\s+(?:le|ton)\s+brief|ho\s+(?:aggiornato|compilato|modificato)\s+(?:il|il\s+tuo)\s+brief|atualizei\s+(?:o|o\s+seu)\s+brief|я\s+(?:обновил|обновила|заполнил|заполнила)\s+(?:твой\s+|ваш\s+)?бриф|бриф\s+(?:обновлен|обновл[её]н|заполнен))(?![\p{L}\p{N}])/iu;
+
+const LOCALIZED_NO_PATCH_HONEST_FALLBACK: Readonly<Record<UiLanguage, string>> = {
+  en: 'Tell me the exact topic, steps, or filming setup you want to lock in and I will apply it straight to your brief.',
+  de: 'Nenne mir das genaue Thema, die Schritte oder dein Dreh-Setup, dann übernehme ich es direkt in dein Brief.',
+  ro: 'Spune-mi subiectul exact, pașii sau setup-ul de filmare dorit și îl aplic direct în brief.',
+  es: 'Dime el tema exacto, los pasos o el setup de grabación y lo aplicaré directamente a tu brief.',
+  fr: 'Indique-moi le sujet exact, les étapes ou ton setup de tournage et je l’appliquerai directement à ton brief.',
+  it: 'Dimmi l’argomento esatto, i passaggi o il setup di ripresa e lo applicherò direttamente al tuo brief.',
+  pt: 'Diga o tema exato, os passos ou o setup de gravação e eu aplico direto no seu brief.',
+  ru: 'Напишите точную тему, шаги или формат съёмки, и я сразу добавлю это в ваш бриф.',
+};
+
+function stripFalseBriefUpdateClaim(reply: string, lang: UiLanguage): string {
+  const sentences = reply
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const kept = sentences.filter((sentence) => !BRIEF_UPDATE_CLAIM_RE.test(foldForMatch(sentence)));
+  const joined = kept.join(' ').trim();
+  if (joined.length >= 12) return joined;
+  return LOCALIZED_NO_PATCH_HONEST_FALLBACK[lang];
+}
+
+function synthesizeGroundedRemixOrSetupPatch(params: {
+  rawMsg: string;
+  foldedMsg: string;
+  reply: string;
+  mode: 'express' | 'advanced';
+  adaptFormatId?: string | null;
+  currentBrief?: Record<string, string | number | string[]> | null;
+  sourceReel?: {
+    creatorHandle?: string;
+    title?: string;
+    caption?: string;
+    hook?: string;
+  } | null;
+}): BriefCopilotNormalizedPatch | null {
+  const { rawMsg, foldedMsg, reply, mode, adaptFormatId, currentBrief, sourceReel } = params;
+  const patch: BriefCopilotNormalizedPatch = {};
+  const existingTopic = String(currentBrief?.expressTopic || currentBrief?.subject || '').trim();
+  const existingProof = String(currentBrief?.expressProof || currentBrief?.personal_proof || '').trim();
+  const existingDelivery = String(
+    currentBrief?.expressDeliveryFormat || currentBrief?.shoot_style || ''
+  ).trim();
+  const combinedSignal = `${foldedMsg} ${foldForMatch(reply)}`;
+
+  // 1. Grounded topic strictly from source reel + user's stated remix/setup (no invented metrics/gear)
+  if (!existingTopic && !EXPLICIT_TOPIC_LOCK_RE.test(foldedMsg)) {
+    const cleanUserText = rawMsg.replace(/\s+/g, ' ').trim();
+    const handleTag = sourceReel?.creatorHandle
+      ? `@${sourceReel.creatorHandle.replace(/^@+/, '')}`
+      : '';
+    const sourceAnchor = (sourceReel?.title || sourceReel?.hook || sourceReel?.caption || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 140);
+    const topicText = sourceAnchor
+      ? `${sourceAnchor} — ${cleanUserText}`
+      : handleTag
+        ? `Remix of ${handleTag}'s video order: ${cleanUserText}`
+        : cleanUserText;
+    const boundedTopic = topicText.slice(0, 360).trim();
+    if (boundedTopic.length >= 4) {
+      if (mode === 'advanced') patch.subject = boundedTopic;
+      else patch.expressTopic = boundedTopic;
+    }
+  }
+
+  // 2. Grounded proof/setting if user explicitly stated filming location/proof (never meta-instruction)
+  if (
+    !existingProof &&
+    !EXPLICIT_PROOF_LOCK_RE.test(foldedMsg) &&
+    /(?:proof|kitchen|gym|car|studio|office|workshop|garage|practical|on[- ]?camera|live|доказательств|кухн|beweis|dovada|prueba|preuve|prova)/iu.test(
+      foldedMsg
+    )
+  ) {
+    const proofText = rawMsg.replace(/\s+/g, ' ').trim().slice(0, 260);
+    if (proofText && !isProofMetaInstruction(proofText)) {
+      if (mode === 'advanced') patch.personal_proof = proofText;
+      else patch.expressProof = proofText;
+    }
+  }
+
+  // 3. Visual/delivery format swap when user requests practical / kitchen / on-camera shots
+  if (PRACTICAL_FILMING_SWAP_RE.test(combinedSignal)) {
+    const nextDelivery = OVERHEAD_HANDS_ON_SWAP_RE.test(combinedSignal)
+      ? 'Overhead / Hands-On Demo'
+      : 'On-Camera Walkthrough + Cutaways';
+    if (nextDelivery !== existingDelivery) {
+      if (mode === 'advanced') patch.shoot_style = nextDelivery;
+      else patch.expressDeliveryFormat = nextDelivery;
+    }
+    if (
+      adaptFormatId === 'tutorial_breakdown' ||
+      /screen\s*record/i.test(existingDelivery)
+    ) {
+      patch.tutorialMode = 'camera_demo';
+    }
+  }
+
+  if (!hasAnyCanonicalPatchField(patch)) return null;
+  const preview = formatBriefPatchPreviewItems(patch, null);
+  patch.patchSummary = buildCleanPatchSummary(preview);
+  return patch;
+}
+
 export interface GuardedCopilotInput {
   intentMode?: CopilotIntentMode | string | null;
   reply: string;
@@ -450,6 +570,14 @@ export function enforceCopilotIntentGuards(
     modalMode?: 'adapt_script' | 'build_shot_list';
     audioStyle?: string | null;
     uiLanguage?: UiLanguage | string | null;
+    mode?: 'express' | 'advanced';
+    adaptFormatId?: string | null;
+    sourceReel?: {
+      creatorHandle?: string;
+      title?: string;
+      caption?: string;
+      hook?: string;
+    } | null;
   }
 ): GuardedCopilotOutput {
   const rawMsg = String(latestUserMessage || '').trim();
@@ -457,6 +585,7 @@ export function enforceCopilotIntentGuards(
   const foldedMsg = foldForMatch(msg);
   const hasExplicitActionClause = EXPLICIT_ACTION_CLAUSE_RE.test(foldedMsg);
   const hasDirectBriefEdit = BRIEF_EDIT_DIRECT_RE.test(foldedMsg);
+  const hasRemixOrSetupBriefUpdate = USER_REMIX_OR_SETUP_BRIEF_UPDATE_RE.test(foldedMsg);
   const uiLang = extraContext?.uiLanguage ? normalizeUiLanguage(extraContext.uiLanguage) : undefined;
   const securityFlags = detectPlaybookSecurityFlags(rawMsg, uiLang);
 
@@ -491,9 +620,12 @@ export function enforceCopilotIntentGuards(
   } else {
     // 1. Pure clarification / vocabulary / viral breakdown / workflow Q&A / acknowledgment / impossible pacing math (Rules #1-#5, #27)
     const isPureClarification =
-      (CLARIFICATION_OR_QA_RE.test(foldedMsg) || IMPOSSIBLE_PACING_MATH_RE.test(foldedMsg)) &&
+      (CLARIFICATION_OR_QA_RE.test(foldedMsg) ||
+        IMPOSSIBLE_PACING_MATH_RE.test(foldedMsg) ||
+        isBriefCopilotGenerateActionChip(rawMsg)) &&
       !hasExplicitActionClause &&
       !hasDirectBriefEdit &&
+      !hasRemixOrSetupBriefUpdate &&
       !WHOLE_VIDEO_IDEAS_RE.test(foldedMsg) &&
       !FRAMEWORK_PARTS_RE.test(foldedMsg) &&
       !HOOKS_ONLY_RE.test(foldedMsg) &&
@@ -538,6 +670,10 @@ export function enforceCopilotIntentGuards(
           delete patch.subject;
         }
       }
+    } else if (hasRemixOrSetupBriefUpdate && !WHOLE_VIDEO_IDEAS_RE.test(foldedMsg)) {
+      // Concrete remix / filming setup / practical proof instruction -> always brief_edit
+      intentMode = 'brief_edit';
+      ideaOptions = [];
     }
   }
 
@@ -669,10 +805,63 @@ export function enforceCopilotIntentGuards(
     }
   }
 
+  // 7e. Grounded Brief-Edit Recovery & Practical Visual-Format Sync:
+  // If the user explicitly specified a remix / filming setup / kitchen proof change and the model
+  // omitted `suggestedPatch` (or omitted the visual delivery swap away from Screen Recording),
+  // synthesize/enrich the structured patch strictly from the user's stated setup + reel metadata.
+  const activeBriefMode: 'express' | 'advanced' = extraContext?.mode === 'advanced' ? 'advanced' : 'express';
+  if (
+    !isHardSecurityOrGibberish &&
+    intentMode !== 'clarification_or_qa' &&
+    intentMode !== 'video_ideas'
+  ) {
+    if (!patch && hasRemixOrSetupBriefUpdate) {
+      patch = synthesizeGroundedRemixOrSetupPatch({
+        rawMsg,
+        foldedMsg,
+        reply,
+        mode: activeBriefMode,
+        adaptFormatId: extraContext?.adaptFormatId,
+        currentBrief,
+        sourceReel: extraContext?.sourceReel,
+      });
+    } else if (patch && (hasRemixOrSetupBriefUpdate || PRACTICAL_FILMING_SWAP_RE.test(`${foldedMsg} ${foldForMatch(reply)}`))) {
+      const existingDelivery = String(
+        currentBrief?.expressDeliveryFormat || currentBrief?.shoot_style || ''
+      ).trim();
+      const patchHasDelivery = Boolean(patch.expressDeliveryFormat || patch.shoot_style);
+      const isTutorialOrScreenRec =
+        extraContext?.adaptFormatId === 'tutorial_breakdown' ||
+        /screen\s*record/i.test(existingDelivery);
+      if (isTutorialOrScreenRec && !patchHasDelivery) {
+        const combinedSignal = `${foldedMsg} ${foldForMatch(reply)}`;
+        const nextDelivery = OVERHEAD_HANDS_ON_SWAP_RE.test(combinedSignal)
+          ? 'Overhead / Hands-On Demo'
+          : 'On-Camera Walkthrough + Cutaways';
+        if (activeBriefMode === 'advanced') patch.shoot_style = nextDelivery;
+        else patch.expressDeliveryFormat = nextDelivery;
+      }
+      if (isTutorialOrScreenRec && !patch.tutorialMode) {
+        patch.tutorialMode = 'camera_demo';
+      }
+    }
+  }
+
   // 8. Final safety check: clarification_or_qa NEVER carries a brief patch
   if (intentMode === 'clarification_or_qa') {
     ideaOptions = [];
     patch = null;
+  }
+
+  // 8b. Hard Honesty Invariant: NEVER claim "I have updated the brief" (in any of the 8 locales)
+  // when `suggestedPatch` is null / empty.
+  if (!patch && reply && BRIEF_UPDATE_CLAIM_RE.test(foldForMatch(reply))) {
+    const resolvedHonestyLang =
+      uiLang ??
+      (securityFlags.detectedLanguage && securityFlags.detectedLanguage !== 'bilingual'
+        ? normalizeUiLanguage(securityFlags.detectedLanguage)
+        : 'en');
+    reply = stripFalseBriefUpdateClaim(reply, resolvedHonestyLang);
   }
 
   return {

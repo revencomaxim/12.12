@@ -812,6 +812,8 @@
   },
   "briefCopilot": {
     "applied": "Применено",
+    "autoUpdatedBrief": "Бриф обновлён — можно генерировать.",
+    "fillTopicBeforeGenerate": "Сначала укажите тему или формат съёмки выше перед генерацией.",
     "askAiCoPilot": "Спросить AI-копилота",
     "askForIdeasHooksOrBrief": "Запросить идеи, хуки или правки брифа...",
     "brainstormNicheSpecificIdeasBreakDown": "Генерируйте нишевые идеи, разбирайте успех Reels и добавляйте лучшие подходы прямо в бриф — бесплатно до генерации сценария.",

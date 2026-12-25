@@ -22,6 +22,7 @@ import {
   VALID_BRIEF_COPILOT_DURATIONS,
   formatCopilotEnumLabel,
   normalizeCopilotAudioStyle,
+  normalizeCopilotTutorialMode,
   parseBriefCopilotResponse,
   resolveUnifiedBriefDnaContext,
   sanitizeCopilotFollowUpChips,
@@ -146,6 +147,8 @@ export interface BriefCopilotRequestPayload {
   history: BriefCopilotHistoryTurn[];
   mode: 'express' | 'advanced';
   modalMode: 'adapt_script' | 'build_shot_list';
+  adaptFormatId?: string;
+  formatModeValue?: string;
   audioStyle?: string;
   profileId: string;
   sourceReel: BriefCopilotSourceReel | null;
@@ -196,7 +199,10 @@ export class BriefCopilotError extends Error {
 }
 
 const STRING_PATCH_MAX_LEN: Readonly<
-  Record<Exclude<BriefCopilotPatchField, 'targetDurationSec' | 'keyPoints' | 'audioStyle'>, number>
+  Record<
+    Exclude<BriefCopilotPatchField, 'targetDurationSec' | 'keyPoints' | 'audioStyle' | 'tutorialMode'>,
+    number
+  >
 > = Object.freeze({
   expressTopic: 400,
   moodOrBeat: 400,
@@ -263,6 +269,8 @@ export function parseBriefCopilotRequest(
   const mode: 'express' | 'advanced' = body.mode === 'advanced' ? 'advanced' : 'express';
   const modalMode: 'adapt_script' | 'build_shot_list' =
     body.modalMode === 'build_shot_list' ? 'build_shot_list' : 'adapt_script';
+  const adaptFormatId = cleanStr(body.adaptFormatId, 48) || undefined;
+  const formatModeValue = cleanStr(body.formatModeValue, 48) || undefined;
   const topAudioStyle = normalizeCopilotAudioStyle(body.audioStyle);
 
   const rawHistory = Array.isArray(body.history) ? body.history : [];
@@ -366,6 +374,9 @@ export function parseBriefCopilotRequest(
       } else if (key === 'audioStyle') {
         const normAudio = normalizeCopilotAudioStyle(b[key]);
         if (normAudio) currentBrief[key] = normAudio;
+      } else if (key === 'tutorialMode') {
+        const normTut = normalizeCopilotTutorialMode(b[key]);
+        if (normTut) currentBrief[key] = normTut;
       } else {
         const val = cleanStr(b[key], STRING_PATCH_MAX_LEN[key]);
         if (val) currentBrief[key] = val;
@@ -389,6 +400,8 @@ export function parseBriefCopilotRequest(
     history,
     mode,
     modalMode,
+    ...(adaptFormatId ? { adaptFormatId } : {}),
+    ...(formatModeValue ? { formatModeValue } : {}),
     ...(resolvedAudioStyle ? { audioStyle: resolvedAudioStyle } : {}),
     profileId,
     sourceReel,
@@ -495,12 +508,13 @@ STRUCTURED OUTPUT RULES (CRITICAL):
 - VIDEO CORE / KEY POINTS RULE (CRITICAL): Whenever the user asks for details, talking points, framework steps, rules, scenes, examples, or "what to talk about" (\`framework_parts\` or \`brief_edit\`), ALWAYS organize EVERY concrete point/rule/beat into \`suggestedPatch.keyPoints\` (concise ready-to-use bullet strings, e.g. \`["Problem: Tourist mindset — filming everything leaves no story", "Rule 1 (One Thread): Follow one narrative thread and cut unrelated shots"]\`), set \`keyPointsMode: "append"\` (use \`"replace"\` ONLY on a full topic pivot), and keep \`expressTopic\`/\`subject\` crisp (1–2 sentences max) so 100% of the useful substance locks into the Video Core in 1 click!
 - AUDIO STYLE AWARENESS (CRITICAL): When \`MODAL MODE\` is \`build_shot_list\` and \`CURRENT AUDIO STYLE\` is \`Music + SFX Only\` (\`music_sfx\`), and the user asks for spoken talking points / "what to talk about during the script", explicitly note in \`reply\` that switching Audio Style to **Short Voiceover** unlocks spoken narration over their shots, AND set \`suggestedPatch.audioStyle = "short_vo"\`!
 - EXACT PRE-GENERATION MODAL HANDOFF COPY: You are inside the pre-generation brief modal — NO script or shot list exists yet. When a ready user acknowledges your advice or asks what to click next, point them specifically to **Build Shot List (5 cr)** when \`MODAL MODE\` is \`build_shot_list\`, or **Adapt Script (5 cr)** when \`MODAL MODE\` is \`adapt_script\`. NEVER tell them to "open the Teleprompter" before generating!
+- HONEST PATCH CONTRACT (CRITICAL): NEVER claim "I have updated the brief" (or any localized equivalent) unless \`suggestedPatch\` is non-null with actual changed canonical fields. Whenever the user gives a remix plan, filming location/setup (e.g., practical kitchen shots instead of screen recording), or real proof, ALWAYS set \`intentMode: "brief_edit"\` and populate \`suggestedPatch\` (\`expressTopic\`, \`expressProof\`, \`keyPoints\`, \`expressDeliveryFormat\`, and \`tutorialMode\` when in tutorial mode).
 - NO REDUNDANT OR UNCHANGED FIELDS: Emit ONLY fields that actually change from \`CURRENT BRIEF FIELDS\`. NEVER emit both \`expressVideoGoal\` and \`video_goal\` together. Use human-readable goal labels ("Match Reel CTA", "Grow Followers", "Build Trust", "Show Expertise", "Spark Discussion") — NEVER raw snake_case enum IDs!
-- Valid \`express\` patch keys: expressTopic, keyPoints, keyPointsMode, moodOrBeat, expressProof, audioStyle (\`music_sfx\` | \`minimal_text\` | \`short_vo\`), expressVideoGoal, expressDeliveryFormat, targetDurationSec.
+- Valid \`express\` patch keys: expressTopic, keyPoints, keyPointsMode, moodOrBeat, expressProof, audioStyle (\`music_sfx\` | \`minimal_text\` | \`short_vo\`), tutorialMode (\`step_by_step_vo\` | \`camera_demo\` | \`silent_text_demo\`), expressVideoGoal, expressDeliveryFormat, targetDurationSec.
 - Valid \`advanced\` patch keys: subject, keyPoints, keyPointsMode, hook_angle, personal_proof, video_goal, shoot_style, storyAngleAnswer, mustIncludeLine, targetDurationSec.
 - \`targetDurationSec\` must be one of: 20, 35, 45, 60, 90.
 - Include a crisp \`patchSummary\` (<= 60 chars) whenever \`suggestedPatch\` is present.
-- Always provide 2–3 short tappable \`followUpChips\` (STRICTLY <= 32 characters each).`;
+- Always provide 2–3 short tappable \`followUpChips\` (STRICTLY <= 32 characters each) for creative refinements — NEVER emit the modal's primary generate CTA button label (e.g. "Adapt Script (5 cr)", "Build Tutorial (5 cr)") as a chat prompt chip.`;
 
 const BRIEF_COPILOT_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -542,6 +556,10 @@ const BRIEF_COPILOT_RESPONSE_SCHEMA = {
           type: 'STRING',
           enum: ['music_sfx', 'minimal_text', 'short_vo'],
         },
+        tutorialMode: {
+          type: 'STRING',
+          enum: ['step_by_step_vo', 'camera_demo', 'silent_text_demo'],
+        },
         expressVideoGoal: { type: 'STRING' },
         expressDeliveryFormat: { type: 'STRING' },
         subject: { type: 'STRING' },
@@ -552,6 +570,7 @@ const BRIEF_COPILOT_RESPONSE_SCHEMA = {
         storyAngleAnswer: { type: 'STRING' },
         mustIncludeLine: { type: 'STRING' },
         targetDurationSec: { type: 'INTEGER' },
+        preserveExisting: { type: 'BOOLEAN' },
         patchSummary: { type: 'STRING' },
       },
     },
@@ -683,11 +702,15 @@ export function buildBriefCopilotPrompt(
   const audioStyleLabel = input.audioStyle
     ? `${formatCopilotEnumLabel('audioStyle', input.audioStyle)} (${input.audioStyle})`
     : null;
+  const actionButtonLabel =
+    input.modalMode === 'build_shot_list'
+      ? 'Build Shot List (5 cr)'
+      : input.adaptFormatId === 'tutorial_breakdown'
+        ? 'Build Tutorial (5 cr)'
+        : 'Adapt Script (5 cr)';
   const sections: string[] = [
-    `MODE: ${input.mode}`,
-    `MODAL MODE: ${input.modalMode} | PRE-GENERATION ACTION BUTTON: ${
-      input.modalMode === 'build_shot_list' ? 'Build Shot List (5 cr)' : 'Adapt Script (5 cr)'
-    }${audioStyleLabel ? ` | CURRENT AUDIO STYLE: ${audioStyleLabel}` : ''}`,
+    `MODE: ${input.mode}${input.adaptFormatId ? ` | ADAPT FORMAT: ${input.adaptFormatId}` : ''}${input.formatModeValue ? ` | FORMAT MODE: ${input.formatModeValue}` : ''}`,
+    `MODAL MODE: ${input.modalMode} | PRE-GENERATION ACTION BUTTON: ${actionButtonLabel}${audioStyleLabel ? ` | CURRENT AUDIO STYLE: ${audioStyleLabel}` : ''}`,
     `ACTIVE CREATOR NICHE (MUST USE THIS EXACT NICHE FOR ALL IDEAS & PATCHES): ${
       resolvedNicheLabel ||
       input.creatorDna?.primaryNiche ||
@@ -1103,6 +1126,9 @@ export async function generateBriefCopilotReply(
       modalMode: payload.modalMode,
       audioStyle: payload.audioStyle ?? null,
       uiLanguage: effectiveTurnLang,
+      mode: payload.mode,
+      adaptFormatId: payload.adaptFormatId ?? null,
+      sourceReel: enrichedSourceReel,
     }
   );
   const reply = cleanStr(guarded.reply, 2400);

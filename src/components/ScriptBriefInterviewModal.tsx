@@ -43,10 +43,13 @@ import {
   type BriefCopilotPatch,
 } from './ScriptBriefCopilotPanel';
 import {
-  formatCopilotEnumLabel,
+  applyBriefCopilotPatchToModalState,
+  findLatestCopilotHydratablePatch,
   looksLikeRawJsonLeak,
   mergeCopilotKeyPoints,
   normalizeCopilotAudioStyle,
+  normalizeCopilotTutorialMode,
+  normalizeExpressModeAndDeliveryState,
   parseBriefCopilotResponse,
   resolveUnifiedBriefDnaContext,
   sanitizeCopilotIdeaOptions,
@@ -377,6 +380,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [highlightedCopilotFields, setHighlightedCopilotFields] = useState<Record<string, boolean>>(
     {}
   );
+  const [expressValidationHint, setExpressValidationHint] = useState<string | null>(null);
+  const expressTopicInputRef = useRef<HTMLTextAreaElement | null>(null);
   const copilotAbortRef = useRef<AbortController | null>(null);
   const copilotLastSentRef = useRef<string>('');
   const copilotHighlightTimerRef = useRef<number | null>(null);
@@ -2052,7 +2057,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         throw new Error(detail);
       }
 
-      onScriptGenerated(data.script);
+      await Promise.resolve(onScriptGenerated(data.script));
       onClose();
     } catch (err) {
       const classified = classifyScriptGenerationError(err, {
@@ -2271,14 +2276,43 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     ]
   );
 
-  const handleExpressAdaptSubmit = async (e?: React.FormEvent) => {
+  const handleExpressAdaptSubmit = async (
+    e?: React.FormEvent,
+    overrides?: {
+      topic?: string;
+      proof?: string;
+      keyPoints?: string[];
+      deliveryFormat?: string;
+      formatModeValue?: string;
+      videoGoal?: string;
+      durationMode?: 'match_reel' | BriefDurationSec;
+    }
+  ) => {
     if (e) e.preventDefault();
-    const cleanTopic = expressTopic.trim();
-    if (cleanTopic.length < 2 || isGeneratingRef.current || isGeneratingConceptsRef.current) {
+    const effectiveTopic = (overrides?.topic ?? expressTopic).trim();
+    const effectiveProof = (overrides?.proof ?? expressProof).trim();
+    const effectiveKeyPoints = overrides?.keyPoints ?? briefKeyPoints;
+    const effectiveDeliveryFormat = overrides?.deliveryFormat ?? expressDeliveryFormat;
+    const effectiveFormatModeValue = overrides?.formatModeValue ?? expressFormatModeValue;
+    const effectiveVideoGoal = overrides?.videoGoal ?? expressVideoGoal;
+    const effectiveDurationMode = overrides?.durationMode ?? expressDurationMode;
+
+    if (isGeneratingRef.current || isGeneratingConceptsRef.current) {
+      return;
+    }
+    if (effectiveTopic.length < 2) {
+      setExpressValidationHint(t('studio:briefCopilot.fillTopicBeforeGenerate'));
+      if (isMobileViewport) {
+        setMobilePanelTab('brief');
+      }
+      window.requestAnimationFrame(() => {
+        expressTopicInputRef.current?.focus();
+      });
       return;
     }
 
     isGeneratingRef.current = true;
+    setExpressValidationHint(null);
     setGenerateError(null);
     setGenerateRefundNotice(null);
     setIsGenerating(true);
@@ -2308,80 +2342,80 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       const dynamicFormatInputs: ExpressFormatInputs | undefined =
         expressAdaptFormatId === 'cinematic_broll'
           ? {
-              primaryInput: cleanTopic,
-              sceneSubjectLocation: cleanTopic,
-              ...(expressProof.trim()
-                ? { moodOrStoryBeat: expressProof.trim(), secondaryInput: expressProof.trim() }
+              primaryInput: effectiveTopic,
+              sceneSubjectLocation: effectiveTopic,
+              ...(effectiveProof
+                ? { moodOrStoryBeat: effectiveProof, secondaryInput: effectiveProof }
                 : {}),
-              audioMode: expressFormatModeValue as CinematicAudioMode,
+              audioMode: effectiveFormatModeValue as CinematicAudioMode,
             }
           : expressAdaptFormatId === 'voiceover_broll'
             ? {
-                primaryInput: cleanTopic,
-                ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                voTone: expressFormatModeValue as VoiceoverToneMode,
+                primaryInput: effectiveTopic,
+                ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                voTone: effectiveFormatModeValue as VoiceoverToneMode,
               }
             : expressAdaptFormatId === 'before_after'
               ? {
-                  primaryInput: cleanTopic,
-                  ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                  revealMode: expressFormatModeValue as BeforeAfterRevealMode,
+                  primaryInput: effectiveTopic,
+                  ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                  revealMode: effectiveFormatModeValue as BeforeAfterRevealMode,
                 }
               : expressAdaptFormatId === 'pov_day_in_life'
                 ? {
-                    primaryInput: cleanTopic,
-                    ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                    povStyle: expressFormatModeValue as PovStyleMode,
+                    primaryInput: effectiveTopic,
+                    ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                    povStyle: effectiveFormatModeValue as PovStyleMode,
                   }
                 : expressAdaptFormatId === 'storytelling_minidoc'
                   ? {
-                      primaryInput: cleanTopic,
-                      ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                      storyMode: expressFormatModeValue as StorytellingMode,
+                      primaryInput: effectiveTopic,
+                      ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                      storyMode: effectiveFormatModeValue as StorytellingMode,
                     }
                   : expressAdaptFormatId === 'tutorial_breakdown'
                     ? {
-                        primaryInput: cleanTopic,
-                        ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                        tutorialMode: expressFormatModeValue as TutorialMode,
+                        primaryInput: effectiveTopic,
+                        ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                        tutorialMode: effectiveFormatModeValue as TutorialMode,
                       }
                     : expressAdaptFormatId === 'listicle_tips'
                       ? {
-                          primaryInput: cleanTopic,
-                          ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                          listMode: expressFormatModeValue as ListicleMode,
+                          primaryInput: effectiveTopic,
+                          ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                          listMode: effectiveFormatModeValue as ListicleMode,
                         }
                       : expressAdaptFormatId === 'split_screen_comparison'
                         ? {
-                            primaryInput: cleanTopic,
-                            ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                            comparisonMode: expressFormatModeValue as ComparisonMode,
+                            primaryInput: effectiveTopic,
+                            ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                            comparisonMode: effectiveFormatModeValue as ComparisonMode,
                           }
                         : expressAdaptFormatId === 'street_interview'
                           ? {
-                              primaryInput: cleanTopic,
-                              ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                              interviewMode: expressFormatModeValue as InterviewMode,
+                              primaryInput: effectiveTopic,
+                              ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                              interviewMode: effectiveFormatModeValue as InterviewMode,
                             }
                           : expressAdaptFormatId === 'skit_character'
                             ? {
-                                primaryInput: cleanTopic,
-                                ...(expressProof.trim() ? { secondaryInput: expressProof.trim() } : {}),
-                                skitMode: expressFormatModeValue as SkitMode,
+                                primaryInput: effectiveTopic,
+                                ...(effectiveProof ? { secondaryInput: effectiveProof } : {}),
+                                skitMode: effectiveFormatModeValue as SkitMode,
                               }
                             : undefined;
 
       const payload = buildExpressAdaptRequestPayload({
         profileId,
         referenceReel,
-        topic: cleanTopic,
-        optionalProof: expressProof,
-        keyPoints: briefKeyPoints,
-        durationSelection: expressDurationMode,
+        topic: effectiveTopic,
+        optionalProof: effectiveProof,
+        keyPoints: effectiveKeyPoints,
+        durationSelection: effectiveDurationMode,
         inheritedDurationSec: expressRefSummary.inheritedDurationSec,
         durationSource: expressRefSummary.durationSource,
-        deliveryFormat: expressDeliveryFormat,
-        videoGoal: expressVideoGoal,
+        deliveryFormat: effectiveDeliveryFormat,
+        videoGoal: effectiveVideoGoal,
         creatorDna: resolveLiveCreatorDnaPayload(),
         adaptFormatId: expressAdaptFormatId,
         ...(dynamicFormatInputs ? { formatInputs: dynamicFormatInputs } : {}),
@@ -2699,7 +2733,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
   const getCopilotFieldHighlightClass = (fieldKey: string) =>
     highlightedCopilotFields[fieldKey]
-      ? 'ring-2 ring-[#2BB3C0]/80 border-[#2BB3C0] bg-[#0B1C22] transition-all duration-300'
+      ? 'ring-2 ring-white/45 border-white/60 bg-[#1e2028] transition-all duration-300'
       : 'transition-colors duration-300';
 
   const buildCopilotRequestPayload = (userMessage: string) => {
@@ -2820,6 +2854,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       expressAdaptProfile.modeSelector?.id === 'audioMode'
         ? normalizeCopilotAudioStyle(expressFormatModeValue)
         : undefined;
+    const activeTutorialMode =
+      expressAdaptProfile.modeSelector?.id === 'tutorialMode'
+        ? normalizeCopilotTutorialMode(expressFormatModeValue)
+        : undefined;
     const modalMode: 'adapt_script' | 'build_shot_list' = isExpressShotList
       ? 'build_shot_list'
       : 'adapt_script';
@@ -2829,6 +2867,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       ...(expressProof.trim() ? { expressProof: expressProof.trim() } : {}),
       ...(briefKeyPoints.length > 0 ? { keyPoints: briefKeyPoints } : {}),
       ...(activeAudioStyle ? { audioStyle: activeAudioStyle } : {}),
+      ...(activeTutorialMode ? { tutorialMode: activeTutorialMode } : {}),
       ...(expressVideoGoal.trim() ? { expressVideoGoal: expressVideoGoal.trim() } : {}),
       ...(expressDeliveryFormat.trim()
         ? { expressDeliveryFormat: expressDeliveryFormat.trim() }
@@ -2855,6 +2894,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       history: copilotMessages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
       mode: adaptViewMode,
       modalMode,
+      adaptFormatId: expressAdaptFormatId,
+      formatModeValue: expressFormatModeValue,
       ...(activeAudioStyle ? { audioStyle: activeAudioStyle } : {}),
       profileId: profileId || 'default',
       sourceReel,
@@ -2964,6 +3005,15 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           ? (payload.intentMode as BriefCopilotMessage['intentMode'])
           : recovered?.intentMode;
       const assistantMsgId = `a-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+      let autoApplied = false;
+      if (suggestedPatch && ideaOptions.length === 0) {
+        const appliedResult = applyPatchToLiveModalState(assistantMsgId, suggestedPatch, {
+          autoApply: true,
+        });
+        autoApplied = appliedResult.hasChanges;
+      }
+
       setCopilotMessages((prev) => [
         ...prev,
         {
@@ -2977,7 +3027,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           followUpChips: rawChips
             .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
             .slice(0, 3),
-          applied: false,
+          applied: autoApplied,
           undone: false,
         },
       ]);
@@ -3077,129 +3127,70 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     }
   };
 
-  const handleApplyCopilotPatch = (messageId: string, patch: BriefCopilotPatch) => {
+  const applyPatchToLiveModalState = (
+    messageId: string,
+    patch: BriefCopilotPatch,
+    options?: { autoApply?: boolean; suppressMobileSwitch?: boolean }
+  ) => {
+    const prePatchSnapshot = {
+      expressTopic,
+      expressProof,
+      expressVideoGoal,
+      expressDeliveryFormat,
+      expressDurationMode,
+      expressFormatModeValue,
+      briefKeyPoints: [...briefKeyPoints],
+      answers: { ...answers },
+      angleDrafts: { ...angleDrafts },
+      storyAngleKey,
+      mustIncludeLine,
+      targetDurationSec,
+      shootStyle,
+    };
+
+    const result = applyBriefCopilotPatchToModalState(prePatchSnapshot, patch, {
+      adaptFormatId: expressAdaptFormatId,
+    });
+
+    if (!result.hasChanges) {
+      return result;
+    }
+
     // Capture exact pre-patch state for instant 1-click Undo
     setCopilotUndoStack((prev) => [
       ...prev,
       {
         messageId,
-        expressTopic,
-        expressProof,
-        expressVideoGoal,
-        expressDeliveryFormat,
-        expressDurationMode,
-        expressFormatModeValue,
-        briefKeyPoints: [...briefKeyPoints],
-        answers: { ...answers },
-        angleDrafts: { ...angleDrafts },
-        storyAngleKey,
-        mustIncludeLine,
-        targetDurationSec,
-        shootStyle,
+        ...prePatchSnapshot,
       },
     ]);
 
-    const changedHighlights: Record<string, boolean> = {};
-    const nextAnswers: Record<string, string> = { ...answers };
-    let answersChanged = false;
-
-    if (typeof patch.expressTopic === 'string' && patch.expressTopic.trim()) {
-      const nextTopic = patch.expressTopic.trim();
-      setExpressTopic(nextTopic);
-      nextAnswers.subject = nextTopic;
-      answersChanged = true;
-      changedHighlights.expressTopic = true;
-    }
-    if (Array.isArray(patch.keyPoints) && patch.keyPoints.length > 0) {
-      const mergedPts = mergeCopilotKeyPoints(
-        briefKeyPoints,
-        patch.keyPoints,
-        patch.keyPointsMode === 'replace' ? 'replace' : 'append'
-      );
-      setBriefKeyPoints(mergedPts);
+    const { nextState, changedHighlights } = result;
+    setExpressTopic(nextState.expressTopic);
+    setExpressProof(nextState.expressProof);
+    setExpressVideoGoal(nextState.expressVideoGoal);
+    setExpressDeliveryFormat(nextState.expressDeliveryFormat);
+    setExpressDurationMode(nextState.expressDurationMode);
+    setExpressFormatModeValue(nextState.expressFormatModeValue);
+    setBriefKeyPoints(nextState.briefKeyPoints);
+    if (changedHighlights.keyPoints) {
       setShowKeyPointsEditor(true);
-      changedHighlights.keyPoints = true;
     }
-    if (typeof patch.moodOrBeat === 'string' && patch.moodOrBeat.trim()) {
-      setExpressProof(patch.moodOrBeat.trim());
-      changedHighlights.expressProof = true;
-    } else if (typeof patch.expressProof === 'string' && patch.expressProof.trim()) {
-      setExpressProof(patch.expressProof.trim());
-      changedHighlights.expressProof = true;
-    }
-    if (patch.audioStyle) {
-      const normalizedAudio = normalizeCopilotAudioStyle(patch.audioStyle);
-      if (normalizedAudio) {
-        setExpressFormatModeValue(normalizedAudio);
-        changedHighlights.audioStyle = true;
-      }
-    }
-    if (typeof patch.expressVideoGoal === 'string' && patch.expressVideoGoal.trim()) {
-      const cleanGoal = formatCopilotEnumLabel('goal', patch.expressVideoGoal.trim());
-      setExpressVideoGoal(cleanGoal);
-      changedHighlights.expressVideoGoal = true;
-    }
-    if (typeof patch.expressDeliveryFormat === 'string' && patch.expressDeliveryFormat.trim()) {
-      const cleanDelivery = formatCopilotEnumLabel('delivery', patch.expressDeliveryFormat.trim());
-      setExpressDeliveryFormat(cleanDelivery);
-      changedHighlights.expressDeliveryFormat = true;
-    }
-    if (typeof patch.subject === 'string' && patch.subject.trim()) {
-      nextAnswers.subject = patch.subject.trim();
-      setExpressTopic(patch.subject.trim());
-      answersChanged = true;
-      changedHighlights.subject = true;
-    }
-    if (typeof patch.hook_angle === 'string' && patch.hook_angle.trim()) {
-      nextAnswers.hook_angle = patch.hook_angle.trim();
-      answersChanged = true;
-      changedHighlights.hook_angle = true;
-    }
-    if (typeof patch.personal_proof === 'string' && patch.personal_proof.trim()) {
-      nextAnswers.personal_proof = patch.personal_proof.trim();
-      answersChanged = true;
-      changedHighlights.personal_proof = true;
-    }
-    if (typeof patch.video_goal === 'string' && patch.video_goal.trim()) {
-      const cleanGoal = formatCopilotEnumLabel('goal', patch.video_goal.trim());
-      nextAnswers.video_goal = cleanGoal;
-      setExpressVideoGoal(cleanGoal);
-      answersChanged = true;
-      changedHighlights.video_goal = true;
-    }
-    if (typeof patch.shoot_style === 'string' && patch.shoot_style.trim()) {
-      const styleVal = formatCopilotEnumLabel('delivery', patch.shoot_style.trim());
-      nextAnswers.shoot_style = styleVal;
-      setShootStyle(styleVal);
-      answersChanged = true;
-      changedHighlights.shoot_style = true;
-    }
-    if (typeof patch.storyAngleAnswer === 'string' && patch.storyAngleAnswer.trim()) {
-      const angleVal = patch.storyAngleAnswer.trim();
-      nextAnswers.story_angle = angleVal;
-      setAngleDrafts((prev) => ({ ...prev, [storyAngleKey]: angleVal }));
-      answersChanged = true;
-      changedHighlights.storyAngleAnswer = true;
-    }
-    if (answersChanged) {
-      setAnswers(nextAnswers);
-    }
-    if (typeof patch.mustIncludeLine === 'string' && patch.mustIncludeLine.trim()) {
-      setMustIncludeLine(patch.mustIncludeLine.trim());
-      changedHighlights.mustIncludeLine = true;
-    }
-    if (typeof patch.targetDurationSec === 'number') {
-      const snapped = snapBriefDurationSec(patch.targetDurationSec);
-      setTargetDurationSec(snapped);
-      setExpressDurationMode(snapped);
-      changedHighlights.targetDurationSec = true;
-    }
+    setAnswers(nextState.answers);
+    setAngleDrafts(nextState.angleDrafts);
+    setMustIncludeLine(nextState.mustIncludeLine);
+    setTargetDurationSec(nextState.targetDurationSec);
+    setShootStyle(nextState.shootStyle);
 
+    setExpressValidationHint(null);
     setGenerateError(null);
     setGenerateRefundNotice(null);
-    setCopilotMessages((prev) =>
-      prev.map((m) => (m.id === messageId ? { ...m, applied: true, undone: false } : m))
-    );
+
+    if (!options?.autoApply) {
+      setCopilotMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, applied: true, undone: false } : m))
+      );
+    }
 
     if (copilotHighlightTimerRef.current !== null) {
       window.clearTimeout(copilotHighlightTimerRef.current);
@@ -3213,15 +3204,85 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     if (copilotToastTimerRef.current !== null) {
       window.clearTimeout(copilotToastTimerRef.current);
     }
-    setCopilotAppliedToast({ text: t('studio:briefModal.appliedToBrief'), messageId });
+    setCopilotAppliedToast({
+      text: options?.autoApply
+        ? t('studio:briefCopilot.autoUpdatedBrief')
+        : t('studio:briefModal.appliedToBrief'),
+      messageId,
+    });
     copilotToastTimerRef.current = window.setTimeout(() => {
       setCopilotAppliedToast(null);
       copilotToastTimerRef.current = null;
     }, 5000);
 
+    if (isMobileViewport && !options?.autoApply && !options?.suppressMobileSwitch) {
+      setMobilePanelTab('brief');
+    }
+
+    return result;
+  };
+
+  const handleApplyCopilotPatch = (messageId: string, patch: BriefCopilotPatch) => {
+    applyPatchToLiveModalState(messageId, patch, { autoApply: false });
+  };
+
+  const handleCopilotTriggerGenerate = () => {
+    if (isGeneratingRef.current || isGeneratingConceptsRef.current) return;
+
+    if (adaptViewMode === 'express') {
+      if (expressTopic.trim().length >= 2) {
+        setExpressValidationHint(null);
+        void handleExpressAdaptSubmit();
+        return;
+      }
+      const fallbackPatch = findLatestCopilotHydratablePatch(copilotMessages);
+      if (fallbackPatch) {
+        const hydrated = applyPatchToLiveModalState(
+          `auto-gen-${Date.now()}`,
+          fallbackPatch,
+          { autoApply: true, suppressMobileSwitch: true }
+        );
+        if (hydrated.canSubmitExpress) {
+          void handleExpressAdaptSubmit(undefined, {
+            topic: hydrated.nextState.expressTopic,
+            proof: hydrated.nextState.expressProof,
+            keyPoints: hydrated.nextState.briefKeyPoints,
+            deliveryFormat: hydrated.nextState.expressDeliveryFormat,
+            formatModeValue: hydrated.nextState.expressFormatModeValue,
+            videoGoal: hydrated.nextState.expressVideoGoal,
+            durationMode: hydrated.nextState.expressDurationMode,
+          });
+          return;
+        }
+      }
+      setExpressValidationHint(t('studio:briefCopilot.fillTopicBeforeGenerate'));
+      if (isMobileViewport) {
+        setMobilePanelTab('brief');
+      }
+      window.requestAnimationFrame(() => {
+        expressTopicInputRef.current?.focus();
+      });
+      return;
+    }
+
+    if (modalStage === 'concepts') {
+      if (scriptConcepts.length > 0) {
+        void handleDevelopSelectedConcept();
+      }
+      return;
+    }
+
+    if (canGenerateScript) {
+      void handleFetchScriptConcepts({ isRegenerate: false });
+      return;
+    }
+
     if (isMobileViewport) {
       setMobilePanelTab('brief');
     }
+    setGenerateError(
+      generationReadiness.missingHint || t('studio:briefCopilot.fillTopicBeforeGenerate')
+    );
   };
 
   const handleUndoCopilotPatch = (messageId?: string) => {
@@ -3270,6 +3331,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     expressDeliveryFormat: expressDeliveryFormat.trim() || undefined,
     audioStyle:
       expressAdaptProfile.modeSelector?.id === 'audioMode'
+        ? expressFormatModeValue
+        : undefined,
+    tutorialMode:
+      expressAdaptProfile.modeSelector?.id === 'tutorialMode'
         ? expressFormatModeValue
         : undefined,
     keyPoints: briefKeyPoints,
@@ -3418,6 +3483,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       messages={copilotMessages}
       inputValue={copilotInput}
       isLoading={copilotLoading}
+      isGenerating={isGenerating || isGeneratingConcepts}
       errorMessage={copilotError}
       canUndo={copilotUndoStack.length > 0}
       mode={adaptViewMode}
@@ -3427,6 +3493,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       groundedNiche={copilotGroundedNiche || unifiedBriefDna.nicheDisplayLabel || null}
       onChangeInput={setCopilotInput}
       onSendMessage={handleSendCopilotMessage}
+      onTriggerGenerate={handleCopilotTriggerGenerate}
       onSelectIdea={handleSelectCopilotIdea}
       onApplyPatch={handleApplyCopilotPatch}
       onUndoPatch={handleUndoCopilotPatch}
@@ -3815,6 +3882,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         </div>
 
         <textarea
+          ref={expressTopicInputRef}
           id="express-topic-input"
           data-testid="express-topic-input"
           rows={4}
@@ -3823,6 +3891,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           disabled={isGenerating}
           value={expressTopic}
           onChange={(e) => {
+            setExpressValidationHint(null);
             setGenerateError(null);
             setGenerateRefundNotice(null);
             setExpressTopic(e.target.value);
@@ -3834,6 +3903,17 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           }
           className={`w-full min-h-[128px] md:min-h-[76px] px-3.5 py-2.5 text-base md:text-sm text-[#f7f8f8] placeholder:text-[#8a8f98]/70 bg-[#191a1f] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#7c3aed] disabled:opacity-60 resize-none leading-relaxed ${getCopilotFieldHighlightClass('expressTopic')}`}
         />
+
+        {expressValidationHint && (
+          <div
+            role="alert"
+            data-testid="express-topic-validation-hint"
+            className="flex items-center gap-1.5 rounded-lg border border-white/[0.14] bg-[#191a1f] px-3 py-2 text-xs text-[#f7f8f8]"
+          >
+            <AlertCircle className="w-3.5 h-3.5 text-[#f43f5e] shrink-0" aria-hidden="true" />
+            <span>{expressValidationHint}</span>
+          </div>
+        )}
 
         {/* 3 lightweight structure-aware + DNA-derived placeholder chips */}
         <div
@@ -3958,7 +4038,20 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   }
                   aria-pressed={isSelected}
                   disabled={isGenerating}
-                  onClick={() => setExpressFormatModeValue(opt.value)}
+                  onClick={() => {
+                    const normalized = normalizeExpressModeAndDeliveryState({
+                      adaptFormatId: expressAdaptFormatId,
+                      deliveryFormat: expressDeliveryFormat,
+                      formatModeValue: opt.value,
+                      changedField: 'mode',
+                    });
+                    setExpressFormatModeValue(normalized.formatModeValue);
+                    if (normalized.deliveryFormat && normalized.deliveryFormat !== expressDeliveryFormat) {
+                      setExpressDeliveryFormat(normalized.deliveryFormat);
+                      setShootStyle(normalized.deliveryFormat);
+                      setAnswers((prev) => ({ ...prev, shoot_style: normalized.deliveryFormat }));
+                    }
+                  }}
                   className={`flex flex-col items-start justify-center min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 ${
                     isSelected
                       ? 'bg-[#191a1f] border-[#38bdf8] text-[#7dd3fc]'
@@ -3976,7 +4069,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       {/* Auto-Inherited Settings Strip (Collapsed by Default) */}
       <section
         data-testid="express-settings-strip"
-        className="rounded-xl border border-white/[0.09] bg-[#191a1f]/60 px-3 py-2 space-y-2.5"
+        className={`rounded-xl border border-white/[0.09] bg-[#191a1f]/60 px-3 py-2 space-y-2.5 ${
+          highlightedCopilotFields.expressDeliveryFormat ||
+          highlightedCopilotFields.expressFormatModeValue ||
+          highlightedCopilotFields.audioStyle
+            ? 'ring-2 ring-white/45 border-white/60 bg-[#1e2028] transition-all duration-300'
+            : 'transition-colors duration-300'
+        }`}
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="min-w-0 text-[11.5px] text-[#d0d6e0] truncate">
@@ -4064,7 +4163,20 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     key={preset}
                     type="button"
                     aria-pressed={expressDeliveryFormat === preset}
-                    onClick={() => setExpressDeliveryFormat(preset)}
+                    onClick={() => {
+                      const normalized = normalizeExpressModeAndDeliveryState({
+                        adaptFormatId: expressAdaptFormatId,
+                        deliveryFormat: preset,
+                        formatModeValue: expressFormatModeValue,
+                        changedField: 'delivery',
+                      });
+                      setExpressDeliveryFormat(normalized.deliveryFormat);
+                      setShootStyle(normalized.deliveryFormat);
+                      setAnswers((prev) => ({ ...prev, shoot_style: normalized.deliveryFormat }));
+                      if (normalized.formatModeValue && normalized.formatModeValue !== expressFormatModeValue) {
+                        setExpressFormatModeValue(normalized.formatModeValue);
+                      }
+                    }}
                     className={`inline-flex items-center min-h-[44px] md:min-h-[32px] px-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
                       expressDeliveryFormat === preset
                         ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a] font-semibold'
@@ -6786,11 +6898,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
         <div className="flex-1 sm:flex-none flex flex-col items-stretch sm:items-end gap-0.5 min-w-0">
           <button
-            type="submit"
-            form="express-adapt-form"
+            type="button"
             data-testid="express-adapt-submit-btn"
             disabled={!isExpressSubmitReady}
             aria-disabled={!isExpressSubmitReady}
+            onClick={() => void handleExpressAdaptSubmit()}
             className={`group w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl text-sm font-semibold whitespace-nowrap transition-none ${
               isExpressSubmitReady
                 ? 'bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] border border-transparent cursor-pointer'

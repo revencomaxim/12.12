@@ -7,6 +7,8 @@
   },
   "briefCopilot": {
     "applied": "Applied",
+    "autoUpdatedBrief": "Brief updated — ready to generate.",
+    "fillTopicBeforeGenerate": "Add your video topic or setup above before generating.",
     "askAiCoPilot": "Ask AI Co-Pilot",
     "askForIdeasHooksOrBrief": "Ask for ideas, hooks, or brief edits...",
     "brainstormNicheSpecificIdeasBreakDown": "Brainstorm niche-specific ideas, break down why this Reel worked, and send winning angles straight into your brief — free before spending script credits.",

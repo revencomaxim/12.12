@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  applyBriefCopilotPatchToModalState,
   buildCleanPatchSummary,
+  dispatchCopilotFollowUpChipClick,
+  findLatestCopilotHydratablePatch,
   formatBriefPatchPreviewItems,
   formatCopilotEnumLabel,
+  isBriefCopilotGenerateActionChip,
   looksLikeRawJsonLeak,
   mergeCopilotKeyPoints,
   normalizeCopilotAudioStyle,
+  normalizeCopilotTutorialMode,
   parseBriefCopilotResponse,
   resolveCopilotPatchCtaLabel,
   resolveUnifiedBriefDnaContext,
@@ -211,4 +216,170 @@ test('formatCopilotEnumLabel, normalizeCopilotAudioStyle, sanitizeCopilotSuggest
     resolveCopilotPatchCtaLabel('brief_edit', { ...sanitized, keyPointsMode: 'replace' }),
     'Apply to Video Core'
   );
+});
+
+test('P0 Bug A: Co-Pilot brief patch auto-hydrates Express Adapt inputs, syncs Tutorial visual setup away from Screen Recording, and unlocks Build Tutorial submit', () => {
+  const sanitized = sanitizeCopilotSuggestedPatch(
+    {
+      skill: 'Remix @blake.ridder step order live in the kitchen as practical proof',
+      proof: 'Filming every step live in my kitchen as real-world proof',
+      stepsAndValues: [
+        'Hook with the live kitchen proof shot instead of a screen recording',
+        'Follow the exact beat order from @blake.ridder step by step',
+      ],
+      visualFormat: 'practical kitchen shots',
+      tutorialStyle: 'on_camera_demo',
+    },
+    'express'
+  );
+
+  assert.ok(sanitized);
+  assert.equal(
+    sanitized.expressTopic,
+    'Remix @blake.ridder step order live in the kitchen as practical proof'
+  );
+  assert.equal(sanitized.expressProof, 'Filming every step live in my kitchen as real-world proof');
+  assert.equal(sanitized.keyPoints?.length, 2);
+  assert.equal(sanitized.tutorialMode, 'camera_demo');
+  assert.equal(normalizeCopilotTutorialMode('on_camera_demo'), 'camera_demo');
+
+  const initialModalState = {
+    expressTopic: '',
+    expressProof: '',
+    expressVideoGoal: 'Match Reel CTA',
+    expressDeliveryFormat: 'Screen Recording + Zoom Callouts',
+    expressDurationMode: 'match_reel' as const,
+    expressFormatModeValue: 'step_by_step_vo',
+    briefKeyPoints: [] as string[],
+    answers: {} as Record<string, string>,
+    angleDrafts: { personal_story: '' },
+    storyAngleKey: 'personal_story' as const,
+    mustIncludeLine: '',
+    targetDurationSec: 35 as const,
+    shootStyle: 'Screen Recording + Zoom Callouts',
+  };
+
+  const result = applyBriefCopilotPatchToModalState(initialModalState, sanitized, {
+    adaptFormatId: 'tutorial_breakdown',
+  });
+
+  assert.equal(result.hasChanges, true);
+  assert.equal(result.canSubmitExpress, true, 'Primary Express topic filled -> Build Tutorial button must unlock');
+  assert.equal(result.nextState.expressTopic, sanitized.expressTopic);
+  assert.equal(result.nextState.answers.subject, sanitized.expressTopic);
+  assert.equal(result.nextState.expressProof, sanitized.expressProof);
+  assert.equal(result.nextState.answers.personal_proof, sanitized.expressProof);
+  assert.equal(result.nextState.briefKeyPoints.length, 2);
+  assert.notEqual(
+    result.nextState.expressDeliveryFormat,
+    'Screen Recording + Zoom Callouts',
+    'Visual delivery format must swap away from Screen Recording + Zoom Callouts'
+  );
+  assert.equal(result.nextState.expressDeliveryFormat, 'On-Camera Walkthrough + Cutaways');
+  assert.equal(result.nextState.shootStyle, 'On-Camera Walkthrough + Cutaways');
+  assert.equal(result.nextState.expressFormatModeValue, 'camera_demo');
+  assert.equal(result.changedHighlights.expressTopic, true);
+  assert.equal(result.changedHighlights.expressDeliveryFormat, true);
+  assert.equal(result.changedHighlights.expressFormatModeValue, true);
+
+  // Even if LLM only puts kitchen/practical context inside topic+proof without explicit format field,
+  // tutorial_breakdown still swaps away from Screen Recording + Zoom Callouts
+  const implicitResult = applyBriefCopilotPatchToModalState(
+    initialModalState,
+    {
+      expressTopic: 'Kitchen walkthrough remix following the exact order',
+      expressProof: 'Filming live in the kitchen as practical proof',
+    },
+    { adaptFormatId: 'tutorial_breakdown' }
+  );
+  assert.equal(implicitResult.nextState.expressDeliveryFormat, 'On-Camera Walkthrough + Cutaways');
+  assert.equal(implicitResult.nextState.expressFormatModeValue, 'camera_demo');
+});
+
+test('P0 Bug B: Generate CTA chips (Adapt Script / Build Tutorial / 8 locales) trigger generate and NEVER send chat messages', () => {
+  const generateChips = [
+    'Adapt Script (5 cr)',
+    'Build Tutorial (5 cr)',
+    'Build Shot List (5 cr)',
+    'Adapt Script (3 cr)',
+    'Generate Script',
+    'Skript adaptieren (5 cr)',
+    'Tutorial erstellen (5 cr)',
+    'Adaptează Script (5 cr)',
+    'Adaptar Guion (5 cr)',
+    'Adapter le Script (5 cr)',
+    'Adatta Script (5 cr)',
+    'Adaptar Roteiro (5 cr)',
+    'Адаптировать скрипт (5 cr)',
+    'Создать туториал (5 cr)',
+  ];
+  for (const chip of generateChips) {
+    assert.equal(
+      isBriefCopilotGenerateActionChip(chip),
+      true,
+      `Expected generate action chip to be detected: "${chip}"`
+    );
+  }
+
+  const chatChips = [
+    'Make hook punchier',
+    'Cut pacing to 20s',
+    'Add a stronger CTA',
+    'Give me 3 B-roll ideas',
+    'Kürzerer Einstieg',
+    'Сделай хук острее',
+  ];
+  for (const chip of chatChips) {
+    assert.equal(
+      isBriefCopilotGenerateActionChip(chip),
+      false,
+      `Normal follow-up chip must NOT be classified as generate CTA: "${chip}"`
+    );
+  }
+
+  // Verify exact panel click dispatch: Adapt Script (5 cr) invokes onTriggerGenerate and NEVER onSendMessage
+  const sentMessages: string[] = [];
+  let triggerGenerateCount = 0;
+  const ctaOutcome = dispatchCopilotFollowUpChipClick('Adapt Script (5 cr)', {
+    onSendMessage: (txt) => sentMessages.push(String(txt || '')),
+    onTriggerGenerate: () => {
+      triggerGenerateCount += 1;
+    },
+  });
+  assert.equal(ctaOutcome, 'generate');
+  assert.equal(triggerGenerateCount, 1);
+  assert.equal(sentMessages.length, 0);
+
+  const tutorialOutcome = dispatchCopilotFollowUpChipClick('Build Tutorial (5 cr)', {
+    onSendMessage: (txt) => sentMessages.push(String(txt || '')),
+    onTriggerGenerate: () => {
+      triggerGenerateCount += 1;
+    },
+  });
+  assert.equal(tutorialOutcome, 'generate');
+  assert.equal(triggerGenerateCount, 2);
+  assert.equal(sentMessages.length, 0);
+
+  const chatOutcome = dispatchCopilotFollowUpChipClick('Make hook punchier', {
+    onSendMessage: (txt) => sentMessages.push(String(txt || '')),
+    onTriggerGenerate: () => {
+      triggerGenerateCount += 1;
+    },
+  });
+  assert.equal(chatOutcome, 'chat');
+  assert.equal(triggerGenerateCount, 2);
+  assert.deepEqual(sentMessages, ['Make hook punchier']);
+
+  // Fallback topic recovery helper finds latest assistant patch cleanly
+  const recovered = findLatestCopilotHydratablePatch([
+    { role: 'user', text: 'remix this in the kitchen' },
+    {
+      role: 'assistant',
+      suggestedPatch: {
+        expressTopic: 'Kitchen remix in exact beat order',
+        expressDeliveryFormat: 'On-Camera Walkthrough + Cutaways',
+      },
+    },
+  ]);
+  assert.equal(recovered?.expressTopic, 'Kitchen remix in exact beat order');
 });

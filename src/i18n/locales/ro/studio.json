@@ -812,6 +812,8 @@
   },
   "briefCopilot": {
     "applied": "Aplicat",
+    "autoUpdatedBrief": "Brief-ul a fost actualizat — gata de generare.",
+    "fillTopicBeforeGenerate": "Completează mai întâi subiectul sau setup-ul video de mai sus înainte de generare.",
     "askAiCoPilot": "Întreabă AI Co-Pilot",
     "askForIdeasHooksOrBrief": "Cere idei, hook-uri sau editări pentru brief...",
     "brainstormNicheSpecificIdeasBreakDown": "Brainstorming pentru idei specifice nișei, analizează de ce a funcționat acest Reel și trimite unghiurile câștigătoare direct în brief — gratuit, înainte de a consuma credite pentru script.",
