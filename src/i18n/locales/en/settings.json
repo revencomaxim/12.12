@@ -811,6 +811,53 @@
       "title": "Creator Identity, Voice DNA & Camera Gear",
       "description": "Manage your creator niche, writing voice, audience DNA, and filming setup in your dedicated Profile & DNA workspace.",
       "openBtn": "Open Profile & DNA"
+    },
+    "calibrationMemory": {
+      "statusCompleted": "Calibrated",
+      "statusSkipped": "Skipped for now",
+      "statusNotStarted": "Not calibrated yet",
+      "notRecorded": "Not recorded",
+      "guestPreview": "Guest Preview",
+      "userPrefix": "User {{id}}",
+      "fields": {
+        "instagram": "Instagram",
+        "niches": "Niches",
+        "skills": "Skills",
+        "businessModel": "Business Model",
+        "growthGoal": "Growth Goal",
+        "cadence": "Cadence",
+        "focusBottleneck": "Focus Bottleneck",
+        "audience": "Audience"
+      },
+      "growthObjectives": {
+        "viral-views": "Viral Views & Reach",
+        "followers-subscribers": "Followers & Subscribers",
+        "high-ticket-clients": "High-Ticket Clients & Sales",
+        "watch-time-retention": "Watch-Time & Retention",
+        "stronger-ctas": "Stronger CTAs & Conversion"
+      },
+      "bottlenecks": {
+        "opening-hooks": "0–3s Hooks",
+        "mid-retention-drop": "Mid-Video Retention Drop",
+        "idea-drought": "Idea Drought",
+        "weak-ctas": "Weak Conversion CTAs",
+        "publishing-consistency": "Publishing Consistency"
+      },
+      "cadences": {
+        "2–3 posts / week": "2–3 posts / week",
+        "3–4 posts / week": "3–4 posts / week",
+        "5 posts / week": "5 posts / week",
+        "Daily (7 posts / week)": "Daily (7 posts / week)"
+      }
+    },
+    "dedup": {
+      "dmSimulatorLinkTitle": "Instagram DM Bot Simulator",
+      "dmSimulatorLinkDesc": "Webhook & incoming Reel DM testing lives in the Integrations tab.",
+      "openIntegrationsTabBtn": "Open Integrations",
+      "profileCalibrationLinkTitle": "Niche, Voice DNA & VideoRadar Calibration",
+      "profileCalibrationLinkDesc": "Manage your niche, interests, and VideoRadar calibration from Profile → Identity & Voice.",
+      "openProfileDnaBtn": "Open Profile & DNA",
+      "backupInSettingsNote": "Full workspace backup (.json export & restore) lives here in Studio Settings."
     }
   },
   "legacySettings": {

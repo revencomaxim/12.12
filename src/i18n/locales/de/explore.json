@@ -950,12 +950,20 @@
     "sendToAiAgentBoard": "An AI Agent Board senden",
     "spokenTranscript": "GESPROCHENES TRANSKRIPT",
     "storyFraming": "STORY & FRAMING",
-    "track": "+ Track",
+    "track": "+ Folgen",
     "tracking": "Tracking",
     "viewBreakdown": "Analyse ansehen",
     "views": "VIEWS",
     "visualEditingEdge": "VISUELLER & SCHNITT-VORTEIL",
-    "whyItOutperformed": "WARUM ES FUNKTIONIERT"
+    "whyItOutperformed": "WARUM ES FUNKTIONIERT",
+    "trendSignal": "TREND-SIGNAL",
+    "outlierBadge": "{{score}} AUSREISSER",
+    "tabs": {
+      "breakdown": "Analyse",
+      "visualBeatSheet": "Visuelles Beat-Sheet",
+      "scriptBeatSheet": "Skript-Beat-Sheet",
+      "transcriptCaption": "Transkript & Caption"
+    }
   },
   "reelsResearchFeed": {
     "adaptingVideoradarTo": "VideoRadar anpassen an",
@@ -1045,7 +1053,10 @@
     "upgradeToStarter2": "Upgrade auf Starter (",
     "videoradarControls": "VideoRadar-Steuerung",
     "youVeReachedThe12Video": "Du hast die kostenlose 12-Video-Vorschau erreicht",
-    "yourNicheFeed": "Dein Nischen-Feed"
+    "yourNicheFeed": "Dein Nischen-Feed",
+    "creditsBadge": "{{count}} Kr.",
+    "videoSingular": "Video",
+    "videoPlural": "Videos"
   },
   "referenceVault": {
     "activeBlueprint": "Aktiver Blueprint",
@@ -1473,7 +1484,8 @@
     "startHereAdaptToYourDna": "Hier starten – an deine DNA anpassen",
     "tapForSound": "Tippen für Ton",
     "views": "Aufrufe",
-    "views2": "AUFRUFE"
+    "views2": "AUFRUFE",
+    "trend": "TREND"
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Reel-URL hinzufügen",
@@ -1530,11 +1542,11 @@
       "topic": "Themen & Marken"
     },
     "setAsPrimaryNiche": "Als Hauptnische festlegen",
-    "shuffleMix": "Shuffle Mix",
-    "smartMix": "Smart Mix (",
+    "shuffleMix": "Mix mischen",
+    "smartMix": "Smart-Mix (",
     "sort": {
       "engagement_rate": "Engagement",
-      "fresh_mix": "Fresh Mix",
+      "fresh_mix": "Frischer Mix",
       "outlier_score": "Höchster Outlier",
       "posted_at": "Neueste",
       "views": "Meiste Aufrufe"
@@ -1549,6 +1561,14 @@
       "formatNiche": "Format, Nische & Kanäle",
       "metrics": "Kennzahlen & Stichwortsuche",
       "tools": "Feed-Speicher & Import"
+    },
+    "postedWithinOptions": {
+      "7": "Letzte 7 Tage",
+      "30": "Letzte 30 Tage",
+      "90": "Letzte 90 Tage",
+      "180": "Letzte 6 Monate",
+      "365": "Letztes Jahr",
+      "all": "Jederzeit"
     }
   },
   "weeklyPlan": {
@@ -1650,5 +1670,43 @@
   "videoRadar": {
     "langMixPill": "{{language}} + Weltweit · 35%",
     "allLanguagesPill": "Alle Sprachen"
+  },
+  "videoFormats": {
+    "talking_head": {
+      "label": "Direkt in die Kamera",
+      "shortLabel": "Kamera-Talk"
+    },
+    "cinematic_broll": {
+      "label": "Kinematisches B-Roll",
+      "shortLabel": "Kino B-Roll"
+    },
+    "voiceover_broll": {
+      "label": "Voiceover + B-Roll",
+      "shortLabel": "VO + B-Roll"
+    },
+    "tutorial_breakdown": {
+      "label": "Tutorial / Anleitung",
+      "shortLabel": "Tutorial / Guide"
+    },
+    "pov_day_in_life": {
+      "label": "POV / Alltag",
+      "shortLabel": "POV / Alltag"
+    }
+  },
+  "searchBanner": {
+    "liveInstagram": "LIVE INSTAGRAM · {{liveN}} neu live{{localSuffix}}{{tail}}",
+    "localLibrary": "LOKALE BIBLIOTHEK · {{shown}} von {{total}} zwischengespeichert für „{{query}}“{{lane}}",
+    "libraryCachedSuffix": " + {{localN}} aus Bibliothek",
+    "laneSuffix": " · Spur: {{lane}}",
+    "pageSuffix": " (Seite {{page}})",
+    "lanes": {
+      "popular": "Beliebt",
+      "recent": "Aktuell",
+      "creator": "Creator",
+      "hashtag": "Hashtag",
+      "audio": "Audio",
+      "topic": "Thema",
+      "auto": "Auto"
+    }
   }
 }

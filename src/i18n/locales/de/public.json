@@ -167,13 +167,13 @@
           },
           "radar": {
             "avgCenter": "18,4× Schnitt",
-            "avgLeft": "1,1× Schnitt",
-            "avgRight": "1,4× Schnitt",
+            "avgLeft": "1,1× Ø",
+            "avgRight": "1,4× Ø",
             "breakout": "Ausreißer",
             "centerTitle": "Warum 90 % aller Hooks bei 0:02 verlieren",
-            "viewsCenter": "412K Aufrufe",
-            "viewsLeft": "14K Aufrufe",
-            "viewsRight": "21K Aufrufe"
+            "viewsCenter": "412K Views",
+            "viewsLeft": "14K Views",
+            "viewsRight": "21K Views"
           },
           "script": {
             "durationSpoken": "28s · Gesprochen",
@@ -186,10 +186,13 @@
           "visual": {
             "frame1Label": "Hook Nahaufnahme",
             "frame1Note": "28mm · direkter Blick",
+            "frame1Time": "0–3s",
             "frame2Label": "B-Roll Schnitt",
             "frame2Note": "Lichtwechsel von oben",
+            "frame2Time": "3–12s",
             "frame3Label": "Beweis-Overlay",
-            "frame3Note": "Vorher-/Nachher-Split"
+            "frame3Note": "Vorher-/Nachher-Split",
+            "frame3Time": "12–28s"
           }
         },
         "resumeAria": "Automatischen Wechsel fortsetzen",
@@ -233,7 +236,7 @@
         "billedMonthly": "Monatlich abgerechnet · inkl. MwSt. · Verlängert automatisch · Jederzeit kündbar",
         "billedYearly": "Jährlich {{total}} · inkl. MwSt. · Verlängert automatisch · Jederzeit kündbar",
         "checkoutError": "Stripe-Checkout konnte nicht gestartet werden.",
-        "creditTranslation": "1 Credit = 1 volles Skript · 2 Credits = 9:16 Storyboard · Top-Up-Credits verfallen nie",
+        "creditTranslation": "5 Credits = 1 volles Skript · 5 Credits = 9:16 Storyboard-Frame · Top-Up-Credits verfallen nie",
         "creditsPerMonth": "{{credits}} Credits/Mon.",
         "freeForever": "€0 dauerhaft",
         "heading": "Klare EUR-Preise",
@@ -253,7 +256,7 @@
             "inc3": "Kanal-Pulse (5 Kanäle)",
             "leadIn": "Alles aus Starter, plus:",
             "name": "Creator Pro",
-            "outputHint": "~70 fertige Skripte"
+            "outputHint": "36 fertige Skripte"
           },
           "starter": {
             "audience": "Für Solo-Creator mit Wochenrhythmus",
@@ -264,7 +267,7 @@
             "inc3": "Skript-Studio",
             "inc4": "1 beobachteter Kanal",
             "name": "Starter",
-            "outputHint": "~30 fertige Skripte"
+            "outputHint": "10 fertige Skripte"
           },
           "studio": {
             "audience": "Für Creator-Teams & Agenturen",
@@ -272,9 +275,9 @@
             "inc2": "20 beobachtete Kanäle",
             "inc3": "Priorisierte Generierung",
             "inc4": "EU B2B-Rechnung mit MwSt.",
-            "leadIn": "Alles aus Pro, plus:",
+            "leadIn": "Alles aus Creator Pro, plus:",
             "name": "Studio",
-            "outputHint": "~180 fertige Skripte"
+            "outputHint": "120 fertige Skripte"
           }
         },
         "recommended": "Empfohlen",

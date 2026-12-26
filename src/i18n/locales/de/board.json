@@ -102,7 +102,7 @@
     "boardActionsFor": "Board-Aktionen für {{v1}}",
     "boardLibrary": "Board-Bibliothek — {{v1}}",
     "boardOptions": "Board-Optionen",
-    "brandDnaActive": "Brand DNA aktiv",
+    "brandDnaActive": "Marken-DNA aktiv",
     "breakDownSaveWinningFacebook": "Erfolgreiche Facebook & Instagram Ads analysieren & speichern",
     "briefLocked": "Briefing gesperrt",
     "cancelledNothingModified": "Abgebrochen — nichts geändert",
@@ -800,7 +800,8 @@
     "watch": "Ansehen",
     "workspaceActions": "Workspace-Aktionen (",
     "workspaceChangesReverted": "Workspace-Änderungen verworfen",
-    "writeYourReusableAiPromptTemplate": "Erstelle deine wiederverwendbare KI-Prompt-Vorlage..."
+    "writeYourReusableAiPromptTemplate": "Erstelle deine wiederverwendbare KI-Prompt-Vorlage...",
+    "creatorFallback": "Creator"
   },
   "copilotSuggestions": {
     "bds-clean": {
@@ -2897,5 +2898,47 @@
     "workspaceUtilities": "Workspace & Tools",
     "yourStrategyBoards": "Deine Strategie-Boards (",
     "youtumaxAgentNavigation": "YouTuMax Agent-Navigation"
+  },
+  "copilotPhases": {
+    "thinking": "Denke nach...",
+    "searching": "Suche...",
+    "analyzing": "Analysiere...",
+    "drafting": "Entwerfe...",
+    "updating": "Aktualisiere..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "Direkt in die Kamera",
+      "shortLabel": "Kamera-Talk",
+      "description": "Direkte Ansprache in die Kamera mit optionalen Tempo-Hinweisen."
+    },
+    "voiceover_broll": {
+      "label": "Voiceover + B-Roll",
+      "shortLabel": "VO + B-Roll",
+      "description": "Gesprochenes Voiceover kombiniert mit visuellen Schnittbildern und B-Roll."
+    },
+    "hybrid": {
+      "label": "Hybrid",
+      "shortLabel": "Hybrid",
+      "description": "Kamera-Anker im Wechsel mit visuellem Beweis-B-Roll."
+    },
+    "cinematic_shot_list": {
+      "label": "Kinematische Shot List",
+      "shortLabel": "Kino Shot List",
+      "description": "Rein visuelle oder stumme Shot-Sequenz mit Kamera- und Lichthinweisen."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "{{score}}x Ausreißer",
+    "viewsUnit": "{{views}}K+ Aufrufe",
+    "dissectLabel": "Analysiere @{{handle}} ({{metric}}) & erstelle meine Version",
+    "dissectPrompt": "Analysiere das Ausreißer-Reel von @{{handle}} ({{shortcode}}, {{metric}}) und entwirf meinen adaptierten Hook & Ansatz in meiner Voice-DNA.",
+    "refreshHooksLabel": "Hooks für {{count}} pausierte Entwürfe schärfen & diese Woche planen",
+    "refreshHooksSingleLabel": "Hook für 1 pausierten Entwurf schärfen & diese Woche planen",
+    "refreshHooksDetail": "Entwürfe aus der Ideen-/Skript-Phase lösen",
+    "refreshHooksPrompt": "Prüfe meine {{count}} pausierten Skript-Entwürfe, schärfe die ersten 3 Sekunden und schlage einen Drehplan für diese Woche vor.",
+    "planShootsLabel": "Meine nächsten 3 Drehs für diese Woche einplanen",
+    "planShootsDetail": "Deine kommende Timeline-Woche ist noch frei",
+    "planShootsPrompt": "Sieh dir meine Nische an und plane 3 starke Drehs in meiner Content-Timeline für diese Woche."
   }
 }

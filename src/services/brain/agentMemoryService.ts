@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdminClient } from '../reelsDatabaseService.ts';
 import {
@@ -17,6 +19,7 @@ import {
 import { setBoundedMapEntry, touchBoundedMapEntry } from '../../utils/boundedMap.ts';
 import { buildFallbackThreadTitle, type PersistedAgentThread } from '../../utils/copilotThreadUtils.ts';
 import type { EcosystemDomainEvent } from '../../utils/ecosystemBus.ts';
+import { normalizeUiLanguage, type UiLanguage } from '../../i18n/supportedLanguages.ts';
 
 /* ============================================================================
  * TYPES & CONSTANTS
@@ -1557,10 +1560,45 @@ ${params.userMessage.slice(0, 800)}`;
  *    100% deterministic — ZERO Vertex AI calls, ZERO ScrapeCreators calls!
  * ========================================================================== */
 
+const proactiveNudgeLocaleCache = new Map<UiLanguage, Record<string, string>>();
+
+function getProactiveNudgeCopy(lang: UiLanguage): Record<string, string> {
+  const existing = proactiveNudgeLocaleCache.get(lang);
+  if (existing) return existing;
+  try {
+    const filePath = path.resolve(process.cwd(), 'src', 'i18n', 'locales', lang, 'board.json');
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    const dict =
+      parsed && typeof parsed.proactiveNudges === 'object' && parsed.proactiveNudges
+        ? (parsed.proactiveNudges as Record<string, string>)
+        : {};
+    proactiveNudgeLocaleCache.set(lang, dict);
+    return dict;
+  } catch {
+    proactiveNudgeLocaleCache.set(lang, {});
+    return {};
+  }
+}
+
+function formatProactiveNudgeStr(
+  dict: Record<string, string>,
+  key: string,
+  fallback: string,
+  vars?: Record<string, string | number>
+): string {
+  const template = typeof dict[key] === 'string' && dict[key].trim() ? dict[key] : fallback;
+  if (!vars) return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (_, k) =>
+    vars[k] !== undefined ? String(vars[k]) : `{{${k}}}`
+  );
+}
+
 export async function getProactiveDirectorNudges(params: {
   userId: string;
   profileId?: string | null;
   nicheHint?: string | null;
+  lang?: string | null;
   supabase?: SupabaseClient | null;
   listStudioRecordsFn?: typeof listStudioRecordsByCollections;
 }): Promise<{
@@ -1575,8 +1613,10 @@ export async function getProactiveDirectorNudges(params: {
   const startedAt = Date.now();
   const userId = String(params.userId || '').trim();
   const profileId = normalizeProfileIdSafe(params.profileId);
+  const uiLang: UiLanguage = normalizeUiLanguage(params.lang || 'en');
+  const nudgeCopy = getProactiveNudgeCopy(uiLang);
   const useLiveCache = params.supabase === undefined && Boolean(userId);
-  const nudgeCacheKey = buildEpisodicCacheKey(userId, profileId);
+  const nudgeCacheKey = `${buildEpisodicCacheKey(userId, profileId)}:${uiLang}`;
   if (useLiveCache) {
     const cached = proactiveNudgeServerCache.get(nudgeCacheKey);
     if (cached && cached.expiresAt > startedAt) {
@@ -1695,14 +1735,34 @@ export async function getProactiveDirectorNudges(params: {
         const handle = String(candidate.creator_handle || '').replace(/^@+/, '');
         const outlierNum =
           typeof candidate.outlier_score === 'number' && candidate.outlier_score >= 1.5
-            ? `${candidate.outlier_score.toFixed(1)}x outlier`
-            : `${Math.round(Number(candidate.views || 0) / 1000)}K+ views`;
+            ? formatProactiveNudgeStr(
+                nudgeCopy,
+                'outlierUnit',
+                `${candidate.outlier_score.toFixed(1)}x outlier`,
+                { score: candidate.outlier_score.toFixed(1) }
+              )
+            : formatProactiveNudgeStr(
+                nudgeCopy,
+                'viewsUnit',
+                `${Math.round(Number(candidate.views || 0) / 1000)}K+ views`,
+                { views: Math.round(Number(candidate.views || 0) / 1000) }
+              );
         nudges.push({
           id: `nudge_breakout_${candidate.shortcode}`,
           kind: 'competitor_breakout',
-          label: `Dissect @${handle}'s ${outlierNum} & draft my version`,
+          label: formatProactiveNudgeStr(
+            nudgeCopy,
+            'dissectLabel',
+            `Dissect @${handle}'s ${outlierNum} & draft my version`,
+            { handle, metric: outlierNum }
+          ),
           detail: String(candidate.title || `Reel ${candidate.shortcode}`).slice(0, 72),
-          prompt: `Dissect @${handle}'s breakout reel (${candidate.shortcode}, ${outlierNum}) and draft my adapted hook & angle in my Voice DNA.`,
+          prompt: formatProactiveNudgeStr(
+            nudgeCopy,
+            'dissectPrompt',
+            `Dissect @${handle}'s breakout reel (${candidate.shortcode}, ${outlierNum}) and draft my adapted hook & angle in my Voice DNA.`,
+            { handle, shortcode: String(candidate.shortcode), metric: outlierNum }
+          ),
           priority: 100,
         });
       }
@@ -1724,20 +1784,52 @@ export async function getProactiveDirectorNudges(params: {
   if (stalledScripts.length > 0 || timelineRes.length === 0) {
     const countLabel =
       stalledScripts.length > 0
-        ? `Refresh hooks on my ${stalledScripts.length} stalled draft${stalledScripts.length === 1 ? '' : 's'} & schedule this week`
-        : 'Plan & schedule my next 3 shoots onto this week’s Timeline';
+        ? stalledScripts.length === 1
+          ? formatProactiveNudgeStr(
+              nudgeCopy,
+              'refreshHooksSingleLabel',
+              'Refresh hooks on my 1 stalled draft & schedule this week'
+            )
+          : formatProactiveNudgeStr(
+              nudgeCopy,
+              'refreshHooksLabel',
+              `Refresh hooks on my ${stalledScripts.length} stalled drafts & schedule this week`,
+              { count: stalledScripts.length }
+            )
+        : formatProactiveNudgeStr(
+            nudgeCopy,
+            'planShootsLabel',
+            'Plan & schedule my next 3 shoots onto this week’s Timeline'
+          );
     nudges.push({
       id: 'nudge_stalled_drafts',
       kind: 'stalled_drafts',
       label: countLabel,
       detail:
         stalledScripts.length > 0
-          ? 'Unblock drafts stuck in idea/scripted stage'
-          : 'Your upcoming Timeline week is currently open',
+          ? formatProactiveNudgeStr(
+              nudgeCopy,
+              'refreshHooksDetail',
+              'Unblock drafts stuck in idea/scripted stage'
+            )
+          : formatProactiveNudgeStr(
+              nudgeCopy,
+              'planShootsDetail',
+              'Your upcoming Timeline week is currently open'
+            ),
       prompt:
         stalledScripts.length > 0
-          ? `Review my ${stalledScripts.length} stalled script draft${stalledScripts.length === 1 ? '' : 's'}, sharpen the opening 3-second hooks, and propose a filming schedule for this week.`
-          : 'Look at my niche and help me schedule 3 high-impact shoots onto my Content Timeline for this week.',
+          ? formatProactiveNudgeStr(
+              nudgeCopy,
+              'refreshHooksPrompt',
+              `Review my ${stalledScripts.length} stalled script draft${stalledScripts.length === 1 ? '' : 's'}, sharpen the opening 3-second hooks, and propose a filming schedule for this week.`,
+              { count: stalledScripts.length }
+            )
+          : formatProactiveNudgeStr(
+              nudgeCopy,
+              'planShootsPrompt',
+              'Look at my niche and help me schedule 3 high-impact shoots onto my Content Timeline for this week.'
+            ),
       priority: 85,
     });
   }

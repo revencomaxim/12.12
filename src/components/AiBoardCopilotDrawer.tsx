@@ -24,6 +24,7 @@ import {
   Clock,
   Edit3,
   ExternalLink,
+  FileText,
   Film,
   GraduationCap,
   History,
@@ -178,14 +179,16 @@ import {
 import { extractDraftableScriptFromReply } from '../utils/agentWriteGuard';
 import type { AgentScriptFormat } from '../types/script';
 import {
-  AGENT_SCRIPT_FORMAT_LABELS,
   ALL_AGENT_SCRIPT_FORMATS,
   extractTypedScriptFromAssistantText,
   formatApprovedBriefPrompt,
   formatApprovedBriefToBoardMarkdown,
+  getLocalizedAgentScriptFormatMeta,
   isLikelyScriptDraftReply,
+  localizeAgentChipText,
   mapAgentFormatToProductionFormat,
   resolveBoardContextScope,
+  validateStructuredScriptImport,
   type ApprovedStrategyBrief,
   type BoardContextScope,
   type BrainstormBriefCardData,
@@ -286,6 +289,7 @@ interface CopilotMessage {
   briefLocked?: boolean;
   structuredScript?: TypedAgentScriptPayload;
   reasoningIntent?: string;
+  suppressActionCards?: boolean;
   createdAt: string;
 }
 
@@ -1106,7 +1110,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   useEffect(() => {
     if (!isOpen || contextScope === 'discovery') return;
     const dismissed = getDismissedDirectorNudgeIds(userId, activeProfileId);
-    const cached = getCachedProactiveNudges(userId, activeProfileId);
+    const cached = getCachedProactiveNudges(userId, activeProfileId, uiLanguage);
     if (cached) {
       setProactiveNudges(filterVisibleDirectorNudges(cached, dismissed, 3));
       return;
@@ -1121,6 +1125,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       userId,
       profileId: activeProfileId,
       niche: nicheParam,
+      lang: uiLanguage,
     }).then((nudges) => {
       if (!cancelled) {
         setProactiveNudges(
@@ -1135,7 +1140,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, userId, activeProfileId, contextScope, nudgeCacheVersion, creatorProfile]);
+  }, [isOpen, userId, activeProfileId, contextScope, nudgeCacheVersion, creatorProfile, uiLanguage]);
 
   const handleServerUndoBatch = useCallback(
     async (msgId: string, batchId: string, force = false) => {
@@ -1366,13 +1371,14 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   );
 
   const greetingName = useMemo(() => {
-    if (isDiscoveryScopeActive) return 'Creator';
+    const fallbackCreator = tUi('board:copilotDrawer.creatorFallback');
+    if (isDiscoveryScopeActive) return fallbackCreator;
     const handle = creatorProfile?.instagramHandle?.replace(/^@+/, '').trim();
     if (handle && handle.toLowerCase() !== 'yourhandle') return `@${handle}`;
     const brand = activeBrand?.name?.trim();
     if (brand && brand !== 'Creator Studio' && brand !== 'My Workspace') return brand;
-    return 'Creator';
-  }, [isDiscoveryScopeActive, creatorProfile?.instagramHandle, activeBrand?.name]);
+    return fallbackCreator;
+  }, [isDiscoveryScopeActive, creatorProfile?.instagramHandle, activeBrand?.name, tUi]);
 
 
   useEffect(() => {
@@ -2049,6 +2055,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       brainstormBrief?: BrainstormBriefCardData;
       structuredScript?: TypedAgentScriptPayload;
       reasoningIntent?: string;
+      suppressActionCards?: boolean;
       undoBatchId?: string;
       undoActionCount?: number;
       chainSteps?: CopilotChainStep[];
@@ -2060,7 +2067,16 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         setRollingSummary(data.rollingSummary);
       }
 
-      if (data.updatedPreferences && onApplyBrainPreferencesUpdate) {
+      const hasCommittedPreferences =
+        Array.isArray(data.committedPreferences) && data.committedPreferences.length > 0;
+      const hasPendingProposedPreferences =
+        Array.isArray(data.proposedPreferences) && data.proposedPreferences.length > 0;
+
+      if (
+        data.updatedPreferences &&
+        onApplyBrainPreferencesUpdate &&
+        (hasCommittedPreferences || !hasPendingProposedPreferences)
+      ) {
         try {
           onApplyBrainPreferencesUpdate(activeProfileId, data.updatedPreferences);
         } catch (cbErr) {
@@ -2068,9 +2084,11 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         }
       }
 
+      // Gate Creator Memory persistence strictly behind explicit Save-to-Brain / committedPreferences
+      // so proposing a preference NEVER fires a silent pre-confirm PUT /api/studio-sync/profile.
       if (
         data.updatedCreatorMemory &&
-        resolvedTurnIntent.mode === 'workspace' &&
+        hasCommittedPreferences &&
         onUpdateCreatorMemory
       ) {
         try {
@@ -2188,6 +2206,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
               ...(data.brainstormBrief ? { brainstormBrief: data.brainstormBrief } : {}),
               ...(data.structuredScript ? { structuredScript: data.structuredScript } : {}),
               ...(data.reasoningIntent ? { reasoningIntent: data.reasoningIntent } : {}),
+              ...(data.suppressActionCards ? { suppressActionCards: true } : {}),
             };
           }
           // If the user just confirmed pending proposals via text ("Yes, save it"), resolve the prior pending card
@@ -2331,14 +2350,29 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           activeView: activeViewLabel,
           activeViewSubTab: activeViewKey || undefined,
           activeViewContext:
-            resolvedTurnIntent.mode === 'workspace' ? activeViewContext || undefined : undefined,
+            resolvedTurnIntent.mode === 'workspace' || activeProjectContext?.kind === 'script'
+              ? activeViewContext || undefined
+              : undefined,
+          ...(activeProjectContext?.kind === 'script'
+            ? {
+                activeScriptId: activeProjectContext.id,
+                activeScriptTitle: activeProjectContext.title,
+                activeScriptContext: activeProjectContext.fullContextBlock.slice(0, 3200),
+              }
+            : {}),
           selectedContext:
-            effectiveBoardScope === 'selected' && resolvedTurnIntent.mode === 'workspace'
+            (effectiveBoardScope === 'selected' && resolvedTurnIntent.mode === 'workspace') ||
+            activeProjectContext?.kind === 'script'
               ? effectiveSelectedContext
               : undefined,
           recentActions:
             resolvedTurnIntent.mode === 'workspace' ? recentActions.slice(-8) : [],
-          workspaceSummary: '',
+          workspaceSummary:
+            activeProjectContext?.kind === 'script'
+              ? enrichedWorkspaceSummary.slice(0, 3400)
+              : mentionedCtx.contextBlock || selectedBlueprintFallback
+                ? enrichedWorkspaceSummary.slice(0, 3400)
+                : '',
           canonicalWorkspaceSnapshot:
             resolvedTurnIntent.mode === 'workspace'
               ? canonicalWorkspaceSnapshot || undefined
@@ -2624,8 +2658,12 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   const pinnedHeadline = selectedContext
     ? selectedContext.title
     : linkedAssets[0]?.title || null;
+  const hasActiveOpenScriptDoc = Boolean(
+    activeProjectContext?.kind === 'script' && activeProjectContext.id
+  );
   const hasAnyAttachedContext =
     linkedAssets.length > 0 ||
+    hasActiveOpenScriptDoc ||
     Boolean(selectedContext && !selectedContextIsAlreadyLinked) ||
     Boolean(attachmentImageDataUrl) ||
     Boolean(approvedBrief) ||
@@ -3605,6 +3643,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 replyText: msg.text,
                 isErrorOrFallback: msg.isErrorOrFallback,
                 wasStopped: msg.wasStopped,
+                suppressActionCards: msg.suppressActionCards,
+                proposedPreferencesCount: msg.proposedPreferences?.length ?? 0,
                 discoveredVideosCount: msg.discoveredVideos?.length ?? 0,
                 mutationsCount: msg.mutations?.length ?? 0,
                 pendingConfirmationsCount: msg.pendingConfirmations?.length ?? 0,
@@ -3660,6 +3700,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     {msg.role === 'assistant' &&
                       !msg.isStreaming &&
                       !msg.isErrorOrFallback &&
+                      !msg.suppressActionCards &&
+                      !(msg.proposedPreferences && msg.proposedPreferences.length > 0) &&
                       !msg.brainstormBrief &&
                       (msg.structuredScript || isLikelyScriptDraftReply(msg.text)) &&
                       (() => {
@@ -3669,6 +3711,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             text: msg.text,
                             titleHint: activeProjectContext?.title || 'AI Agent Script',
                           });
+                        if (!validateStructuredScriptImport(basePayload).valid) {
+                          return null;
+                        }
                         const activeExportFormat: AgentScriptFormat =
                           messageFormatOverrides[msg.id] || basePayload.format;
                         const exportPayload: TypedAgentScriptPayload = {
@@ -3693,7 +3738,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               >
                                 <span className="text-[#94A3B8]">{tUi('board:copilotDrawer.format')}</span>
                                 <span className="font-semibold">
-                                  {AGENT_SCRIPT_FORMAT_LABELS[activeExportFormat].shortLabel}
+                                  {getLocalizedAgentScriptFormatMeta(activeExportFormat, tUi).shortLabel}
                                 </span>
                                 <ChevronDown className="w-3 h-3 text-[#94A3B8]" />
                               </button>
@@ -3718,7 +3763,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                             : 'text-[#CBD5E1] hover:bg-white/[0.05]'
                                         }`}
                                       >
-                                        <span>{AGENT_SCRIPT_FORMAT_LABELS[fmt].label}</span>
+                                        <span>{getLocalizedAgentScriptFormatMeta(fmt, tUi).label}</span>
                                         {chosen && <Check className="w-3 h-3 text-[#38B27A]" />}
                                       </button>
                                     );
@@ -3897,16 +3942,23 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       </div>
                     )}
 
-                    {/* Explicit "Save as New Draft" button for read-only conversational hook/script replies */}
+                    {/* Explicit "Save as New Draft" button for read-only conversational structured script replies */}
                     {msg.role === 'assistant' &&
                       !msg.isStreaming &&
                       !msg.isErrorOrFallback &&
+                      !msg.suppressActionCards &&
+                      !(msg.proposedPreferences && msg.proposedPreferences.length > 0) &&
                       !msg.brainstormBrief &&
                       onCreateScriptFromCopilot &&
                       !(msg.mutations || []).some((m) => m.kind === 'upsert_script') &&
                       (() => {
                         const draftable = extractDraftableScriptFromReply(msg.text);
                         if (!draftable) return null;
+                        const preValidatedTyped = extractTypedScriptFromAssistantText({
+                          text: draftable.content,
+                          titleHint: draftable.title,
+                        });
+                        if (!validateStructuredScriptImport(preValidatedTyped).valid) return null;
                         const alreadySaved = Boolean(savedDraftMsgIds[msg.id]);
                         return (
                           <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
@@ -3916,15 +3968,13 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                               data-testid="ai-agent-save-new-draft-btn"
                               disabled={alreadySaved}
                               onClick={() => {
-                                const typed = extractTypedScriptFromAssistantText({
-                                  text: draftable.content,
-                                  titleHint: draftable.title,
-                                });
                                 setSavedDraftMsgIds((prev) => ({ ...prev, [msg.id]: true }));
                                 void Promise.resolve(
                                   onCreateScriptFromCopilot(draftable.title, draftable.content, {
-                                    typedScript: typed,
-                                    productionFormat: mapAgentFormatToProductionFormat(typed.format),
+                                    typedScript: preValidatedTyped,
+                                    productionFormat: mapAgentFormatToProductionFormat(
+                                      preValidatedTyped.format
+                                    ),
                                   })
                                 );
                               }}
@@ -4106,7 +4156,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.12] bg-[#0B0C0E] hover:border-[#8b5cf6]/50 text-zinc-200 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full"
                               >
                                 <Search className="w-3 h-3 text-[#8b5cf6] shrink-0" />
-                                <span className="truncate">{chip.label}</span>
+                                <span className="truncate">{localizeAgentChipText(chip.label, tUi)}</span>
                               </button>
                             ))}
                           </div>
@@ -4149,7 +4199,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.10] bg-[#0B0C0E] hover:border-white/[0.22] text-zinc-300 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full"
                                 >
                                   <Sparkles className="w-3 h-3 text-[#8b5cf6] shrink-0" />
-                                  <span className="truncate">{chip.label}</span>
+                                  <span className="truncate">{localizeAgentChipText(chip.label, tUi)}</span>
                                 </button>
                               ))}
                           </div>
@@ -4598,6 +4648,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         >{tUi('board:copilotDrawer.saveNote')}{' '}</button>
                       )}
                       {onCreateScriptFromCopilot &&
+                        !msg.suppressActionCards &&
+                        !(msg.proposedPreferences && msg.proposedPreferences.length > 0) &&
                         (() => {
                           const isMeta = isMetaConfirmationMessage(msg.text);
                           const resolved = resolveScriptSourceFromMessages({
@@ -4607,12 +4659,20 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             fallbackTitle: activeProjectContext?.title || 'AI Agent Script',
                           });
                           if (isMeta && !resolved.sourceText.trim()) return null;
+                          if (
+                            !msg.structuredScript &&
+                            !isLikelyScriptDraftReply(resolved.sourceText) &&
+                            !extractDraftableScriptFromReply(resolved.sourceText)
+                          ) {
+                            return null;
+                          }
                           const baseTyped =
                             msg.structuredScript ||
                             extractTypedScriptFromAssistantText({
                               text: resolved.sourceText,
                               titleHint: resolved.titleHint,
                             });
+                          if (!validateStructuredScriptImport(baseTyped).valid) return null;
                           const chosenFormat: AgentScriptFormat =
                             messageFormatOverrides[msg.id] || baseTyped.format;
                           const losslessPayload: TypedAgentScriptPayload = {
@@ -4643,7 +4703,14 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             </button>
                           );
                         })()}
-                      {onCreateCarouselFromCopilot && (
+                      {onCreateCarouselFromCopilot &&
+                        !msg.suppressActionCards &&
+                        !(msg.proposedPreferences && msg.proposedPreferences.length > 0) &&
+                        Boolean(
+                          msg.structuredScript ||
+                            isLikelyScriptDraftReply(msg.text) ||
+                            extractDraftableScriptFromReply(msg.text)
+                        ) && (
                         <button
                           type="button"
                           onClick={() =>
@@ -5178,13 +5245,29 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           <div className="space-y-1 min-w-0">
             <LinkedContextTray assets={linkedAssets} />
 
-            {(attachmentImageDataUrl ||
+            {(hasActiveOpenScriptDoc ||
+              attachmentImageDataUrl ||
               approvedBrief ||
               (selectedContext && !selectedContextIsAlreadyLinked) ||
               effectiveBoardScope !== 'chat_only' ||
               brainstormMode ||
               activeQuickModeMeta) && (
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
+                {hasActiveOpenScriptDoc && activeProjectContext && (
+                  <span
+                    data-testid="active-script-context-chip"
+                    data-active-script-id={activeProjectContext.id}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[6px] bg-[#191a1f] border border-white/[0.14] text-[11px] text-[#f7f8f8] shrink-0 max-w-[260px]"
+                    title={activeProjectContext.summaryLine}
+                  >
+                    <FileText className="w-3 h-3 text-[#38bdf8] shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#8a8f98] shrink-0">
+                      {tUi('studio:auto.activeScript')}
+                    </span>
+                    <span className="truncate font-medium">{activeProjectContext.title}</span>
+                  </span>
+                )}
+
                 {selectedContext && !selectedContextIsAlreadyLinked && (
                   <span
                     data-testid="mr-copilot-context-chip"
@@ -5229,7 +5312,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   >
                     <span className="font-mono text-[9.5px] uppercase text-[#38B27A] shrink-0">{tUi('board:copilotDrawer.brief')}{' '}</span>
                     <span className="truncate">
-                      {AGENT_SCRIPT_FORMAT_LABELS[approvedBrief.deliveryFormat].shortLabel}
+                      {getLocalizedAgentScriptFormatMeta(approvedBrief.deliveryFormat, tUi).shortLabel}
                     </span>
                     <button
                       type="button"

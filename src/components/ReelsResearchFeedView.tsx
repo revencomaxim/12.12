@@ -606,7 +606,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [trackedHandles, creators]
   );
 
-  // Hydrate tracked channels once on mount (0 scraping cost) + stay in sync with Explore -> Tracked
+  // Hydrate tracked channels once on mount (0 scraping cost) + stay in sync with Discover → Tracked Channels
   useEffect(() => {
     let cancelled = false;
     const hydrateTracked = async () => {
@@ -7846,7 +7846,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       </span>
                       {!isBatchingMore && (
                         <span className="hidden sm:inline rounded px-1 py-0.5 font-mono text-[10px] border border-black/15 bg-black/10 text-[#08090a]/85 tabular-nums">
-                          3 cr
+                          {tUi('explore:reelsResearchFeed.creditsBadge', { count: 3 })}
                         </span>
                       )}
                     </>
@@ -8679,7 +8679,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     </span>
                     {!isBatchingMore && (
                       <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
-                        3 cr
+                        {tUi('explore:reelsResearchFeed.creditsBadge', { count: 3 })}
                       </span>
                     )}
                   </button>
@@ -8890,7 +8890,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       {isRadarLockedForFree && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
                       <span>{tUi('explore:reelsResearchFeed.tryFreshPull')}</span>
                       <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-current/25 opacity-85 tabular-nums">
-                        {isRadarLockedForFree ? tUi('explore:reelsResearchFeed.starter') : '3 cr'}
+                        {isRadarLockedForFree ? tUi('explore:reelsResearchFeed.starter') : tUi('explore:reelsResearchFeed.creditsBadge', { count: 3 })}
                       </span>
                     </button>
                   )}
@@ -8901,11 +8901,32 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   <span className="font-mono text-[11px] text-[#8D99A6] tabular-nums">
                     {activeMode === 'search'
                       ? searchEmptyNeedsClick
-                        ? tUi('explore:auto.showingNoNewMatchesIn', { v1: filteredReels.length, v2: filteredReels.length === 1 ? 'video' : 'videos' })
-                        : tUi('explore:auto.showingLiveInstagramWaterfallActive', { v1: filteredReels.length, v2: filteredReels.length === 1 ? 'video' : 'videos' })
+                        ? tUi('explore:auto.showingNoNewMatchesIn', {
+                            v1: filteredReels.length,
+                            v2: filteredReels.length === 1
+                              ? tUi('explore:reelsResearchFeed.videoSingular')
+                              : tUi('explore:reelsResearchFeed.videoPlural'),
+                          })
+                        : tUi('explore:auto.showingLiveInstagramWaterfallActive', {
+                            v1: filteredReels.length,
+                            v2: filteredReels.length === 1
+                              ? tUi('explore:reelsResearchFeed.videoSingular')
+                              : tUi('explore:reelsResearchFeed.videoPlural'),
+                          })
                       : hasMoreLocal
-                        ? tUi('explore:auto.showingOf', { v1: filteredReels.length, v2: totalMatching || reels.length, v3: totalMatching === 1 || (totalMatching === 0 && reels.length === 1) ? 'video' : 'videos' })
-                        : tUi('explore:auto.showingScrollOrTapBelow', { v1: filteredReels.length, v2: filteredReels.length === 1 ? 'video' : 'videos' })}
+                        ? tUi('explore:auto.showingOf', {
+                            v1: filteredReels.length,
+                            v2: totalMatching || reels.length,
+                            v3: totalMatching === 1 || (totalMatching === 0 && reels.length === 1)
+                              ? tUi('explore:reelsResearchFeed.videoSingular')
+                              : tUi('explore:reelsResearchFeed.videoPlural'),
+                          })
+                        : tUi('explore:auto.showingScrollOrTapBelow', {
+                            v1: filteredReels.length,
+                            v2: filteredReels.length === 1
+                              ? tUi('explore:reelsResearchFeed.videoSingular')
+                              : tUi('explore:reelsResearchFeed.videoPlural'),
+                          })}
                   </span>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
@@ -8956,7 +8977,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                             </span>
                             {!isBatchingMore && (
                               <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-black/20 bg-black/10 text-[#0B0E11]/85 tabular-nums">
-                                3 cr
+                                {tUi('explore:reelsResearchFeed.creditsBadge', { count: 3 })}
                               </span>
                             )}
                           </button>
@@ -9026,7 +9047,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           </span>
                           {!isBatchingMore && (
                             <span className="rounded px-1 py-0.5 font-mono text-[10px] border border-white/[0.14] bg-white/[0.06] text-[#d0d6e0] tabular-nums">
-                              3 cr
+                              {tUi('explore:reelsResearchFeed.creditsBadge', { count: 3 })}
                             </span>
                           )}
                         </button>

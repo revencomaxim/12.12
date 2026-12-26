@@ -8,6 +8,8 @@ import {
   isVideoRadarFormatId,
 } from './videoRadarFormats.ts';
 import { FORMAT_ADAPT_REGISTRY } from './formatAdaptRegistry.ts';
+import { computeScriptTotalDurationSeconds } from './scriptUtils.ts';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export type DesktopScriptCanvasMode = 'spoken' | 'two_column' | 'teleprompter';
 export type DesktopInspectorTab = 'brief' | 'shoot' | 'caption' | 'edit' | 'results';
@@ -174,7 +176,11 @@ export function formatReferenceBlueprintBadge(
     .replace(/^@+/, '')
     .trim();
   if (!handle) return null;
-  return `Adapted from @${handle}`;
+  return translateFromActiveLanguage(
+    'studio:referenceBadge.adaptedFrom',
+    { handle },
+    `Adapted from @${handle}`
+  );
 }
 
 /**
@@ -804,24 +810,17 @@ function estimateScriptRuntimeSeconds(
   wordCount: number,
   wpm: number
 ): number {
+  const beatSum = computeScriptTotalDurationSeconds(script, wpm);
+  if (beatSum > 0) return beatSum;
   if (typeof script.targetDurationSeconds === 'number' && script.targetDurationSeconds > 0) {
     return Math.round(script.targetDurationSeconds);
   }
-  const beats = Array.isArray(script.timeline) ? script.timeline : [];
-  const beatDurSum = beats.reduce(
-    (sum, b) =>
-      sum +
-      (typeof b.targetDurationSeconds === 'number' && b.targetDurationSeconds > 0
-        ? b.targetDurationSeconds
-        : 0),
-    0
-  );
-  if (beatDurSum > 0) return Math.round(beatDurSum);
   if (wordCount > 0) {
-    return Math.max(5, Math.round((wordCount / Math.max(90, wpm)) * 60));
+    return Math.max(1, Math.round((wordCount / Math.max(90, wpm)) * 60));
   }
   const match = String(script.targetLength || '').match(/(\d{1,3})\s*s/i);
   if (match) return Number(match[1]);
+  const beats = Array.isArray(script.timeline) ? script.timeline : [];
   return Math.max(12, beats.length * 4);
 }
 

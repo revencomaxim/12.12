@@ -34,7 +34,6 @@ import { getProxiedImageUrl } from '../utils/mediaProxy';
 import { aiFetch } from '../utils/aiClientUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { formatTakenAtLabel } from '../utils/instagramEnrichmentPipeline';
-import { PUBLIC_IG_PLAYS_NOTE } from '../utils/channelPulseViewMath';
 import {
   filterPulsePostsByTimeline,
   formatPulseWindowDateRange,
@@ -1147,7 +1146,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
             data-testid="desktop-pulse-plays-note"
             className="col-span-2 sm:col-span-4 text-[11px] text-[#8a8f98] px-1"
           >
-            {PUBLIC_IG_PLAYS_NOTE}
+            {t('workspace:channelPulse.publicIgPlaysNote')}
             {typeof analytics.avgViews === 'number' && analytics.avgViews > 0
               ? t('workspace:auto.avgReel', { v1: fmtNum(analytics.avgViews) })
               : ''}

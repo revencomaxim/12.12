@@ -102,7 +102,7 @@
     "boardActionsFor": "Acțiuni panou pentru {{v1}}",
     "boardLibrary": "Bibliotecă panouri — {{v1}}",
     "boardOptions": "Opțiuni panou",
-    "brandDnaActive": "Brand ADN activ",
+    "brandDnaActive": "ADN Brand activ",
     "breakDownSaveWinningFacebook": "Descompune și salvează reclamele câștigătoare de pe Facebook și Instagram",
     "briefLocked": "Brief blocat",
     "cancelledNothingModified": "Anulat — nicio modificare",
@@ -800,7 +800,8 @@
     "watch": "Urmărește",
     "workspaceActions": "Acțiuni Workspace (",
     "workspaceChangesReverted": "Modificările din Workspace au fost anulate",
-    "writeYourReusableAiPromptTemplate": "Scrie șablonul tău de prompt AI reutilizabil..."
+    "writeYourReusableAiPromptTemplate": "Scrie șablonul tău de prompt AI reutilizabil...",
+    "creatorFallback": "creator"
   },
   "copilotSuggestions": {
     "bds-clean": {
@@ -2897,5 +2898,47 @@
     "workspaceUtilities": "Workspace și utilitare",
     "yourStrategyBoards": "Board-urile tale de strategie (",
     "youtumaxAgentNavigation": "Navigare Agent YouTuMax"
+  },
+  "copilotPhases": {
+    "thinking": "Gândesc...",
+    "searching": "Caut...",
+    "analyzing": "Analizez...",
+    "drafting": "Redictez...",
+    "updating": "Actualizez..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "Direct la cameră",
+      "shortLabel": "Direct la cameră",
+      "description": "Livrare vorbită direct la cameră cu note subtile de ritm."
+    },
+    "voiceover_broll": {
+      "label": "Voce din off + B-Roll",
+      "shortLabel": "Voiceover + B-Roll",
+      "description": "Narațiune vorbită combinată cu cadre B-Roll și tranziții vizuale."
+    },
+    "hybrid": {
+      "label": "Hibrid",
+      "shortLabel": "Hibrid",
+      "description": "Ancore vorbite la cameră alternând cu dovezi vizuale B-Roll."
+    },
+    "cinematic_shot_list": {
+      "label": "Listă de cadre cinematice",
+      "shortLabel": "Cadre cinematice",
+      "description": "Secvență strict vizuală sau fără voce, cu indicații de cameră și lumină."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "outlier {{score}}x",
+    "viewsUnit": "{{views}}K+ viz.",
+    "dissectLabel": "Analizează {{metric}} de la @{{handle}} & scrie versiunea mea",
+    "dissectPrompt": "Analizează Reel-ul viral al lui @{{handle}} ({{shortcode}}, {{metric}}) și redactează hook-ul și unghiul adaptate în Voice DNA-ul meu.",
+    "refreshHooksLabel": "Îmbunătățește hook-urile la {{count}} ciorne blocate & programează săptămâna asta",
+    "refreshHooksSingleLabel": "Îmbunătățește hook-ul la 1 ciornă blocată & programează săptămâna asta",
+    "refreshHooksDetail": "Deblochează ciornele rămase în etapa idee/script",
+    "refreshHooksPrompt": "Revizuiește cele {{count}} ciorne de script blocate, întărește primele 3 secunde și propune un program de filmare pentru această săptămână.",
+    "planShootsLabel": "Planifică următoarele 3 filmări în Timeline-ul săptămânii",
+    "planShootsDetail": "Săptămâna viitoare din Timeline este încă liberă",
+    "planShootsPrompt": "Analizează nișa mea și ajută-mă să programez 3 filmări de impact în Timeline-ul meu de conținut pentru această săptămână."
   }
 }

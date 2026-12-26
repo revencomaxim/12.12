@@ -20,20 +20,23 @@ interface DirectorPulseBarProps {
   onRunNudge: (nudge: ProactiveNudgeChip) => void;
 }
 
-function formatNudgeCategoryLabel(kind: string): string {
+function formatNudgeCategoryLabel(
+  kind: string,
+  t: (key: string) => string
+): string {
   switch (kind) {
     case 'competitor_breakout':
-      return 'Competitor Outlier';
+      return t('studio:directorPulse.categories.competitor_breakout');
     case 'log_posted_results':
-      return 'Results Check-In';
+      return t('studio:directorPulse.categories.log_posted_results');
     case 'starter_war_room':
-      return 'Starter Setup';
+      return t('studio:directorPulse.categories.starter_war_room');
     case 'stalled_drafts':
-      return 'Pipeline Unblock';
+      return t('studio:directorPulse.categories.stalled_drafts');
     case 'taste_radar_match':
-      return 'Taste Match';
+      return t('studio:directorPulse.categories.taste_radar_match');
     default:
-      return 'Next Move';
+      return t('studio:directorPulse.categories.default');
   }
 }
 
@@ -98,8 +101,10 @@ export const DirectorPulseBar: React.FC<DirectorPulseBarProps> = ({
   const current = visibleNudges[activeIndex] ?? visibleNudges[0];
   const headline = String(current.title || current.label || '').trim();
   const detail = String(current.subtitle || current.detail || '').trim();
-  const actionLabel = current.navigateTarget?.targetView ? 'Open Results' : 'Run Move';
-  const categoryLabel = formatNudgeCategoryLabel(current.kind);
+  const actionLabel = current.navigateTarget?.targetView
+    ? t('studio:directorPulse.openResults')
+    : t('studio:directorPulse.runMove');
+  const categoryLabel = formatNudgeCategoryLabel(current.kind, t);
 
   return (
     <section

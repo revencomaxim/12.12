@@ -26,6 +26,7 @@ export interface ScriptSectionItem {
   timecode?: string;
   spoken_line: string;
   visual_cue?: string;
+  on_screen_text?: string;
   delivery_note?: string;
   referenceBeatLabel?: string;
 }

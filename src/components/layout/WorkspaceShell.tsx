@@ -1107,6 +1107,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             </button>
           </ToolHintWrapper>
 
+          {/* Quick Authenticated Language Switcher (lg+ desktop header; Account Menu popover handles tablet/mobile) */}
+          <div className="hidden lg:inline-flex shrink-0">
+            <LanguageSwitcher
+              variant="compact"
+              align="right"
+              testId="workspace-header-language-switcher"
+            />
+          </div>
+
           {/* Account & Sync Avatar */}
           <div ref={accountMenuRef} className="relative">
             <button

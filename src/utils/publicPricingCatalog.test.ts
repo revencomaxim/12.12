@@ -74,7 +74,7 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
   assert.equal(yearlyMonthlyEquivalentEur('starter'), 15);
   assert.equal(yearlySavingsEur('starter'), 48);
   assert.equal(monthlyCredits('starter'), 50);
-  assert.equal(outputTranslation('starter'), '~15 full Reels/mo');
+  assert.equal(outputTranslation('starter'), '10 full scripts/mo');
   assert.equal(rolloverLabel('starter'), '1-month credit rollover');
 
   assert.equal(monthlyPriceEur('pro'), 39);
@@ -82,7 +82,7 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
   assert.equal(yearlyMonthlyEquivalentEur('pro'), 32);
   assert.equal(yearlySavingsEur('pro'), 84);
   assert.equal(monthlyCredits('pro'), 180);
-  assert.equal(outputTranslation('pro'), '~50 full Reels/mo');
+  assert.equal(outputTranslation('pro'), '36 full scripts/mo');
   assert.equal(rolloverLabel('pro'), '1-month credit rollover');
 
   assert.equal(monthlyPriceEur('studio'), 89);
@@ -90,7 +90,7 @@ test('public pricing catalog matches server/planCatalog.ts EUR prices, credits, 
   assert.equal(yearlyMonthlyEquivalentEur('studio'), 74);
   assert.equal(yearlySavingsEur('studio'), 180);
   assert.equal(monthlyCredits('studio'), 600);
-  assert.equal(outputTranslation('studio'), '~160 full Reels/mo');
+  assert.equal(outputTranslation('studio'), '120 full scripts/mo');
   assert.equal(rolloverLabel('studio'), '1-month credit rollover');
 
   assert.equal(formatEurCents(18000, { trimWholeEuros: true }), '€180');
@@ -288,4 +288,58 @@ test('resolveInitialPublicRoute decouples anonymous landing and legal routes whi
     hasLocalSupabaseSessionHint(['sb-projectref-auth-token'], () => '{}'),
     false
   );
+});
+
+test('all 8 locales keep public.json and workspace.json pricing math in exact 5 cr/script (10/36/120) parity and localize visual timecodes', () => {
+  const locales = ['en', 'de', 'ro', 'es', 'fr', 'it', 'pt', 'ru'] as const;
+  const expectedStarter = Math.floor(PLAN_CATALOG.starter.monthlyCredits / TOOL_CREDIT_WEIGHTS.script_generate);
+  const expectedPro = Math.floor(PLAN_CATALOG.pro.monthlyCredits / TOOL_CREDIT_WEIGHTS.script_generate);
+  const expectedStudio = Math.floor(PLAN_CATALOG.studio.monthlyCredits / TOOL_CREDIT_WEIGHTS.script_generate);
+  assert.equal(expectedStarter, 10);
+  assert.equal(expectedPro, 36);
+  assert.equal(expectedStudio, 120);
+
+  for (const locale of locales) {
+    const publicJson = JSON.parse(
+      fs.readFileSync(path.join(ROOT_DIR, `src/i18n/locales/${locale}/public.json`), 'utf8')
+    );
+    const workspaceJson = JSON.parse(
+      fs.readFileSync(path.join(ROOT_DIR, `src/i18n/locales/${locale}/workspace.json`), 'utf8')
+    );
+
+    const creditTranslation = String(publicJson?.public?.landing?.pricing?.creditTranslation ?? '');
+    assert.match(creditTranslation, /\b5\b/, `${locale}/public.json creditTranslation must state 5 credits per full script`);
+    assert.doesNotMatch(creditTranslation, /\b1\s+(credit|crédit|crédito|credito|Kredit|кредит)/i, `${locale}/public.json must not claim 1 credit = 1 full script`);
+
+    const starterHint = String(publicJson?.public?.landing?.pricing?.plans?.starter?.outputHint ?? '');
+    const proHint = String(publicJson?.public?.landing?.pricing?.plans?.pro?.outputHint ?? '');
+    const studioHint = String(publicJson?.public?.landing?.pricing?.plans?.studio?.outputHint ?? '');
+    assert.match(starterHint, /\b10\b/, `${locale}/public.json starter outputHint must be 10`);
+    assert.match(proHint, /\b36\b/, `${locale}/public.json pro outputHint must be 36`);
+    assert.match(studioHint, /\b120\b/, `${locale}/public.json studio outputHint must be 120`);
+    assert.doesNotMatch(`${starterHint} ${proHint} ${studioHint}`, /~?(15|30|50|70|160|180)\b/);
+
+    const visualPreview = publicJson?.public?.landing?.carousel?.previews?.visual ?? {};
+    assert.ok(visualPreview.frame1Time, `${locale}/public.json missing visual.frame1Time`);
+    assert.ok(visualPreview.frame2Time, `${locale}/public.json missing visual.frame2Time`);
+    assert.ok(visualPreview.frame3Time, `${locale}/public.json missing visual.frame3Time`);
+
+    const wsStarterH0 = String(workspaceJson?.planCatalog?.starter?.h0 ?? '');
+    const wsProH0 = String(workspaceJson?.planCatalog?.pro?.h0 ?? '');
+    const wsStudioH0 = String(workspaceJson?.planCatalog?.studio?.h0 ?? '');
+    assert.match(wsStarterH0, /\b10\b/, `${locale}/workspace.json starter h0 must match 10 scripts`);
+    assert.match(wsProH0, /\b36\b/, `${locale}/workspace.json pro h0 must match 36 scripts`);
+    assert.match(wsStudioH0, /\b120\b/, `${locale}/workspace.json studio h0 must match 120 scripts`);
+    assert.doesNotMatch(`${wsStarterH0} ${wsProH0} ${wsStudioH0}`, /~?(15|50|160)\s+(full|volle|Reels|полных)/i);
+
+    if (locale === 'ru') {
+      assert.equal(visualPreview.frame1Time, '0–3с');
+      assert.equal(visualPreview.frame2Time, '3–12с');
+      assert.equal(visualPreview.frame3Time, '12–28с');
+      const proLeadIn = String(publicJson?.public?.landing?.pricing?.plans?.pro?.leadIn ?? '');
+      const studioLeadIn = String(publicJson?.public?.landing?.pricing?.plans?.studio?.leadIn ?? '');
+      assert.match(proLeadIn, /«Старт»/);
+      assert.match(studioLeadIn, /Creator Pro/);
+    }
+  }
 });

@@ -280,14 +280,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 
   const addButtonLabel =
     isShotList || activeFormat === 'cinematic_visual'
-      ? 'Add Shot'
+      ? t('studio:desktopCanvas.addButtons.shot')
       : isHybridStoryboard
-        ? 'Add Storyboard Beat'
+        ? t('studio:desktopCanvas.addButtons.storyboardBeat')
         : isDualRoleScript
-          ? 'Add Dialogue Beat'
+          ? t('studio:desktopCanvas.addButtons.dialogueBeat')
           : activeFormat === 'custom_plan'
-            ? 'Add Block'
-            : 'Add Beat';
+            ? t('studio:desktopCanvas.addButtons.block')
+            : t('studio:desktopCanvas.addButtons.beat');
 
   const handleCopyFullSpoken = async () => {
     const text = formatFullSpokenCopyText(script.timeline, script.full_spoken_script);
@@ -3470,7 +3470,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
         const spokenVal = beat.spokenScript || beat.voiceover || '';
         const beatWords = computeBeatWordCount(beat);
         const beatPace = beatPaceById.get(beat.id);
-        const isDragging = beatPace?.status === 'dragging';
+        const paceCategory = beatPace?.paceCategory ?? 'empty';
+        const paceBadgeLabel =
+          paceCategory === 'slow'
+            ? t('studio:auto.slow')
+            : paceCategory === 'on_pace'
+              ? t('studio:auto.onPace')
+              : paceCategory === 'fast'
+                ? t('studio:auto.fast')
+                : '';
         const isFocused = focusedBeatId === beat.id;
         const cuesExpanded = Boolean(expandedCuesByBeatId[beat.id]);
         const filledCuesCount = countFilledProductionCues(beat);
@@ -3529,12 +3537,18 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     ·
                   </span>
                   <span
+                    data-testid={`desktop-beat-pace-badge-${idx}`}
+                    data-pace-category={paceCategory}
                     className={`font-mono text-[11px] tabular-nums whitespace-nowrap ${
-                      isDragging ? 'text-[#38bdf8]' : 'text-[#8a8f98]'
+                      paceCategory === 'fast'
+                        ? 'text-[#38bdf8]'
+                        : paceCategory === 'on_pace'
+                          ? 'text-[#d0d6e0]'
+                          : 'text-[#8a8f98]'
                     }`}
                   >
                     {beatWords}w{beatPace ? ` · ~${beatPace.estimatedSeconds}s` : ''}
-                    {isDragging ? t('studio:auto.slow') : ''}
+                    {paceBadgeLabel ? ` ${paceBadgeLabel}` : ''}
                   </span>
                 </span>
                 {spokenVal.trim() && (

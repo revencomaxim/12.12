@@ -121,6 +121,7 @@ import { computePerformancePlaybookAnalytics } from './utils/performancePlaybook
 import { computeRadarNicheSignature } from './utils/videoRadarNicheUtils';
 import {
   convertTypedAgentScriptToBlueprint,
+  validateStructuredScriptImport,
   extractTypedScriptFromAssistantText,
   mapProductionFormatToAgentFormat,
   syncScriptSpokenFieldsFromTimeline,
@@ -4209,6 +4210,7 @@ export default function App() {
 
   // Tracks whether the user has explicitly selected a script in this session so initial cloud hydration never snaps back
   const userSelectedScriptRef = useRef(false);
+  const pendingCloudActiveScriptIdRef = useRef<string | null>(null);
   const workspacePendingOverridesRef = useRef<Partial<Omit<WorkspaceCloudState, 'updatedAt'>>>({});
 
   const [liveVoiceActive, setLiveVoiceActive] = useState(false);
@@ -4351,8 +4353,11 @@ export default function App() {
 
   const handleSelectScript = (id: string, recordActivity = false) => {
     userSelectedScriptRef.current = true;
+    pendingCloudActiveScriptIdRef.current = null;
     activeScriptIdRef.current = id;
     setActiveScriptId(id);
+    setDocsSelectedScriptId(id);
+    setAutoSelectShelfScriptId(id);
     if (recordActivity) {
       setShowCreateLaunchpad(false);
     }
@@ -4910,12 +4915,22 @@ export default function App() {
         }
         setSavedScripts(nextScripts);
         setActiveScriptId((curr) => {
-          const safeId = pickSafeActiveScriptId(nextScripts, curr, { preferNonArchived: false });
+          const preferredId = userSelectedScriptRef.current
+            ? activeScriptIdRef.current || curr
+            : pendingCloudActiveScriptIdRef.current || activeScriptIdRef.current || curr;
+          const safeId = pickSafeActiveScriptId(nextScripts, preferredId, {
+            preferNonArchived: false,
+          });
+          if (pendingCloudActiveScriptIdRef.current && safeId === pendingCloudActiveScriptIdRef.current) {
+            pendingCloudActiveScriptIdRef.current = null;
+          }
           activeScriptIdRef.current = safeId;
           return safeId;
         });
         setDocsSelectedScriptId((curr) =>
-          pickSafeActiveScriptId(nextScripts, curr, { preferNonArchived: true })
+          pickSafeActiveScriptId(nextScripts, activeScriptIdRef.current || curr, {
+            preferNonArchived: true,
+          })
         );
       },
       onStyles: (cloudStyles) => {
@@ -5565,6 +5580,12 @@ export default function App() {
             setActiveStyleId(cloudSettings.activeStyleId);
           }
           if (cloudSettings.activeScriptId && !userSelectedScriptRef.current) {
+            const matchedInLoaded = savedScriptsRef.current.some(
+              (s) => s.id === cloudSettings.activeScriptId
+            );
+            if (!matchedInLoaded) {
+              pendingCloudActiveScriptIdRef.current = cloudSettings.activeScriptId;
+            }
             const safeInitialId = pickSafeActiveScriptId(
               savedScriptsRef.current,
               cloudSettings.activeScriptId,
@@ -8891,15 +8912,18 @@ export default function App() {
 
     let nextScript: ScriptBlueprint | null = null;
 
-    // 1. Primary Lossless Path: Direct TypedAgentScriptPayload handoff (100% verbatim, zero destructive rewrite)
+    // 1. Primary Lossless Path: Direct TypedAgentScriptPayload handoff (validated & sanitized)
     if (options?.typedScript && options.typedScript.sections.length > 0) {
-      nextScript = convertTypedAgentScriptToBlueprint({
-        payload: options.typedScript,
-        brandName,
-        dayNumber,
-        seriesTotal,
-        sourceChatNodeId: options.sourceChatNodeId,
-      });
+      const validation = validateStructuredScriptImport(options.typedScript);
+      if (validation.valid) {
+        nextScript = convertTypedAgentScriptToBlueprint({
+          payload: options.typedScript,
+          brandName,
+          dayNumber,
+          seriesTotal,
+          sourceChatNodeId: options.sourceChatNodeId,
+        });
+      }
     } else if (options?.readyProject?.hasValidDeliverable && options.readyProject.items.length >= 2) {
       // 2. Structured Ready Post card conversion (synced with lossless spoken fields)
       const converted = readyProjectToScriptBlueprint({
@@ -8914,7 +8938,7 @@ export default function App() {
         ...syncScriptSpokenFieldsFromTimeline(converted.timeline),
       };
     } else if (rawContent) {
-      // 3. Deterministic Lossless Text-to-TypedScript Extraction (NEVER wipes spoken lines via secondary AI rewrite)
+      // 3. Deterministic Lossless Text-to-TypedScript Extraction (validated to reject corrupted imports)
       const formatOverride = options?.productionFormat
         ? mapProductionFormatToAgentFormat(options.productionFormat, true)
         : undefined;
@@ -8923,13 +8947,16 @@ export default function App() {
         explicitFormat: formatOverride,
         titleHint: title || 'AI Script Draft',
       });
-      nextScript = convertTypedAgentScriptToBlueprint({
-        payload: extractedTyped,
-        brandName,
-        dayNumber,
-        seriesTotal,
-        sourceChatNodeId: options?.sourceChatNodeId,
-      });
+      const validation = validateStructuredScriptImport(extractedTyped);
+      if (validation.valid) {
+        nextScript = convertTypedAgentScriptToBlueprint({
+          payload: extractedTyped,
+          brandName,
+          dayNumber,
+          seriesTotal,
+          sourceChatNodeId: options?.sourceChatNodeId,
+        });
+      }
     }
 
     if (!nextScript) return;
@@ -15356,11 +15383,11 @@ export default function App() {
     handleOpenFullBriefForReel(reel);
   };
 
-  const handleBriefModalScriptGenerated = (
+  const handleBriefModalScriptGenerated = async (
     rawScript: unknown,
     sourceReelOverride?: GlobalReelItem | null,
     options?: { openInVideoEditor?: boolean }
-  ) => {
+  ): Promise<void> => {
     const sourceReel =
       sourceReelOverride !== undefined
         ? sourceReelOverride
@@ -15369,6 +15396,21 @@ export default function App() {
       existingCount: savedScriptsRef.current.filter((s) => !s.archived).length,
       seriesTotal: productionSettingsRef.current.seriesTotal || 30,
     });
+
+    if (!finalScript?.title?.trim() || !Array.isArray(finalScript.sections) || finalScript.sections.length === 0) {
+      throw new Error('Generated script was incomplete. Please try again.');
+    }
+
+    if (googleUserRef.current?.emailVerified) {
+      const savePromise = saveScriptToCloud(googleUserRef.current.uid, finalScript);
+      trackCloudWrite(
+        'scripts',
+        finalScript.id,
+        savePromise,
+        'Failed to save adapted script to cloud.'
+      );
+      await savePromise;
+    }
 
     if (sourceReel) {
       const subtitle = `@${sourceReel.creator_handle} · ${formatCompactMetric(sourceReel.views)} views`;
@@ -15420,15 +15462,6 @@ export default function App() {
       openInVideoEditor: options?.openInVideoEditor,
     });
     showPipelineToast(finalScript.title, 'script');
-
-    if (googleUserRef.current?.emailVerified) {
-      trackCloudWrite(
-        'scripts',
-        finalScript.id,
-        saveScriptToCloud(googleUserRef.current.uid, finalScript),
-        'Failed to save adapted script to cloud.'
-      );
-    }
   };
 
   const handleSaveGuidedStudioScript = (

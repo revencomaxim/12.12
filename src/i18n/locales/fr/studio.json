@@ -742,6 +742,8 @@
     "showInspectorSettings": "Afficher Inspecteur / Paramètres",
     "showReelsHud": "Afficher le HUD Reels",
     "slow": "· Lent",
+    "onPace": "· Bon rythme",
+    "fast": "· Rapide",
     "sourceClipProjectFileOptional": "Clip source / Fichier projet (Optionnel)",
     "speakIdea": "Dicter l'idée",
     "speech": "Discours",
@@ -904,7 +906,7 @@
     "idea": "Idée",
     "ideaSetup": "Idée et Setup",
     "ideaSparks": "Étincelles d'idées",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "length": "Durée",
     "lockedToYourTab1Idea": "Verrouillé sur votre idée de l'onglet 1",
     "mustIncludeLineOrDetail": "Ligne ou détail indispensable",
@@ -945,7 +947,7 @@
     "proofCue": "Indice de preuve",
     "provenBlueprint": "Blueprint éprouvé",
     "quickSetupOptions": "Options de configuration rapide",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "referenceBeatContext": "Contexte du beat de référence",
     "referenceBeatContext2": "Contexte du Beat de référence",
     "referenceHookRule": "Règle du hook de référence :",
@@ -1075,13 +1077,13 @@
     "eGAlexBrandLead": "ex: Alex (Responsable marque)",
     "feedbackActivity": "Activité de feedback (",
     "goal": "Objectif :",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "leaveScriptFeedback": "Laisser un feedback sur le script",
     "noCommentsYetSelectAnyBeat": "Aucun commentaire. Sélectionnez un beat à gauche ou laissez une note globale sur le script ci-dessus.",
     "onScreenText": "Texte à l'écran",
     "overallScript": "Script global",
     "postFeedback": "Publier le feedback",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "requestChanges": "Demander des modifications",
     "scriptBlueprint": "Plan du script",
     "tapAnyBeatToLeaveTime": "Appuyez sur n'importe quel beat pour laisser des notes horodatées",
@@ -1254,7 +1256,14 @@
     "voiceoverSyncCue": "Indication synchro voix off",
     "whooshRiserOrHardCut": "Whoosh, riser ou coupe franche...",
     "wideLowAngleGimbalPushIn": "Plan large contre-plongée, push-in gimbal 24mm, parallaxe subtile...",
-    "writeYourVerbatimSpokenLinesHere": "Écrivez vos lignes parlées verbatim ici (une respiration par ligne)..."
+    "writeYourVerbatimSpokenLinesHere": "Écrivez vos lignes parlées verbatim ici (une respiration par ligne)...",
+    "addButtons": {
+      "shot": "Ajouter un plan",
+      "storyboardBeat": "Ajouter un beat storyboard",
+      "dialogueBeat": "Ajouter une réplique",
+      "block": "Ajouter un bloc",
+      "beat": "Ajouter un beat"
+    }
   },
   "desktopInspector": {
     "activeBeat01Text": "Texte du Beat 01 actif :",
@@ -1284,7 +1293,14 @@
     "socialCaption": "Légende réseaux sociaux",
     "socialCaption2": "Légende réseaux sociaux",
     "targetLength": "Durée cible",
-    "whatSingleOutcomeShouldThisEpisode": "Quel résultat unique cet épisode doit-il générer ?"
+    "whatSingleOutcomeShouldThisEpisode": "Quel résultat unique cet épisode doit-il générer ?",
+    "tabs": {
+      "brief": "Brief",
+      "shoot": "Plans",
+      "caption": "Légende",
+      "edit": "Montage",
+      "results": "Résultats"
+    }
   },
   "dictation": {
     "allowMic": "Autoriser le micro...",
@@ -1309,7 +1325,17 @@
   "directorPulse": {
     "directorPulse": "Director Pulse",
     "nextSuggestion": "Suggestion suivante",
-    "previousSuggestion": "Suggestion précédente"
+    "previousSuggestion": "Suggestion précédente",
+    "openResults": "Voir les résultats",
+    "runMove": "Lancer l’action",
+    "categories": {
+      "competitor_breakout": "Percée concurrente",
+      "log_posted_results": "Bilan résultats",
+      "starter_war_room": "Configuration rapide",
+      "stalled_drafts": "Débloquer le pipeline",
+      "taste_radar_match": "Affinité de style",
+      "default": "Prochaine action"
+    }
   },
   "expressChips": {
     "contrarian_tutorial": {
@@ -1396,13 +1422,13 @@
       "step2": "Adaptation de l'angle à votre ADN de créateur",
       "step3": "Rédaction des beats de tournage et 3 hooks viraux"
     },
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "length": "Durée",
     "livePerformanceLoopActiveAutoApplied": "Boucle de performance active · Appliquée au prochain script",
     "n1PickAProvenViralStructure": "1. Choisissez une structure virale éprouvée pour votre niche",
     "openEditableStarterDraftInStudio": "Ouvrir le brouillon modifiable dans Studio",
     "originalHook": "Hook original :",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "scriptVideoEditor": "Script → Éditeur vidéo",
     "shootFormat": "Format de tournage",
     "shootStyles": {
@@ -2016,7 +2042,18 @@
     "pickAProjectTypeToStart": "Choisissez un type de projet — chaque projet centralise vos scripts, dialogues, plans, storyboards et notes de montage.",
     "resumeOrBrowseProjectHistory": "Reprendre ou parcourir l'historique",
     "voiceBrainstorm": "Brainstorm vocal",
-    "whatDoYouWantToCreate": "Que voulez-vous créer ?"
+    "whatDoYouWantToCreate": "Que voulez-vous créer ?",
+    "recentlyEdited": "Modifié récemment",
+    "justNow": "À l’instant",
+    "stages": {
+      "idea": "Idée",
+      "scripting": "Rédaction",
+      "ready_to_film": "Prêt à tourner",
+      "filmed": "Tourné",
+      "editing": "Montage",
+      "posted": "Publié",
+      "in_progress": "En cours"
+    }
   },
   "learningAnalyzer": {
     "activeAiMemory": "Mémoire IA active",
@@ -2261,7 +2298,7 @@
     "eG920": "ex. 920",
     "eGDirect2SecondContrarian": "ex. Hook contrarien direct de 2s a doublé les enregistrements",
     "howDidThisVideoPerform": "Quelles ont été les performances de cette vidéo ?",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "n10SecondPostPublishCheckIn": "Check-in post-publication de 10s",
     "newFollowers": "Nouveaux abonnés",
     "optional": "(optionnel)",
@@ -2280,7 +2317,7 @@
       }
     },
     "postPublish10SecondCheckIn": "Check-in de 10 secondes après publication",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "saves": "Enregistrements",
     "shares": "Partages",
     "trainsAiPlaybook": "(entraîne l'AI Playbook)",
@@ -2441,7 +2478,7 @@
     "igSafeZones": "Zones de sécurité IG",
     "kept": "conservé ·",
     "label": "→",
-    "linkedLdquo": "Lié : &ldquo;",
+    "linkedLdquo": "Lié : “",
     "livePreviewExport": "Prévisualisation & export",
     "localMp3Wav": ".MP3 / .WAV local",
     "lufs": "LUFS →",
@@ -2466,14 +2503,14 @@
     "pause": "Pause",
     "play": "Lecture",
     "proSettingsFormats": "Paramètres & formats pro",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToExport": "Prêt à exporter",
     "relinkVideoFile": "Relier fichier vidéo",
     "relinkYourRawLocalClipTo": "Reliez votre clip local brut pour restaurer vos coupes et sous-titres sans relancer l'IA.",
     "removeMusicTrack": "Supprimer la piste musicale",
     "resolutionFps14LufsFcpxmlSrt": "Résolution, FPS, -14 LUFS, .FCPXML, .SRT, .WAV & Cut Sheet",
     "restore": "Restaurer",
-    "rsquo": "&rsquo;)",
+    "rsquo": "’)",
     "run": "Exécuter",
     "runs100LocallyInYourBrowser": "S'exécute 100% localement dans votre navigateur — coupe les silences, polit la voix, ajoute des sous-titres et exporte en MP4.",
     "savedRoughCutFound": "Rough Cut enregistré trouvé (",
@@ -2593,7 +2630,7 @@
     "guidedScript": "Script guidé",
     "inspectorSettings": "Inspecteur / Paramètres",
     "keep": "Garder",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "learnedPreferencesGoldenExamples": "Préférences apprises & exemples types",
     "library": "Bibliothèque",
     "load7SlideCarouselInPhoto": "Charger le carrousel 7 slides dans le designer",
@@ -2621,7 +2658,7 @@
     "productionStudio": "Studio de production",
     "productionStudioShelves": "Étagères du Studio de production",
     "quickDraft": "Brouillon rapide",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToWrite": "Prêt à écrire",
     "redoAdjust": "Refaire / Ajuster",
     "redoAdjustScript": "Refaire / Ajuster le script",
@@ -2933,5 +2970,22 @@
     "closeFullPreview": "Fermer l'aperçu",
     "visualNoteFullPreview": "Aperçu de la note visuelle",
     "visualNotes": "Notes visuelles ("
+  },
+  "pacing": {
+    "emptyDraft": "Brouillon vide",
+    "underTargetLength": "Sous la durée cible",
+    "overPacingBudget": "Au-dessus du rythme cible",
+    "onTargetCadence": "Rythme optimal",
+    "overBudgetPct": "Trop long +{{pct}}%",
+    "tightPct": "Serré +{{pct}}%",
+    "checkCraft": "Vérifier le style",
+    "slopCount": "{{count}} tics IA",
+    "promoCount": "{{count}} promo",
+    "flatCadence": "Rythme plat",
+    "slowOpener": "Début lent",
+    "onPaceZeroSlop": "Bon rythme · 0 tic IA"
+  },
+  "referenceBadge": {
+    "adaptedFrom": "Adapté de @{{handle}}"
   }
 }

@@ -703,6 +703,53 @@
       "title": "Профиль автора, Voice DNA и оборудование",
       "description": "Управляйте нишей, стилем речи, ДНК аудитории и съёмочным оборудованием в разделе «Профиль и ДНК».",
       "openBtn": "Открыть Профиль и ДНК"
+    },
+    "calibrationMemory": {
+      "statusCompleted": "Откалибровано",
+      "statusSkipped": "Пропущено пока",
+      "statusNotStarted": "Еще не откалибровано",
+      "notRecorded": "Не записано",
+      "guestPreview": "Гостевой режим",
+      "userPrefix": "Пользователь {{id}}",
+      "fields": {
+        "instagram": "Instagram",
+        "niches": "Ниши",
+        "skills": "Навыки",
+        "businessModel": "Бизнес-модель",
+        "growthGoal": "Цель роста",
+        "cadence": "Частота",
+        "focusBottleneck": "Главный барьер",
+        "audience": "Аудитория"
+      },
+      "growthObjectives": {
+        "viral-views": "Вирусные просмотры и охват",
+        "followers-subscribers": "Подписчики и аудитория",
+        "high-ticket-clients": "Клиенты и продажи",
+        "watch-time-retention": "Удержание и досмотры",
+        "stronger-ctas": "Сильные CTA и конверсия"
+      },
+      "bottlenecks": {
+        "opening-hooks": "Хуки 0–3с",
+        "mid-retention-drop": "Просадка в середине видео",
+        "idea-drought": "Нехватка идей",
+        "weak-ctas": "Слабые CTA на конверсию",
+        "publishing-consistency": "Регулярность публикаций"
+      },
+      "cadences": {
+        "2–3 posts / week": "2–3 поста / неделю",
+        "3–4 posts / week": "3–4 поста / неделю",
+        "5 posts / week": "5 постов / неделю",
+        "Daily (7 posts / week)": "Ежедневно (7 постов / неделю)"
+      }
+    },
+    "dedup": {
+      "dmSimulatorLinkTitle": "Симулятор Instagram DM-бота",
+      "dmSimulatorLinkDesc": "Тестирование вебхука и входящих Reel DM находится во вкладке Интеграции.",
+      "openIntegrationsTabBtn": "Открыть Интеграции",
+      "profileCalibrationLinkTitle": "Ниша, Голос ДНК и калибровка VideoRadar",
+      "profileCalibrationLinkDesc": "Управляйте нишей, интересами и калибровкой VideoRadar в Профиль → Личность и голос.",
+      "openProfileDnaBtn": "Открыть Профиль и ДНК",
+      "backupInSettingsNote": "Полный бэкап (.json экспорт и восстановление) находится здесь в Настройках студии."
     }
   },
   "voiceDna": {

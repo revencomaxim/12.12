@@ -248,6 +248,7 @@ import {
   filterDiscoveredReferenceVideos,
   isDiagnosticTabooRecallPrompt,
   reconcileClaimedRuntimeAndWordCounts,
+  reconcileHookWordCounts,
   sanitizeAgentOutputHygiene,
   sanitizePayloadStringsForTaboo,
   shouldTriggerExternalVideoSearch,
@@ -298,6 +299,7 @@ import {
   classifyAgentTurnReasoning,
   detectStrictAgentScriptFormat,
   extractTypedScriptFromAssistantText,
+  isExplicitHookOnlyRequest,
   isLikelyScriptDraftReply,
   resolveBoardContextScope,
   type ApprovedStrategyBrief,
@@ -499,6 +501,7 @@ import { buildArchetypeAndMasteryPromptLine } from './src/utils/creatorMasteryPr
 import {
   YOUTUMAX_PRODUCT_MAP_PROMPT,
   applyGlobalAgentSafetyGuard,
+  detectUnsupportedExternalActionBoundary,
   routeDynamicPlaybookModules,
 } from './server/aiPlaybookRouter.ts';
 import {
@@ -14529,10 +14532,12 @@ ${transcriptBlock}`;
           ? req.query.profileId.trim()
           : identity.profileId;
       const nicheHint = typeof req.query.niche === 'string' ? req.query.niche.trim().slice(0, 100) : '';
+      const langParam = typeof req.query.lang === 'string' ? req.query.lang.trim().slice(0, 12) : '';
       const result = await getProactiveDirectorNudges({
         userId: identity.userId,
         profileId,
         nicheHint,
+        lang: langParam || undefined,
       });
       return res.json(result);
     } catch (err) {
@@ -14870,6 +14875,9 @@ ${normalizedSourceHooks
         activeView,
         activeViewSubTab,
         activeViewContext,
+        activeScriptId,
+        activeScriptTitle,
+        activeScriptContext,
         selectedContext,
         recentActions,
         workspaceSummary,
@@ -15253,14 +15261,65 @@ ${normalizedSourceHooks
             .join(' -> ')
         : '';
       const safeSummary =
-        typeof workspaceSummary === 'string' ? workspaceSummary.trim().slice(0, 2000) : '';
+        typeof workspaceSummary === 'string' ? workspaceSummary.trim().slice(0, 2600) : '';
+      const safeActiveScriptId =
+        typeof activeScriptId === 'string' && activeScriptId.trim()
+          ? activeScriptId.trim().slice(0, 120)
+          : '';
+      const safeActiveScriptTitle =
+        typeof activeScriptTitle === 'string' && activeScriptTitle.trim()
+          ? activeScriptTitle.trim().slice(0, 140)
+          : '';
+      const safeActiveScriptContext =
+        typeof activeScriptContext === 'string' && activeScriptContext.trim()
+          ? activeScriptContext.trim().slice(0, 3000)
+          : '';
+
+      // Early Deterministic Boundary Check for unsupported external actions (direct IG/TikTok/YT posting, auto-DM, clicking UI buttons)
+      // Short-circuits BEFORE Branch A Strategy Brief generation across all 8 locales.
+      const unsupportedExternalBoundary = detectUnsupportedExternalActionBoundary(
+        cleanMessage,
+        earlyCopilotUiLang
+      );
+      if (unsupportedExternalBoundary.matched && unsupportedExternalBoundary.reply) {
+        await refundBrainTurnIfPending('unsupported_external_action_boundary');
+        const boundaryPayload = {
+          reply: unsupportedExternalBoundary.reply,
+          steps: [],
+          mutations: [],
+          actions_executed: [],
+          pendingConfirmations: [],
+          nextMoveChips: [],
+          proposedPreferences: [],
+          citations: [],
+          discoveredVideos: [],
+          actions: [],
+          suppressActionCards: true,
+          resolvedContextMode: intentClassification.mode,
+          resolvedBoardScope: effectiveBoardScope,
+          reasoningIntent: 'boundary_refusal',
+          rollingSummary: typeof rollingSummary === 'string' ? rollingSummary : '',
+        };
+        if (wantsStream) {
+          if (!res.writableEnded) {
+            writeStreamEvent({ type: 'final', payload: boundaryPayload });
+            res.end();
+          }
+        } else {
+          res.json(boundaryPayload);
+        }
+        return;
+      }
 
       // Detect Instagram Story sequence requests (ephemeral 3-5 frame Stories, NOT Reel concepts)
       const wantsInstagramStories = detectInstagramStoryRequest(cleanMessage);
+      // Detect explicit hook-only fast path requests across all 8 locales (NEVER force a 4-question full script interview)
+      const isHookOnlyFastPath = isExplicitHookOnlyRequest(cleanMessage);
 
       // Active Reasoning Branch A: 4-Question Brand-DNA Strategy Brief Card when Brainstorm Mode is ON or idea is raw/partial
       if (
         turnReasoning === 'brainstorm_questions' &&
+        !isHookOnlyFastPath &&
         !wantsInstagramStories &&
         !shouldTriggerExternalVideoSearch(cleanMessage) &&
         !/(?<![\p{L}\p{N}])(find|search|pull|discover|show|finde|suche|zeig|găsește|gaseste|caută|cauta|arată|arata|encuentra|busca|muestra|trouve\p{L}*|cherche\p{L}*|montre|trova|cerca|mostra|encontre|procure|busque|найди|поищи|ищи|покажи)\s+.*(reels?|videos?|clips?|рилс\p{L}*|видео|ролик\p{L}*|клип\p{L}*)(?![\p{L}\p{N}])/iu.test(
@@ -15925,11 +15984,24 @@ ${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
             })
           : '';
 
+      const activeOpenScriptPromptBlock = safeActiveScriptContext
+        ? `PRIMARY OPEN DOCUMENT IN SCRIPT STUDIO (Active Script ID: ${safeActiveScriptId || 'open'}${
+            safeActiveScriptTitle ? ` · "${safeActiveScriptTitle}"` : ''
+          }):\nPrioritize this open script when the user refers to "this script", "my script", "the hook", "Beat 01", or asks to rewrite/audit/shorten it — ignore unrelated older pinned reels unless explicitly referenced.\n${safeActiveScriptContext}`
+        : '';
+
       const activeWorkspaceBlock = isDiscoveryMode
-        ? [strictThreeTierBlock, safeCopilotNervousSystem, pass4PolicyBlocks, copilotVaultHooksBlock]
+        ? [
+            activeOpenScriptPromptBlock,
+            strictThreeTierBlock,
+            safeCopilotNervousSystem,
+            pass4PolicyBlocks,
+            copilotVaultHooksBlock,
+          ]
             .filter(Boolean)
             .join('\n\n')
         : [
+            activeOpenScriptPromptBlock,
             strictThreeTierBlock,
             copilotBrainBlock,
             copilotPreferenceDetectionPrompt,
@@ -15982,10 +16054,15 @@ ${YOUTUMAX_PRODUCT_MAP_PROMPT}`;
           )
         : '';
 
+      const hookOnlyFastPathDirective = isHookOnlyFastPath
+        ? 'HOOK-ONLY FAST PATH: The user explicitly asked for hook(s) only. Deliver 3–5 immediately usable, punchy opening hooks in the user’s language RIGHT NOW. Do NOT run a 4-question Strategy Brief interview and do NOT write an unrequested full multi-beat script. End with a 1-line offer to expand their favorite hook into a full script if they want.'
+        : '';
+
       const volatileTurnContext = isDiscoveryMode
         ? [
             agentLangDirective,
             dynamicAgentPlaybook.promptBlock,
+            hookOnlyFastPathDirective,
             liveStrategistContext,
             discoveredVideos.length > 0
               ? `VERIFIED LIVE PLAYABLE VIDEOS MATCHING THIS REQUEST (cite their exact titles & URLs):\n${discoveredVideos
@@ -16007,6 +16084,7 @@ MANDATORY RESPONSE RULES:
         : [
             agentLangDirective,
             dynamicAgentPlaybook.promptBlock,
+            hookOnlyFastPathDirective,
             archetypeMasteryLine,
             liveStrategistContext,
             episodicMemoriesPromptBlock,
@@ -16261,8 +16339,12 @@ MANDATORY RESPONSE RULES:
           })
         );
 
+      // Gate Creator Memory persistence strictly behind confirmed/committed preferences
+      // (NEVER emit initialCreatorMemory on unconfirmed preference-proposal turns!).
       const syncedCreatorMemory =
-        copilotUpdatedPreferences?.creatorMemory || initialCreatorMemory;
+        copilotCommittedPreferences.length > 0 && copilotUpdatedPreferences?.creatorMemory
+          ? copilotUpdatedPreferences.creatorMemory
+          : undefined;
 
       // Fast (<5ms) Deterministic Post-Generation Policy Gate (Zero unconditional Pass-4 rewrite tax!)
       const copilotIsTabooRecall = isDiagnosticTabooRecallPrompt(cleanMessage);
@@ -16281,7 +16363,7 @@ MANDATORY RESPONSE RULES:
                 ...detectDurablePreferenceProposals(cleanMessage, copilotBrainCtx?.dna, reqUiLanguage),
               ],
               copilotBrainCtx?.dna,
-              3,
+              5,
               reqUiLanguage
             );
 
@@ -16328,7 +16410,7 @@ MANDATORY RESPONSE RULES:
           copilotReconcileLang
         ).text;
       } else if (
-        /(?<![\p{L}\p{N}])\d+\s*(?:words?|wörter|worte|cuvinte|palabras?|mots?|parole|palavras?|слов[ао]?|seconds?|secs?|sekunden|secunde|segundos?|secondes?|secondi|секунд\p{L}*|wpm)(?![\p{L}\p{N}])/iu.test(
+        /(?<![\p{L}\p{N}])\d+\s*(?:w|words?|wörter|worte|cuvinte|palabras?|mots?|parole|palavras?|слов[ао]?|seconds?|secs?|sekunden|secunde|segundos?|secondes?|secondi|секунд\p{L}*|wpm)(?![\p{L}\p{N}])/iu.test(
           gatedReplyText
         )
       ) {
@@ -16339,6 +16421,9 @@ MANDATORY RESPONSE RULES:
           copilotReconcileLang
         ).text;
       }
+
+      // Deterministically fix LLM miscounts on quoted hooks (e.g. 6-word hook claimed as 7 words)
+      gatedReplyText = reconcileHookWordCounts(gatedReplyText).text;
 
       gatedReplyText = copilotBrainCtx
         ? applyBrainPolicy(gatedReplyText, copilotBrainCtx, {
@@ -16360,7 +16445,9 @@ MANDATORY RESPONSE RULES:
           : collectedMutations;
 
       const shouldAttachStructuredScript =
-        turnReasoning === 'direct_script' || isLikelyScriptDraftReply(gatedReplyText);
+        copilotProposedPreferences.length === 0 &&
+        !isHookOnlyFastPath &&
+        (turnReasoning === 'direct_script' || isLikelyScriptDraftReply(gatedReplyText));
 
       const rawStructuredScript: TypedAgentScriptPayload | undefined = shouldAttachStructuredScript
         ? extractTypedScriptFromAssistantText({
@@ -16458,19 +16545,23 @@ MANDATORY RESPONSE RULES:
         }
       }
 
+      const suppressActionCardsForTurn =
+        copilotProposedPreferences.length > 0 && !structuredScript;
+
       const finalPayload = {
         reply: gatedReplyText,
         steps: twoTierResult.steps,
         mutations: gatedMutations,
         actions_executed: collectedReceipts,
         pendingConfirmations: collectedPendingConfirmations,
-        nextMoveChips,
+        nextMoveChips: suppressActionCardsForTurn ? [] : nextMoveChips,
+        ...(suppressActionCardsForTurn ? { suppressActionCards: true } : {}),
         ...(undoBatchId ? { undoBatchId, undoActionCount } : {}),
         ...(persistedCloudThreadId ? { cloudThreadId: persistedCloudThreadId, threadTitle: persistedThreadTitle } : {}),
         ...(refinedVideoRetryChips.length > 0 ? { retrySearchChips: refinedVideoRetryChips } : {}),
         resolvedContextMode: intentClassification.mode,
         resolvedBoardScope: effectiveBoardScope,
-        reasoningIntent: turnReasoning,
+        reasoningIntent: isHookOnlyFastPath ? 'hook_only_fast_path' : turnReasoning,
         ...(structuredScript ? { structuredScript } : {}),
         ...(syncedCreatorMemory ? { updatedCreatorMemory: syncedCreatorMemory } : {}),
         ...(copilotProposedPreferences.length > 0
@@ -16522,7 +16613,8 @@ MANDATORY RESPONSE RULES:
       }
 
       // Strictly non-blocking post-final async episodic memory extraction (0ms delay on stream!)
-      if (!isDiscoveryMode && verifiedUserId && gatedReplyText) {
+      // Skip when unconfirmed preference proposals are pending Save-to-Brain so nothing persists pre-confirmation!
+      if (!isDiscoveryMode && verifiedUserId && gatedReplyText && copilotProposedPreferences.length === 0) {
         void extractAndUpsertEpisodicMemories({
           userId: verifiedUserId,
           profileId: verifiedProfileId,

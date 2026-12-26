@@ -955,7 +955,15 @@
     "viewBreakdown": "Ver desglose",
     "views": "VISTAS",
     "visualEditingEdge": "ESTILO VISUAL Y EDICIÓN",
-    "whyItOutperformed": "POR QUÉ FUNCIONÓ"
+    "whyItOutperformed": "POR QUÉ FUNCIONÓ",
+    "trendSignal": "SEÑAL TENDENCIA",
+    "outlierBadge": "{{score}} OUTLIER",
+    "tabs": {
+      "breakdown": "Desglose",
+      "visualBeatSheet": "Hoja de beats visuales",
+      "scriptBeatSheet": "Hoja de beats de guion",
+      "transcriptCaption": "Transcripción y caption"
+    }
   },
   "reelsResearchFeed": {
     "adaptingVideoradarTo": "Adaptando VideoRadar a",
@@ -1045,7 +1053,10 @@
     "upgradeToStarter2": "Pasar a Starter (",
     "videoradarControls": "Controles de VideoRadar",
     "youVeReachedThe12Video": "Has alcanzado la vista previa gratuita de 12 videos",
-    "yourNicheFeed": "Tu feed de nicho"
+    "yourNicheFeed": "Tu feed de nicho",
+    "creditsBadge": "{{count}} cr",
+    "videoSingular": "video",
+    "videoPlural": "videos"
   },
   "referenceVault": {
     "activeBlueprint": "Blueprint activo",
@@ -1473,7 +1484,8 @@
     "startHereAdaptToYourDna": "Empieza aquí: adáptalo a tu ADN",
     "tapForSound": "Toca para activar sonido",
     "views": "visualizaciones",
-    "views2": "VISUALIZACIONES"
+    "views2": "VISUALIZACIONES",
+    "trend": "TENDENCIA"
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Añadir URL de Reel",
@@ -1530,11 +1542,11 @@
       "topic": "Temas y marcas"
     },
     "setAsPrimaryNiche": "Establecer como nicho principal",
-    "shuffleMix": "Mezcla aleatoria",
+    "shuffleMix": "Mezclar de nuevo",
     "smartMix": "Mezcla inteligente (",
     "sort": {
       "engagement_rate": "Interacción",
-      "fresh_mix": "Mezcla reciente",
+      "fresh_mix": "Mezcla fresca",
       "outlier_score": "Mayor impacto",
       "posted_at": "Más reciente",
       "views": "Más vistas"
@@ -1549,6 +1561,14 @@
       "formatNiche": "Formato, nicho y canales",
       "metrics": "Métricas y búsqueda por palabras",
       "tools": "Memoria del feed e importación"
+    },
+    "postedWithinOptions": {
+      "7": "Últimos 7 días",
+      "30": "Últimos 30 días",
+      "90": "Últimos 90 días",
+      "180": "Últimos 6 meses",
+      "365": "Último año",
+      "all": "Cualquier fecha"
     }
   },
   "weeklyPlan": {
@@ -1650,5 +1670,43 @@
   "videoRadar": {
     "langMixPill": "{{language}} + Internacional · 35%",
     "allLanguagesPill": "Todos los idiomas"
+  },
+  "videoFormats": {
+    "talking_head": {
+      "label": "A cámara",
+      "shortLabel": "A cámara"
+    },
+    "cinematic_broll": {
+      "label": "B-Roll cinematográfico",
+      "shortLabel": "B-Roll cine"
+    },
+    "voiceover_broll": {
+      "label": "Voz en off + B-Roll",
+      "shortLabel": "Voz en off + B-Roll"
+    },
+    "tutorial_breakdown": {
+      "label": "Tutorial / Desglose",
+      "shortLabel": "Tutorial / Guía"
+    },
+    "pov_day_in_life": {
+      "label": "POV / Día en mi vida",
+      "shortLabel": "POV / Rutina"
+    }
+  },
+  "searchBanner": {
+    "liveInstagram": "INSTAGRAM EN VIVO · {{liveN}} nuevos en vivo{{localSuffix}}{{tail}}",
+    "localLibrary": "BIBLIOTECA LOCAL · Mostrando {{shown}} de {{total}} en caché para «{{query}}»{{lane}}",
+    "libraryCachedSuffix": " + {{localN}} de biblioteca",
+    "laneSuffix": " · Carril: {{lane}}",
+    "pageSuffix": " (Página {{page}})",
+    "lanes": {
+      "popular": "Popular",
+      "recent": "Reciente",
+      "creator": "Creador",
+      "hashtag": "Hashtag",
+      "audio": "Audio",
+      "topic": "Tema",
+      "auto": "Auto"
+    }
   }
 }

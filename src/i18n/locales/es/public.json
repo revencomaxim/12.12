@@ -186,10 +186,13 @@
           "visual": {
             "frame1Label": "Primer plano gancho",
             "frame1Note": "28mm · mirada directa",
+            "frame1Time": "0–3s",
             "frame2Label": "Corte B-Roll",
             "frame2Note": "Plano cenital escritorio",
+            "frame2Time": "3–12s",
             "frame3Label": "Prueba en pantalla",
-            "frame3Note": "División antes / después"
+            "frame3Note": "División antes / después",
+            "frame3Time": "12–28s"
           }
         },
         "resumeAria": "Reanudar rotación automática",
@@ -233,7 +236,7 @@
         "billedMonthly": "Facturado cada mes · IVA incl. · Renovación automática · Cancela cuando quieras",
         "billedYearly": "Facturado {{total}}/año · IVA incl. · Renovación automática · Cancela cuando quieras",
         "checkoutError": "No se pudo iniciar la sesión de Stripe Checkout.",
-        "creditTranslation": "1 crédito = 1 guion completo · 2 créditos = storyboard 9:16 · Los packs extra no caducan",
+        "creditTranslation": "5 créditos = 1 guion completo · 5 créditos = frame storyboard 9:16 · Los packs extra no caducan",
         "creditsPerMonth": "{{credits}} créditos/mes",
         "freeForever": "€0 siempre",
         "heading": "Precios claros en EUR",
@@ -253,7 +256,7 @@
             "inc3": "Pulso del Canal (5 canales)",
             "leadIn": "Todo lo de Starter, más:",
             "name": "Creator Pro",
-            "outputHint": "~70 guiones completos"
+            "outputHint": "36 guiones completos"
           },
           "starter": {
             "audience": "Para creadores individuales semanales",
@@ -264,7 +267,7 @@
             "inc3": "Estudio de Guiones",
             "inc4": "1 canal monitorizado",
             "name": "Starter",
-            "outputHint": "~30 guiones completos"
+            "outputHint": "10 guiones completos"
           },
           "studio": {
             "audience": "Para equipos de creadores y agencias",
@@ -272,9 +275,9 @@
             "inc2": "20 canales monitorizados",
             "inc3": "Generación prioritaria",
             "inc4": "Factura B2B UE con IVA",
-            "leadIn": "Todo lo de Pro, más:",
+            "leadIn": "Todo lo de Creator Pro, más:",
             "name": "Studio",
-            "outputHint": "~180 guiones completos"
+            "outputHint": "120 guiones completos"
           }
         },
         "recommended": "Recomendado",

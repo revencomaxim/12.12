@@ -102,7 +102,7 @@
     "boardActionsFor": "Actions du tableau pour {{v1}}",
     "boardLibrary": "Bibliothèque de tableaux — {{v1}}",
     "boardOptions": "Options du tableau",
-    "brandDnaActive": "Brand ADN actif",
+    "brandDnaActive": "ADN de marque actif",
     "breakDownSaveWinningFacebook": "Décortiquer et enregistrer les publicités Facebook et Instagram gagnantes",
     "briefLocked": "Brief verrouillé",
     "cancelledNothingModified": "Annulé — aucune modification",
@@ -800,7 +800,8 @@
     "watch": "Regarder",
     "workspaceActions": "Actions de l'espace de travail (",
     "workspaceChangesReverted": "Modifications de l'espace de travail annulées",
-    "writeYourReusableAiPromptTemplate": "Rédigez votre modèle de prompt IA réutilisable..."
+    "writeYourReusableAiPromptTemplate": "Rédigez votre modèle de prompt IA réutilisable...",
+    "creatorFallback": "créateur"
   },
   "copilotSuggestions": {
     "bds-clean": {
@@ -2897,5 +2898,47 @@
     "workspaceUtilities": "Espace de travail & Utilitaires",
     "yourStrategyBoards": "Vos tableaux de stratégie (",
     "youtumaxAgentNavigation": "Navigation Agent YouTuMax"
+  },
+  "copilotPhases": {
+    "thinking": "Réflexion...",
+    "searching": "Recherche...",
+    "analyzing": "Analyse...",
+    "drafting": "Rédaction...",
+    "updating": "Mise à jour..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "Face caméra",
+      "shortLabel": "Face caméra",
+      "description": "Prise de parole directe face caméra avec repères de rythme."
+    },
+    "voiceover_broll": {
+      "label": "Voix off + B-Roll",
+      "shortLabel": "Voix off + B-Roll",
+      "description": "Narration en voix off associée à des plans de coupe B-Roll."
+    },
+    "hybrid": {
+      "label": "Hybride",
+      "shortLabel": "Hybride",
+      "description": "Séquences face caméra alternées avec des preuves visuelles B-Roll."
+    },
+    "cinematic_shot_list": {
+      "label": "Liste de plans cinématiques",
+      "shortLabel": "Plans cinématiques",
+      "description": "Séquence visuelle sans voix avec indications caméra et lumière."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "percée {{score}}x",
+    "viewsUnit": "{{views}}K+ vues",
+    "dissectLabel": "Décrypter {{metric}} de @{{handle}} et rédiger ma version",
+    "dissectPrompt": "Décrypte le Reel performant de @{{handle}} ({{shortcode}}, {{metric}}) et rédige mon accroche et mon angle selon mon ADN vocal.",
+    "refreshHooksLabel": "Retravailler les accroches de mes {{count}} brouillons bloqués cette semaine",
+    "refreshHooksSingleLabel": "Retravailler l’accroche de mon brouillon bloqué cette semaine",
+    "refreshHooksDetail": "Débloquer les brouillons restés en phase idée/script",
+    "refreshHooksPrompt": "Examine mes {{count}} brouillons en attente, renforce les accroches des 3 premières secondes et propose un planning de tournage cette semaine.",
+    "planShootsLabel": "Planifier mes 3 prochains tournages sur la timeline cette semaine",
+    "planShootsDetail": "Votre semaine à venir sur la timeline est disponible",
+    "planShootsPrompt": "Analyse ma niche et aide-moi à planifier 3 tournages à fort impact sur mon calendrier cette semaine."
   }
 }

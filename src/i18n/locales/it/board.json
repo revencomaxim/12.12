@@ -102,7 +102,7 @@
     "boardActionsFor": "Azioni bacheca per {{v1}}",
     "boardLibrary": "Libreria bacheche — {{v1}}",
     "boardOptions": "Opzioni bacheca",
-    "brandDnaActive": "Brand DNA attivo",
+    "brandDnaActive": "DNA Brand attivo",
     "breakDownSaveWinningFacebook": "Analizza e salva le inserzioni vincenti su Facebook e Instagram",
     "briefLocked": "Brief bloccato",
     "cancelledNothingModified": "Annullato — nessuna modifica",
@@ -800,7 +800,8 @@
     "watch": "Guarda",
     "workspaceActions": "Azioni Workspace (",
     "workspaceChangesReverted": "Modifiche al workspace ripristinate",
-    "writeYourReusableAiPromptTemplate": "Scrivi il tuo template di prompt AI riutilizzabile..."
+    "writeYourReusableAiPromptTemplate": "Scrivi il tuo template di prompt AI riutilizzabile...",
+    "creatorFallback": "creator"
   },
   "copilotSuggestions": {
     "bds-clean": {
@@ -2897,5 +2898,47 @@
     "workspaceUtilities": "Workspace e utility",
     "yourStrategyBoards": "Le tue board strategia (",
     "youtumaxAgentNavigation": "Navigazione YouTuMax Agent"
+  },
+  "copilotPhases": {
+    "thinking": "Elaborazione...",
+    "searching": "Ricerca...",
+    "analyzing": "Analisi...",
+    "drafting": "Scrittura...",
+    "updating": "Aggiornamento..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "Parlato in camera",
+      "shortLabel": "In camera",
+      "description": "Parlato diretto in camera con note discrete di ritmo."
+    },
+    "voiceover_broll": {
+      "label": "Voce fuori campo + B-Roll",
+      "shortLabel": "VO + B-Roll",
+      "description": "Narrazione abbinata a riprese visive e stacchi B-Roll."
+    },
+    "hybrid": {
+      "label": "Ibrido",
+      "shortLabel": "Ibrido",
+      "description": "Ancore parlate in camera alternate a B-Roll di prova visiva."
+    },
+    "cinematic_shot_list": {
+      "label": "Shot List cinematografica",
+      "shortLabel": "Shot List cine",
+      "description": "Sequenza visiva muta o solo musica con note di camera e luce."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "outlier {{score}}x",
+    "viewsUnit": "{{views}}K+ visualizzazioni",
+    "dissectLabel": "Analizza {{metric}} di @{{handle}} e scrivi la mia versione",
+    "dissectPrompt": "Analizza il Reel virale di @{{handle}} ({{shortcode}}, {{metric}}) e scrivi il mio hook e taglio nel mio Voice DNA.",
+    "refreshHooksLabel": "Rinnova gli hook delle mie {{count}} bozze ferme e pianifica questa settimana",
+    "refreshHooksSingleLabel": "Rinnova l’hook della mia bozza ferma e pianifica questa settimana",
+    "refreshHooksDetail": "Sblocca bozze ferme in fase idea/script",
+    "refreshHooksPrompt": "Rivedi le mie {{count}} bozze ferme, affila gli hook dei primi 3 secondi e proponi un piano di riprese per questa settimana.",
+    "planShootsLabel": "Pianifica le prossime 3 riprese nella Timeline di questa settimana",
+    "planShootsDetail": "La prossima settimana sulla Timeline è ancora libera",
+    "planShootsPrompt": "Guarda la mia nicchia e aiutami a programmare 3 riprese ad alto impatto sulla mia Timeline per questa settimana."
   }
 }

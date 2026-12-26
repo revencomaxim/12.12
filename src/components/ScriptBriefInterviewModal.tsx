@@ -45,6 +45,7 @@ import {
 import {
   applyBriefCopilotPatchToModalState,
   findLatestCopilotHydratablePatch,
+  hasBriefUpdateClaimText,
   looksLikeRawJsonLeak,
   mergeCopilotKeyPoints,
   normalizeCopilotAudioStyle,
@@ -54,6 +55,8 @@ import {
   resolveUnifiedBriefDnaContext,
   sanitizeCopilotIdeaOptions,
   sanitizeCopilotKeyPoints,
+  sanitizeCopilotSuggestedPatch,
+  stripFalseBriefUpdateClaimText,
   type BriefCopilotCurrentBriefSnapshot,
 } from '../utils/briefCopilotUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
@@ -202,7 +205,7 @@ export interface ScriptBriefInterviewModalProps {
     keyPoints?: string[];
   } | null;
   onClose: () => void;
-  onScriptGenerated: (script: unknown) => void;
+  onScriptGenerated: (script: unknown) => void | Promise<void>;
 }
 
 const DEFAULT_DELIVERY_PRESETS = [
@@ -2292,8 +2295,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     const effectiveTopic = (overrides?.topic ?? expressTopic).trim();
     const effectiveProof = (overrides?.proof ?? expressProof).trim();
     const effectiveKeyPoints = overrides?.keyPoints ?? briefKeyPoints;
-    const effectiveDeliveryFormat = overrides?.deliveryFormat ?? expressDeliveryFormat;
-    const effectiveFormatModeValue = overrides?.formatModeValue ?? expressFormatModeValue;
+    const normalizedModeDelivery = normalizeExpressModeAndDeliveryState({
+      adaptFormatId: expressAdaptFormatId,
+      deliveryFormat: overrides?.deliveryFormat ?? expressDeliveryFormat,
+      formatModeValue: overrides?.formatModeValue ?? expressFormatModeValue,
+      changedField: 'patch',
+    });
+    const effectiveDeliveryFormat = normalizedModeDelivery.deliveryFormat;
+    const effectiveFormatModeValue = normalizedModeDelivery.formatModeValue;
     const effectiveVideoGoal = overrides?.videoGoal ?? expressVideoGoal;
     const effectiveDurationMode = overrides?.durationMode ?? expressDurationMode;
 
@@ -2451,7 +2460,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         lastServerAbortSource = data.abortSource;
       }
 
-      if (!res.ok || !data?.script) {
+      if (!res.ok || !data?.script || typeof data.script !== 'object') {
         if (wasRefunded) {
           setGenerateRefundNotice(data?.refundNotice || 'No credits were charged.');
         }
@@ -2462,7 +2471,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         throw new Error(detail);
       }
 
-      onScriptGenerated(data.script);
+      await Promise.resolve(onScriptGenerated(data.script));
       onClose();
     } catch (err) {
       const classified = classifyScriptGenerationError(err, {
@@ -2984,7 +2993,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         ? parseBriefCopilotResponse(rawReply, adaptViewMode)
         : null;
 
-      const cleanReply =
+      let cleanReply =
         (recovered ? recovered.reply : rawReply) ||
         'Here is a sharper angle you can apply straight to your brief.';
       const ideaOptions = sanitizeCopilotIdeaOptions(
@@ -2992,8 +3001,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           ? payload.ideaOptions
           : recovered?.ideaOptions || []
       );
-      const suggestedPatch =
-        payload.suggestedPatch ?? payload.briefPatch ?? recovered?.suggestedPatch ?? null;
+      const rawIncomingPatch =
+        payload.briefPatch ?? payload.suggestedPatch ?? recovered?.suggestedPatch ?? null;
+      const suggestedPatch = rawIncomingPatch
+        ? sanitizeCopilotSuggestedPatch(rawIncomingPatch, adaptViewMode)
+        : null;
       const rawChips = Array.isArray(payload.followUpChips)
         ? payload.followUpChips
         : Array.isArray(payload.suggestedFollowUps)
@@ -3012,6 +3024,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           autoApply: true,
         });
         autoApplied = appliedResult.hasChanges;
+      }
+
+      // Honest Hydration Invariant: never render "I have updated your brief" if no valid patch actually hydrated
+      if (!autoApplied && !suggestedPatch && hasBriefUpdateClaimText(cleanReply)) {
+        cleanReply = stripFalseBriefUpdateClaimText(cleanReply, language);
       }
 
       setCopilotMessages((prev) => [
@@ -4077,36 +4094,46 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             : 'transition-colors duration-300'
         }`}
       >
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0 text-[11.5px] text-[#d0d6e0] truncate">
-            <span>{expressDurationDisplay}</span>
-            <span className="mx-1.5 text-[#8a8f98]">·</span>
-            <span>
-              {isExpressShotList
-                ? t('studio:auto.cinematicShotList')
-                : localizeFormatDeliveryPreset(expressDeliveryFormat)}
-            </span>
-            <span className="mx-1.5 text-[#8a8f98]">·</span>
-            <span>
-              {isExpressShotList
-                ? getCinematicAudioModeLabel(expressFormatModeValue as CinematicAudioMode)
-                : expressAdaptProfile.modeSelector
-                  ? getFormatModeOptionLabel(expressAdaptFormatId, expressFormatModeValue) ||
-                    localizeBriefOptionLabel(expressVideoGoal)
-                  : localizeBriefOptionLabel(expressVideoGoal)}
-            </span>
-          </div>
-          <button
-            type="button"
-            data-testid="express-settings-toggle"
-            aria-expanded={expressShowSettings}
-            disabled={isGenerating}
-            onClick={() => setExpressShowSettings((prev) => !prev)}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-0 px-2.5 rounded-lg border border-white/[0.1] bg-[#08090a] hover:border-white/[0.22] text-[11.5px] font-semibold text-[#f7f8f8] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {expressShowSettings ? t('studio:filmingMode.done') : t('studio:auto.change')}
-          </button>
-        </div>
+        {(() => {
+          const canonicalStripState = normalizeExpressModeAndDeliveryState({
+            adaptFormatId: expressAdaptFormatId,
+            deliveryFormat: expressDeliveryFormat,
+            formatModeValue: expressFormatModeValue,
+            changedField: 'patch',
+          });
+          return (
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0 text-[11.5px] text-[#d0d6e0] truncate">
+                <span>{expressDurationDisplay}</span>
+                <span className="mx-1.5 text-[#8a8f98]">·</span>
+                <span>
+                  {isExpressShotList
+                    ? t('studio:auto.cinematicShotList')
+                    : localizeFormatDeliveryPreset(canonicalStripState.deliveryFormat)}
+                </span>
+                <span className="mx-1.5 text-[#8a8f98]">·</span>
+                <span>
+                  {isExpressShotList
+                    ? getCinematicAudioModeLabel(canonicalStripState.formatModeValue as CinematicAudioMode)
+                    : expressAdaptProfile.modeSelector
+                      ? getFormatModeOptionLabel(expressAdaptFormatId, canonicalStripState.formatModeValue) ||
+                        localizeBriefOptionLabel(expressVideoGoal)
+                      : localizeBriefOptionLabel(expressVideoGoal)}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="express-settings-toggle"
+                aria-expanded={expressShowSettings}
+                disabled={isGenerating}
+                onClick={() => setExpressShowSettings((prev) => !prev)}
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[30px] md:min-w-0 px-2.5 rounded-lg border border-white/[0.1] bg-[#08090a] hover:border-white/[0.22] text-[11.5px] font-semibold text-[#f7f8f8] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {expressShowSettings ? t('studio:filmingMode.done') : t('studio:auto.change')}
+              </button>
+            </div>
+          );
+        })()}
 
         {expressShowSettings && (
           <div

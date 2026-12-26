@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { formatRelativeTime as formatRelativeTimeI18n } from '../i18n/formatters';
+import type { UiLanguage } from '../i18n/supportedLanguages';
 import {
   ArrowRight,
   Camera,
@@ -68,37 +70,40 @@ const SHELF_ACCENT: Record<
   },
 };
 
-function formatStageLabel(stage?: string | null): string {
+function formatStageLabel(
+  stage: string | null | undefined,
+  t: (key: string) => string
+): string {
   switch (stage) {
     case 'idea':
-      return 'Idea';
+      return t('studio:launchpad.stages.idea');
     case 'scripting':
-      return 'Drafting';
+      return t('studio:launchpad.stages.scripting');
     case 'ready_to_film':
-      return 'Ready to Film';
+      return t('studio:launchpad.stages.ready_to_film');
     case 'filmed':
-      return 'Filmed';
+      return t('studio:launchpad.stages.filmed');
     case 'editing':
-      return 'Editing';
+      return t('studio:launchpad.stages.editing');
     case 'posted':
     case 'published':
-      return 'Posted';
+      return t('studio:launchpad.stages.posted');
     default:
-      return 'In Progress';
+      return t('studio:launchpad.stages.in_progress');
   }
 }
 
-function formatRelativeTime(iso?: string | null): string {
-  if (!iso) return 'Recently edited';
+function formatLaunchpadRelativeTime(
+  iso: string | null | undefined,
+  lang: UiLanguage,
+  t: (key: string) => string
+): string {
+  if (!iso) return t('studio:launchpad.recentlyEdited');
   const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return 'Recently edited';
+  if (!Number.isFinite(ms)) return t('studio:launchpad.recentlyEdited');
   const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60_000));
-  if (diffMin < 2) return 'Just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDays = Math.floor(diffHr / 24);
-  return `${diffDays}d ago`;
+  if (diffMin < 2) return t('studio:launchpad.justNow');
+  return formatRelativeTimeI18n(ms, lang);
 }
 
 /**
@@ -113,7 +118,7 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
   onOpenLibraryProjects,
 }) => {
   useRequireNamespace('studio');
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const quickChips = useMemo(() => buildFormatQuickPickChips(), []);
 
   const activeProjects = useMemo(
@@ -263,11 +268,11 @@ export const CreateProjectLaunchpad: React.FC<CreateProjectLaunchpadProps> = ({
                     {latestProject.title?.trim() || t('studio:auto.untitledProject')}
                   </span>
                   <span className="font-mono text-[11px] font-medium text-[#38bdf8]">
-                    · {formatStageLabel(latestProject.productionStage)}
+                    · {formatStageLabel(latestProject.productionStage, t)}
                   </span>
                   <span className="font-mono text-[11px] font-normal text-[#8a8f98]">
-                    · {getStudioShelfConfig(resolveStudioShelf(latestProject)).singular} ·{' '}
-                    {formatRelativeTime(latestProject.updatedAt || latestProject.createdAt)}
+                    · {t(`studio:shelves.${resolveStudioShelf(latestProject)}.label`)} ·{' '}
+                    {formatLaunchpadRelativeTime(latestProject.updatedAt || latestProject.createdAt, language, t)}
                   </span>
                 </div>
               </div>

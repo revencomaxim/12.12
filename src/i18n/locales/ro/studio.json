@@ -742,6 +742,8 @@
     "showInspectorSettings": "Arată Inspector / Setări",
     "showReelsHud": "Arată HUD pentru Reels",
     "slow": "· Lent",
+    "onPace": "· Ritm optim",
+    "fast": "· Rapid",
     "sourceClipProjectFileOptional": "Clip sursă / Fișier proiect (Opțional)",
     "speakIdea": "Rostește ideea",
     "speech": "Vorbire",
@@ -904,7 +906,7 @@
     "idea": "Idee",
     "ideaSetup": "Idee și Setup",
     "ideaSparks": "Idei de pornire",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "length": "Durată",
     "lockedToYourTab1Idea": "Blocat pe ideea din Tab 1",
     "mustIncludeLineOrDetail": "Linie sau detaliu obligatoriu",
@@ -945,7 +947,7 @@
     "proofCue": "Indiciu dovadă",
     "provenBlueprint": "Blueprint dovedit",
     "quickSetupOptions": "Opțiuni configurare rapidă",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "referenceBeatContext": "Context beat de referință",
     "referenceBeatContext2": "Context Beat de referință",
     "referenceHookRule": "Regulă hook de referință:",
@@ -1075,13 +1077,13 @@
     "eGAlexBrandLead": "ex. Alex (Brand Lead)",
     "feedbackActivity": "Activitate feedback (",
     "goal": "Obiectiv:",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "leaveScriptFeedback": "Lasă feedback pe scenariu",
     "noCommentsYetSelectAnyBeat": "Niciun comentariu încă. Selectează orice beat din stânga sau lasă o notă generală despre scenariu mai sus.",
     "onScreenText": "Text pe ecran",
     "overallScript": "Scenariu general",
     "postFeedback": "Trimite feedback",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "requestChanges": "Solicită modificări",
     "scriptBlueprint": "Structură scenariu",
     "tapAnyBeatToLeaveTime": "Apasă pe orice beat pentru a lăsa note cu marcaj temporal",
@@ -1254,7 +1256,14 @@
     "voiceoverSyncCue": "Indiciu sincronizare voiceover",
     "whooshRiserOrHardCut": "Whoosh, riser sau tăietură bruscă...",
     "wideLowAngleGimbalPushIn": "Cadru larg unghi jos cu gimbal push-in la 24mm, paralaxă subtilă...",
-    "writeYourVerbatimSpokenLinesHere": "Scrie aici liniile rostite verbatim (o respirație pe linie)..."
+    "writeYourVerbatimSpokenLinesHere": "Scrie aici liniile rostite verbatim (o respirație pe linie)...",
+    "addButtons": {
+      "shot": "Adaugă cadru",
+      "storyboardBeat": "Adaugă beat storyboard",
+      "dialogueBeat": "Adaugă replică",
+      "block": "Adaugă bloc",
+      "beat": "Adaugă beat"
+    }
   },
   "desktopInspector": {
     "activeBeat01Text": "Text Beat 01 activ:",
@@ -1284,7 +1293,14 @@
     "socialCaption": "Caption social",
     "socialCaption2": "Caption social",
     "targetLength": "Durată vizată",
-    "whatSingleOutcomeShouldThisEpisode": "Ce rezultat unic ar trebui să genereze acest episod?"
+    "whatSingleOutcomeShouldThisEpisode": "Ce rezultat unic ar trebui să genereze acest episod?",
+    "tabs": {
+      "brief": "Brief",
+      "shoot": "Cadre",
+      "caption": "Descriere",
+      "edit": "Montaj",
+      "results": "Rezultate"
+    }
   },
   "dictation": {
     "allowMic": "Permite microfonul...",
@@ -1309,7 +1325,17 @@
   "directorPulse": {
     "directorPulse": "Director Pulse",
     "nextSuggestion": "Sugestia următoare",
-    "previousSuggestion": "Sugestia anterioară"
+    "previousSuggestion": "Sugestia anterioară",
+    "openResults": "Deschide rezultate",
+    "runMove": "Rulează acțiunea",
+    "categories": {
+      "competitor_breakout": "Outlier competitor",
+      "log_posted_results": "Verificare rezultate",
+      "starter_war_room": "Configurare rapidă",
+      "stalled_drafts": "Deblocare pipeline",
+      "taste_radar_match": "Potrivire stil",
+      "default": "Următoarea mișcare"
+    }
   },
   "expressChips": {
     "contrarian_tutorial": {
@@ -1396,13 +1422,13 @@
       "step2": "Adaptarea unghiului la Creator ADN-ul tău",
       "step3": "Scriere beat-uri gata de filmare și 3 hook-uri virale"
     },
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "length": "Durată",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop activ · Aplicat automat la următorul scenariu",
     "n1PickAProvenViralStructure": "1. Alege o structură virală dovedită pentru nișa ta",
     "openEditableStarterDraftInStudio": "Deschide ciorna editabilă în Studio",
     "originalHook": "Hook original:",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "scriptVideoEditor": "Scenariu → Editor Video",
     "shootFormat": "Format filmare",
     "shootStyles": {
@@ -1972,8 +1998,8 @@
     "activeInBeat1": "Activ în Beat 1",
     "adaptedFrom": "Adaptat din",
     "filmNow": "Filmează acum",
-    "ldquo": "&ldquo;",
-    "rdquo": "&rdquo;",
+    "ldquo": "“",
+    "rdquo": "”",
     "sourceHook": "Hook sursă",
     "useInBeat1": "Folosește în Beat 1",
     "viralHookAdaptationLab": "Laborator de adaptare Hook-uri virale",
@@ -2016,7 +2042,18 @@
     "pickAProjectTypeToStart": "Alege un tip de proiect pentru a începe — fiecare proiect stochează scripturile, dialogurile, listele de cadre, storyboard-urile și notițele de editare la un loc.",
     "resumeOrBrowseProjectHistory": "Reia sau răsfoiește istoricul proiectelor",
     "voiceBrainstorm": "Brainstorm vocal",
-    "whatDoYouWantToCreate": "Ce vrei să creezi?"
+    "whatDoYouWantToCreate": "Ce vrei să creezi?",
+    "recentlyEdited": "Editat recent",
+    "justNow": "Chiar acum",
+    "stages": {
+      "idea": "Idee",
+      "scripting": "În redactare",
+      "ready_to_film": "Gata de filmat",
+      "filmed": "Filmat",
+      "editing": "La montaj",
+      "posted": "Postat",
+      "in_progress": "În lucru"
+    }
   },
   "learningAnalyzer": {
     "activeAiMemory": "Memorie AI activă",
@@ -2261,7 +2298,7 @@
     "eG920": "ex. 920",
     "eGDirect2SecondContrarian": "ex. Hook contrarian direct de 2 secunde a dublat salvările",
     "howDidThisVideoPerform": "Cum a performat acest video?",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "n10SecondPostPublishCheckIn": "Verificare de 10 secunde post-publicare",
     "newFollowers": "Urmăritori noi",
     "optional": "(opțional)",
@@ -2280,7 +2317,7 @@
       }
     },
     "postPublish10SecondCheckIn": "Verificare post-publicare la 10 secunde",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "saves": "Salvări",
     "shares": "Distribuiri",
     "trainsAiPlaybook": "(antrenează AI Playbook)",
@@ -2441,7 +2478,7 @@
     "igSafeZones": "Zone sigure IG",
     "kept": "păstrat ·",
     "label": "→",
-    "linkedLdquo": "Legat: &ldquo;",
+    "linkedLdquo": "Legat: “",
     "livePreviewExport": "Previzualizare și export live",
     "localMp3Wav": ".MP3 / .WAV local",
     "lufs": "LUFS →",
@@ -2466,14 +2503,14 @@
     "pause": "Pauză",
     "play": "Redare",
     "proSettingsFormats": "Setări și formate Pro",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToExport": "Gata de export",
     "relinkVideoFile": "Relink fișier video",
     "relinkYourRawLocalClipTo": "Relink la clipul tău local brut pentru a restaura toate tăieturile și subtitrările fără a rula AI-ul din nou.",
     "removeMusicTrack": "Elimină pista muzicală",
     "resolutionFps14LufsFcpxmlSrt": "Rezoluție, FPS, -14 LUFS, .FCPXML, .SRT, .WAV & Cut Sheet",
     "restore": "Restaurare",
-    "rsquo": "&rsquo;)",
+    "rsquo": "’)",
     "run": "Rulează",
     "runs100LocallyInYourBrowser": "Rulează 100% local în browser — elimină pauzele, finisează vocea, adaugă subtitrări și exportă MP4.",
     "savedRoughCutFound": "Rough Cut salvat găsit (",
@@ -2593,7 +2630,7 @@
     "guidedScript": "Script ghidat",
     "inspectorSettings": "Inspector / Setări",
     "keep": "Păstrează",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "learnedPreferencesGoldenExamples": "Preferințe învățate & exemple de aur",
     "library": "Bibliotecă",
     "load7SlideCarouselInPhoto": "Încarcă caruselul cu 7 slide-uri în Photo Designer",
@@ -2621,7 +2658,7 @@
     "productionStudio": "Studiou de producție",
     "productionStudioShelves": "Rafturi Studiou de producție",
     "quickDraft": "Ciornă rapidă",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToWrite": "Gata de scris",
     "redoAdjust": "Refă / Ajustează",
     "redoAdjustScript": "Refă / Ajustează scenariul",
@@ -2933,5 +2970,22 @@
     "closeFullPreview": "Închide previzualizarea",
     "visualNoteFullPreview": "Previzualizare notă vizuală",
     "visualNotes": "Note vizuale ("
+  },
+  "pacing": {
+    "emptyDraft": "Ciornă goală",
+    "underTargetLength": "Sub durata țintă",
+    "overPacingBudget": "Peste bugetul de ritm",
+    "onTargetCadence": "Ritm optim",
+    "overBudgetPct": "Peste buget +{{pct}}%",
+    "tightPct": "Strâns +{{pct}}%",
+    "checkCraft": "Verifică formularea",
+    "slopCount": "{{count}} clișee AI",
+    "promoCount": "{{count}} promo",
+    "flatCadence": "Ritm monoton",
+    "slowOpener": "Deschidere lentă",
+    "onPaceZeroSlop": "În ritm · 0 clișee AI"
+  },
+  "referenceBadge": {
+    "adaptedFrom": "Adaptat după @{{handle}}"
   }
 }

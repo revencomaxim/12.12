@@ -5,6 +5,7 @@ import {
   sanitizeCreatorProfilePayload,
   type CreatorProfile,
 } from './onboardingUtils';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export const CALIBRATION_MEMORY_STORAGE_KEY = 'cutline_calibration_memory_v1';
 const MAX_STORED_CALIBRATION_USERS = 25;
@@ -405,9 +406,14 @@ export function formatCalibrationTimestamp(
   isoString: string | null | undefined,
   locale: string = 'en-US'
 ): string {
-  if (!isoString) return 'Not recorded';
+  const notRecorded = translateFromActiveLanguage(
+    'settings:studioSettings.calibrationMemory.notRecorded',
+    undefined,
+    'Not recorded'
+  );
+  if (!isoString) return notRecorded;
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return 'Not recorded';
+  if (Number.isNaN(date.getTime())) return notRecorded;
   try {
     return new Intl.DateTimeFormat(locale, {
       month: 'short',
@@ -434,10 +440,22 @@ export function buildCalibrationSummary(
 
   const statusLabel =
     status === 'completed'
-      ? 'Calibrated'
+      ? translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.statusCompleted',
+          undefined,
+          'Calibrated'
+        )
       : status === 'skipped'
-        ? 'Skipped for now'
-        : 'Not calibrated yet';
+        ? translateFromActiveLanguage(
+            'settings:studioSettings.calibrationMemory.statusSkipped',
+            undefined,
+            'Skipped for now'
+          )
+        : translateFromActiveLanguage(
+            'settings:studioSettings.calibrationMemory.statusNotStarted',
+            undefined,
+            'Not calibrated yet'
+          );
 
   const name =
     normalizeDisplayName(profile?.calibratedByName) ||
@@ -450,7 +468,11 @@ export function buildCalibrationSummary(
       (!email && (profile?.calibratedByUid === 'guest' || !profile?.userUid))
   );
 
-  let whoLabel = 'Guest Preview';
+  let whoLabel = translateFromActiveLanguage(
+    'settings:studioSettings.calibrationMemory.guestPreview',
+    undefined,
+    'Guest Preview'
+  );
   if (!isGuest) {
     if (name && email && name.toLowerCase() !== email.toLowerCase()) {
       whoLabel = `${name} (${email})`;
@@ -459,7 +481,12 @@ export function buildCalibrationSummary(
     } else if (name) {
       whoLabel = name;
     } else if (profile?.calibratedByUid || profile?.userUid) {
-      whoLabel = `User ${(profile.calibratedByUid || profile.userUid || '').slice(0, 8)}`;
+      const shortId = (profile.calibratedByUid || profile.userUid || '').slice(0, 8);
+      whoLabel = translateFromActiveLanguage(
+        'settings:studioSettings.calibrationMemory.userPrefix',
+        { id: shortId },
+        `User ${shortId}`
+      );
     }
   }
 
@@ -470,45 +497,111 @@ export function buildCalibrationSummary(
   const savedInfoItems: Array<{ label: string; value: string }> = [];
   if (profile) {
     if (profile.instagramHandle) {
-      savedInfoItems.push({ label: 'Instagram', value: profile.instagramHandle });
+      savedInfoItems.push({
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.instagram',
+          undefined,
+          'Instagram'
+        ),
+        value: profile.instagramHandle,
+      });
     }
     const nichesText =
       profile.niches && profile.niches.length > 0
         ? profile.niches.join(', ')
         : profile.niche || profile.aiContext?.nicheLabel;
     if (nichesText) {
-      savedInfoItems.push({ label: 'Niches', value: nichesText });
+      savedInfoItems.push({
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.niches',
+          undefined,
+          'Niches'
+        ),
+        value: nichesText,
+      });
     }
     if (profile.occupationsSkills && profile.occupationsSkills.length > 0) {
       savedInfoItems.push({
-        label: 'Skills',
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.skills',
+          undefined,
+          'Skills'
+        ),
         value: profile.occupationsSkills.join(', '),
       });
     }
     if (profile.businessModels && profile.businessModels.length > 0) {
       savedInfoItems.push({
-        label: 'Business Model',
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.businessModel',
+          undefined,
+          'Business Model'
+        ),
         value: profile.businessModels.join(', '),
       });
     }
-    const goalLabel =
+    const rawGoalFallback =
       GROWTH_OBJECTIVE_OPTIONS.find((g) => g.id === profile.primaryGrowthObjective)?.label ||
       profile.aiContext?.primaryGoalLabel;
+    const goalLabel = profile.primaryGrowthObjective
+      ? translateFromActiveLanguage(
+          `settings:studioSettings.calibrationMemory.growthObjectives.${profile.primaryGrowthObjective}`,
+          undefined,
+          rawGoalFallback || profile.primaryGrowthObjective
+        )
+      : rawGoalFallback;
     if (goalLabel) {
-      savedInfoItems.push({ label: 'Growth Goal', value: goalLabel });
+      savedInfoItems.push({
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.growthGoal',
+          undefined,
+          'Growth Goal'
+        ),
+        value: goalLabel,
+      });
     }
     if (profile.weeklyCadence) {
-      savedInfoItems.push({ label: 'Cadence', value: profile.weeklyCadence });
+      const localizedCadence = translateFromActiveLanguage(
+        `settings:studioSettings.calibrationMemory.cadences.${profile.weeklyCadence}`,
+        undefined,
+        profile.weeklyCadence
+      );
+      savedInfoItems.push({
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.cadence',
+          undefined,
+          'Cadence'
+        ),
+        value: localizedCadence,
+      });
     }
-    const bottleneckLabel =
+    const rawBottleneckFallback =
       BOTTLENECK_OPTIONS.find((b) => b.id === profile.currentBottleneck)?.label ||
       profile.aiContext?.bottleneckLabel;
+    const bottleneckLabel = profile.currentBottleneck
+      ? translateFromActiveLanguage(
+          `settings:studioSettings.calibrationMemory.bottlenecks.${profile.currentBottleneck}`,
+          undefined,
+          rawBottleneckFallback || profile.currentBottleneck
+        )
+      : rawBottleneckFallback;
     if (bottleneckLabel) {
-      savedInfoItems.push({ label: 'Focus Bottleneck', value: bottleneckLabel });
+      savedInfoItems.push({
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.focusBottleneck',
+          undefined,
+          'Focus Bottleneck'
+        ),
+        value: bottleneckLabel,
+      });
     }
     if (profile.brandVoiceStyle?.targetAudience) {
       savedInfoItems.push({
-        label: 'Audience',
+        label: translateFromActiveLanguage(
+          'settings:studioSettings.calibrationMemory.fields.audience',
+          undefined,
+          'Audience'
+        ),
         value: profile.brandVoiceStyle.targetAudience,
       });
     }

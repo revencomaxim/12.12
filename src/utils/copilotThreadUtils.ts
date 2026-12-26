@@ -36,6 +36,7 @@ export interface PersistedAgentMessage {
   createdAt: string;
   isStreaming?: boolean;
   wasStopped?: boolean;
+  suppressActionCards?: boolean;
 }
 
 export interface PersistedAgentThread {

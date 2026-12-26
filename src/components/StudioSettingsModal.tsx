@@ -150,6 +150,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
 }) => {
   const { language, setLanguage, supportedLanguages, t } = useLanguage();
   useRequireNamespace('settings');
+  useRequireNamespace('workspace');
   const bcp47Locale = getUiLanguageMeta(language).bcp47;
   const handleOpenDmInbox = onOpenDmInbox
     ? () => {
@@ -1456,9 +1457,25 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                               )}
                             </div>
 
-                            {/* Developer Mode: Simulate Incoming Reel DM Tester */}
-                            <div className="pt-3 border-t border-[#1E2E37]">
-                              <InstagramDmBotSimulatorCard onOpenDmInbox={handleOpenDmInbox} />
+                            {/* Canonical Instagram DM Bot Simulator lives in Integrations tab */}
+                            <div className="pt-3 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-[#f7f8f8]">
+                                  {t('settings:studioSettings.dedup.dmSimulatorLinkTitle')}
+                                </div>
+                                <p className="text-[11px] text-[#8a8f98]">
+                                  {t('settings:studioSettings.dedup.dmSimulatorLinkDesc')}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                data-testid="settings-ai-open-integrations-dm-btn"
+                                onClick={() => setActiveSettingsTab('integrations')}
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-xs font-medium text-[#f7f8f8] cursor-pointer shrink-0 transition-colors"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
+                                <span>{t('settings:studioSettings.dedup.openIntegrationsTabBtn')}</span>
+                              </button>
                             </div>
                           </div>
                         )}
@@ -1509,27 +1526,27 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             </p>
           </section>
 
-          {/* 0. Creator AI Profile Calibration & Product Tour */}
-          {(onReplayProductTour || onRecalibrateProfile) && (
+          {/* 0. Creator AI Profile Calibration Link & Product Tour (canonical editor lives in Profile → Identity & Voice) */}
+          {(onReplayProductTour || onOpenProfileDna || onRecalibrateProfile) && (
             <section
               data-testid="settings-profile-tour-section"
-              className="space-y-3 bg-[#090F13] border border-[#1A2830] rounded-lg p-4"
+              className="space-y-3 bg-[#111215] border border-white/[0.09] rounded-xl p-4"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#8b5cf6]" aria-hidden="true" />
-                  <h3 className="text-sm font-semibold text-[#F1F5F6]">
-                    {t('settings:legacySettings.settingsProfileTourTitle')}
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sparkles className="w-4 h-4 text-[#8b5cf6] shrink-0" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-[#f7f8f8] truncate">
+                    {t('settings:studioSettings.dedup.profileCalibrationLinkTitle')}
                   </h3>
                 </div>
                 <span
                   data-testid="settings-calibration-status"
-                  className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold ${
+                  className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold shrink-0 ${
                     calibrationSummary.status === 'completed'
-                      ? 'text-[#2BB3C0]'
+                      ? 'text-[#22c55e]'
                       : calibrationSummary.status === 'skipped'
                         ? 'text-[#38bdf8]'
-                        : 'text-[#8CA0AB]'
+                        : 'text-[#8a8f98]'
                   }`}
                 >
                   {calibrationSummary.status === 'completed' && (
@@ -1539,49 +1556,25 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 </span>
               </div>
 
-              {calibrationSummary.status !== 'not-started' ? (
-                <div
-                  data-testid="settings-calibration-memory"
-                  className="bg-[#0D1418] border border-[#1E2E37] rounded-lg p-3 space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-[#A2B3BC]">
-                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <UserIcon className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                      <span className="truncate font-medium text-[#E2EBEE]" data-testid="settings-calibration-user">
-                        {calibrationSummary.whoLabel}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[#8CA0AB] tabular-nums">
-                      <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span data-testid="settings-calibration-when">
-                        {calibrationSummary.whenFormatted}
-                      </span>
-                    </span>
-                  </div>
+              <p className="text-xs text-[#8a8f98] leading-relaxed">
+                {t('settings:studioSettings.dedup.profileCalibrationLinkDesc')}
+              </p>
 
-                  {calibrationSummary.savedInfoItems.length > 0 && (
-                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5 pt-2 border-t border-[#1A2830] text-[11px]">
-                      {calibrationSummary.savedInfoItems.slice(0, 6).map((item) => (
-                        <div key={item.label} className="min-w-0">
-                          <dt className="text-[#7D939E] uppercase tracking-wider text-[10px] font-mono">
-                            {item.label}
-                          </dt>
-                          <dd className="text-[#D7E2E7] truncate" title={item.value}>
-                            {item.value}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-[#8CA0AB] leading-relaxed">
-                  {t('settings:studioSettings.calibration.notStartedDesc')}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {onRecalibrateProfile && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {onOpenProfileDna ? (
+                  <button
+                    type="button"
+                    data-testid="settings-open-profile-dna-btn"
+                    onClick={() => {
+                      onClose();
+                      onOpenProfileDna();
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t('settings:studioSettings.dedup.openProfileDnaBtn')}</span>
+                  </button>
+                ) : onRecalibrateProfile ? (
                   <button
                     type="button"
                     data-testid="settings-recalibrate-profile-btn"
@@ -1589,64 +1582,14 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       onClose();
                       onRecalibrateProfile();
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded-md cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-lg cursor-pointer transition-colors"
                   >
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     {calibrationSummary.status === 'skipped'
                       ? t('settings:studioSettings.calibration.completeCalibrationBtn')
                       : t('settings:legacySettings.settingsRecalibrateBtn')}
                   </button>
-                )}
-                {onReanalyzeRadarProfile && (
-                  <button
-                    type="button"
-                    data-testid="settings-reanalyze-radar-btn"
-                    disabled={isReanalyzingRadar}
-                    onClick={async () => {
-                      setIsReanalyzingRadar(true);
-                      setReanalyzeRadarNotice(null);
-                      try {
-                        const result = await onReanalyzeRadarProfile();
-                        const tagCount = result.interestTags.length;
-                        const statusNote =
-                          result.source === 'database'
-                            ? t('settings:studioSettings.calibration.matchedLibraryNote', {
-                                count: result.count,
-                              })
-                            : result.radarStatus === 'seeding'
-                              ? t('settings:studioSettings.calibration.seedingNote')
-                              : t('settings:studioSettings.calibration.syncedNote');
-                        setReanalyzeRadarNotice({
-                          kind: 'success',
-                          text: t('settings:studioSettings.calibration.reanalyzeSuccess', {
-                            niche: result.nicheLabel,
-                            tags: tagCount,
-                            status: statusNote,
-                          }),
-                        });
-                      } catch (err) {
-                        setReanalyzeRadarNotice({
-                          kind: 'error',
-                          text:
-                            err instanceof Error
-                              ? err.message
-                              : t('settings:studioSettings.calibration.reanalyzeError'),
-                        });
-                      } finally {
-                        setIsReanalyzingRadar(false);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer disabled:opacity-60"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 text-[#2BB3C0] ${isReanalyzingRadar ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                    {isReanalyzingRadar
-                      ? t('settings:studioSettings.calibration.analyzingBtn')
-                      : t('settings:studioSettings.calibration.reanalyzeBtn')}
-                  </button>
-                )}
+                ) : null}
                 {onReplayProductTour && (
                   <button
                     type="button"
@@ -1655,43 +1598,13 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                       onClose();
                       onReplayProductTour();
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.24] border border-white/[0.12] rounded-lg cursor-pointer transition-colors"
                   >
-                    <Compass className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                    <Compass className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
                     {t('settings:legacySettings.settingsReplayTourBtn')}
                   </button>
                 )}
               </div>
-
-              {creatorProfile?.radarProfile?.interestTags &&
-                creatorProfile.radarProfile.interestTags.length > 0 && (
-                  <div className="pt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[#8CA0AB]">
-                    <span className="font-mono uppercase tracking-wider text-[#6D8591]">
-                      {t('settings:studioSettings.calibration.videoRadarTagsLabel')}
-                    </span>
-                    {creatorProfile.radarProfile.interestTags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded border border-[#1E2E37] bg-[#0D1418] px-1.5 py-0.5 font-mono text-[#B9CBD4]"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-              {reanalyzeRadarNotice && (
-                <p
-                  data-testid="settings-reanalyze-radar-notice"
-                  className={`text-[11px] leading-relaxed ${
-                    reanalyzeRadarNotice.kind === 'error'
-                      ? 'text-rose-300'
-                      : 'text-[#2BB3C0]'
-                  }`}
-                >
-                  {reanalyzeRadarNotice.text}
-                </p>
-              )}
             </section>
           )}
 
@@ -2031,8 +1944,24 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                 </div>
 
                 {isEffectiveAdmin && (
-                  <div className="pt-3 border-t border-[#1A2830]">
-                    <InstagramDmBotSimulatorCard onOpenDmInbox={handleOpenDmInbox} />
+                  <div className="pt-3 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#f7f8f8]">
+                        {t('settings:studioSettings.dedup.dmSimulatorLinkTitle')}
+                      </div>
+                      <p className="text-[11px] text-[#8a8f98]">
+                        {t('settings:studioSettings.dedup.dmSimulatorLinkDesc')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="settings-general-open-integrations-dm-btn"
+                      onClick={() => setActiveSettingsTab('integrations')}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-xs font-medium text-[#f7f8f8] cursor-pointer shrink-0 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
+                      <span>{t('settings:studioSettings.dedup.openIntegrationsTabBtn')}</span>
+                    </button>
                   </div>
                 )}
               </div>

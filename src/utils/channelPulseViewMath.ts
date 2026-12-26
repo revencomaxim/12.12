@@ -14,11 +14,22 @@
  * 4. Safe engagement rate calculation with double-multiplication prevention and anomaly guards.
  */
 
-import { getActiveUiLanguage } from '../i18n/activeUiLanguageStore.ts';
+import {
+  getActiveUiLanguage,
+  translateFromActiveLanguage,
+} from '../i18n/activeUiLanguageStore.ts';
 import { formatRelativeTime, getIntlLocale } from '../i18n/formatters.ts';
 
 export const PUBLIC_IG_PLAYS_NOTE =
   'Public Instagram plays (excludes cross-posted Facebook views)';
+
+export function getLocalizedPublicIgPlaysNote(): string {
+  return translateFromActiveLanguage(
+    'workspace:channelPulse.publicIgPlaysNote',
+    undefined,
+    PUBLIC_IG_PLAYS_NOTE
+  );
+}
 
 const RESERVED_IG_PATHS = new Set([
   'p',

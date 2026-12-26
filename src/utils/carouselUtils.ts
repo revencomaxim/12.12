@@ -6,6 +6,7 @@ import {
   isValidCarouselTransition,
   sanitizeSlideDesign,
 } from './carouselPhotoUtils.ts';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export type CarouselFormatId =
   | 'life-to-lesson'
@@ -402,62 +403,115 @@ export function createBlankCarouselDeck(
       : '4:5';
   const ctaLine =
     options?.defaultCta?.trim() ||
-    `Bookmark this deck and follow ${handle} for daily high-impact breakdowns.`;
+    translateFromActiveLanguage(
+      'visual:carouselDefaults.ctaLine',
+      { handle },
+      `Bookmark this deck and follow ${handle} for daily high-impact breakdowns.`
+    );
 
   const slides: CarouselSlide[] = Array.from({ length: safeCount }, (_, idx) => {
     const num = idx + 1;
     const isSingle = safeCount === 1;
     const isCover = num === 1;
     const isLast = num === safeCount && safeCount > 1;
+    const takeawayNum = String(num - 1).padStart(2, '0');
     return {
       id: `cslide-${Date.now()}-${num}`,
       slideNumber: num,
       role: isSingle
-        ? 'Single Hero Slide'
+        ? translateFromActiveLanguage('visual:carouselDefaults.singleHeroRole', undefined, 'Single Hero Slide')
         : isCover
-          ? 'Cover Hook'
+          ? translateFromActiveLanguage('visual:carouselDefaults.coverHookRole', undefined, 'Cover Hook')
           : isLast
-            ? 'Save & Follow CTA'
-            : `Slide ${num}`,
+            ? translateFromActiveLanguage('visual:carouselDefaults.saveFollowCtaRole', undefined, 'Save & Follow CTA')
+            : translateFromActiveLanguage('visual:carouselDefaults.slideRole', { num }, `Slide ${num}`),
       headline: isSingle
-        ? 'Your Scroll-Stopping Visual Post'
+        ? translateFromActiveLanguage('visual:carouselDefaults.singleHeadline', undefined, 'Your Scroll-Stopping Visual Post')
         : isCover
-          ? 'Your Scroll-Stopping Cover Headline'
+          ? translateFromActiveLanguage('visual:carouselDefaults.coverHeadline', undefined, 'Your Scroll-Stopping Cover Headline')
           : isLast
-            ? 'Save This For Later'
-            : `Key Takeaway ${String(num - 1).padStart(2, '0')}`,
+            ? translateFromActiveLanguage('visual:carouselDefaults.saveForLaterHeadline', undefined, 'Save This For Later')
+            : translateFromActiveLanguage('visual:carouselDefaults.keyTakeawayHeadline', { num: takeawayNum }, `Key Takeaway ${takeawayNum}`),
       bodyCopy: isSingle
-        ? 'Write 1–2 punchy lines on the frame and pair with the full story + takeaway list in your caption.'
+        ? translateFromActiveLanguage(
+            'visual:carouselDefaults.singleBody',
+            undefined,
+            'Write 1–2 punchy lines on the frame and pair with the full story + takeaway list in your caption.'
+          )
         : isCover
-          ? 'Short 1-line teaser that makes them swipe to Slide 2.'
+          ? translateFromActiveLanguage(
+              'visual:carouselDefaults.coverBody',
+              undefined,
+              'Short 1-line teaser that makes them swipe to Slide 2.'
+            )
           : isLast
             ? ctaLine
-            : 'Write 1–2 clear, actionable sentences that deliver one practical takeaway.',
+            : translateFromActiveLanguage(
+                'visual:carouselDefaults.defaultBody',
+                undefined,
+                'Write 1–2 clear, actionable sentences that deliver one practical takeaway.'
+              ),
       visualDirection: isCover
-        ? `${defaultAspectRatio} clean hero photo or visual still with uncluttered space for headline.`
+        ? translateFromActiveLanguage(
+            'visual:carouselDefaults.coverVisual',
+            { ratio: defaultAspectRatio },
+            `${defaultAspectRatio} clean hero photo or visual still with uncluttered space for headline.`
+          )
         : isLast
-          ? 'Clean closing visual frame with high text contrast for your CTA.'
-          : 'Candid behind-the-scenes photo, before/after comparison, or clear process visual.',
+          ? translateFromActiveLanguage(
+              'visual:carouselDefaults.lastVisual',
+              undefined,
+              'Clean closing visual frame with high text contrast for your CTA.'
+            )
+          : translateFromActiveLanguage(
+              'visual:carouselDefaults.defaultVisual',
+              undefined,
+              'Candid behind-the-scenes photo, before/after comparison, or clear process visual.'
+            ),
       layoutCue: isSingle
-        ? `${defaultAspectRatio} full-bleed hero still · bold focal headline + clean CTA line`
+        ? translateFromActiveLanguage(
+            'visual:carouselDefaults.singleLayout',
+            { ratio: defaultAspectRatio },
+            `${defaultAspectRatio} full-bleed hero still · bold focal headline + clean CTA line`
+          )
         : isCover
-          ? `${defaultAspectRatio} full-bleed cover still · clear focal headline`
-          : `${defaultAspectRatio} clean slide · top tag + readable lower-third copy`,
+          ? translateFromActiveLanguage(
+              'visual:carouselDefaults.coverLayout',
+              { ratio: defaultAspectRatio },
+              `${defaultAspectRatio} full-bleed cover still · clear focal headline`
+            )
+          : translateFromActiveLanguage(
+              'visual:carouselDefaults.defaultLayout',
+              { ratio: defaultAspectRatio },
+              `${defaultAspectRatio} clean slide · top tag + readable lower-third copy`
+            ),
     };
   });
 
   return {
     id: `cdeck-${Date.now()}`,
-    title: 'Untitled Carousel Deck',
-    subtitle: 'Personal Story + Practical Breakdown',
+    title: translateFromActiveLanguage('visual:carouselDefaults.untitledDeck', undefined, 'Untitled Carousel Deck'),
+    subtitle: translateFromActiveLanguage(
+      'visual:carouselDefaults.defaultSubtitle',
+      undefined,
+      'Personal Story + Practical Breakdown'
+    ),
     formatLabel,
     aspectRatio: defaultAspectRatio,
     slides,
     slideOrder: slides.map((s) => s.id),
     caption:
       safeCount === 1
-        ? `Read the full breakdown below.\n\n${ctaLine}`
-        : `Swipe through this breakdown.\n\n${ctaLine}`,
+        ? translateFromActiveLanguage(
+            'visual:carouselDefaults.singleCaption',
+            { cta: ctaLine },
+            `Read the full breakdown below.\n\n${ctaLine}`
+          )
+        : translateFromActiveLanguage(
+            'visual:carouselDefaults.multiCaption',
+            { cta: ctaLine },
+            `Swipe through this breakdown.\n\n${ctaLine}`
+          ),
     createdAt: now,
     updatedAt: now,
   };

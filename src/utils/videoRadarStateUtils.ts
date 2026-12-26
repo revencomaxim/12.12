@@ -5,6 +5,7 @@ import {
   type UniversalSearchLane,
   type UniversalSearchScope,
 } from './universalSearchUtils.ts';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export type VideoRadarMode = 'feed' | 'search';
 export type VideoRadarSearchSortParam = 'fresh_mix' | 'top_views' | 'highest_outlier' | 'newest';
@@ -392,17 +393,59 @@ export function formatSearchSourceBannerText(params: {
   localCount?: number;
   lane?: UniversalSearchLane | string | null;
 }): string {
-  const laneLabel = params.lane ? ` · Lane: ${formatLaneDisplayLabel(params.lane)}` : '';
+  const rawLaneKey = String(params.lane || '').trim().toLowerCase();
+  const localizedLaneName = params.lane
+    ? translateFromActiveLanguage(
+        `explore:searchBanner.lanes.${rawLaneKey}`,
+        undefined,
+        formatLaneDisplayLabel(params.lane)
+      )
+    : '';
+  const laneLabel = localizedLaneName
+    ? translateFromActiveLanguage(
+        'explore:searchBanner.laneSuffix',
+        { lane: localizedLaneName },
+        ` · Lane: ${localizedLaneName}`
+      )
+    : '';
   if (params.source === 'live_instagram') {
     const liveN =
       typeof params.liveCount === 'number'
         ? Math.max(0, params.liveCount)
         : Math.max(0, params.newlyAddedCount);
     const localN = typeof params.localCount === 'number' ? Math.max(0, params.localCount) : 0;
-    const localSuffix = localN > 0 ? ` + ${localN} library cached` : '';
-    return `LIVE INSTAGRAM · ${liveN} new live${localSuffix}${laneLabel || ` (Page ${Math.max(1, params.livePageShown)})`}`;
+    const localSuffix =
+      localN > 0
+        ? translateFromActiveLanguage(
+            'explore:searchBanner.libraryCachedSuffix',
+            { localN },
+            ` + ${localN} library cached`
+          )
+        : '';
+    const pageNum = Math.max(1, params.livePageShown);
+    const tail =
+      laneLabel ||
+      translateFromActiveLanguage(
+        'explore:searchBanner.pageSuffix',
+        { page: pageNum },
+        ` (Page ${pageNum})`
+      );
+    return translateFromActiveLanguage(
+      'explore:searchBanner.liveInstagram',
+      { liveN, localSuffix, tail },
+      `LIVE INSTAGRAM · ${liveN} new live${localSuffix}${tail}`
+    );
   }
-  return `LOCAL LIBRARY · Showing ${params.shownCount} of ${params.totalMatching} cached for "${params.query}"${laneLabel}`;
+  return translateFromActiveLanguage(
+    'explore:searchBanner.localLibrary',
+    {
+      shown: params.shownCount,
+      total: params.totalMatching,
+      query: params.query,
+      lane: laneLabel,
+    },
+    `LOCAL LIBRARY · Showing ${params.shownCount} of ${params.totalMatching} cached for "${params.query}"${laneLabel}`
+  );
 }
 
 /**

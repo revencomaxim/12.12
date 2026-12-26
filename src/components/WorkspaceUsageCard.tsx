@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Clock, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Clock, Infinity as InfinityIcon, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   computeWorkspaceUsageSnapshot,
   DAILY_USAGE_STORAGE_KEY,
   formatGuestRemainingDuration,
   readDailyWorkspaceAiRuns,
+  resolveAuthoritativeUsageCardState,
 } from '../utils/workspaceUsageMeter';
+import { useBillingWallet } from '../contexts/BillingWalletContext';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
 export interface WorkspaceUsageCardProps {
@@ -27,6 +29,7 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
 }) => {
   useRequireNamespace('workspace');
   const { t } = useLanguage();
+  const wallet = useBillingWallet();
   const [aiRunsToday, setAiRunsToday] = useState<number>(() => readDailyWorkspaceAiRuns());
 
   useEffect(() => {
@@ -46,12 +49,36 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
     };
   }, []);
 
-  const snapshot = computeWorkspaceUsageSnapshot({
+  const guestSnapshot = computeWorkspaceUsageSnapshot({
     isGuest: isGuestSession,
     aiRunsToday,
     scriptsCount,
     guestRemainingMs,
   });
+
+  const authState = resolveAuthoritativeUsageCardState({
+    isGuest: isGuestSession,
+    scriptsCount,
+    aiRunsToday,
+    guestRemainingMs,
+    wallet: isGuestSession
+      ? null
+      : {
+          isUnlimitedOwner: wallet.isUnlimitedOwner,
+          effectivePlanTier: wallet.effectivePlanTier,
+          planTier: wallet.planTier,
+          monthlyCredits: wallet.monthlyCredits,
+          monthlyCreditCap: wallet.monthlyCreditCap,
+          topupCredits: wallet.topupCredits,
+          totalCredits: wallet.totalCredits,
+          loading: wallet.loading,
+        },
+  });
+
+  const tierLabel =
+    authState.tierLabelKey === 'activeTierPlan' && authState.tierPlanName
+      ? t('workspace:usageCard.activeTierPlan', { plan: authState.tierPlanName })
+      : t(`workspace:usageCard.${authState.tierLabelKey}`);
 
   const remainingLabel = isGuestSession
     ? formatGuestRemainingDuration(guestRemainingMs)
@@ -61,42 +88,56 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
     return (
       <div
         data-testid="workspace-usage-card-compact"
-        className="rounded-xl bg-[#0B0D10]/85 border border-white/[0.07] p-2.5 mb-2 space-y-2"
+        className="rounded-xl bg-[#08090a]/90 border border-white/[0.08] p-2.5 mb-2 space-y-2"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-[#E2E8F0] truncate">
-            {snapshot.tierLabel}
+          <span className="text-[11px] font-medium text-[#f7f8f8] truncate">
+            {tierLabel}
           </span>
           {remainingLabel ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums text-[#38bdf8] shrink-0">
               <Clock className="w-3 h-3" aria-hidden="true" />
-              {remainingLabel}{t('workspace:usageCard.left')}</span>
+              {remainingLabel} {t('workspace:usageCard.left')}
+            </span>
           ) : isGuestSession ? (
             <span className="text-[10px] font-mono text-[#38bdf8] shrink-0">{t('workspace:usageCard.local')}</span>
+          ) : authState.isUnlimitedOwner ? (
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#22c55e] shrink-0">
+              <InfinityIcon className="w-3 h-3" aria-hidden="true" />
+              {t('workspace:usageCard.unlimitedBadge')}
+            </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400 shrink-0">
-              <ShieldCheck className="w-3 h-3" aria-hidden="true" />{t('workspace:usageCard.synced')}</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#22c55e] shrink-0">
+              <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+              {t('workspace:usageCard.synced')}
+            </span>
           )}
         </div>
 
         {/* Hairline usage meters */}
         <div className="space-y-1.5">
-          {snapshot.metrics.map((metric) => (
+          {authState.metrics.map((metric) => (
             <div key={metric.id}>
-              <div className="flex items-center justify-between text-[10px] text-[#94A3B8] mb-1">
-                <span className="truncate">{metric.label}</span>
-                <span className="font-mono tabular-nums text-[#E2E8F0] shrink-0 ml-2">
-                  {metric.used}/{metric.limit}
+              <div className="flex items-center justify-between text-[10px] text-[#8a8f98] mb-1">
+                <span className="truncate">{t(`workspace:usageCard.${metric.labelKey}`)}</span>
+                <span className="font-mono tabular-nums text-[#f7f8f8] shrink-0 ml-2">
+                  {metric.unlimited && metric.id === 'monthly_credits'
+                    ? t('workspace:usageCard.unlimitedBadge')
+                    : metric.limit !== null
+                      ? `${metric.used}/${metric.limit}`
+                      : String(metric.used)}
                 </span>
               </div>
               <div className="h-1 w-full rounded-full bg-white/[0.08] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
-                    metric.nearLimit
-                      ? 'bg-[#38bdf8]'
-                      : metric.id === 'ai_runs'
-                        ? 'bg-[#38bdf8]/80'
-                        : 'bg-white/40'
+                    metric.unlimited
+                      ? 'bg-[#22c55e]/80'
+                      : metric.nearLimit
+                        ? 'bg-[#38bdf8]'
+                        : metric.id === 'monthly_credits' || metric.id === 'ai_runs'
+                          ? 'bg-[#ffffff]/80'
+                          : 'bg-white/40'
                   }`}
                   style={{ width: `${metric.percent}%` }}
                 />
@@ -105,12 +146,12 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
           ))}
         </div>
 
-        {snapshot.shouldPromptAccountUpgrade && onUpgradeOrSignIn ? (
+        {authState.shouldPromptAccountUpgrade && onUpgradeOrSignIn ? (
           <button
             type="button"
             data-testid="usage-compact-upgrade-btn"
             onClick={onUpgradeOrSignIn}
-            className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-[11px] font-semibold transition-colors cursor-pointer"
+            className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[11px] font-semibold transition-colors cursor-pointer"
           >
             <Sparkles className="w-3 h-3" aria-hidden="true" />
             <span>{t('workspace:usageCard.saveFreeAccount')}</span>
@@ -124,33 +165,44 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
     <section
       data-testid="workspace-usage-card-full"
       aria-label={t('workspace:usageCard.workspacePlanAndDailyUsage')}
-      className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 space-y-4"
+      className="rounded-3xl bg-[#111215] border border-white/[0.09] p-5 space-y-4"
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">{t('workspace:usageCard.planAmpUsage')}</div>
+          <div className="text-[11px] font-mono uppercase tracking-wider text-[#8a8f98]">
+            {t('workspace:usageCard.planAmpUsage')}
+          </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="text-base font-semibold text-[#F8FAFC]">{snapshot.tierLabel}</h3>
+            <h3 className="text-base font-semibold text-[#f7f8f8]">{tierLabel}</h3>
+            {authState.isUnlimitedOwner && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#22c55e]/35 bg-[#22c55e]/10 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-[#22c55e]">
+                <InfinityIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                {t('workspace:usageCard.unlimitedBadge')}
+              </span>
+            )}
             {remainingLabel && (
               <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[#38bdf8]">
                 <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                {remainingLabel}{t('workspace:usageCard.left')}</span>
+                {remainingLabel} {t('workspace:usageCard.left')}
+              </span>
             )}
           </div>
-          <p className="text-xs text-[#94A3B8] max-w-xl">
+          <p className="text-xs text-[#8a8f98] max-w-xl">
             {isGuestSession
-              ? snapshot.upgradeSubtext
-              : t('workspace:auto.yourCreatorDnaSavedScripts')}
+              ? guestSnapshot.upgradeSubtext
+              : authState.isUnlimitedOwner
+                ? t('workspace:usageCard.unlimitedOwnerDesc')
+                : t('workspace:auto.yourCreatorDnaSavedScripts')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {snapshot.shouldPromptAccountUpgrade && onUpgradeOrSignIn && (
+          {authState.shouldPromptAccountUpgrade && onUpgradeOrSignIn && (
             <button
               type="button"
               data-testid="usage-full-upgrade-btn"
               onClick={onUpgradeOrSignIn}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#38bdf8] hover:bg-[#38bdf8] text-[#0B0E11] text-xs font-semibold transition-colors cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t('workspace:usageCard.keepWorkspaceFree')}</span>
@@ -160,46 +212,62 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
             <button
               type="button"
               onClick={onOpenPlanDetails}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl border border-white/[0.1] bg-white/[0.03] hover:border-white/25 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl border border-white/[0.12] bg-[#191a1f] hover:border-white/[0.24] text-xs font-medium text-[#f7f8f8] transition-colors cursor-pointer"
             >
-              <span>{t('workspace:usageCard.usageDetails')}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#94A3B8]" aria-hidden="true" />
+              <span>{t('workspace:usageCard.manageBillingBtn')}</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#8a8f98]" aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {snapshot.metrics.map((metric) => (
+        {authState.metrics.map((metric) => (
           <div
             key={metric.id}
-            className="rounded-2xl bg-[#07090D] border border-white/[0.07] p-3.5 space-y-2"
+            className="rounded-2xl bg-[#08090a] border border-white/[0.08] p-3.5 space-y-2"
           >
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs text-[#94A3B8]">{metric.label}</span>
-              <span className="text-sm font-mono font-semibold tabular-nums text-[#F8FAFC]">
-                {metric.used}{' '}
-                <span className="text-xs font-normal text-[#64748B]">/ {metric.limit}</span>
+              <span className="text-xs text-[#8a8f98]">
+                {t(`workspace:usageCard.${metric.labelKey}`)}
+              </span>
+              <span className="text-sm font-mono font-semibold tabular-nums text-[#f7f8f8]">
+                {metric.unlimited && metric.id === 'monthly_credits' ? (
+                  t('workspace:usageCard.unlimitedBadge')
+                ) : metric.limit !== null ? (
+                  <>
+                    {metric.used}{' '}
+                    <span className="text-xs font-normal text-[#8a8f98]">/ {metric.limit}</span>
+                  </>
+                ) : (
+                  metric.used
+                )}
               </span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all ${
-                  metric.nearLimit
-                    ? 'bg-[#38bdf8]'
-                    : metric.id === 'ai_runs'
-                      ? 'bg-sky-400/80'
-                      : 'bg-white/45'
+                  metric.unlimited
+                    ? 'bg-[#22c55e]/80'
+                    : metric.nearLimit
+                      ? 'bg-[#38bdf8]'
+                      : metric.id === 'monthly_credits' || metric.id === 'ai_runs'
+                        ? 'bg-[#ffffff]/80'
+                        : 'bg-white/45'
                 }`}
                 style={{ width: `${metric.percent}%` }}
               />
             </div>
-            <p className="text-[11px] text-[#64748B]">
-              {metric.id === 'ai_runs'
-                ? t('workspace:auto.resetsDailyCoversScriptsVoice')
-                : isGuestSession
-                  ? t('workspace:auto.freeAccountUnlocksUpTo')
-                  : t('workspace:auto.syncedAcrossYourStudioPipeline')}
+            <p className="text-[11px] text-[#8a8f98]">
+              {metric.id === 'monthly_credits' || metric.id === 'topup_credits'
+                ? authState.isUnlimitedOwner
+                  ? t('workspace:usageCard.unlimitedOwnerDesc')
+                  : t('workspace:planUsage.neverExpireDrainedOnlyAfter')
+                : metric.id === 'ai_runs'
+                  ? t('workspace:auto.resetsDailyCoversScriptsVoice')
+                  : isGuestSession
+                    ? t('workspace:auto.freeAccountUnlocksUpTo')
+                    : t('workspace:auto.syncedAcrossYourStudioPipeline')}
             </p>
           </div>
         ))}
@@ -207,3 +275,4 @@ export const WorkspaceUsageCard: React.FC<WorkspaceUsageCardProps> = ({
     </section>
   );
 };
+

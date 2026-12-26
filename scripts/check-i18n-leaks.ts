@@ -709,6 +709,60 @@ export function scanFilesForI18nLeaks(
   return allFindings;
 }
 
+export interface LocaleHtmlEntityFinding {
+  file: string;
+  keyPath: string;
+  entity: string;
+  valueSnippet: string;
+}
+
+const LOCALE_RAW_HTML_ENTITY_RE =
+  /&(?:amp|ldquo|rdquo|lsquo|rsquo|bdquo|laquo|raquo|rarr|larr|le|ge|mdash|ndash|middot|nbsp|times|apos|quot|lt|gt|#10);/gi;
+
+export function scanLocaleJsonForHtmlEntities(rootDir: string): LocaleHtmlEntityFinding[] {
+  const localesRoot = path.resolve(rootDir, 'src/i18n/locales');
+  if (!fs.existsSync(localesRoot)) return [];
+  const findings: LocaleHtmlEntityFinding[] = [];
+
+  const visitJson = (relFile: string, node: unknown, keyPrefix: string): void => {
+    if (typeof node === 'string') {
+      LOCALE_RAW_HTML_ENTITY_RE.lastIndex = 0;
+      const match = LOCALE_RAW_HTML_ENTITY_RE.exec(node);
+      if (match) {
+        findings.push({
+          file: relFile,
+          keyPath: keyPrefix,
+          entity: match[0],
+          valueSnippet: node.slice(0, 100),
+        });
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach((item, idx) => visitJson(relFile, item, `${keyPrefix}[${idx}]`));
+      return;
+    }
+    if (node && typeof node === 'object') {
+      for (const [k, v] of Object.entries(node)) {
+        visitJson(relFile, v, keyPrefix ? `${keyPrefix}.${k}` : k);
+      }
+    }
+  };
+
+  for (const localeDir of fs.readdirSync(localesRoot)) {
+    const fullLocaleDir = path.join(localesRoot, localeDir);
+    if (!fs.statSync(fullLocaleDir).isDirectory()) continue;
+    for (const fileName of fs.readdirSync(fullLocaleDir)) {
+      if (!fileName.endsWith('.json')) continue;
+      const absPath = path.join(fullLocaleDir, fileName);
+      const relFile = path.relative(rootDir, absPath).replace(/\\/g, '/');
+      const parsed = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+      visitJson(relFile, parsed, '');
+    }
+  }
+  return findings;
+}
+
 const isDirectEntry =
   process.argv[1] &&
   path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
@@ -721,18 +775,28 @@ if (isDirectEntry) {
   const missingKeys = extraFiles.length > 0 ? [] : scanMissingTranslationKeys(rootDir);
   const tsTemplateLeaks = extraFiles.length > 0 ? [] : scanTsFilesForUnlocalizedUiTemplates(rootDir);
   const starterArrayLeaks = scanStarterArrayLeaks(rootDir, targetFiles);
+  const htmlEntityLeaks = extraFiles.length > 0 ? [] : scanLocaleJsonForHtmlEntities(rootDir);
 
   if (
     leaks.length === 0 &&
     missingKeys.length === 0 &&
     tsTemplateLeaks.length === 0 &&
-    starterArrayLeaks.length === 0
+    starterArrayLeaks.length === 0 &&
+    htmlEntityLeaks.length === 0
   ) {
     console.log(
-      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings across ${targetFiles.length} auto-discovered UI TSX files, 0 unlocalized .ts UI templates, 0 unlocalized starter/preset arrays, & 0 missing static t() keys across all 8 namespaces.`
+      `[check-i18n-leaks] PASS: 0 hardcoded untranslated strings across ${targetFiles.length} auto-discovered UI TSX files, 0 unlocalized .ts UI templates, 0 unlocalized starter/preset arrays, 0 raw HTML entities in locale JSONs, & 0 missing static t() keys across all 8 namespaces.`
     );
     process.exit(0);
   } else {
+    if (htmlEntityLeaks.length > 0) {
+      console.error(
+        `[check-i18n-leaks] FAIL: Found ${htmlEntityLeaks.length} raw HTML entity leak(s) in locale JSON files:`
+      );
+      for (const he of htmlEntityLeaks.slice(0, 30)) {
+        console.error(`  - ${he.file} [${he.keyPath}] (${he.entity}) "${he.valueSnippet}"`);
+      }
+    }
     if (starterArrayLeaks.length > 0) {
       console.error(
         `[check-i18n-leaks] FAIL: Found ${starterArrayLeaks.length} unlocalized UI starter/preset array render(s):`

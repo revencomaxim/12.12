@@ -119,3 +119,157 @@ export function formatGuestRemainingDuration(guestRemainingMs?: number | null): 
   const hours = Math.max(1, Math.ceil(totalMinutes / 60));
   return `~${hours}h`;
 }
+
+export interface AuthoritativeUsageCardWalletInput {
+  isUnlimitedOwner: boolean;
+  effectivePlanTier: string;
+  planTier: string;
+  monthlyCredits: number;
+  monthlyCreditCap: number;
+  topupCredits: number;
+  totalCredits: number;
+  loading?: boolean;
+}
+
+export interface AuthoritativeUsageCardMetric {
+  id: 'monthly_credits' | 'topup_credits' | 'scripts' | 'ai_runs' | 'vault';
+  labelKey: string;
+  used: number;
+  limit: number | null;
+  percent: number;
+  nearLimit: boolean;
+  unlimited?: boolean;
+  valueDisplay?: string;
+}
+
+export interface AuthoritativeUsageCardState {
+  mode: 'guest_sandbox' | 'unlimited_owner' | 'authoritative_wallet';
+  tierLabelKey: 'guestSandbox' | 'unlimitedOwner' | 'activeTierPlan' | 'freeCreatorAccount';
+  tierPlanName?: string;
+  isUnlimitedOwner: boolean;
+  shouldPromptAccountUpgrade: boolean;
+  metrics: AuthoritativeUsageCardMetric[];
+}
+
+const PLAN_TIER_DISPLAY: Record<string, string> = {
+  starter: 'Starter',
+  creator: 'Creator',
+  pro: 'Pro',
+  studio: 'Studio',
+  agency: 'Agency',
+};
+
+export function resolveAuthoritativeUsageCardState(params: {
+  isGuest: boolean;
+  scriptsCount: number;
+  aiRunsToday: number;
+  guestRemainingMs?: number | null;
+  wallet?: AuthoritativeUsageCardWalletInput | null;
+}): AuthoritativeUsageCardState {
+  const scriptsCount = Math.max(0, Math.round(params.scriptsCount || 0));
+
+  if (params.isGuest || !params.wallet) {
+    const snap = computeWorkspaceUsageSnapshot({
+      isGuest: params.isGuest,
+      aiRunsToday: params.aiRunsToday,
+      scriptsCount,
+      guestRemainingMs: params.guestRemainingMs,
+    });
+    return {
+      mode: 'guest_sandbox',
+      tierLabelKey: params.isGuest ? 'guestSandbox' : 'freeCreatorAccount',
+      isUnlimitedOwner: false,
+      shouldPromptAccountUpgrade: params.isGuest,
+      metrics: snap.metrics.map((m) => ({
+        id: m.id,
+        labelKey:
+          m.id === 'ai_runs'
+            ? 'dailyAiRuns'
+            : m.id === 'scripts'
+              ? 'savedScripts'
+              : 'vaultReels',
+        used: m.used,
+        limit: m.limit,
+        percent: m.percent,
+        nearLimit: m.nearLimit,
+      })),
+    };
+  }
+
+  const wallet = params.wallet;
+
+  if (wallet.isUnlimitedOwner) {
+    return {
+      mode: 'unlimited_owner',
+      tierLabelKey: 'unlimitedOwner',
+      isUnlimitedOwner: true,
+      shouldPromptAccountUpgrade: false,
+      metrics: [
+        {
+          id: 'monthly_credits',
+          labelKey: 'monthlyCredits',
+          used: 0,
+          limit: null,
+          percent: 100,
+          nearLimit: false,
+          unlimited: true,
+        },
+        {
+          id: 'scripts',
+          labelKey: 'savedScripts',
+          used: scriptsCount,
+          limit: null,
+          percent: 100,
+          nearLimit: false,
+          unlimited: true,
+        },
+      ],
+    };
+  }
+
+  const tierKeyRaw = String(wallet.effectivePlanTier || wallet.planTier || 'free').toLowerCase();
+  const tierPlanName = PLAN_TIER_DISPLAY[tierKeyRaw];
+  const monthlyCap = Math.max(0, Math.round(wallet.monthlyCreditCap || 0));
+  const monthlyRemaining = Math.max(0, Math.round(wallet.monthlyCredits || 0));
+  const topupCredits = Math.max(0, Math.round(wallet.topupCredits || 0));
+  const totalCredits = Math.max(0, Math.round(wallet.totalCredits || monthlyRemaining + topupCredits));
+
+  const creditMetric: AuthoritativeUsageCardMetric =
+    monthlyCap > 0
+      ? {
+          id: 'monthly_credits',
+          labelKey: 'monthlyCredits',
+          used: monthlyRemaining,
+          limit: monthlyCap,
+          percent: Math.min(100, Math.round((monthlyRemaining / Math.max(1, monthlyCap)) * 100)),
+          nearLimit: monthlyRemaining <= Math.max(5, Math.round(monthlyCap * 0.15)),
+        }
+      : {
+          id: 'topup_credits',
+          labelKey: 'topupCredits',
+          used: totalCredits,
+          limit: Math.max(30, totalCredits),
+          percent: Math.min(100, Math.round((totalCredits / Math.max(30, totalCredits)) * 100)),
+          nearLimit: totalCredits <= 5,
+        };
+
+  return {
+    mode: 'authoritative_wallet',
+    tierLabelKey: tierPlanName ? 'activeTierPlan' : 'freeCreatorAccount',
+    tierPlanName,
+    isUnlimitedOwner: false,
+    shouldPromptAccountUpgrade: false,
+    metrics: [
+      creditMetric,
+      {
+        id: 'scripts',
+        labelKey: 'savedScripts',
+        used: scriptsCount,
+        limit: null,
+        percent: Math.min(100, Math.max(8, Math.round((scriptsCount / 250) * 100))),
+        nearLimit: false,
+      },
+    ],
+  };
+}
+

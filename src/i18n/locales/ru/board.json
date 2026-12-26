@@ -102,7 +102,7 @@
     "boardActionsFor": "Действия с доской {{v1}}",
     "boardLibrary": "Библиотека досок — {{v1}}",
     "boardOptions": "Настройки доски",
-    "brandDnaActive": "Brand ДНК активен",
+    "brandDnaActive": "ДНК бренда активен",
     "breakDownSaveWinningFacebook": "Разбирайте и сохраняйте успешную рекламу в Facebook и Instagram",
     "briefLocked": "Бриф заблокирован",
     "cancelledNothingModified": "Отменено — изменения не сохранены",
@@ -800,7 +800,8 @@
     "watch": "Смотреть",
     "workspaceActions": "Действия в воркспейсе (",
     "workspaceChangesReverted": "Изменения в воркспейсе отменены",
-    "writeYourReusableAiPromptTemplate": "Напишите свой шаблон AI-промпта..."
+    "writeYourReusableAiPromptTemplate": "Напишите свой шаблон AI-промпта...",
+    "creatorFallback": "автор"
   },
   "copilotSuggestions": {
     "bds-clean": {
@@ -2897,5 +2898,47 @@
     "workspaceUtilities": "Рабочее пространство",
     "yourStrategyBoards": "Ваши стратегии (",
     "youtumaxAgentNavigation": "Навигация YouTuMax Agent"
+  },
+  "copilotPhases": {
+    "thinking": "Думаю...",
+    "searching": "Ищу...",
+    "analyzing": "Анализирую...",
+    "drafting": "Пишу черновик...",
+    "updating": "Обновляю..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "Разговор в камеру",
+      "shortLabel": "В камеру",
+      "description": "Прямая подача в камеру с акцентами на ритм и интонацию."
+    },
+    "voiceover_broll": {
+      "label": "Озвучка + B-Roll",
+      "shortLabel": "Озвучка + B-Roll",
+      "description": "Закадровый голос в связке с перебивками и кадрами B-Roll."
+    },
+    "hybrid": {
+      "label": "Гибрид",
+      "shortLabel": "Гибрид",
+      "description": "Чередование кадров в камеру с визуальными доказательствами B-Roll."
+    },
+    "cinematic_shot_list": {
+      "label": "Киношный шот-лист",
+      "shortLabel": "Кино шот-лист",
+      "description": "Визуальная или беззвучная последовательность кадров с заметками по камере и свету."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "выброс {{score}}x",
+    "viewsUnit": "{{views}}K+ просмотров",
+    "dissectLabel": "Разобрать {{metric}} @{{handle}} и написать мою версию",
+    "dissectPrompt": "Разбери вирусный Reel @{{handle}} ({{shortcode}}, {{metric}}) и напиши адаптированный хук и угол в моём Голосе ДНК.",
+    "refreshHooksLabel": "Обновить хуки в {{count}} зависших черновиках и запланировать на неделю",
+    "refreshHooksSingleLabel": "Обновить хук в 1 зависшем черновике и запланировать на неделю",
+    "refreshHooksDetail": "Сдвинуть черновики со стадии идеи/сценария",
+    "refreshHooksPrompt": "Проверь мои {{count}} зависших черновика, усиль первые 3 секунды и предложи график съёмок на эту неделю.",
+    "planShootsLabel": "Запланировать следующие 3 съёмки на таймлайн этой недели",
+    "planShootsDetail": "Ваша ближайшая неделя в таймлайне пока свободна",
+    "planShootsPrompt": "Посмотри на мою нишу и помоги запланировать 3 сильные съёмки на мой контент-таймлайн на эту неделю."
   }
 }

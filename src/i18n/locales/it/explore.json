@@ -955,7 +955,15 @@
     "viewBreakdown": "Vedi analisi",
     "views": "VISUALIZZAZIONI",
     "visualEditingEdge": "VISUAL E EDITING",
-    "whyItOutperformed": "PERCHÉ HA FUNZIONATO"
+    "whyItOutperformed": "PERCHÉ HA FUNZIONATO",
+    "trendSignal": "SEGNALE TENDENZA",
+    "outlierBadge": "{{score}} OUTLIER",
+    "tabs": {
+      "breakdown": "Analisi",
+      "visualBeatSheet": "Beat sheet visivo",
+      "scriptBeatSheet": "Beat sheet script",
+      "transcriptCaption": "Trascrizione e caption"
+    }
   },
   "reelsResearchFeed": {
     "adaptingVideoradarTo": "Adattamento VideoRadar a",
@@ -1045,7 +1053,10 @@
     "upgradeToStarter2": "Passa a Starter (",
     "videoradarControls": "Controlli VideoRadar",
     "youVeReachedThe12Video": "Hai raggiunto l'anteprima gratuita di 12 video",
-    "yourNicheFeed": "Il tuo feed di nicchia"
+    "yourNicheFeed": "Il tuo feed di nicchia",
+    "creditsBadge": "{{count}} cr",
+    "videoSingular": "video",
+    "videoPlural": "video"
   },
   "referenceVault": {
     "activeBlueprint": "Blueprint attivo",
@@ -1473,7 +1484,8 @@
     "startHereAdaptToYourDna": "Inizia qui: adatta al tuo DNA",
     "tapForSound": "Tocca per l'audio",
     "views": "visualizzazioni",
-    "views2": "VISUALIZZAZIONI"
+    "views2": "VISUALIZZAZIONI",
+    "trend": "TENDENZA"
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Aggiungi URL Reel",
@@ -1530,11 +1542,11 @@
       "topic": "Argomenti e brand"
     },
     "setAsPrimaryNiche": "Imposta come nicchia principale",
-    "shuffleMix": "Mix casuale",
-    "smartMix": "Smart Mix (",
+    "shuffleMix": "Mescola mix",
+    "smartMix": "Mix intelligente (",
     "sort": {
       "engagement_rate": "Engagement",
-      "fresh_mix": "Mix recente",
+      "fresh_mix": "Mix fresco",
       "outlier_score": "Outlier più alto",
       "posted_at": "Più recenti",
       "views": "Più visualizzati"
@@ -1549,6 +1561,14 @@
       "formatNiche": "Formato, nicchia e canali",
       "metrics": "Metriche e ricerca parole",
       "tools": "Memoria del feed e importazione"
+    },
+    "postedWithinOptions": {
+      "7": "Ultimi 7 giorni",
+      "30": "Ultimi 30 giorni",
+      "90": "Ultimi 90 giorni",
+      "180": "Ultimi 6 mesi",
+      "365": "Ultimo anno",
+      "all": "Qualsiasi periodo"
     }
   },
   "weeklyPlan": {
@@ -1650,5 +1670,43 @@
   "videoRadar": {
     "langMixPill": "{{language}} + Globale · 35%",
     "allLanguagesPill": "Tutte le lingue"
+  },
+  "videoFormats": {
+    "talking_head": {
+      "label": "Parlato in camera",
+      "shortLabel": "In camera"
+    },
+    "cinematic_broll": {
+      "label": "B-Roll cinematografico",
+      "shortLabel": "B-Roll cine"
+    },
+    "voiceover_broll": {
+      "label": "Voce fuori campo + B-Roll",
+      "shortLabel": "VO + B-Roll"
+    },
+    "tutorial_breakdown": {
+      "label": "Tutorial / Guida",
+      "shortLabel": "Tutorial / Guida"
+    },
+    "pov_day_in_life": {
+      "label": "POV / Giornata tipo",
+      "shortLabel": "POV / Routine"
+    }
+  },
+  "searchBanner": {
+    "liveInstagram": "INSTAGRAM LIVE · {{liveN}} nuovi live{{localSuffix}}{{tail}}",
+    "localLibrary": "LIBRERIA LOCALE · {{shown}} di {{total}} in cache per «{{query}}»{{lane}}",
+    "libraryCachedSuffix": " + {{localN}} dalla libreria",
+    "laneSuffix": " · Corsia: {{lane}}",
+    "pageSuffix": " (Pagina {{page}})",
+    "lanes": {
+      "popular": "Popolari",
+      "recent": "Recenti",
+      "creator": "Creator",
+      "hashtag": "Hashtag",
+      "audio": "Audio",
+      "topic": "Argomento",
+      "auto": "Auto"
+    }
   }
 }

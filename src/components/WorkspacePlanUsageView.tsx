@@ -7,7 +7,6 @@ import {
   Cloud,
   Coins,
   CreditCard,
-  Download,
   ExternalLink,
   FileText,
   Infinity as InfinityIcon,
@@ -24,7 +23,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { getSupabaseAccessToken } from '../lib/supabaseClient';
-import { AdminBillingTelemetryCard } from './AdminBillingTelemetryCard';
 import { useBillingWallet } from '../contexts/BillingWalletContext';
 import type { SelectedPlanPayload } from './landing/LandingPage';
 import {
@@ -539,14 +537,6 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             <Settings className="w-3.5 h-3.5 text-[#d0d6e0]" />
             <span>{t('workspace:planUsage.studioSettings')}</span>
           </button>
-          <button
-            type="button"
-            onClick={onDownloadBackup}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-full border border-white/[0.1] bg-[#191a1f] hover:border-white/[0.22] text-xs font-medium text-[#d0d6e0] hover:text-[#f7f8f8] cursor-pointer transition-colors"
-          >
-            <Download className="w-3.5 h-3.5 text-[#8a8f98]" />
-            <span>{t('workspace:planUsage.backupJson')}</span>
-          </button>
         </div>
       </header>
 
@@ -997,8 +987,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
         </section>
       )}
 
-      {/* Owner-Only Live Margin & API Cost Telemetry (hidden unless isUnlimitedOwner === true) */}
-      <AdminBillingTelemetryCard />
+      {/* Owner-Only Live Margin & API Cost Telemetry lives canonically in System Status */}
 
       {/* Real Workspace Inventory Counts */}
       <section className="space-y-3">

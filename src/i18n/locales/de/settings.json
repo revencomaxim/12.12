@@ -703,6 +703,53 @@
       "title": "Creator-Identität, Voice DNA & Kamera-Ausrüstung",
       "description": "Verwalte deine Creator-Nische, Schreibstimme, Zielgruppen-DNA und dein Aufnahme-Setup im eigenen Profil-&-DNA-Bereich.",
       "openBtn": "Profil & DNA öffnen"
+    },
+    "calibrationMemory": {
+      "statusCompleted": "Kalibriert",
+      "statusSkipped": "Vorerst übersprungen",
+      "statusNotStarted": "Noch nicht kalibriert",
+      "notRecorded": "Nicht erfasst",
+      "guestPreview": "Gastvorschau",
+      "userPrefix": "Nutzer {{id}}",
+      "fields": {
+        "instagram": "Instagram",
+        "niches": "Nischen",
+        "skills": "Fähigkeiten",
+        "businessModel": "Geschäftsmodell",
+        "growthGoal": "Wachstumsziel",
+        "cadence": "Rhythmus",
+        "focusBottleneck": "Engpass",
+        "audience": "Zielgruppe"
+      },
+      "growthObjectives": {
+        "viral-views": "Virale Aufrufe & Reichweite",
+        "followers-subscribers": "Follower & Abonnenten",
+        "high-ticket-clients": "High-Ticket-Kunden & Verkäufe",
+        "watch-time-retention": "Wiedergabezeit & Bindung",
+        "stronger-ctas": "Stärkere CTAs & Konversion"
+      },
+      "bottlenecks": {
+        "opening-hooks": "0–3s Hooks",
+        "mid-retention-drop": "Abbruch in der Videomitte",
+        "idea-drought": "Ideenmangel",
+        "weak-ctas": "Schwache Konversions-CTAs",
+        "publishing-consistency": "Regelmäßiges Posten"
+      },
+      "cadences": {
+        "2–3 posts / week": "2–3 Beiträge / Woche",
+        "3–4 posts / week": "3–4 Beiträge / Woche",
+        "5 posts / week": "5 Beiträge / Woche",
+        "Daily (7 posts / week)": "Täglich (7 Beiträge / Woche)"
+      }
+    },
+    "dedup": {
+      "dmSimulatorLinkTitle": "Instagram DM-Bot-Simulator",
+      "dmSimulatorLinkDesc": "Webhook- und DM-Tests findest du zentral im Tab Integrationen.",
+      "openIntegrationsTabBtn": "Integrationen öffnen",
+      "profileCalibrationLinkTitle": "Nische, Voice-DNA & VideoRadar-Kalibrierung",
+      "profileCalibrationLinkDesc": "Verwalte Nische, Interessen und VideoRadar-Kalibrierung unter Profil → Identität & Stimme.",
+      "openProfileDnaBtn": "Profil & DNA öffnen",
+      "backupInSettingsNote": "Vollständige Workspace-Backups (.json Export & Wiederherstellung) findest du in den Studio-Einstellungen."
     }
   },
   "voiceDna": {

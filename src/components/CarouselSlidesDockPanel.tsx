@@ -221,7 +221,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
               }}
               options={CAROUSEL_TRANSITION_OPTIONS.map((opt) => ({
                 value: opt.id,
-                label: `Deck: ${opt.label}`,
+                label: t('visual:carouselSlidesDock.deckPrefix', { label: opt.label }),
               }))}
             />
           </div>
@@ -234,10 +234,10 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
               value={activeSlide?.transition ?? 'inherit'}
               onChange={onChangeActiveSlideTransition}
               options={[
-                { value: 'inherit', label: 'Slide: Inherit' },
+                { value: 'inherit', label: t('visual:carouselSlidesDock.slideInherit') },
                 ...CAROUSEL_TRANSITION_OPTIONS.map((opt) => ({
                   value: opt.id,
-                  label: `Slide: ${opt.label}`,
+                  label: t('visual:carouselSlidesDock.slidePrefix', { label: opt.label }),
                 })),
               ]}
             />

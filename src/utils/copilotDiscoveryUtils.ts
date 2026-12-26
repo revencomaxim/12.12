@@ -8,6 +8,7 @@
 
 import { foldForMatch } from './textFoldUtils.ts';
 import { normalizeUiLanguage, type UiLanguage } from '../i18n/supportedLanguages.ts';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export type CopilotContextScope = 'auto' | 'discovery' | 'workspace';
 export type ResolvedCopilotContextMode = 'discovery' | 'workspace';
@@ -103,7 +104,7 @@ export function mapCopilotToolToMinimalPhase(
   toolOrLabel?: string | null
 ): string {
   const raw = String(toolOrLabel || '').toLowerCase();
-  if (!raw) return 'Thinking...';
+  if (!raw) return translateFromActiveLanguage('board:copilotPhases.thinking', undefined, 'Thinking...');
 
   if (
     raw.includes('search') ||
@@ -117,7 +118,7 @@ export function mapCopilotToolToMinimalPhase(
     raw.includes('instagram') ||
     raw.includes('tiktok')
   ) {
-    return 'Searching...';
+    return translateFromActiveLanguage('board:copilotPhases.searching', undefined, 'Searching...');
   }
 
   if (
@@ -132,7 +133,7 @@ export function mapCopilotToolToMinimalPhase(
     raw.includes('filter') ||
     raw.includes('memory')
   ) {
-    return 'Analyzing...';
+    return translateFromActiveLanguage('board:copilotPhases.analyzing', undefined, 'Analyzing...');
   }
 
   if (
@@ -144,7 +145,7 @@ export function mapCopilotToolToMinimalPhase(
     raw.includes('compose') ||
     raw.includes('final')
   ) {
-    return 'Drafting...';
+    return translateFromActiveLanguage('board:copilotPhases.drafting', undefined, 'Drafting...');
   }
 
   if (
@@ -156,10 +157,10 @@ export function mapCopilotToolToMinimalPhase(
     raw.includes('calendar') ||
     raw.includes('filming')
   ) {
-    return 'Updating...';
+    return translateFromActiveLanguage('board:copilotPhases.updating', undefined, 'Updating...');
   }
 
-  return 'Thinking...';
+  return translateFromActiveLanguage('board:copilotPhases.thinking', undefined, 'Thinking...');
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1092,6 +1093,8 @@ export function shouldShowCopilotReplyActions(params: {
   hasError?: boolean;
   isErrorOrFallback?: boolean;
   wasStopped?: boolean;
+  suppressActionCards?: boolean;
+  proposedPreferencesCount?: number;
   discoveredVideosCount?: number;
   mutationsCount?: number;
   pendingConfirmationsCount?: number;
@@ -1101,8 +1104,9 @@ export function shouldShowCopilotReplyActions(params: {
   const hasVideos = (params.discoveredVideosCount ?? 0) >= 2;
   const hasMutations = (params.mutationsCount ?? 0) > 0;
   const hasPending = (params.pendingConfirmationsCount ?? 0) > 0;
+  const hasProposedPreferences = (params.proposedPreferencesCount ?? 0) > 0;
 
-  if (params.hasError || params.wasStopped) {
+  if (params.hasError || params.wasStopped || params.suppressActionCards || hasProposedPreferences) {
     return {
       showFooterActions: false,
       showNextMoves: false,

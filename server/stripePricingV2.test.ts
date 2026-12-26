@@ -155,7 +155,7 @@ test('publicPricingCatalog V2 EUR math matches €19/€15/Save €48, €39/€
   assert.equal(yearlyMonthlyEquivalentEur('starter'), 15);
   assert.equal(yearlySavingsEur('starter'), 48);
   assert.equal(monthlyCredits('starter'), 50);
-  assert.equal(outputTranslation('starter'), '~15 full Reels/mo');
+  assert.equal(outputTranslation('starter'), '10 full scripts/mo');
   assert.equal(rolloverLabel('starter'), PUBLIC_ROLLOVER_LABEL);
   assert.equal(getPublicPlanDisplayPrice('starter', 'monthly').primaryPrice, '€19');
   assert.equal(getPublicPlanDisplayPrice('starter', 'yearly').primaryPrice, '€15');
@@ -168,7 +168,7 @@ test('publicPricingCatalog V2 EUR math matches €19/€15/Save €48, €39/€
   assert.equal(yearlyMonthlyEquivalentEur('pro'), 32);
   assert.equal(yearlySavingsEur('pro'), 84);
   assert.equal(monthlyCredits('pro'), 180);
-  assert.equal(outputTranslation('pro'), '~50 full Reels/mo');
+  assert.equal(outputTranslation('pro'), '36 full scripts/mo');
   assert.equal(rolloverLabel('pro'), PUBLIC_ROLLOVER_LABEL);
   assert.equal(getPublicPlanDisplayPrice('pro', 'monthly').primaryPrice, '€39');
   assert.equal(getPublicPlanDisplayPrice('pro', 'yearly').primaryPrice, '€32');
@@ -180,7 +180,7 @@ test('publicPricingCatalog V2 EUR math matches €19/€15/Save €48, €39/€
   assert.equal(yearlyMonthlyEquivalentEur('studio'), 74);
   assert.equal(yearlySavingsEur('studio'), 180);
   assert.equal(monthlyCredits('studio'), 600);
-  assert.equal(outputTranslation('studio'), '~160 full Reels/mo');
+  assert.equal(outputTranslation('studio'), '120 full scripts/mo');
   assert.equal(rolloverLabel('studio'), PUBLIC_ROLLOVER_LABEL);
   assert.equal(getPublicPlanDisplayPrice('studio', 'monthly').primaryPrice, '€89');
   assert.equal(getPublicPlanDisplayPrice('studio', 'yearly').primaryPrice, '€74');

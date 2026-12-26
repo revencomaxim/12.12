@@ -19,55 +19,55 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
 
   if (id === 'videoradar') {
     return (
-      <div className={`w-full h-full flex items-center justify-center gap-2.5 px-3 py-2 ${animState}`}>
+      <div className={`w-full h-full flex items-center justify-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-2 ${animState}`}>
         {/* Average Reel Left */}
-        <div className="w-[26%] h-[132px] rounded-xl border border-white/[0.08] bg-[#191a1f] p-2.5 flex flex-col justify-between opacity-55">
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+        <div className="w-[25%] sm:w-[26%] min-w-0 h-[132px] rounded-xl border border-white/[0.08] bg-[#191a1f] p-2 sm:p-2.5 flex flex-col justify-between opacity-55 overflow-hidden">
+          <span className="font-mono text-[8.5px] sm:text-[9.5px] tabular-nums text-[#8a8f98] whitespace-nowrap truncate">
             {t('public.landing.carousel.previews.radar.avgLeft')}
           </span>
           <div className="space-y-1.5">
             <div className="h-1.5 w-4/5 rounded-full bg-white/15" />
             <div className="h-1.5 w-1/2 rounded-full bg-white/[0.08]" />
           </div>
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+          <span className="font-mono text-[8.5px] sm:text-[9.5px] tabular-nums text-[#8a8f98] whitespace-nowrap truncate">
             {t('public.landing.carousel.previews.radar.viewsLeft')}
           </span>
         </div>
 
         {/* Breakout Center 9:16 Card */}
-        <div className="ytm-mini-radar-card relative w-[42%] h-[150px] rounded-xl border border-[#22c55e]/45 bg-gradient-to-b from-[#161a1d] via-[#111215] to-[#08090a] p-2.5 flex flex-col justify-between shadow-[0_14px_34px_-14px_rgba(34,197,94,0.3)]">
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center rounded-md bg-[#22c55e]/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tabular-nums text-[#22c55e] whitespace-nowrap">
+        <div className="ytm-mini-radar-card relative w-[46%] sm:w-[42%] min-w-0 h-[150px] rounded-xl border border-[#22c55e]/45 bg-gradient-to-b from-[#161a1d] via-[#111215] to-[#08090a] px-2.5 py-2.5 flex flex-col justify-between shadow-[0_14px_34px_-14px_rgba(34,197,94,0.3)] overflow-hidden">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span className="inline-flex items-center rounded-md bg-[#22c55e]/15 px-1.5 py-0.5 font-mono text-[9px] sm:text-[9.5px] font-semibold tabular-nums text-[#22c55e] whitespace-nowrap shrink-0">
               {t('public.landing.carousel.previews.radar.avgCenter')}
             </span>
-            <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">9:16</span>
+            <span className="font-mono text-[9px] sm:text-[9.5px] tabular-nums text-[#8a8f98] shrink-0">9:16</span>
           </div>
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-medium leading-snug text-[#f7f8f8]">
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-[10.5px] sm:text-[11px] font-medium leading-snug text-[#f7f8f8]">
               {t('public.landing.carousel.previews.radar.centerTitle')}
             </div>
             <div className="h-1 w-2/3 rounded-full bg-[#22c55e]/35" />
           </div>
-          <div className="flex items-center justify-between gap-1 font-mono text-[10px] tabular-nums">
-            <span className="font-semibold text-[#f7f8f8]">
+          <div className="flex items-center justify-between gap-1.5 min-w-0 font-mono text-[9px] sm:text-[10px] tabular-nums">
+            <span className="font-semibold text-[#f7f8f8] whitespace-nowrap shrink-0">
               {t('public.landing.carousel.previews.radar.viewsCenter')}
             </span>
-            <span className="text-[#22c55e]">
+            <span className="text-[#22c55e] whitespace-nowrap truncate min-w-0 text-right">
               {t('public.landing.carousel.previews.radar.breakout')}
             </span>
           </div>
         </div>
 
         {/* Average Reel Right */}
-        <div className="w-[26%] h-[132px] rounded-xl border border-white/[0.08] bg-[#191a1f] p-2.5 flex flex-col justify-between opacity-55">
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+        <div className="w-[25%] sm:w-[26%] min-w-0 h-[132px] rounded-xl border border-white/[0.08] bg-[#191a1f] p-2 sm:p-2.5 flex flex-col justify-between opacity-55 overflow-hidden">
+          <span className="font-mono text-[8.5px] sm:text-[9.5px] tabular-nums text-[#8a8f98] whitespace-nowrap truncate">
             {t('public.landing.carousel.previews.radar.avgRight')}
           </span>
           <div className="space-y-1.5">
             <div className="h-1.5 w-3/4 rounded-full bg-white/15" />
             <div className="h-1.5 w-1/2 rounded-full bg-white/[0.08]" />
           </div>
-          <span className="font-mono text-[9.5px] tabular-nums text-[#8a8f98]">
+          <span className="font-mono text-[8.5px] sm:text-[9.5px] tabular-nums text-[#8a8f98] whitespace-nowrap truncate">
             {t('public.landing.carousel.previews.radar.viewsRight')}
           </span>
         </div>
@@ -168,17 +168,17 @@ const FeatureMiniPreview: React.FC<FeaturePreviewProps> = ({ id, active }) => {
       <div className={`w-full h-full grid grid-cols-3 gap-2.5 px-3.5 py-2.5 items-center ${animState}`}>
         {[
           {
-            time: '0–3s',
+            time: t('public.landing.carousel.previews.visual.frame1Time'),
             label: t('public.landing.carousel.previews.visual.frame1Label'),
             note: t('public.landing.carousel.previews.visual.frame1Note'),
           },
           {
-            time: '3–12s',
+            time: t('public.landing.carousel.previews.visual.frame2Time'),
             label: t('public.landing.carousel.previews.visual.frame2Label'),
             note: t('public.landing.carousel.previews.visual.frame2Note'),
           },
           {
-            time: '12–28s',
+            time: t('public.landing.carousel.previews.visual.frame3Time'),
             label: t('public.landing.carousel.previews.visual.frame3Label'),
             note: t('public.landing.carousel.previews.visual.frame3Note'),
           },

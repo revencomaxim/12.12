@@ -237,7 +237,9 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                 }`}
                 aria-hidden={true}
               />
-              <span className="truncate max-w-full">{label}</span>
+              <span className="truncate max-w-full">
+                {t(`studio:desktopInspector.tabs.${id}`, { defaultValue: label })}
+              </span>
             </button>
           );
         })}

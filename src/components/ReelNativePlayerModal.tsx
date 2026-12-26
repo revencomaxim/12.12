@@ -1171,8 +1171,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
 
   const trendOnly = isTrendOnlyOutlier(activeReel.outlier_score);
   const outlierBadgeText = trendOnly
-    ? 'TREND SIGNAL'
-    : `${formatOutlierMultiplier(activeReel.outlier_score)} OUTLIER`;
+    ? t('explore:reelPlayerModal.trendSignal')
+    : t('explore:reelPlayerModal.outlierBadge', {
+        score: formatOutlierMultiplier(activeReel.outlier_score),
+      });
 
   return createPortal(
     <motion.div
@@ -1648,12 +1650,14 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               >
                 {(
                   [
-                    { id: 'breakdown', label: 'Breakdown' },
+                    { id: 'breakdown', label: t('explore:reelPlayerModal.tabs.breakdown') },
                     {
                       id: 'beats',
-                      label: hasVisualFramesBreakdown ? 'Visual Beat Sheet' : 'Script Beat Sheet',
+                      label: hasVisualFramesBreakdown
+                        ? t('explore:reelPlayerModal.tabs.visualBeatSheet')
+                        : t('explore:reelPlayerModal.tabs.scriptBeatSheet'),
                     },
-                    { id: 'transcript', label: 'Transcript & Caption' },
+                    { id: 'transcript', label: t('explore:reelPlayerModal.tabs.transcriptCaption') },
                   ] as const
                 ).map((tab) => {
                   const isSelected = activeRightTab === tab.id;

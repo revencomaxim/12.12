@@ -60,12 +60,30 @@ export function subscribeProactiveNudgeUpdates(listener: () => void): () => void
   };
 }
 
+function buildProactiveNudgeCacheKey(
+  userId?: string | null,
+  profileId?: string | null,
+  lang?: string | null
+): string {
+  const base = buildProactiveNudgeScopeKey(userId, profileId);
+  const cleanLang = String(lang || '').trim().toLowerCase() || 'en';
+  return `${base}:${cleanLang}`;
+}
+
 export function getCachedProactiveNudges(
   userId?: string | null,
   profileId?: string | null,
-  nowMs: number = Date.now()
+  langOrNowMs?: string | number | null,
+  nowMsArg?: number
 ): ProactiveNudgeChip[] | null {
-  const key = buildProactiveNudgeScopeKey(userId, profileId);
+  const lang = typeof langOrNowMs === 'string' ? langOrNowMs : 'en';
+  const nowMs =
+    typeof langOrNowMs === 'number'
+      ? langOrNowMs
+      : typeof nowMsArg === 'number'
+        ? nowMsArg
+        : Date.now();
+  const key = buildProactiveNudgeCacheKey(userId, profileId, lang);
   const cached = proactiveNudgeClientCache.get(key);
   if (!cached) return null;
   if (nowMs - cached.fetchedAt >= PROACTIVE_NUDGE_CACHE_TTL_MS) return null;
@@ -79,7 +97,12 @@ export function invalidateProactiveNudgeClientCache(
   if (!userId && !profileId) {
     proactiveNudgeClientCache.clear();
   } else {
-    proactiveNudgeClientCache.delete(buildProactiveNudgeScopeKey(userId, profileId));
+    const prefix = `${buildProactiveNudgeScopeKey(userId, profileId)}:`;
+    for (const k of proactiveNudgeClientCache.keys()) {
+      if (k.startsWith(prefix)) {
+        proactiveNudgeClientCache.delete(k);
+      }
+    }
   }
   emitNudgeStoreChanged();
 }
@@ -157,15 +180,17 @@ export async function fetchProactiveDirectorNudges(params: {
   userId?: string | null;
   profileId?: string | null;
   niche?: string | null;
+  lang?: string | null;
   forceRefresh?: boolean;
   fetcher?: typeof aiFetch;
 }): Promise<ProactiveNudgeChip[]> {
   const userId = String(params.userId || '').trim() || 'guest';
   const profileId = String(params.profileId || '').trim() || 'profile-primary';
-  const key = buildProactiveNudgeScopeKey(userId, profileId);
+  const lang = String(params.lang || '').trim().toLowerCase() || 'en';
+  const key = buildProactiveNudgeCacheKey(userId, profileId, lang);
 
   if (!params.forceRefresh) {
-    const cached = getCachedProactiveNudges(userId, profileId);
+    const cached = getCachedProactiveNudges(userId, profileId, lang);
     if (cached) return cached;
   }
 
@@ -177,6 +202,7 @@ export async function fetchProactiveDirectorNudges(params: {
   const qs = new URLSearchParams({
     profileId,
     ...(params.niche && params.niche.trim() ? { niche: params.niche.trim() } : {}),
+    ...(lang !== 'en' ? { lang } : {}),
   });
 
   const doFetch = params.fetcher ?? aiFetch;
@@ -225,7 +251,7 @@ export function ensureProactiveNudgeBusSubscription(): void {
       if (payload?.profileId) {
         // Clear matching profile caches across active users
         for (const key of proactiveNudgeClientCache.keys()) {
-          if (key.endsWith(`:${payload.profileId}`)) {
+          if (key.includes(`:${payload.profileId}:`) || key.endsWith(`:${payload.profileId}`)) {
             proactiveNudgeClientCache.delete(key);
           }
         }

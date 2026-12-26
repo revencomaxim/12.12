@@ -3819,7 +3819,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   }}
                 >
                   <ImagePlus className="w-5 h-5 text-[#9FB3BE]" />
-                  <p className="text-[11px] sm:text-xs text-[#E2EBEE]/85 max-w-[230px] leading-snug">{tVis('visual:photoCarousel.useSlidesBelowOrUpload')}{safeSlideIdx + 1}.
+                  <p className="text-[11px] sm:text-xs text-[#E2EBEE]/85 max-w-[230px] leading-snug">
+                    {tVis('visual:photoCarousel.useSlidesBelowOrUpload', { number: safeSlideIdx + 1 })}
                   </p>
                   <button
                     type="button"
@@ -3828,7 +3829,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                       singleUploadInputRef.current?.click();
                     }}
                     className="mt-0.5 px-2.5 py-1 text-[11px] font-medium text-[#F1F5F6] bg-[#101C23]/95 hover:bg-[#192B36] border border-[#2BB3C0]/70 rounded shadow cursor-pointer"
-                  >{tVis('visual:photoCarousel.uploadPhotoSlide')}{safeSlideIdx + 1}
+                  >
+                    {tVis('visual:photoCarousel.uploadPhotoSlide', { number: safeSlideIdx + 1 })}
                   </button>
                 </div>
               )}

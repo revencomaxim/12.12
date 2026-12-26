@@ -171,9 +171,9 @@
             "avgRight": "1,4× medie",
             "breakout": "Viral",
             "centerTitle": "De ce 90% din hook-uri pierd publicul la 0:02",
-            "viewsCenter": "412K vizualizări",
-            "viewsLeft": "14K vizualizări",
-            "viewsRight": "21K vizualizări"
+            "viewsCenter": "412K viz.",
+            "viewsLeft": "14K viz.",
+            "viewsRight": "21K viz."
           },
           "script": {
             "durationSpoken": "28s · Vorbit",
@@ -186,10 +186,13 @@
           "visual": {
             "frame1Label": "Prim-plan Hook",
             "frame1Note": "28mm · contact vizual",
+            "frame1Time": "0–3s",
             "frame2Label": "Tăietură B-Roll",
             "frame2Note": "Cadru de sus birou",
+            "frame2Time": "3–12s",
             "frame3Label": "Overlay Dovadă",
-            "frame3Note": "Comparare înainte/după"
+            "frame3Note": "Comparare înainte/după",
+            "frame3Time": "12–28s"
           }
         },
         "resumeAria": "Reia rotația automată",
@@ -233,7 +236,7 @@
         "billedMonthly": "Facturat lunar · TVA inclus · Reînnoire automată · Anulezi oricând",
         "billedYearly": "Facturat {{total}}/an · TVA inclus · Reînnoire automată · Anulezi oricând",
         "checkoutError": "Nu am putut porni sesiunea Stripe Checkout.",
-        "creditTranslation": "1 credit = 1 script complet · 2 credite = storyboard 9:16 · Creditele top-up nu expiră",
+        "creditTranslation": "5 credite = 1 script complet · 5 credite = cadru storyboard 9:16 · Creditele top-up nu expiră",
         "creditsPerMonth": "{{credits}} credite/lună",
         "freeForever": "€0 gratuit",
         "heading": "Prețuri simple în EUR",
@@ -253,7 +256,7 @@
             "inc3": "Puls Canal (5 canale)",
             "leadIn": "Tot ce include Starter, plus:",
             "name": "Creator Pro",
-            "outputHint": "~70 scripturi complete"
+            "outputHint": "36 scripturi complete"
           },
           "starter": {
             "audience": "Pentru creatori solo care postează săptămânal",
@@ -264,7 +267,7 @@
             "inc3": "Studio Scripturi",
             "inc4": "1 canal urmărit",
             "name": "Starter",
-            "outputHint": "~30 scripturi complete"
+            "outputHint": "10 scripturi complete"
           },
           "studio": {
             "audience": "Pentru echipe de creatori și agenții",
@@ -272,9 +275,9 @@
             "inc2": "20 de canale urmărite",
             "inc3": "Generare prioritară",
             "inc4": "Factură UE B2B cu TVA",
-            "leadIn": "Tot ce include Pro, plus:",
+            "leadIn": "Tot ce include Creator Pro, plus:",
             "name": "Studio",
-            "outputHint": "~180 scripturi complete"
+            "outputHint": "120 scripturi complete"
           }
         },
         "recommended": "Recomandat",

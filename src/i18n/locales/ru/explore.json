@@ -955,7 +955,15 @@
     "viewBreakdown": "Разбор просмотров",
     "views": "ПРОСМОТРЫ",
     "visualEditingEdge": "ВИЗУАЛ И МОНТАЖ",
-    "whyItOutperformed": "ПОЧЕМУ ЭТО ЗАЛЕТЕЛО"
+    "whyItOutperformed": "ПОЧЕМУ ЭТО ЗАЛЕТЕЛО",
+    "trendSignal": "ТРЕНД-СИГНАЛ",
+    "outlierBadge": "{{score}} ВЫБРОС",
+    "tabs": {
+      "breakdown": "Разбор",
+      "visualBeatSheet": "Визуальный бит-шит",
+      "scriptBeatSheet": "Сценарный бит-шит",
+      "transcriptCaption": "Транскрипт и описание"
+    }
   },
   "reelsResearchFeed": {
     "adaptingVideoradarTo": "Адаптация VideoRadar для",
@@ -1045,7 +1053,10 @@
     "upgradeToStarter2": "Перейти на Starter (",
     "videoradarControls": "Настройки VideoRadar",
     "youVeReachedThe12Video": "Вы достигли лимита в 12 видео для бесплатного просмотра",
-    "yourNicheFeed": "Ваша нишевая лента"
+    "yourNicheFeed": "Ваша нишевая лента",
+    "creditsBadge": "{{count}} кр",
+    "videoSingular": "видео",
+    "videoPlural": "видео"
   },
   "referenceVault": {
     "activeBlueprint": "Активный шаблон",
@@ -1473,7 +1484,8 @@
     "startHereAdaptToYourDna": "Начни здесь — адаптируй под свою ДНК",
     "tapForSound": "Нажми для звука",
     "views": "просмотров",
-    "views2": "ПРОСМОТРОВ"
+    "views2": "ПРОСМОТРОВ",
+    "trend": "ТРЕНД"
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Добавить URL Reels",
@@ -1530,11 +1542,11 @@
       "topic": "Темы и бренды"
     },
     "setAsPrimaryNiche": "Сделать основной нишей",
-    "shuffleMix": "Перемешать",
-    "smartMix": "Smart Mix (",
+    "shuffleMix": "Перемешать микс",
+    "smartMix": "Умный микс (",
     "sort": {
       "engagement_rate": "Вовлеченность",
-      "fresh_mix": "Свежее",
+      "fresh_mix": "Свежий микс",
       "outlier_score": "Топ-аномалии",
       "posted_at": "Новые",
       "views": "По просмотрам"
@@ -1549,6 +1561,14 @@
       "formatNiche": "Формат, ниша и каналы",
       "metrics": "Метрики и поиск по словам",
       "tools": "Память ленты и импорт"
+    },
+    "postedWithinOptions": {
+      "7": "За 7 дней",
+      "30": "За 30 дней",
+      "90": "За 90 дней",
+      "180": "За 6 месяцев",
+      "365": "За год",
+      "all": "За всё время"
     }
   },
   "weeklyPlan": {
@@ -1650,5 +1670,43 @@
   "videoRadar": {
     "langMixPill": "{{language}} + Глобально · 35%",
     "allLanguagesPill": "Все языки"
+  },
+  "videoFormats": {
+    "talking_head": {
+      "label": "Разговор в камеру",
+      "shortLabel": "В камеру"
+    },
+    "cinematic_broll": {
+      "label": "Киношный B-Roll",
+      "shortLabel": "Кино B-Roll"
+    },
+    "voiceover_broll": {
+      "label": "Озвучка + B-Roll",
+      "shortLabel": "Озвучка + B-Roll"
+    },
+    "tutorial_breakdown": {
+      "label": "Туториал / Разбор",
+      "shortLabel": "Туториал / Разбор"
+    },
+    "pov_day_in_life": {
+      "label": "POV / День из жизни",
+      "shortLabel": "POV / День из жизни"
+    }
+  },
+  "searchBanner": {
+    "liveInstagram": "LIVE INSTAGRAM · {{liveN}} новых live{{localSuffix}}{{tail}}",
+    "localLibrary": "ЛОКАЛЬНАЯ БИБЛИОТЕКА · Показано {{shown}} из {{total}} в кэше по «{{query}}»{{lane}}",
+    "libraryCachedSuffix": " + {{localN}} из библиотеки",
+    "laneSuffix": " · Поток: {{lane}}",
+    "pageSuffix": " (Стр. {{page}})",
+    "lanes": {
+      "popular": "Популярное",
+      "recent": "Свежее",
+      "creator": "Автор",
+      "hashtag": "Хэштег",
+      "audio": "Аудио",
+      "topic": "Тема",
+      "auto": "Авто"
+    }
   }
 }

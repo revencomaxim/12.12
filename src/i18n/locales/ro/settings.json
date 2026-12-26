@@ -703,6 +703,53 @@
       "title": "Identitate creator, Voice DNA și echipament",
       "description": "Gestionează nișa, stilul de scriere, ADN-ul audienței și echipamentul de filmare în spațiul dedicat Profil și ADN.",
       "openBtn": "Deschide Profil și ADN"
+    },
+    "calibrationMemory": {
+      "statusCompleted": "Calibrat",
+      "statusSkipped": "Omis momentan",
+      "statusNotStarted": "Încă necalibrat",
+      "notRecorded": "Neînregistrat",
+      "guestPreview": "Previzualizare Vizitator",
+      "userPrefix": "Utilizator {{id}}",
+      "fields": {
+        "instagram": "Instagram",
+        "niches": "Nișe",
+        "skills": "Abilități",
+        "businessModel": "Model de business",
+        "growthGoal": "Obiectiv de creștere",
+        "cadence": "Cadență",
+        "focusBottleneck": "Blocaj principal",
+        "audience": "Audiență"
+      },
+      "growthObjectives": {
+        "viral-views": "Vizualizări virale & Reach",
+        "followers-subscribers": "Urmăritori & Abonați",
+        "high-ticket-clients": "Clienți High-Ticket & Vânzări",
+        "watch-time-retention": "Timp de vizionare & Retenție",
+        "stronger-ctas": "CTA-uri mai puternice & Conversie"
+      },
+      "bottlenecks": {
+        "opening-hooks": "Hook-uri 0–3s",
+        "mid-retention-drop": "Scădere retenție la mijloc",
+        "idea-drought": "Lipsă de idei",
+        "weak-ctas": "CTA-uri slabe de conversie",
+        "publishing-consistency": "Consistență la postare"
+      },
+      "cadences": {
+        "2–3 posts / week": "2–3 postări / săptămână",
+        "3–4 posts / week": "3–4 postări / săptămână",
+        "5 posts / week": "5 postări / săptămână",
+        "Daily (7 posts / week)": "Zilnic (7 postări / săptămână)"
+      }
+    },
+    "dedup": {
+      "dmSimulatorLinkTitle": "Simulator Bot DM Instagram",
+      "dmSimulatorLinkDesc": "Testarea webhook-ului și a DM-urilor cu Reel-uri se află în fila Integrări.",
+      "openIntegrationsTabBtn": "Deschide Integrări",
+      "profileCalibrationLinkTitle": "Nișă, Voice DNA & Calibrare VideoRadar",
+      "profileCalibrationLinkDesc": "Gestionează nișa, interesele și calibrarea VideoRadar din Profil → Identitate & Voce.",
+      "openProfileDnaBtn": "Deschide Profil & DNA",
+      "backupInSettingsNote": "Backup-ul complet (.json export și restaurare) se află aici, în Setări Studio."
     }
   },
   "voiceDna": {

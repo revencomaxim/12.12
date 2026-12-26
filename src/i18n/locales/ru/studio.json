@@ -742,6 +742,8 @@
     "showInspectorSettings": "Инспектор / Настройки",
     "showReelsHud": "Показать HUD для Reels",
     "slow": "· Медленно",
+    "onPace": "· В темпе",
+    "fast": "· Быстро",
     "sourceClipProjectFileOptional": "Исходный клип / Файл проекта (необязательно)",
     "speakIdea": "Произнести идею",
     "speech": "Речь",
@@ -1254,7 +1256,14 @@
     "voiceoverSyncCue": "Синхронизация закадрового голоса",
     "whooshRiserOrHardCut": "Вуш, нарастание или жесткая склейка...",
     "wideLowAngleGimbalPushIn": "Общий план, низкий угол, наезд на стабе 24мм...",
-    "writeYourVerbatimSpokenLinesHere": "Пишите реплики дословно (одна фраза на строку)..."
+    "writeYourVerbatimSpokenLinesHere": "Пишите реплики дословно (одна фраза на строку)...",
+    "addButtons": {
+      "shot": "Добавить кадр",
+      "storyboardBeat": "Добавить бит раскадровки",
+      "dialogueBeat": "Добавить реплику",
+      "block": "Добавить блок",
+      "beat": "Добавить бит"
+    }
   },
   "desktopInspector": {
     "activeBeat01Text": "Текст активного Бита 01:",
@@ -1284,7 +1293,14 @@
     "socialCaption": "Подпись для соцсетей",
     "socialCaption2": "Подпись для соцсетей",
     "targetLength": "Целевая длительность",
-    "whatSingleOutcomeShouldThisEpisode": "Какой главный результат должен принести этот эпизод?"
+    "whatSingleOutcomeShouldThisEpisode": "Какой главный результат должен принести этот эпизод?",
+    "tabs": {
+      "brief": "Бриф",
+      "shoot": "Кадры",
+      "caption": "Описание",
+      "edit": "Монтаж",
+      "results": "Итоги"
+    }
   },
   "dictation": {
     "allowMic": "Разрешить микрофон...",
@@ -1309,7 +1325,17 @@
   "directorPulse": {
     "directorPulse": "Director Pulse",
     "nextSuggestion": "Следующая подсказка",
-    "previousSuggestion": "Предыдущая подсказка"
+    "previousSuggestion": "Предыдущая подсказка",
+    "openResults": "Открыть итоги",
+    "runMove": "Запустить шаг",
+    "categories": {
+      "competitor_breakout": "Выброс конкурента",
+      "log_posted_results": "Проверка итогов",
+      "starter_war_room": "Быстрый старт",
+      "stalled_drafts": "Разбор черновиков",
+      "taste_radar_match": "Совпадение стиля",
+      "default": "Следующий шаг"
+    }
   },
   "expressChips": {
     "contrarian_tutorial": {
@@ -1396,13 +1422,13 @@
       "step2": "Адаптация под ваш Creator ДНК",
       "step3": "Написание готовых к съемке битов и 3 вирусных хуков"
     },
-    "ldquo": "&laquo;",
+    "ldquo": "«",
     "length": "Длительность",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop активен · Применено к следующему скрипту",
     "n1PickAProvenViralStructure": "1. Выберите проверенную виральную структуру для вашей ниши",
     "openEditableStarterDraftInStudio": "Открыть редактируемый черновик в Studio",
     "originalHook": "Оригинальный хук:",
-    "rdquo": "&raquo;",
+    "rdquo": "»",
     "scriptVideoEditor": "Скрипт → Видеоредактор",
     "shootFormat": "Формат съемки",
     "shootStyles": {
@@ -2016,7 +2042,18 @@
     "pickAProjectTypeToStart": "Выберите тип проекта — в каждом проекте собраны ваши сценарии, диалоги, списки кадров, раскадровки и заметки к монтажу.",
     "resumeOrBrowseProjectHistory": "Продолжить или просмотреть историю проектов",
     "voiceBrainstorm": "Голосовой брейншторм",
-    "whatDoYouWantToCreate": "Что вы хотите создать?"
+    "whatDoYouWantToCreate": "Что вы хотите создать?",
+    "recentlyEdited": "Недавно изменено",
+    "justNow": "Только что",
+    "stages": {
+      "idea": "Идея",
+      "scripting": "Черновик",
+      "ready_to_film": "Готово к съёмке",
+      "filmed": "Снято",
+      "editing": "Монтаж",
+      "posted": "Опубликовано",
+      "in_progress": "В работе"
+    }
   },
   "learningAnalyzer": {
     "activeAiMemory": "Активная память AI",
@@ -2261,7 +2298,7 @@
     "eG920": "напр. 920",
     "eGDirect2SecondContrarian": "напр. Прямой 2-секундный контрастный хук удвоил сохранения",
     "howDidThisVideoPerform": "Как выступило это видео?",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "n10SecondPostPublishCheckIn": "10-секундный отчет после публикации",
     "newFollowers": "Новые подписчики",
     "optional": "(опционально)",
@@ -2280,7 +2317,7 @@
       }
     },
     "postPublish10SecondCheckIn": "10-секундный чек-ап после публикации",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "saves": "Сохранения",
     "shares": "Репосты",
     "trainsAiPlaybook": "(обучает AI Playbook)",
@@ -2407,7 +2444,7 @@
     "captionAnimationStyle": "Стиль анимации субтитров",
     "captionSafeZonePlacement": "Безопасная зона субтитров",
     "captionStylePreset": "Пресет стиля субтитров",
-    "captionsForLsquo": "субтитры для &lsquo;",
+    "captionsForLsquo": "субтитры для ‘",
     "chooseLocalMusicOrSfxAudio": "Выберите локальный файл музыки или SFX",
     "chooseRawLocalVideoFiles": "Выберите исходные видеофайлы",
     "clip": "Клип",
@@ -2441,7 +2478,7 @@
     "igSafeZones": "Безопасные зоны IG",
     "kept": "оставлено ·",
     "label": "→",
-    "linkedLdquo": "Привязано: &ldquo;",
+    "linkedLdquo": "Привязано: “",
     "livePreviewExport": "Предпросмотр и экспорт",
     "localMp3Wav": "Локальный .MP3 / .WAV",
     "lufs": "LUFS →",
@@ -2466,14 +2503,14 @@
     "pause": "Пауза",
     "play": "Воспр.",
     "proSettingsFormats": "Про-настройки и форматы",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToExport": "Готово к экспорту",
     "relinkVideoFile": "Перепривязать видеофайл",
     "relinkYourRawLocalClipTo": "Перепривяжите исходный локальный клип, чтобы восстановить все склейки и субтитры без повторного запуска ИИ.",
     "removeMusicTrack": "Удалить аудиодорожку",
     "resolutionFps14LufsFcpxmlSrt": "Разрешение, FPS, -14 LUFS, .FCPXML, .SRT, .WAV и монтажный лист",
     "restore": "Восстановить",
-    "rsquo": "&rsquo;)",
+    "rsquo": "’)",
     "run": "Запуск",
     "runs100LocallyInYourBrowser": "Работает на 100% локально в браузере — авто-вырезка тишины, обработка голоса, субтитры и экспорт MP4.",
     "savedRoughCutFound": "Найден сохраненный черновик (",
@@ -2593,7 +2630,7 @@
     "guidedScript": "Управляемый сценарий",
     "inspectorSettings": "Инспектор / Настройки",
     "keep": "Оставить",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "learnedPreferencesGoldenExamples": "Изученные предпочтения и примеры",
     "library": "Библиотека",
     "load7SlideCarouselInPhoto": "Загрузить карусель в редактор фото",
@@ -2621,7 +2658,7 @@
     "productionStudio": "Студия продакшена",
     "productionStudioShelves": "Полки студии продакшена",
     "quickDraft": "Быстрый черновик",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToWrite": "Готов к написанию",
     "redoAdjust": "Переделать / Настроить",
     "redoAdjustScript": "Переделать / Настроить сценарий",
@@ -2933,5 +2970,22 @@
     "closeFullPreview": "Закрыть предпросмотр",
     "visualNoteFullPreview": "Предпросмотр визуальной заметки",
     "visualNotes": "Визуальные заметки ("
+  },
+  "pacing": {
+    "emptyDraft": "Пустой черновик",
+    "underTargetLength": "Короче цели",
+    "overPacingBudget": "Превышен темп",
+    "onTargetCadence": "В целевом темпе",
+    "overBudgetPct": "Перегруз +{{pct}}%",
+    "tightPct": "Плотно +{{pct}}%",
+    "checkCraft": "Проверить подачу",
+    "slopCount": "{{count}} ИИ-штампов",
+    "promoCount": "{{count}} промо",
+    "flatCadence": "Ровный темп",
+    "slowOpener": "Медленный старт",
+    "onPaceZeroSlop": "В темпе · 0 ИИ-воды"
+  },
+  "referenceBadge": {
+    "adaptedFrom": "Адаптировано из @{{handle}}"
   }
 }

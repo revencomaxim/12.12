@@ -633,7 +633,21 @@ const GENERIC_PLACEHOLDER_NICHES = new Set([
 const NICHE_SPLIT_RE = /\s*(?:[+|/,&]|\band\b)\s*/i;
 
 const UNRESOLVED_BRIEF_PLACEHOLDER_RE =
-  /(?:\[\s*(?:custom\s+niche|your\s+niche|niche|insert\s+[^[\]]{1,40}|your\s+(?:topic|skill|proof|result|handle|audience))\s*\]|\bcustom\s+niche\b)/gi;
+  /(?:\[\s*(?:your\s+)?(?:custom\s+niche|your\s+niche|niche|topic|insert\s+[^[\]]{1,40}|your\s+(?:topic|skill|proof|result|handle|audience))\s*\]|\bcustom\s+niche\b)/gi;
+
+const MIXED_OR_TRUNCATED_PRODUCTION_PROSE_RE =
+  /(?:\.{2,}|…|\b(?:setting\s+to|switching\s+to|changing\s+to|switch\s+to|minimal\s+text|silent\s+visual|voiceover\s+demo|vo\s+demo|screen\s+recording|audio\s+style|tutorial\s+style|delivery\s+mode|text\s+steps)\b)/i;
+
+const CANONICAL_GOAL_MATCHERS: ReadonlyArray<[RegExp, string]> = [
+  [/match\s+(?:reel|reference)\s+cta/i, 'Match Reel CTA'],
+  [/grow\s+followers|attract\s*\/\s*reach/i, 'Grow Followers'],
+  [/build\s+trust|nurture/i, 'Build Trust'],
+  [/show\s+expertise|position/i, 'Show Expertise'],
+  [/spark\s+discussion/i, 'Spark Discussion'],
+  [/drive\s+saves/i, 'Drive Saves'],
+  [/drive\s+comments/i, 'Drive Comments'],
+  [/drive\s+dms/i, 'Drive DMs'],
+];
 
 export function stripUnresolvedBriefPlaceholders(raw: string): string {
   return String(raw || '')
@@ -645,9 +659,81 @@ export function stripUnresolvedBriefPlaceholders(raw: string): string {
     .trim();
 }
 
+/**
+ * Cleans and validates goal/CTA fields in Co-Pilot proposals so truncated or mixed
+ * production instructions (e.g. `...setting to Minimal Text styl`) can NEVER leak into
+ * the brief's goal field.
+ */
+export function sanitizeBriefGoalField(raw: string): string {
+  const base = stripUnresolvedBriefPlaceholders(raw);
+  if (!base) return '';
+  if (MIXED_OR_TRUNCATED_PRODUCTION_PROSE_RE.test(base)) {
+    for (const [pattern, canonicalLabel] of CANONICAL_GOAL_MATCHERS) {
+      if (pattern.test(base)) return canonicalLabel;
+    }
+    return '';
+  }
+  const formatted = formatCopilotEnumLabel('goal', base);
+  if (/\b(?:styl|form|mod|deliv|durat)$/i.test(formatted) && formatted.length > 18) {
+    return '';
+  }
+  return formatted;
+}
+
+/**
+ * Strips dangling truncated production-instruction suffixes (e.g. `...setting to Minimal Text styl`)
+ * from proposal text fields while preserving clean user/AI topic or step text.
+ */
+export function stripTruncatedProductionInstructionSuffix(raw: string): string {
+  let clean = stripUnresolvedBriefPlaceholders(raw);
+  if (!clean) return '';
+  clean = clean
+    .replace(/\s*(?:\.{2,}|…)\s*(?:setting|switching|changing|set|switch|change)\s+to\b.*$/i, '')
+    .replace(/\s*(?:[-–—|·]\s*)?(?:setting|switching|changing)\s+to\s+(?:minimal\s+text|silent\s+visual|vo\s+demo|voiceover|screen\s+recording)\b.*$/i, '')
+    .replace(/\s*(?:\.{3,}|…)\s*$/, '')
+    .replace(/\s+\b(?:for|to|with|in|of)\s*$/i, '')
+    .trim();
+  return clean;
+}
+
+const CLIENT_BRIEF_UPDATE_CLAIM_RE =
+  /(?<![\p{L}\p{N}])(?:i(?:'ve|\s+have)?\s+(?:updated|applied|filled|saved|adjusted|changed|set)\s+(?:the\s+|your\s+)?brief|your\s+brief\s+(?:has\s+been|is\s+now)\s+updated|ich\s+habe\s+(?:das|dein)\s+brief\s+(?:aktualisiert|angepasst|ausgefullt)|am\s+(?:actualizat|completat|modificat)\s+brief-?ul|he\s+(?:actualizado|rellenado|cambiado)\s+(?:el|tu)\s+brief|j'ai\s+(?:mis\s+a\s+jour|actualise|rempli|modifie)\s+(?:le|ton)\s+brief|ho\s+(?:aggiornato|compilato|modificato)\s+(?:il|il\s+tuo)\s+brief|atualizei\s+(?:o|o\s+seu)\s+brief|я\s+(?:обновил|обновила|заполнил|заполнила)\s+(?:твой\s+|ваш\s+)?бриф|бриф\s+(?:обновлен|обновл[её]н|заполнен))(?![\p{L}\p{N}])/iu;
+
+const CLIENT_NO_PATCH_HONEST_FALLBACK: Readonly<Record<string, string>> = {
+  en: 'Tell me the exact topic, steps, or filming setup you want to lock in and I will apply it straight to your brief.',
+  de: 'Nenne mir das genaue Thema, die Schritte oder dein Dreh-Setup, dann übernehme ich es direkt in dein Brief.',
+  ro: 'Spune-mi subiectul exact, pașii sau setup-ul de filmare dorit și îl aplic direct în brief.',
+  es: 'Dime el tema exacto, los pasos o el setup de grabación y lo aplicaré directamente a tu brief.',
+  fr: 'Indique-moi le sujet exact, les étapes ou ton setup de tournage et je l’appliquerai directement à ton brief.',
+  it: 'Dimmi l’argomento esatto, i passaggi o il setup di ripresa e lo applicherò direttamente al tuo brief.',
+  pt: 'Diga o tema exato, os passos ou o setup de gravação e eu aplico direto no seu brief.',
+  ru: 'Напишите точную тему, шаги или формат съёмки, и я сразу добавлю это в ваш бриф.',
+};
+
+export function hasBriefUpdateClaimText(reply: string): boolean {
+  const folded = String(reply || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .toLowerCase();
+  return CLIENT_BRIEF_UPDATE_CLAIM_RE.test(folded);
+}
+
+export function stripFalseBriefUpdateClaimText(reply: string, lang: string = 'en'): string {
+  const sentences = String(reply || '')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const kept = sentences.filter((sentence) => !hasBriefUpdateClaimText(sentence));
+  const joined = kept.join(' ').trim();
+  if (joined.length >= 12) return joined;
+  const normLang = String(lang || 'en').slice(0, 2).toLowerCase();
+  return CLIENT_NO_PATCH_HONEST_FALLBACK[normLang] || CLIENT_NO_PATCH_HONEST_FALLBACK.en;
+}
+
 function cleanStr(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
-  return stripUnresolvedBriefPlaceholders(val).slice(0, maxLen).trim();
+  return stripTruncatedProductionInstructionSuffix(val).slice(0, maxLen).trim();
 }
 
 function parseDurationNumber(val: unknown): number {
@@ -693,7 +779,7 @@ export function sanitizeCopilotSuggestedPatch(
     if (cleaned[key] !== undefined) return;
     let val = cleanStr(rawVal, STRING_PATCH_MAX_LEN[key]);
     if (val && (key === 'expressVideoGoal' || key === 'video_goal')) {
-      val = formatCopilotEnumLabel('goal', val);
+      val = sanitizeBriefGoalField(val);
     } else if (val && (key === 'expressDeliveryFormat' || key === 'shoot_style')) {
       val = formatCopilotEnumLabel('delivery', val);
     }
@@ -1440,11 +1526,11 @@ function foldBriefChipText(raw: string): string {
 }
 
 const GENERATE_ACTION_CHIP_RE =
-  /^(?:adapt\s+script|build\s+(?:tutorial|shot\s+list|storyboard|transformation|pov\s+plan|listicle|comparison|interview\s+guide|skit(?:\s+script)?)|generate\s+(?:script|3\s+script\s+ideas|tutorial|shot\s+list)|develop\s+full\s+script|skript\s+adaptieren|tutorial\s+erstellen|shot\s+list\s+erstellen|skript\s+generieren|drehbuch\s+erstellen|adapteaza\s+script(?:ul)?|construieste\s+(?:tutorial(?:ul)?|shot\s+list)|genereaza\s+script(?:ul)?|adaptar\s+guion|crear\s+(?:tutorial|lista\s+de\s+planos)|generar\s+guion|adapter\s+le\s+script|creer\s+(?:un\s+|le\s+)?tutoriel|creer\s+la\s+shot\s+list|generer\s+le\s+script|adatta\s+(?:lo\s+)?script|crea\s+(?:il\s+)?tutorial|crea\s+(?:la\s+)?shot\s+list|genera\s+(?:lo\s+)?script|adaptar\s+roteiro|criar\s+(?:tutorial|lista\s+de\s+planos)|gerar\s+roteiro|адаптировать\s+(?:скрипт|сценарий)|создать\s+(?:туториал|шот-?лист|сценарий)|сгенерировать\s+(?:скрипт|сценарий))(?:\s+now)?[.!]?$/iu;
+  /^(?:adapt\s+script|draft\s+(?:the\s+|full\s+)?script|write\s+(?:the\s+|full\s+)?script|build\s+(?:tutorial|shot\s+list|storyboard|transformation|pov\s+plan|listicle|comparison|interview\s+guide|skit(?:\s+script)?)|generate\s+(?:script|3\s+script\s+ideas|tutorial|shot\s+list)|develop\s+full\s+script|skript\s+(?:adaptieren|entwerfen|erstellen)|drehbuch\s+(?:erstellen|entwerfen)|tutorial\s+erstellen|shot\s+list\s+erstellen|skript\s+generieren|adapteaza\s+script(?:ul)?|redacteaza\s+script(?:ul)?|scrie\s+script(?:ul)?|construieste\s+(?:tutorial(?:ul)?|shot\s+list)|genereaza\s+script(?:ul)?|adaptar\s+guion|borrador\s+de\s+guion|redactar\s+guion|crear\s+(?:tutorial|lista\s+de\s+planos|guion)|generar\s+guion|adapter\s+le\s+script|rediger\s+le\s+script|brouillon\s+du\s+script|creer\s+(?:un\s+|le\s+)?tutoriel|creer\s+la\s+shot\s+list|generer\s+le\s+script|adatta\s+(?:lo\s+)?script|bozza\s+(?:dello\s+)?script|scrivi\s+(?:lo\s+)?script|crea\s+(?:il\s+)?tutorial|crea\s+(?:la\s+)?shot\s+list|genera\s+(?:lo\s+)?script|adaptar\s+roteiro|rascunhar\s+roteiro|redigir\s+roteiro|criar\s+(?:tutorial|lista\s+de\s+planos|roteiro)|gerar\s+roteiro|адаптировать\s+(?:скрипт|сценарий)|набросать\s+(?:скрипт|сценарий)|написать\s+(?:скрипт|сценарий)|создать\s+(?:туториал|шот-?лист|сценарий)|сгенерировать\s+(?:скрипт|сценарий))(?:\s+now)?[.!]?$/iu;
 
 /**
  * Returns true when a Co-Pilot follow-up chip is actually an executable modal CTA
- * (e.g. `Adapt Script (5 cr)`, `Build Tutorial (5 cr)`, `Build Shot List (5 cr)`, or
+ * (e.g. `Adapt Script (5 cr)`, `Draft Script`, `Build Tutorial (5 cr)`, `Build Shot List (5 cr)`, or
  * any of the 8-locale equivalents). Clicking such a chip MUST execute script generation
  * and NEVER send the label literally as a chat message.
  */
@@ -1461,7 +1547,7 @@ const OVERHEAD_HANDS_ON_RE =
   /\b(?:overhead|hands[- ]?on|top[- ]?down|countertop|tabletop|desk\s+demo|physical\s+demo)\b/i;
 
 const SILENT_TEXT_TUTORIAL_RE =
-  /\b(?:silent\s+(?:visual|steps?|demo)|text[- ]?only|no\s+voiceover|no\s+spoken)\b/i;
+  /(?:\b(?:silent\s+(?:visual|video|tutorial|steps?|demo)|text[- ]?only|text\s+steps|no\s+(?:voiceover|voice|spoken|narration|talking)|without\s+(?:voiceover|voice|talking)|stumm|ohne\s+(?:stimme|voiceover)|fara\s+voce|sin\s+voz|sans\s+voix|senza\s+voce|sem\s+voz)\b|без\s+(?:голоса|озвучки)|немой\s+(?:формат|туториал|ролик))/iu;
 
 const SCREEN_RECORDING_RE = /\b(?:screen\s*record(?:ing)?|zoom\s+callouts?|screencast)\b/i;
 
@@ -1786,17 +1872,19 @@ export function applyBriefCopilotPatchToModalState<TStoryAngleKey extends string
     changedHighlights.expressFormatModeValue = true;
   }
 
-  // 5. Video Goal / CTA (synced bidirectionally)
+  // 5. Video Goal / CTA (synced bidirectionally; rejects truncated/mixed production prose)
   const rawGoal = (patch.expressVideoGoal || patch.video_goal || '').trim();
   if (rawGoal) {
-    const cleanGoal = formatCopilotEnumLabel('goal', rawGoal);
-    if (cleanGoal !== expressVideoGoal) {
-      expressVideoGoal = cleanGoal;
-      changedHighlights.expressVideoGoal = true;
-    }
-    if (cleanGoal !== (nextAnswers.video_goal || '')) {
-      nextAnswers.video_goal = cleanGoal;
-      changedHighlights.video_goal = true;
+    const cleanGoal = sanitizeBriefGoalField(rawGoal);
+    if (cleanGoal) {
+      if (cleanGoal !== expressVideoGoal) {
+        expressVideoGoal = cleanGoal;
+        changedHighlights.expressVideoGoal = true;
+      }
+      if (cleanGoal !== (nextAnswers.video_goal || '')) {
+        nextAnswers.video_goal = cleanGoal;
+        changedHighlights.video_goal = true;
+      }
     }
   }
 

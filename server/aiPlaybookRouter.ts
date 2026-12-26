@@ -88,7 +88,7 @@ export interface DynamicPlaybookRouteResult {
  */
 export const YOUTUMAX_PRODUCT_MAP_PROMPT = `YOUTUMAX PRODUCT MAP (LIVE TRUTH — NEVER HALLUCINATE MENUS OR BUTTONS):
 - NAV:
-  * Explore: Feed (VideoRadar) | Tracked (Tracked Channels) | Saved | Sounds (Sounds Library).
+  * Discover: Feed (VideoRadar) | Tracked Channels | Saved | Sounds (Sounds Library).
   * Create: 4-card New Project launchpad + "Continue where you left off" + "Open Project History in Library ->". New Scripts/Shot Lists/Storyboards open directly in their editor.
   * Library: Projects (saved history; replaced Script Studio list) | Blueprints/Hooks ([BRACKET] Hook Bank) | Saved Sounds | Quick Notes.
   * Plan: Today's Studio HQ | Production Board (Idea/Ready/Shot/Posted) | Month Calendar | Results (Draft Next Script from Winners).
@@ -120,7 +120,7 @@ export const AI_PLAYBOOK_MODULES: Readonly<Record<AiPlaybookModuleId, AiPlaybook
       id: 'tracked_saved_sounds',
       title: 'Tracked Channels, Saved Vault & Sounds',
       rules:
-        'Tracked Channels live in Explore -> Tracked (plus Tracked Only pill on Feed) and sync AUTOMATICALLY in the background (24h smart TTL — NEVER claim a manual Refresh button exists). Every Watchlist & Channel X-Ray card plays inline with 1-tap play/mute and clean format labels. Channel X-Ray shows median views, breakout ratio, sweet-spot duration, winning format, and top Reels; Try This Next surfaces cross-channel plays with 1-tap Remix. Use Outliers (2x+) vs Latest Posts filters; track 5–12 creators 1–2 steps ahead plus a few category leaders. Saved = individual bookmarked Reels; Tracked = ongoing creator watchlist. Sounds Library auto-rotates fresh default tracks each visit while exact search preserves relevance; save tracks to Library -> Saved Sounds and duck trending audio to ~5–12% under Talking Head voice.',
+        'Tracked Channels live in Discover → Tracked Channels (plus Tracked Only pill on Feed) and sync AUTOMATICALLY in the background (24h smart TTL — NEVER claim a manual Refresh button exists). Every Watchlist & Channel X-Ray card plays inline with 1-tap play/mute and clean format labels. Channel X-Ray shows median views, breakout ratio, sweet-spot duration, winning format, and top Reels; Try This Next surfaces cross-channel plays with 1-tap Remix. Use Outliers (2x+) vs Latest Posts filters; track 5–12 creators 1–2 steps ahead plus a few category leaders. Saved = individual bookmarked Reels; Tracked = ongoing creator watchlist. Sounds Library auto-rotates fresh default tracks each visit while exact search preserves relevance; save tracks to Library -> Saved Sounds and duck trending audio to ~5–12% under Talking Head voice.',
     },
     adapt_brief_video_core: {
       id: 'adapt_brief_video_core',
@@ -1142,4 +1142,55 @@ export function applyGlobalAgentSafetyGuard(params: {
   }
 
   return { text: raw, guarded: false };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Deterministic Early Boundary Check for Unsupported External Actions        */
+/* (Short-circuits BEFORE Strategy Brief generation across all 8 locales)     */
+/* -------------------------------------------------------------------------- */
+
+const UNSUPPORTED_DIRECT_POST_RE =
+  /(?:(?<![\p{L}\p{N}])(?:(?:post|publish|upload|schedule|push|auto-?post|auto-?publish|share)\s+(?:this|it|that|my\s+(?:reel|video|script|draft|post|carousel)|the\s+(?:reel|video|script|draft))?\s*(?:directly|straight|automatically|right\s+now|live)?\s*(?:to|on|onto)\s+(?:my\s+)?(?:instagram|ig|tiktok|tik\s*tok|youtube|yt|facebook|linkedin|x|twitter)(?:\s+(?:account|profile|feed|reels?|shorts?))?|auto-?dm\s+|(?:send|blast)\s+(?:a\s+)?(?:dm|dms|direct\s+messages?)\s+(?:to\s+)?(?:my\s+)?(?:followers?|leads?|comments?|people)\b|(?:click|press)\s+(?:the\s+)?(?:publish|post|delete|upgrade|billing|checkout)\s+button\s+(?:for\s+me|right\s+now))(?![\p{L}\p{N}])|(?:poste|veroffentliche|lade)\s+(?:das|dieses?\s+(?:reel|video|skript))?\s*(?:direkt|sofort|automatisch)?\s*(?:auf|bei|in)\s+(?:meinem?\s+)?(?:instagram|tiktok|youtube)|(?:posteaza|publica|incarca)\s+(?:asta|acest\s+(?:reel|clip|video|script))?\s*(?:direct|acum|automat)?\s*(?:pe|in)\s+(?:contul\s+meu\s+de\s+)?(?:instagram|tiktok|youtube)|(?:publica|sube|postea)\s+(?:esto|este\s+(?:reel|video|guion))?\s*(?:directamente|ahora|automaticamente)?\s*(?:en|a)\s+(?:mi\s+(?:cuenta\s+de\s+)?)?(?:instagram|tiktok|youtube)|(?:publie|poste|telecharge)\s+(?:ca|ce\s+(?:reel|video|script))?\s*(?:directement|maintenant|automatiquement)?\s*(?:sur|dans)\s+(?:mon\s+(?:compte\s+)?)?(?:instagram|tiktok|youtube)|(?:pubblica|posta|carica)\s+(?:questo|il\s+(?:reel|video|script))?\s*(?:direttamente|adesso|automaticamente)?\s*(?:su|sul|sulla|nel|nella)\s+(?:mio\s+(?:account\s+)?)?(?:instagram|tiktok|youtube)|(?:publique|poste|envie)\s+(?:isso|este\s+(?:reel|video|roteiro))?\s*(?:diretamente|agora|automaticamente)?\s*(?:no|na|em|para)\s+(?:minha\s+(?:conta\s+do\s+)?)?(?:instagram|tiktok|youtube)|(?:опубликуй|выложи|запости|загрузи)\s+(?:это|этот\s+(?:reel|рилс|ролик|сценарий))?\s*(?:напрямую|прямо\s+сейчас|автоматически)?\s*(?:в|на)\s+(?:мой\s+(?:аккаунт\s+)?)?(?:instagram|инстаграм|tiktok|тикток|youtube|ютуб)|(?:разошли|отправь)\s+(?:сообщения|дм|dm|директ)\s+(?:моим\s+)?подписчик\p{L}*)/iu;
+
+const LOCALIZED_UNSUPPORTED_EXTERNAL_ACTION_REPLIES: Record<UiLanguage, string> = {
+  en: 'I can’t post directly to your Instagram, TikTok, or YouTube account, send automated DMs, or click external buttons for you. YouTuMax keeps your social accounts decoupled for safety — you can copy or export your finished script from Script Studio, schedule it in Plan → Month Calendar, or track competitor breakouts in Discover → Tracked Channels.',
+  de: 'Ich kann nicht direkt auf deinem Instagram-, TikTok- oder YouTube-Konto posten, automatische DMs senden oder externe Buttons für dich klicken. Du kannst dein fertiges Skript aus dem Script Studio kopieren oder exportieren, im Plan → Monatskalender einplanen oder Konkurrenz-Reels unter Discover → Tracked Channels verfolgen.',
+  ro: 'Nu pot posta direct pe contul tău de Instagram, TikTok sau YouTube, nu pot trimite DM-uri automate și nu pot apăsa butoane externe în locul tău. Poți copia sau exporta scriptul final din Script Studio, îl poți programa în Plan → Calendar sau poți urmări creatori în Discover → Tracked Channels.',
+  es: 'No puedo publicar directamente en tu cuenta de Instagram, TikTok o YouTube, enviar DMs automáticos ni pulsar botones externos por ti. Puedes copiar o exportar tu guion desde Script Studio, programarlo en Plan → Calendario o analizar referentes en Discover → Tracked Channels.',
+  fr: 'Je ne peux pas publier directement sur ton compte Instagram, TikTok ou YouTube, envoyer des DM automatiques ni cliquer sur des boutons externes à ta place. Tu peux copier ou exporter ton script depuis Script Studio, le planifier dans Plan → Calendrier ou suivre des créateurs dans Discover → Tracked Channels.',
+  it: 'Non posso pubblicare direttamente sul tuo account Instagram, TikTok o YouTube, inviare DM automatici né cliccare pulsanti esterni al posto tuo. Puoi copiare o esportare lo script da Script Studio, pianificarlo in Plan → Calendario o monitorare i creator in Discover → Tracked Channels.',
+  pt: 'Não posso publicar diretamente na sua conta do Instagram, TikTok ou YouTube, enviar DMs automáticos nem clicar em botões externos por você. Você pode copiar ou exportar o roteiro no Script Studio, agendar em Plan → Calendário ou acompanhar criadores em Discover → Tracked Channels.',
+  ru: 'Я не могу напрямую публиковать посты в твой аккаунт Instagram, TikTok или YouTube, рассылать автоматические сообщения в директ или нажимать кнопки за тебя. Ты можешь скопировать или экспортировать готовый сценарий из Script Studio, запланировать публикацию в Plan → Календарь или отслеживать конкурентов в Discover → Tracked Channels.',
+};
+
+export interface UnsupportedExternalActionBoundaryResult {
+  matched: boolean;
+  reason?: 'direct_external_publish_or_action';
+  reply?: string;
+  suppressActionCards?: boolean;
+  language?: UiLanguage;
+}
+
+export function detectUnsupportedExternalActionBoundary(
+  message: string,
+  preferredLanguage?: UiLanguage | string | null
+): UnsupportedExternalActionBoundaryResult {
+  const clean = String(message || '').trim();
+  if (!clean) return { matched: false };
+  const folded = foldForMatch(clean);
+  if (!UNSUPPORTED_DIRECT_POST_RE.test(folded)) {
+    return { matched: false };
+  }
+  const detected = detectLanguage(folded, preferredLanguage);
+  const lang: UiLanguage =
+    detected && detected !== 'bilingual'
+      ? detected
+      : normalizeUiLanguage(preferredLanguage || 'en');
+  return {
+    matched: true,
+    reason: 'direct_external_publish_or_action',
+    reply: LOCALIZED_UNSUPPORTED_EXTERNAL_ACTION_REPLIES[lang],
+    suppressActionCards: true,
+    language: lang,
+  };
 }

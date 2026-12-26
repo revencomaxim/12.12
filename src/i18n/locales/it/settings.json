@@ -703,6 +703,53 @@
       "title": "Identità creator, Voice DNA e attrezzatura",
       "description": "Gestisci la tua nicchia, voce editoriale, DNA del pubblico e attrezzatura video nello spazio dedicato Profilo e DNA.",
       "openBtn": "Apri Profilo e DNA"
+    },
+    "calibrationMemory": {
+      "statusCompleted": "Calibrato",
+      "statusSkipped": "Saltato per ora",
+      "statusNotStarted": "Non ancora calibrato",
+      "notRecorded": "Non registrato",
+      "guestPreview": "Anteprima ospite",
+      "userPrefix": "Utente {{id}}",
+      "fields": {
+        "instagram": "Instagram",
+        "niches": "Nicchie",
+        "skills": "Competenze",
+        "businessModel": "Modello di business",
+        "growthGoal": "Obiettivo di crescita",
+        "cadence": "Frequenza",
+        "focusBottleneck": "Ostacolo principale",
+        "audience": "Pubblico"
+      },
+      "growthObjectives": {
+        "viral-views": "Visualizzazioni virali e copertura",
+        "followers-subscribers": "Follower e iscritti",
+        "high-ticket-clients": "Clienti High-Ticket e vendite",
+        "watch-time-retention": "Tempo di visione e retention",
+        "stronger-ctas": "CTA più efficaci e conversione"
+      },
+      "bottlenecks": {
+        "opening-hooks": "Hook 0–3s",
+        "mid-retention-drop": "Calo retention a metà video",
+        "idea-drought": "Mancanza di idee",
+        "weak-ctas": "CTA di conversione deboli",
+        "publishing-consistency": "Costanza di pubblicazione"
+      },
+      "cadences": {
+        "2–3 posts / week": "2–3 post / settimana",
+        "3–4 posts / week": "3–4 post / settimana",
+        "5 posts / week": "5 post / settimana",
+        "Daily (7 posts / week)": "Giornaliero (7 post / settimana)"
+      }
+    },
+    "dedup": {
+      "dmSimulatorLinkTitle": "Simulatore Bot DM Instagram",
+      "dmSimulatorLinkDesc": "I test webhook e DM in entrata si trovano nella scheda Integrazioni.",
+      "openIntegrationsTabBtn": "Apri Integrazioni",
+      "profileCalibrationLinkTitle": "Nicchia, Voice DNA e Calibrazione VideoRadar",
+      "profileCalibrationLinkDesc": "Gestisci nicchia, interessi e calibrazione VideoRadar in Profilo → Identità e Voce.",
+      "openProfileDnaBtn": "Apri Profilo e DNA",
+      "backupInSettingsNote": "Il backup completo (.json) si gestisce nelle Impostazioni Studio."
     }
   },
   "voiceDna": {

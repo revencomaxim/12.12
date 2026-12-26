@@ -544,7 +544,8 @@
     "watch": "Watch",
     "workspaceActions": "Workspace Actions (",
     "workspaceChangesReverted": "Workspace changes reverted",
-    "writeYourReusableAiPromptTemplate": "Write your reusable AI prompt template..."
+    "writeYourReusableAiPromptTemplate": "Write your reusable AI prompt template...",
+    "creatorFallback": "Creator"
   },
   "discoveryPanels": {
     "board": "Board",
@@ -2897,5 +2898,47 @@
       "description": "Natural creator Romanian — no stiff machine translation",
       "promptText": "Adapt this hook, spoken script, and Instagram caption into natural, punchy conversational Romanian that preserves rhythm, punchlines, and viewer trust."
     }
+  },
+  "copilotPhases": {
+    "thinking": "Thinking...",
+    "searching": "Searching...",
+    "analyzing": "Analyzing...",
+    "drafting": "Drafting...",
+    "updating": "Updating..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "Talking Head",
+      "shortLabel": "Talking Head",
+      "description": "Direct-to-camera spoken delivery with optional subtle pacing notes."
+    },
+    "voiceover_broll": {
+      "label": "Voiceover + B-Roll",
+      "shortLabel": "VO + B-Roll",
+      "description": "Spoken narration paired with visual cutaways and B-roll cues."
+    },
+    "hybrid": {
+      "label": "Hybrid",
+      "shortLabel": "Hybrid",
+      "description": "On-camera talking-head anchors alternating with visual proof B-roll."
+    },
+    "cinematic_shot_list": {
+      "label": "Cinematic Shot List",
+      "shortLabel": "Cinematic Shot List",
+      "description": "Visual-only or silent timecoded shot sequence with camera & lighting cues."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "{{score}}x outlier",
+    "viewsUnit": "{{views}}K+ views",
+    "dissectLabel": "Dissect @{{handle}}'s {{metric}} & draft my version",
+    "dissectPrompt": "Dissect @{{handle}}'s breakout reel ({{shortcode}}, {{metric}}) and draft my adapted hook & angle in my Voice DNA.",
+    "refreshHooksLabel": "Refresh hooks on my {{count}} stalled drafts & schedule this week",
+    "refreshHooksSingleLabel": "Refresh hooks on my 1 stalled draft & schedule this week",
+    "refreshHooksDetail": "Unblock drafts stuck in idea/scripted stage",
+    "refreshHooksPrompt": "Review my {{count}} stalled script drafts, sharpen the opening 3-second hooks, and propose a filming schedule for this week.",
+    "planShootsLabel": "Plan & schedule my next 3 shoots onto this week’s Timeline",
+    "planShootsDetail": "Your upcoming Timeline week is currently open",
+    "planShootsPrompt": "Look at my niche and help me schedule 3 high-impact shoots onto my Content Timeline for this week."
   }
 }

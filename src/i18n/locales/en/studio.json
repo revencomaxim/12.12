@@ -97,7 +97,7 @@
     "idea": "Idea",
     "ideaSetup": "Idea & Setup",
     "ideaSparks": "Idea Sparks",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "length": "Length",
     "lockedToYourTab1Idea": "Locked to your Tab 1 idea",
     "mustIncludeLineOrDetail": "Must-Include Line or Detail",
@@ -137,7 +137,7 @@
     "proofCue": "Proof cue",
     "provenBlueprint": "Proven Blueprint",
     "quickSetupOptions": "Quick setup options",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "referenceBeatContext": "Reference beat context",
     "referenceBeatContext2": "Reference Beat Context",
     "referenceHookRule": "Reference hook rule:",
@@ -210,13 +210,13 @@
     "eGAlexBrandLead": "e.g. Alex (Brand Lead)",
     "feedbackActivity": "Feedback Activity (",
     "goal": "Goal:",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "leaveScriptFeedback": "Leave Script Feedback",
     "noCommentsYetSelectAnyBeat": "No comments yet. Select any beat on the left or leave an overall script note above.",
     "onScreenText": "On-Screen Text",
     "overallScript": "Overall Script",
     "postFeedback": "Post Feedback",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "requestChanges": "Request Changes",
     "scriptBlueprint": "Script Blueprint",
     "tapAnyBeatToLeaveTime": "Tap any beat to leave time-stamped notes",
@@ -372,7 +372,14 @@
     "voiceoverSyncCue": "Voiceover Sync Cue",
     "whooshRiserOrHardCut": "Whoosh, riser, or hard cut...",
     "wideLowAngleGimbalPushIn": "Wide low-angle gimbal push-in at 24mm, subtle parallax...",
-    "writeYourVerbatimSpokenLinesHere": "Write your verbatim spoken lines here (one breath per line)..."
+    "writeYourVerbatimSpokenLinesHere": "Write your verbatim spoken lines here (one breath per line)...",
+    "addButtons": {
+      "shot": "Add Shot",
+      "storyboardBeat": "Add Storyboard Beat",
+      "dialogueBeat": "Add Dialogue Beat",
+      "block": "Add Block",
+      "beat": "Add Beat"
+    }
   },
   "desktopInspector": {
     "activeBeat01Text": "Active Beat 01 text:",
@@ -402,7 +409,14 @@
     "socialCaption": "Social Caption",
     "socialCaption2": "Social caption",
     "targetLength": "Target Length",
-    "whatSingleOutcomeShouldThisEpisode": "What single outcome should this episode drive?"
+    "whatSingleOutcomeShouldThisEpisode": "What single outcome should this episode drive?",
+    "tabs": {
+      "brief": "Brief",
+      "shoot": "Shot List",
+      "caption": "Caption",
+      "edit": "Edit",
+      "results": "Results"
+    }
   },
   "dictation": {
     "allowMic": "Allow Mic...",
@@ -427,7 +441,17 @@
   "directorPulse": {
     "directorPulse": "Director Pulse",
     "nextSuggestion": "Next suggestion",
-    "previousSuggestion": "Previous suggestion"
+    "previousSuggestion": "Previous suggestion",
+    "openResults": "Open Results",
+    "runMove": "Run Move",
+    "categories": {
+      "competitor_breakout": "Competitor Outlier",
+      "log_posted_results": "Results Check-In",
+      "starter_war_room": "Starter Setup",
+      "stalled_drafts": "Pipeline Unblock",
+      "taste_radar_match": "Taste Match",
+      "default": "Next Move"
+    }
   },
   "expressModal": {
     "autoFilledEditIfYouWant": "(auto-filled — edit if you want)",
@@ -435,13 +459,13 @@
     "buildingScript": "Building Script...",
     "closeReelToScriptExpress": "Close Reel to Script Express",
     "fullBrief": "Full Brief",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "length": "Length",
     "livePerformanceLoopActiveAutoApplied": "Live Performance Loop Active · Auto-Applied to Next Script",
     "n1PickAProvenViralStructure": "1. Pick a proven viral structure for your niche",
     "openEditableStarterDraftInStudio": "Open editable starter draft in Studio instead",
     "originalHook": "Original hook:",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "scriptVideoEditor": "Script → Video Editor",
     "shootFormat": "Shoot Format",
     "swappableAnytimeInStudio": "Swappable anytime in Studio",
@@ -561,8 +585,8 @@
     "activeInBeat1": "Active in Beat 1",
     "adaptedFrom": "Adapted from",
     "filmNow": "Film Now",
-    "ldquo": "&ldquo;",
-    "rdquo": "&rdquo;",
+    "ldquo": "“",
+    "rdquo": "”",
     "sourceHook": "Source Hook",
     "useInBeat1": "Use in Beat 1",
     "viralHookAdaptationLab": "Viral Hook Adaptation Lab",
@@ -605,7 +629,18 @@
     "pickAProjectTypeToStart": "Pick a project type to start — every project holds your scripts, dialogues, shot lists, storyboards, and edit notes together.",
     "resumeOrBrowseProjectHistory": "Resume or browse project history",
     "voiceBrainstorm": "Voice Brainstorm",
-    "whatDoYouWantToCreate": "What do you want to create?"
+    "whatDoYouWantToCreate": "What do you want to create?",
+    "recentlyEdited": "Recently edited",
+    "justNow": "Just now",
+    "stages": {
+      "idea": "Idea",
+      "scripting": "Drafting",
+      "ready_to_film": "Ready to Film",
+      "filmed": "Filmed",
+      "editing": "Editing",
+      "posted": "Posted",
+      "in_progress": "In Progress"
+    }
   },
   "learningAnalyzer": {
     "activeAiMemory": "Active AI Memory",
@@ -681,7 +716,7 @@
     "processingTake": "Processing Take...",
     "pushToTalk": "Push-to-Talk",
     "realTimeVoiceSpokenStudioCommands": "Real-Time Voice · Spoken Studio Commands",
-    "recordingMicrophoneAudioClickLdquoStop": "Recording microphone audio... click &ldquo;Stop & Send&rdquo; when finished.",
+    "recordingMicrophoneAudioClickLdquoStop": "Recording microphone audio... click “Stop & Send” when finished.",
     "send": "Send",
     "sendDirectorCommand": "Send director command",
     "startARealTimeConversationalCall": "Start a real-time conversational call with your Co-Director or send a quick voice take with natural Gemini voice playback.",
@@ -710,7 +745,7 @@
     "onSetShootChecklist": "ON-SET SHOOT CHECKLIST ·",
     "remainingOnly": "Remaining Only",
     "soloRigTip": "Solo Rig Tip",
-    "toggleLdquoRemainingOnlyRdquoOff": "Toggle &ldquo;Remaining Only&rdquo; off to review completed shots."
+    "toggleLdquoRemainingOnlyRdquoOff": "Toggle “Remaining Only” off to review completed shots."
   },
   "performanceLog": {
     "aiAnalyzeTeachDb": "AI Analyze & Teach DB",
@@ -850,12 +885,12 @@
     "eG920": "e.g. 920",
     "eGDirect2SecondContrarian": "e.g. Direct 2-second contrarian hook doubled saves",
     "howDidThisVideoPerform": "How did this video perform?",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "n10SecondPostPublishCheckIn": "10-Second Post-Publish Check-In",
     "newFollowers": "New Followers",
     "optional": "(optional)",
     "postPublish10SecondCheckIn": "Post-publish 10-second check-in",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "saves": "Saves",
     "shares": "Shares",
     "trainsAiPlaybook": "(trains AI Playbook)",
@@ -959,7 +994,7 @@
     "clientSponsorNameOptional": "Client / Sponsor Name (optional)",
     "closeClientReviewModal": "Close Client Review modal",
     "eGNikeFitnessCampaign": "e.g. Nike Fitness Campaign",
-    "noClientCommentsYetCopyThe": "No client comments yet. Copy the link above or click &ldquo;Open Review Mode&rdquo; to test beat-anchored feedback live.",
+    "noClientCommentsYetCopyThe": "No client comments yet. Copy the link above or click “Open Review Mode” to test beat-anchored feedback live.",
     "openReviewMode": "Open Review Mode",
     "reviewLinkSettings": "Review Link Settings",
     "sendACleanLoginFreeReview": "Send a clean, login-free review link so clients or editors can comment on beats and approve before you film.",
@@ -990,7 +1025,7 @@
     "captionAnimationStyle": "Caption animation style",
     "captionSafeZonePlacement": "Caption safe-zone placement",
     "captionStylePreset": "Caption style preset",
-    "captionsForLsquo": "captions for &lsquo;",
+    "captionsForLsquo": "captions for ‘",
     "chooseLocalMusicOrSfxAudio": "Choose local music or SFX audio file",
     "chooseRawLocalVideoFiles": "Choose raw local video files",
     "clip": "Clip",
@@ -1024,7 +1059,7 @@
     "igSafeZones": "IG Safe Zones",
     "kept": "kept ·",
     "label": "→",
-    "linkedLdquo": "Linked: &ldquo;",
+    "linkedLdquo": "Linked: “",
     "livePreviewExport": "Live preview & export",
     "localMp3Wav": "Local .MP3 / .WAV",
     "lufs": "LUFS →",
@@ -1049,14 +1084,14 @@
     "pause": "Pause",
     "play": "Play",
     "proSettingsFormats": "Pro Settings & Formats",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToExport": "Ready to Export",
     "relinkVideoFile": "Relink Video File",
     "relinkYourRawLocalClipTo": "Relink your raw local clip to restore every cut decision and caption without re-running AI.",
     "removeMusicTrack": "Remove music track",
     "resolutionFps14LufsFcpxmlSrt": "Resolution, FPS, -14 LUFS, .FCPXML, .SRT, .WAV & Cut Sheet",
     "restore": "Restore",
-    "rsquo": "&rsquo;)",
+    "rsquo": "’)",
     "run": "Run",
     "runs100LocallyInYourBrowser": "Runs 100% locally in your browser — auto-cuts dead air, polishes voice, adds captions, and exports MP4.",
     "savedRoughCutFound": "Saved Rough Cut found (",
@@ -1154,7 +1189,7 @@
     "guidedScript": "Guided Script",
     "inspectorSettings": "Inspector / Settings",
     "keep": "Keep",
-    "ldquo": "&ldquo;",
+    "ldquo": "“",
     "learnedPreferencesGoldenExamples": "Learned preferences & golden examples",
     "library": "Library",
     "load7SlideCarouselInPhoto": "Load 7-Slide Carousel in Photo Designer",
@@ -1182,7 +1217,7 @@
     "productionStudio": "Production Studio",
     "productionStudioShelves": "Production Studio shelves",
     "quickDraft": "Quick Draft",
-    "rdquo": "&rdquo;",
+    "rdquo": "”",
     "readyToWrite": "Ready to Write",
     "redoAdjust": "Redo / Adjust",
     "redoAdjustScript": "Redo / Adjust Script",
@@ -1582,6 +1617,8 @@
     "beatSectionName": "Beat section name {{v1}}",
     "timeSegmentFor": "Time segment for {{v1}}",
     "slow": "· Slow",
+    "onPace": "· On pace",
+    "fast": "· Fast",
     "editText": "Edit text",
     "dictateSpokenLinesFor": "Dictate spoken lines for {{v1}}",
     "removeBeat": "Remove {{v1}} beat",
@@ -2933,5 +2970,22 @@
       "label": "Fresh Angle",
       "instruction": "Keep the core topic but approach it from a completely fresh contrarian angle and new B-roll proof."
     }
+  },
+  "pacing": {
+    "emptyDraft": "Empty draft",
+    "underTargetLength": "Under target length",
+    "overPacingBudget": "Over pacing budget",
+    "onTargetCadence": "On target cadence",
+    "overBudgetPct": "Over budget +{{pct}}%",
+    "tightPct": "Tight +{{pct}}%",
+    "checkCraft": "Check craft",
+    "slopCount": "{{count}} slop",
+    "promoCount": "{{count}} promo",
+    "flatCadence": "Flat cadence",
+    "slowOpener": "Slow opener",
+    "onPaceZeroSlop": "On pace · 0 AI slop"
+  },
+  "referenceBadge": {
+    "adaptedFrom": "Adapted from @{{handle}}"
   }
 }

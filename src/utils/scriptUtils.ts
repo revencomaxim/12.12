@@ -1,4 +1,5 @@
 import type { ProductionFormat, ScriptBlueprint, TimelineBeat } from '../types/script.ts';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export const DEFAULT_SHORTFORM_WPM = 150;
 export const HARD_MAX_SHORTFORM_WPM = 180;
@@ -28,6 +29,89 @@ export function estimateDurationSeconds(
 ): number {
   if (wordCount <= 0 || wpm <= 0) return 0;
   return Math.round((wordCount / wpm) * 60);
+}
+
+export type BeatPaceCategory = 'empty' | 'slow' | 'on_pace' | 'fast';
+
+/**
+ * Deterministically classifies beat speaking pace strictly from `(words / durationSec) * 60`:
+ * - `< 120` WPM -> `slow`
+ * - `120–175` WPM -> `on_pace`
+ * - `> 175` WPM -> `fast`
+ */
+export function computeBeatPaceCategory(
+  wordCount: number,
+  durationSeconds: number
+): BeatPaceCategory {
+  if (!Number.isFinite(wordCount) || wordCount <= 0 || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    return 'empty';
+  }
+  const wpm = (wordCount / durationSeconds) * 60;
+  if (wpm < 120) return 'slow';
+  if (wpm > 175) return 'fast';
+  return 'on_pace';
+}
+
+export function computeBeatDurationSeconds(
+  beat: Pick<TimelineBeat, 'spokenScript' | 'voiceover' | 'timeSegment' | 'targetDurationSeconds'>,
+  wpm: number = DEFAULT_SHORTFORM_WPM,
+  options?: { isNonSpokenVisualFormat?: boolean; productionFormat?: ProductionFormat }
+): number {
+  const safeWpm = Math.max(80, Math.min(240, wpm || DEFAULT_SHORTFORM_WPM));
+  const format = options?.productionFormat || 'talking_head';
+  const isNonSpoken =
+    options?.isNonSpokenVisualFormat ??
+    (format === 'cinematic_visual' || format === 'text_over_broll' || format === 'custom_plan');
+  const hasExplicitTarget =
+    typeof beat.targetDurationSeconds === 'number' &&
+    Number.isFinite(beat.targetDurationSeconds) &&
+    beat.targetDurationSeconds >= 1;
+  if (hasExplicitTarget) {
+    return Math.max(1, Math.min(180, Math.round(beat.targetDurationSeconds!)));
+  }
+  if (isNonSpoken) {
+    return parseBeatTimeRangeSeconds(beat.timeSegment, 4);
+  }
+  const spokenSource =
+    format === 'voiceover_broll'
+      ? beat.voiceover || beat.spokenScript || ''
+      : beat.spokenScript || beat.voiceover || '';
+  const cleaned = spokenSource.replace(/["""'']/g, '').trim();
+  const words = cleaned ? (cleaned.match(UNICODE_SPOKEN_WORD_RE) || []).length : 0;
+  if (words > 0) {
+    return Math.max(1, Math.round((words / safeWpm) * 60));
+  }
+  return parseBeatTimeRangeSeconds(beat.timeSegment, 0);
+}
+
+/**
+ * Single deterministic script total duration shared by Library cards, Script Studio Editor,
+ * and pacing diagnostics: ALWAYS equals the exact sum of individual beat durations.
+ */
+export function computeScriptTotalDurationSeconds(
+  script: Pick<ScriptBlueprint, 'timeline' | 'productionFormat' | 'targetDurationSeconds' | 'targetLength'> | null | undefined,
+  wpm: number = DEFAULT_SHORTFORM_WPM
+): number {
+  if (!script) return 0;
+  const beats = Array.isArray(script.timeline) ? script.timeline : [];
+  if (beats.length === 0) {
+    if (typeof script.targetDurationSeconds === 'number' && script.targetDurationSeconds > 0) {
+      return Math.round(script.targetDurationSeconds);
+    }
+    return 0;
+  }
+  const format = script.productionFormat || 'talking_head';
+  const isNonSpoken =
+    format === 'cinematic_visual' || format === 'text_over_broll' || format === 'custom_plan';
+  return beats.reduce(
+    (sum, beat) =>
+      sum +
+      computeBeatDurationSeconds(beat, wpm, {
+        isNonSpokenVisualFormat: isNonSpoken,
+        productionFormat: format,
+      }),
+    0
+  );
 }
 
 export const VIDEO_LENGTH_PRESETS = [30, 40, 50, 60, 90] as const;
@@ -207,15 +291,27 @@ export function evaluatePacing(
   maxWords: number = 120
 ): { status: 'tight' | 'on-target' | 'long'; label: string } {
   if (wordCount === 0) {
-    return { status: 'tight', label: 'Empty draft' };
+    return {
+      status: 'tight',
+      label: translateFromActiveLanguage('studio:pacing.emptyDraft', undefined, 'Empty draft'),
+    };
   }
   if (wordCount < minWords) {
-    return { status: 'tight', label: 'Under target length' };
+    return {
+      status: 'tight',
+      label: translateFromActiveLanguage('studio:pacing.underTargetLength', undefined, 'Under target length'),
+    };
   }
   if (wordCount > maxWords) {
-    return { status: 'long', label: 'Over pacing budget' };
+    return {
+      status: 'long',
+      label: translateFromActiveLanguage('studio:pacing.overPacingBudget', undefined, 'Over pacing budget'),
+    };
   }
-  return { status: 'on-target', label: 'On target cadence' };
+  return {
+    status: 'on-target',
+    label: translateFromActiveLanguage('studio:pacing.onTargetCadence', undefined, 'On target cadence'),
+  };
 }
 
 export type BeatPaceStatus = 'empty' | 'tight' | 'balanced' | 'dragging';
@@ -231,6 +327,7 @@ export interface BeatPaceAnalysis {
   effectiveWpm: number;
   deltaSeconds: number;
   status: BeatPaceStatus;
+  paceCategory: BeatPaceCategory;
   reason: string;
   suggestion: string;
   sharePercent: number;
@@ -437,10 +534,13 @@ export function analyzeScriptPacing(
     const wordCount = countLineWords(spokenSource);
     const spokenEstimatedSeconds =
       wordCount > 0 ? Math.max(1, Math.round((wordCount / wpm) * 60)) : 0;
-    const estimatedSeconds = isNonSpokenVisualFormat || hasExplicitTarget
-      ? allocatedSeconds
-      : spokenEstimatedSeconds;
-    const effectiveWpm = allocatedSeconds > 0 ? Math.round((wordCount / allocatedSeconds) * 60) : 0;
+    const estimatedSeconds = computeBeatDurationSeconds(beat, wpm, {
+      isNonSpokenVisualFormat,
+      productionFormat: format,
+    });
+    const paceDurationDenominator = allocatedSeconds > 0 ? allocatedSeconds : estimatedSeconds;
+    const effectiveWpm =
+      paceDurationDenominator > 0 ? Math.round((wordCount / paceDurationDenominator) * 60) : 0;
     const deltaSeconds = (isNonSpokenVisualFormat ? allocatedSeconds : spokenEstimatedSeconds) - allocatedSeconds;
     const isOpeningHook = index === 0 || /hook/i.test(beat.section);
     const isShortSlot = allocatedSeconds <= 4;
@@ -505,6 +605,12 @@ export function analyzeScriptPacing(
       suggestion = 'Dialed-in short-form pace';
     }
 
+    const paceCategory: BeatPaceCategory = isNonSpokenVisualFormat
+      ? status === 'empty'
+        ? 'empty'
+        : 'on_pace'
+      : computeBeatPaceCategory(wordCount, paceDurationDenominator);
+
     return {
       beatId: beat.id,
       index,
@@ -516,6 +622,7 @@ export function analyzeScriptPacing(
       effectiveWpm,
       deltaSeconds,
       status,
+      paceCategory,
       reason,
       suggestion,
     };
@@ -536,11 +643,8 @@ export function analyzeScriptPacing(
 
   const totalWords = beats.reduce((s, b) => s + b.wordCount, 0);
   const totalAllocatedSeconds = beats.reduce((s, b) => s + b.allocatedSeconds, 0);
-  const totalEstimatedSeconds = isNonSpokenVisualFormat
-    ? totalAllocatedSeconds
-    : hasAnyResizedBeat
-      ? beats.reduce((s, b) => s + b.estimatedSeconds, 0)
-      : estimateDurationSeconds(totalWords, wpm);
+  // Deterministic invariant: total estimated duration ALWAYS equals the exact sum of beat durations
+  const totalEstimatedSeconds = beats.reduce((s, b) => s + b.estimatedSeconds, 0);
   const averageWpm =
     totalAllocatedSeconds > 0 ? Math.round((totalWords / totalAllocatedSeconds) * 60) : 0;
 

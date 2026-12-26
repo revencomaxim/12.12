@@ -8,6 +8,7 @@ import type {
 import type { BrandIdentityProfile } from './brandDnaUtils.ts';
 import { foldForMatch } from './textFoldUtils.ts';
 import { normalizeUiLanguage, type UiLanguage } from '../i18n/supportedLanguages.ts';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 
 export type BoardContextScope = 'selected' | 'chat_only' | 'entire_board';
 
@@ -83,6 +84,64 @@ export const ALL_AGENT_SCRIPT_FORMATS: AgentScriptFormat[] = [
   'hybrid',
   'cinematic_shot_list',
 ];
+
+export function normalizeAgentScriptFormat(raw?: string | null): AgentScriptFormat {
+  const cleaned = String(raw || '').trim().toLowerCase();
+  if (cleaned === 'vo_broll' || cleaned === 'voiceover_broll' || cleaned === 'broll_voiceover') {
+    return 'voiceover_broll';
+  }
+  if (cleaned === 'hybrid') return 'hybrid';
+  if (cleaned === 'cinematic_shot_list' || cleaned === 'cinematic_visual' || cleaned === 'text_over_broll') {
+    return 'cinematic_shot_list';
+  }
+  return 'talking_head';
+}
+
+export function getLocalizedAgentScriptFormatMeta(
+  format?: AgentScriptFormat | ProductionFormat | string | null,
+  t?: (key: string) => string
+): { label: string; shortLabel: string; description: string } {
+  const canonical = normalizeAgentScriptFormat(format);
+  const fallback = AGENT_SCRIPT_FORMAT_LABELS[canonical];
+  const resolve = (field: 'label' | 'shortLabel' | 'description') => {
+    const key = `board:formatLabels.${canonical}.${field}`;
+    if (typeof t === 'function') {
+      const translated = t(key);
+      if (translated && translated !== key && !translated.startsWith('board:formatLabels.')) {
+        return translated;
+      }
+    }
+    return translateFromActiveLanguage(key, undefined, fallback[field]);
+  };
+  return {
+    label: resolve('label'),
+    shortLabel: resolve('shortLabel'),
+    description: resolve('description'),
+  };
+}
+
+const RAW_FORMAT_TOKEN_MAP: Array<{ pattern: RegExp; format: AgentScriptFormat }> = [
+  { pattern: /\b(?:voiceover_broll|vo_broll|broll_voiceover)\b/gi, format: 'voiceover_broll' },
+  { pattern: /\b(?:cinematic_shot_list|cinematic_visual)\b/gi, format: 'cinematic_shot_list' },
+  { pattern: /\btalking_head\b/gi, format: 'talking_head' },
+];
+
+export function localizeAgentChipText(
+  rawText: string,
+  t?: (key: string) => string
+): string {
+  const input = String(rawText || '');
+  if (!input) return input;
+  const trimmedLower = input.trim().toLowerCase();
+  if (trimmedLower === 'hybrid') {
+    return getLocalizedAgentScriptFormatMeta('hybrid', t).label;
+  }
+  let result = input;
+  for (const entry of RAW_FORMAT_TOKEN_MAP) {
+    result = result.replace(entry.pattern, () => getLocalizedAgentScriptFormatMeta(entry.format, t).label);
+  }
+  return result;
+}
 
 export function mapAgentFormatToProductionFormat(format: AgentScriptFormat): ProductionFormat {
   switch (format) {
@@ -207,6 +266,23 @@ export type AgentTurnReasoningIntent =
   | 'direct_script'
   | 'strategic_answer';
 
+const EXPLICIT_HOOK_ONLY_REQUEST_RE =
+  /(?<![\p{L}\p{N}])(?:(?:give\s+me|write(?:\s+me)?|draft(?:\s+me)?|pitch(?:\s+me)?|make(?:\s+me)?|generate|create|need|want|show\s+me|rewrite|schreib(?:e)?\s+mir|gib\s+mir|mach\s+mir|fa-mi|fă-mi|da-mi|dă-mi|scrie-mi|dame|escr[ií]beme|hazme|donne-moi|[ée]cris-moi|fais-moi|dammi|scrivimi|fammi|d[eêaá]-me|me\s+d[eêaá]|faz(?:-me)?|escreva|дай(?:\s+мне)?|напиши(?:\s+мне)?|сделай(?:\s+мне)?|придумай(?:\s+мне)?|предложи(?:\s+мне)?)\s+(?:(?:\d+|an?|ein(?:e|en)?|un(?:a|o|e)?|um|uma|des|quelques)\s+)?(?:(?:viral|short|strong|stronger|better|punchy|punchier|scroll-stopping|killer|quick|spoken|visual|opening|new|scurt|scurte|puternic|tari|kurz(?:e|en)?|stark(?:e|en)?|viral(?:e|en|es|i)?|corto|cortos|cortas|fuerte|fuertes|court|courte|courtes|percutant|forte|forti|curto|curtos|коротк\p{L}*|вирусн\p{L}*|сильн\p{L}*|мощн\p{L}*|цепляющ\p{L}*|остр\p{L}*|быстр\p{L}*)\s+){0,4}(?:hooks?(?:-uri)?|openers?|opening\s+lines?|einstieg(?:e|en)?|aufh[äa]nger|c[aâ]rlig(?:e)?|ganchos?|accroches?|ganci|хук(?:а|и|ов)?|зацепк\p{L}*)|^(?:\d+\s+)?(?:viral|short|strong|коротк\p{L}*|вирусн\p{L}*)\s+(?:hooks?(?:-uri)?|ganchos?|accroches?|хук(?:а|и|ов)?))(?![\p{L}\p{N}])/iu;
+
+const FULL_SCRIPT_EXPLICIT_RE =
+  /(?<![\p{L}\p{N}])(?:full\s+script|entire\s+script|whole\s+script|complete\s+script|beat[- ]by[- ]beat|полный\s+сценарий|весь\s+сценарий|tot\s+scriptul|script\s+complet|guion\s+completo|komplettes?\s+skript|roteiro\s+completo)(?![\p{L}\p{N}])/iu;
+
+/**
+ * Returns true when the user explicitly asked for hook(s) only across all 8 locales
+ * (e.g., "fa-mi un hook viral...", "напиши короткий хук", "give me 3 hooks")
+ * without asking for a full multi-beat script interview.
+ */
+export function isExplicitHookOnlyRequest(message: string): boolean {
+  const msg = String(message || '').trim();
+  if (!msg || FULL_SCRIPT_EXPLICIT_RE.test(msg)) return false;
+  return EXPLICIT_HOOK_ONLY_REQUEST_RE.test(msg);
+}
+
 /**
  * Active Intent Reasoning classifier run before generating an AI Agent reply.
  */
@@ -217,6 +293,11 @@ export function classifyAgentTurnReasoning(params: {
 }): AgentTurnReasoningIntent {
   const msg = String(params.message || '').trim();
   const lower = msg.toLowerCase();
+
+  // Explicit hook-only request across all 8 locales -> bypass 4-question Strategy Brief interview!
+  if (isExplicitHookOnlyRequest(msg)) {
+    return 'strategic_answer';
+  }
 
   // Explicit command to skip brainstorming and write immediately
   const wantsImmediateScript =
@@ -748,29 +829,76 @@ export function extractTypedScriptFromAssistantText(params: {
     const spoken_line = currentSpoken.join(' ').replace(/\s+/g, ' ').trim();
     const visual_cue = currentVisual.join(' · ').replace(/\s+/g, ' ').trim();
     const delivery_note = currentDelivery.join(' · ').replace(/\s+/g, ' ').trim();
-    if (spoken_line || visual_cue) {
+    const on_screen_text = currentOnScreenText.join(' · ').replace(/\s+/g, ' ').trim();
+    const cleanSpoken = sanitizeSpokenLineForTeleprompter(spoken_line);
+    if (cleanSpoken || visual_cue || on_screen_text) {
       sections.push({
         label: currentLabel,
         ...(currentTimecode ? { timecode: currentTimecode } : {}),
-        spoken_line,
+        spoken_line: cleanSpoken,
         ...(visual_cue ? { visual_cue } : {}),
+        ...(on_screen_text ? { on_screen_text } : {}),
         ...(delivery_note ? { delivery_note } : {}),
       });
     }
     currentSpoken = [];
     currentVisual = [];
+    currentOnScreenText = [];
     currentDelivery = [];
     currentTimecode = '';
   };
 
+  let currentOnScreenText: string[] = [];
+  let inTrailingMetadataBlock = false;
+
   const sectionLabelRe =
     /^(?:0?\d+[.)]?\s+)?(hook|opening|intro|beat\s*\d+|body|value|proof|shift|twist|story|payoff|cta|outro|ending|shot\s*\d+|scene\s*\d+|section\s*\d+|einstieg|aufhanger|szene\s*\d+|abschluss|gancho|apertura|escena\s*\d+|cierre|accroche|ouverture|scene\s*\d+|conclusion|gancio|chiusura|cena\s*\d+|fechamento|хук|зацепка|открытие|интро|бит\s*\d+|основная\s+часть|развитие|доказательство|поворот|развязка|финал|концовка|призыв|кадр\s*\d+|сцена\s*\d+)(?:\s*[-–—:(]\s*([^)\]]+)\)?)?/iu;
   const timecodeRe = /(\d+:\d{2}(?:\s*[-–—]\s*\d+:\d{2})?|\d+\s*[-–—]\s*\d+\s*(?:s|с|сек))/iu;
+  const trailingMetadataHeadingRe =
+    /^(?:production\s+delivery\s+check|delivery\s+check|timing\s+check|pacing\s+summary|production\s+(?:summary|notes?|checklist)|script\s+summary|summary|cover\s+title|thumbnail\s+(?:text|title)|hashtags?|keywords?|caption|seo|why\s+this\s+works|next\s+steps|filming\s+notes?|word\s+count|estimated\s+runtime|verificare\s+durata|zeitcheck|control\s+de\s+duracion|controle\s+de\s+duree|controllo\s+durata|verificacao\s+de\s+duracao|проверка\s+хронометража|итог|резюме|хештеги|хэштеги|обложка|описание\s+поста)/iu;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || /^---+$/.test(line)) continue;
     const foldedLine = foldForMatch(line);
+
+    // Skip standalone hashtag / keyword lines so they never pollute spoken Teleprompter text
+    if (/^(?:#[\p{L}\p{N}_]+\s*){2,}$/u.test(line)) {
+      continue;
+    }
+
+    // Stop collecting spoken dialogue once a post-script metadata/summary heading begins
+    const strippedHeadingCandidate = line
+      .replace(/^#{1,4}\s+/, '')
+      .replace(/^\*\*|\*\*$/g, '')
+      .replace(/[:—–-]+$/, '')
+      .trim();
+    if (
+      (sections.length > 0 || currentSpoken.length > 0 || currentVisual.length > 0) &&
+      trailingMetadataHeadingRe.test(foldForMatch(strippedHeadingCandidate))
+    ) {
+      flushSection();
+      inTrailingMetadataBlock = true;
+      continue;
+    }
+
+    // Check if a new real beat/section heading resumes after metadata
+    const cleanedHeading = line.replace(/^#{1,4}\s+/, '').replace(/^\*\*|\*\*$/g, '').trim();
+    const foldedHeading = foldForMatch(cleanedHeading);
+    const isHeadingCandidate =
+      /^#{1,4}\s+/.test(line) ||
+      (/^\*\*[^*]+\*\*/.test(line) && sectionLabelRe.test(foldedHeading)) ||
+      /^\[\d+:\d{2}/.test(line) ||
+      (/^[\p{Lu}\p{N}\s—–-]{2,28}(?:\s*\([^)]+\))?\s*:?$/u.test(cleanedHeading) &&
+        sectionLabelRe.test(foldedHeading));
+
+    if (inTrailingMetadataBlock) {
+      if (isHeadingCandidate && sectionLabelRe.test(foldedHeading)) {
+        inTrailingMetadataBlock = false;
+      } else {
+        continue;
+      }
+    }
 
     // Skip meta preamble lines like "Here is your Talking Head script:" (8 languages)
     if (
@@ -796,7 +924,7 @@ export function extractTypedScriptFromAssistantText(params: {
       }
     }
 
-    // Detect labeled field lines across all 8 languages (`* **Visual / Action:** ...`, `**Spoken:** ...`, `Визуал:`, `Речь:`, `Текст на экране:`, `Bild:`, `Gesprochen:`, etc.)
+    // Detect labeled field lines across all 8 languages (`Time Segment:`, `Pacing Tag:`, `Production Cue:`, `On-Screen Text:`, `Visual:`, `Spoken:`, etc.)
     const colonFieldIdx = line.indexOf(':');
     if (colonFieldIdx > 0 && colonFieldIdx < 48) {
       const rawPrefix = line
@@ -805,8 +933,36 @@ export function extractTypedScriptFromAssistantText(params: {
         .replace(/\*{1,2}/g, '')
         .trim();
       const foldedKey = foldForMatch(rawPrefix).toLowerCase();
+
+      // Metadata-only keys that MUST NEVER enter spoken_line
+      if (
+        /^(?:cover\s+title|thumbnail(?:\s+text|\s+title)?|hashtags?|keywords?|caption|seo|summary|production\s+summary|production\s+delivery\s+check|delivery\s+check|timing\s+check|word\s+count|spoken\s+word\s+count|estimated\s+(?:runtime|duration)|runtime|duration|total\s+(?:words|runtime|duration)|target\s+(?:length|duration)|notes?|why\s+this\s+works|хештеги|хэштеги|обложка|длительность|хронометраж)$/iu.test(
+          foldedKey
+        )
+      ) {
+        continue;
+      }
+
+      if (/^(?:time\s+segment|timecode|timestamp|timing|segment|таймкод|интервал)$/iu.test(foldedKey)) {
+        const tcVal = cleanLineMarkdown(line.slice(colonFieldIdx + 1).replace(/^\*{1,2}\s*/, ''));
+        if (tcVal) {
+          currentTimecode = tcVal.match(timecodeRe)?.[1] || tcVal.slice(0, 32);
+        }
+        continue;
+      }
+
+      const isOnScreenKey =
+        /^(?:on-?screen\s+text|text\s+overlay|screen\s+text|overlay\s+text|ost|text\s+on\s+screen|bildschirmtext|text\s+pe\s+ecran|texto\s+en\s+pantalla|texte\s+a\s+l'ecran|testo\s+su\s+schermo|texto\s+na\s+tela|текст\s+на\s+экране|титр\p{L}*)$/iu.test(
+          foldedKey
+        );
+      if (isOnScreenKey) {
+        const val = cleanLineMarkdown(line.slice(colonFieldIdx + 1).replace(/^\*{1,2}\s*/, ''));
+        if (val) currentOnScreenText.push(val);
+        continue;
+      }
+
       const isFieldKey =
-        /^(?:spoken(?:\s+line|\s+script)?|dialogue|voiceover|vo|script|line|gesprochen|text|sprechen|dialog|vorbire|replic[ae]|voce|hablado|voz|guion|parle|voix|parlato|dialogo|fala|falado|narracao|речь|текст|озвучка|голос|говорим|слова|диалог|visual(?:\s*\/\s*action|\s+cue|\s+shot|\s+note)?|b-?roll|shot(?:\s*\/\s*framing)?|camera(?:\s*&\s*framing)?|framing|lighting|action|bild(?:\s*\/\s*aktion)?|kamera|aktion|vizual(?:\s*\/\s*actiune)?|actiune|cadru|escena|camara|accion|visuel|plan|visivo|inquadratura|azione|cena|acao|визуал(?:\s*\/\s*действие)?|картинка|видеоряд|кадр|съемка|действие|delivery(?:\s+note)?|tone|pacing|audio|sfx|on-?screen\s+text|text\s+overlay|ost|tonfall|tempo|ton|ritm|ritmo|tono|текст\s+на\s+экране|титр\p{L}*|подача|интонация|темп|аудио|звук)$/iu.test(
+        /^(?:spoken(?:\s+line|\s+script)?|dialogue|voiceover|vo|script|line|gesprochen|text|sprechen|dialog|vorbire|replic[ae]|voce|hablado|voz|guion|parle|voix|parlato|dialogo|fala|falado|narracao|речь|текст|озвучка|голос|говорим|слова|диалог|visual(?:\s*\/\s*action|\s+cue|\s+shot|\s+note|\s+direction)?|production\s+cue|b-?roll|shot(?:\s*\/\s*framing)?|camera(?:\s*&\s*framing)?|framing|lighting|action|bild(?:\s*\/\s*aktion)?|kamera|aktion|vizual(?:\s*\/\s*actiune)?|actiune|cadru|escena|camara|accion|visuel|plan|visivo|inquadratura|azione|cena|acao|визуал(?:\s*\/\s*действие)?|картинка|видеоряд|кадр|съемка|действие|delivery(?:\s+note|\s+check)?|pacing(?:\s+tag|\s+note)?|tone|audio|sfx|tonfall|tempo|ton|ritm|ritmo|tono|подача|интонация|темп|аудио|звук)$/iu.test(
           foldedKey
         );
       if (isFieldKey) {
@@ -817,8 +973,16 @@ export function extractTypedScriptFromAssistantText(params: {
             foldedKey
           )
         ) {
-          currentSpoken.push(val);
-        } else if (/^(?:delivery|tone|pacing|tonfall|tempo|ton$|ritm|ritmo|tono|подача|интонация|темп)/iu.test(foldedKey)) {
+          const extracted = extractInlineBracketCuesFromSpoken(val);
+          if (extracted.visualCues.length > 0) currentVisual.push(...extracted.visualCues);
+          if (extracted.onScreenTexts.length > 0) currentOnScreenText.push(...extracted.onScreenTexts);
+          if (extracted.deliveryCues.length > 0) currentDelivery.push(...extracted.deliveryCues);
+          if (extracted.cleanedSpoken) currentSpoken.push(extracted.cleanedSpoken);
+        } else if (
+          /^(?:delivery|pacing|tone|tonfall|tempo|ton$|ritm|ritmo|tono|подача|интонация|темп)/iu.test(
+            foldedKey
+          )
+        ) {
           currentDelivery.push(val);
         } else {
           currentVisual.push(val);
@@ -827,16 +991,6 @@ export function extractTypedScriptFromAssistantText(params: {
       }
     }
 
-    // Detect section heading (`### HOOK (0:00–0:03)`, `### ХУК (0:00-0:03)`, `**BEAT 1 — The Mistake:** ...`)
-    const cleanedHeading = line.replace(/^#{1,4}\s+/, '').replace(/^\*\*|\*\*$/g, '').trim();
-    const foldedHeading = foldForMatch(cleanedHeading);
-    const isHeadingCandidate =
-      /^#{1,4}\s+/.test(line) ||
-      (/^\*\*[^*]+\*\*/.test(line) && sectionLabelRe.test(foldedHeading)) ||
-      /^\[\d+:\d{2}/.test(line) ||
-      (/^[\p{Lu}\p{N}\s—–-]{2,28}(?:\s*\([^)]+\))?\s*:?$/u.test(cleanedHeading) &&
-        sectionLabelRe.test(foldedHeading));
-
     if (isHeadingCandidate) {
       const secMatch = foldedHeading.match(sectionLabelRe);
       if (secMatch || /^#{2,4}\s+/.test(line) || /^\[\d+:\d{2}/.test(line)) {
@@ -844,6 +998,7 @@ export function extractTypedScriptFromAssistantText(params: {
         if (!seenExplicitHeading && sections.length === 0) {
           currentSpoken = [];
           currentVisual = [];
+          currentOnScreenText = [];
           currentDelivery = [];
           currentTimecode = '';
         } else {
@@ -861,7 +1016,10 @@ export function extractTypedScriptFromAssistantText(params: {
             if (format === 'cinematic_shot_list') {
               currentVisual.push(inlineBody);
             } else {
-              currentSpoken.push(inlineBody);
+              const extracted = extractInlineBracketCuesFromSpoken(inlineBody);
+              if (extracted.visualCues.length > 0) currentVisual.push(...extracted.visualCues);
+              if (extracted.onScreenTexts.length > 0) currentOnScreenText.push(...extracted.onScreenTexts);
+              if (extracted.cleanedSpoken) currentSpoken.push(extracted.cleanedSpoken);
             }
           }
         } else {
@@ -878,31 +1036,29 @@ export function extractTypedScriptFromAssistantText(params: {
       }
     }
 
-    // Extract inline bracketed delivery notes like `[pause]` or `[lean in]` without stripping spoken text
-    const deliveryBracketMatches = Array.from(
-      line.matchAll(/\[(pause|lean in|beat|slow down|whisper|smile|cut to b-?roll|emphatic|deadpan|look closer|punch in|пауза|ближе|шепот|улыбка)\]/giu)
-    ).map((m) => `[${m[1].toLowerCase()}]`);
-    if (deliveryBracketMatches.length > 0) {
-      currentDelivery.push(...deliveryBracketMatches);
-    }
-
     const cleanedContent = cleanLineMarkdown(line.replace(/^[-*•]\s+/, ''));
     if (!cleanedContent) continue;
 
     if (format === 'cinematic_shot_list' && !/^>/.test(line)) {
       currentVisual.push(cleanedContent);
     } else {
-      currentSpoken.push(cleanedContent);
+      const extracted = extractInlineBracketCuesFromSpoken(cleanedContent);
+      if (extracted.visualCues.length > 0) currentVisual.push(...extracted.visualCues);
+      if (extracted.onScreenTexts.length > 0) currentOnScreenText.push(...extracted.onScreenTexts);
+      if (extracted.deliveryCues.length > 0) currentDelivery.push(...extracted.deliveryCues);
+      if (extracted.cleanedSpoken) {
+        currentSpoken.push(extracted.cleanedSpoken);
+      }
     }
   }
 
   flushSection();
 
-  // Safety guarantee: if parser produced 0 sections from a plain paragraph script, keep 100% verbatim!
+  // Safety guarantee: if parser produced 0 sections from a plain paragraph script, keep cleaned spoken text
   if (sections.length === 0 && rawText) {
     const paragraphs = rawText
       .split(/\n{2,}/)
-      .map((p) => cleanLineMarkdown(p))
+      .map((p) => sanitizeSpokenLineForTeleprompter(cleanLineMarkdown(p)))
       .filter(Boolean);
     const labels = ['HOOK', 'BEAT 1', 'BEAT 2', 'BEAT 3', 'CTA'];
     paragraphs.forEach((p, idx) => {
@@ -938,6 +1094,165 @@ export function extractTypedScriptFromAssistantText(params: {
   };
 }
 
+const CORRUPTED_SPOKEN_METADATA_RE =
+  /(?:^|\s)(?:time\s+segment\s*:|pacing\s+tag\s*:|production\s+cue\s*:|production\s+delivery\s+check\b|\[visual\s*:|\[b-?roll\s*:|\[production\s+cue\s*:|\[camera\s*:|\[on-?screen\s*:)/i;
+
+function extractInlineBracketCuesFromSpoken(raw: string): {
+  cleanedSpoken: string;
+  visualCues: string[];
+  onScreenTexts: string[];
+  deliveryCues: string[];
+} {
+  const visualCues: string[] = [];
+  const onScreenTexts: string[] = [];
+  const deliveryCues: string[] = [];
+  let text = String(raw || '');
+
+  text = text.replace(
+    /\[\s*(?:visual|b-?roll|camera|shot|action|production\s+cue|sfx|audio)\s*:\s*([^\]]+)\]/giu,
+    (_m, inner) => {
+      const clean = String(inner || '').trim();
+      if (clean) visualCues.push(clean);
+      return ' ';
+    }
+  );
+  text = text.replace(
+    /\[\s*(?:on-?screen(?:\s+text)?|text(?:\s+overlay)?|ost)\s*:\s*([^\]]+)\]/giu,
+    (_m, inner) => {
+      const clean = String(inner || '').trim();
+      if (clean) onScreenTexts.push(clean);
+      return ' ';
+    }
+  );
+  text = text.replace(
+    /\[(pause|lean in|beat|slow down|whisper|smile|cut to b-?roll|emphatic|deadpan|look closer|punch in|пауза|ближе|шепот|улыбка)\]/giu,
+    (_m, cue) => {
+      deliveryCues.push(`[${String(cue).toLowerCase()}]`);
+      return ' ';
+    }
+  );
+
+  return {
+    cleanedSpoken: sanitizeSpokenLineForTeleprompter(text),
+    visualCues,
+    onScreenTexts,
+    deliveryCues,
+  };
+}
+
+/**
+ * Deterministically removes leaked production metadata, timecode labels, visual tags,
+ * pacing tags, cover titles, and hashtag blocks from spoken dialogue so Teleprompter
+ * and spoken word counts stay 100% pure speakable copy.
+ */
+export function sanitizeSpokenLineForTeleprompter(raw: string): string {
+  return String(raw || '')
+    .replace(/\bTime\s+Segment\s*:\s*\d{1,2}:\d{2}(?:\s*(?:[-–—]|to)\s*\d{1,2}:\d{2})?\s*/gi, '')
+    .replace(/\b(?:Time\s+Segment|Pacing\s+Tag|Production\s+Cue|Visual\s+Cue|On-?Screen\s+Text)\s*:\s*[^\n|·[]*/gi, '')
+    .replace(/\bProduction\s+Delivery\s+Check\b[^\n]*/gi, '')
+    .replace(/\[\s*(?:VISUAL|B-?ROLL|PRODUCTION\s+CUE|CAMERA|SHOT|SFX|AUDIO|TEXT|ON-?SCREEN(?:\s+TEXT)?)\s*:[^\]]*\]/gi, '')
+    .replace(/(?:^|\s)(?:#[\p{L}\p{N}_]{2,}\s*)+$/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function validateStructuredScriptImport(
+  payload: TypedAgentScriptPayload | null | undefined
+): { valid: boolean; reason?: string } {
+  if (!payload || !Array.isArray(payload.sections) || payload.sections.length === 0) {
+    return { valid: false, reason: 'No structured script beats found to export.' };
+  }
+  const hasRealContent = payload.sections.some(
+    (s) =>
+      Boolean(s.spoken_line?.trim()) ||
+      Boolean(s.visual_cue?.trim()) ||
+      Boolean(s.on_screen_text?.trim())
+  );
+  if (!hasRealContent) {
+    return { valid: false, reason: 'Structured script has no dialogue or visual cues.' };
+  }
+  const hasCorruptedSpoken = payload.sections.some(
+    (s) => Boolean(s.spoken_line) && CORRUPTED_SPOKEN_METADATA_RE.test(s.spoken_line)
+  );
+  if (hasCorruptedSpoken) {
+    return {
+      valid: false,
+      reason: 'Script dialogue contained unparsed production metadata markers.',
+    };
+  }
+  return { valid: true };
+}
+
+/**
+ * Surgical in-place beat patcher: updates ONLY the targeted beat index (e.g., Beat 01 Hook)
+ * while leaving all other beats byte-identical, then recomputes full_spoken_script and
+ * deterministic total runtime from the exact sum of beat durations.
+ */
+export function applySurgicalBeatPatchToScript(
+  existingScript: ScriptBlueprint,
+  patch: {
+    beatIndex: number;
+    spokenScript?: string;
+    onScreenText?: string;
+    visualCue?: string;
+    timeSegment?: string;
+    section?: string;
+    deliveryNote?: string;
+  },
+  wordsPerMinute = 150
+): ScriptBlueprint {
+  const timeline = Array.isArray(existingScript.timeline) ? existingScript.timeline : [];
+  if (patch.beatIndex < 0 || patch.beatIndex >= timeline.length) {
+    return existingScript;
+  }
+  const safeWpm = Math.max(80, Math.min(240, wordsPerMinute || 150));
+  const nextTimeline: TimelineBeat[] = timeline.map((beat, idx) => {
+    if (idx !== patch.beatIndex) {
+      // Strictly preserve every untouched beat byte-identically
+      return beat;
+    }
+    const cleanSpoken =
+      patch.spokenScript !== undefined
+        ? sanitizeSpokenLineForTeleprompter(patch.spokenScript)
+        : beat.spokenScript;
+    return {
+      ...beat,
+      ...(patch.section !== undefined ? { section: patch.section } : {}),
+      ...(patch.timeSegment !== undefined ? { timeSegment: patch.timeSegment } : {}),
+      ...(patch.visualCue !== undefined ? { visualCue: patch.visualCue } : {}),
+      ...(patch.onScreenText !== undefined ? { onScreenText: patch.onScreenText } : {}),
+      ...(patch.deliveryNote !== undefined ? { deliveryNote: patch.deliveryNote } : {}),
+      spokenScript: cleanSpoken,
+      ...(existingScript.productionFormat === 'voiceover_broll' ||
+      existingScript.productionFormat === 'hybrid'
+        ? { voiceover: cleanSpoken }
+        : {}),
+    };
+  });
+
+  const fullSpoken = nextTimeline
+    .map((b) => (b.spokenScript || '').trim())
+    .filter(Boolean)
+    .join('\n\n');
+  const beatDurationSum = nextTimeline.reduce((sum, b) => {
+    if (typeof b.targetDurationSeconds === 'number' && b.targetDurationSeconds >= 1) {
+      return sum + Math.round(b.targetDurationSeconds);
+    }
+    const words = computeSpokenScriptMetrics(b.spokenScript || '', safeWpm).wordCount;
+    return sum + (words > 0 ? Math.max(1, Math.round((words / safeWpm) * 60)) : 0);
+  }, 0);
+  const totalSec = Math.max(1, beatDurationSum);
+
+  return {
+    ...existingScript,
+    timeline: nextTimeline,
+    full_spoken_script: fullSpoken,
+    targetDurationSeconds: totalSec,
+    targetLength: `~${totalSec} seconds`,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 /**
  * Computes live word count and estimated speaking duration (at ~145 WPM default) for Script Studio.
  */
@@ -945,7 +1260,7 @@ export function computeSpokenScriptMetrics(
   fullSpokenScript: string,
   wordsPerMinute = 145
 ): { wordCount: number; estimatedSeconds: number; formattedDuration: string } {
-  const clean = String(fullSpokenScript || '')
+  const clean = sanitizeSpokenLineForTeleprompter(fullSpokenScript)
     .replace(/\[[^\]]{1,32}\]/g, ' ') // ignore stage/delivery cues in speaking duration
     .trim();
   const words = clean ? clean.split(/\s+/).filter(Boolean) : [];
@@ -963,7 +1278,9 @@ export function computeSpokenScriptMetrics(
 
 /**
  * Lossless conversion from TypedAgentScriptPayload to ScriptBlueprint.
- * Preserves 100% of verbatim spoken words in BOTH `full_spoken_script`, `sections`, and `timeline`.
+ * Preserves 100% of clean spoken words, visual cues, and on-screen text across
+ * `full_spoken_script`, `sections`, and `timeline`, and computes total runtime
+ * strictly from the exact sum of beat durations.
  */
 export function convertTypedAgentScriptToBlueprint(params: {
   payload: TypedAgentScriptPayload;
@@ -971,6 +1288,7 @@ export function convertTypedAgentScriptToBlueprint(params: {
   dayNumber?: number;
   seriesTotal?: number;
   sourceChatNodeId?: string;
+  wordsPerMinute?: number;
 }): ScriptBlueprint {
   const {
     payload,
@@ -978,15 +1296,27 @@ export function convertTypedAgentScriptToBlueprint(params: {
     dayNumber = 1,
     seriesTotal = 30,
     sourceChatNodeId,
+    wordsPerMinute = 150,
   } = params;
   const stamp = Date.now();
   const nowIso = new Date().toISOString();
   const productionFormat = mapAgentFormatToProductionFormat(payload.format);
+  const safeWpm = Math.max(80, Math.min(240, wordsPerMinute || 150));
 
   let cumulativeSec = 0;
-  const timeline: TimelineBeat[] = payload.sections.map((sec, idx) => {
-    const words = sec.spoken_line ? sec.spoken_line.split(/\s+/).filter(Boolean).length : 0;
-    const estBeatSec = Math.max(3, Math.round((words / 145) * 60) || 4);
+  const cleanedSections: ScriptSectionItem[] = payload.sections.map((sec) => ({
+    ...sec,
+    spoken_line: sanitizeSpokenLineForTeleprompter(sec.spoken_line || ''),
+  }));
+
+  const timeline: TimelineBeat[] = cleanedSections.map((sec, idx) => {
+    const words = computeSpokenScriptMetrics(sec.spoken_line, safeWpm).wordCount;
+    const estBeatSec =
+      payload.format === 'cinematic_shot_list'
+        ? 4
+        : words > 0
+          ? Math.max(1, Math.round((words / safeWpm) * 60))
+          : 3;
     const startSec = cumulativeSec;
     const endSec = cumulativeSec + estBeatSec;
     cumulativeSec = endSec;
@@ -994,12 +1324,13 @@ export function convertTypedAgentScriptToBlueprint(params: {
 
     const spokenVerbatim = sec.spoken_line || '';
     const visualCue = sec.visual_cue || '';
+    const onScreenText = sec.on_screen_text || '';
     return {
       id: `beat-agent-${stamp}-${idx + 1}`,
       timeSegment: sec.timecode || fallbackTc,
       section: sec.label || (idx === 0 ? 'HOOK' : `BEAT ${idx}`),
       visualCue,
-      onScreenText: '',
+      onScreenText,
       spokenScript: spokenVerbatim,
       ...(payload.format === 'voiceover_broll' || payload.format === 'hybrid'
         ? { voiceover: spokenVerbatim }
@@ -1015,20 +1346,20 @@ export function convertTypedAgentScriptToBlueprint(params: {
   });
 
   const fullSpoken =
-    payload.full_spoken_script ||
     timeline
       .map((b) => b.spokenScript)
       .filter(Boolean)
-      .join('\n\n');
-  const metrics = computeSpokenScriptMetrics(fullSpoken);
-  const totalSec = metrics.estimatedSeconds > 0 ? metrics.estimatedSeconds : Math.max(12, cumulativeSec);
+      .join('\n\n')
+      .trim() || sanitizeSpokenLineForTeleprompter(payload.full_spoken_script || '');
+  // Deterministic total runtime = exact sum of beat durations
+  const totalSec = Math.max(1, cumulativeSec);
 
   return {
     id: `script-agent-${stamp}`,
     dayNumber,
     seriesTotal,
     title: payload.title || 'AI Agent Script',
-    subtitle: `${AGENT_SCRIPT_FORMAT_LABELS[payload.format].label} · Exported verbatim from AI Agent`,
+    subtitle: `${AGENT_SCRIPT_FORMAT_LABELS[payload.format].label} · Exported from AI Agent`,
     category: brandName,
     targetLength: `~${totalSec} seconds`,
     targetDurationSeconds: totalSec,
@@ -1036,7 +1367,7 @@ export function convertTypedAgentScriptToBlueprint(params: {
     format: payload.format,
     productionFormat,
     full_spoken_script: fullSpoken,
-    sections: payload.sections,
+    sections: cleanedSections,
     ...(sourceChatNodeId ? { sourceChatNodeId } : {}),
     studioSetup: {
       framingAndLighting:
@@ -1046,7 +1377,7 @@ export function convertTypedAgentScriptToBlueprint(params: {
       bRollNeeded:
         payload.format === 'talking_head'
           ? 'Optional subtle cutaways or on-camera delivery.'
-          : payload.sections
+          : cleanedSections
               .map((s) => s.visual_cue)
               .filter(Boolean)
               .slice(0, 3)

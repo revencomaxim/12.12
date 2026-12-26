@@ -795,7 +795,9 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                         }
                         options={POSTED_WITHIN_OPTIONS.map((opt) => ({
                           value: opt.days === '' ? '' : String(opt.days),
-                          label: opt.label,
+                          label: t(
+                            `explore:videoRadarFilters.postedWithinOptions.${opt.days === '' ? 'all' : String(opt.days)}`
+                          ),
                         }))}
                       />
                     </div>

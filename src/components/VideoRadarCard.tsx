@@ -721,7 +721,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   data-testid={`videoradar-outlier-badge-${reel.shortcode}`}
                   className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-medium tabular-nums max-w-full truncate shrink-0 md:shrink ${outlierBadge.pillClass}`}
                 >
-                  {outlierBadge.label.replace(/\bOUTLIER\b/i, t('explore:videoRadarCard.outlier'))}
+                  {outlierBadge.label
+                    .replace(/\bOUTLIER\b/i, t('explore:videoRadarCard.outlier'))
+                    .replace(/\bTREND\b/i, t('explore:videoRadarCard.trend'))}
                 </span>
               )}
               {isNew && (

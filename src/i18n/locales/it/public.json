@@ -186,10 +186,13 @@
           "visual": {
             "frame1Label": "Primo piano hook",
             "frame1Note": "28mm · sguardo in camera",
+            "frame1Time": "0–3s",
             "frame2Label": "Stacco B-Roll",
             "frame2Note": "Inquadratura dall'alto",
+            "frame2Time": "3–12s",
             "frame3Label": "Overlay prova",
-            "frame3Note": "Confronto prima / dopo"
+            "frame3Note": "Confronto prima / dopo",
+            "frame3Time": "12–28s"
           }
         },
         "resumeAria": "Riprendi la rotazione automatica",
@@ -233,7 +236,7 @@
         "billedMonthly": "Fatturato mensilmente · IVA incl. · Rinnovo auto · Disdici quando vuoi",
         "billedYearly": "Fatturato {{total}}/anno · IVA incl. · Rinnovo auto · Disdici quando vuoi",
         "checkoutError": "Impossibile avviare la sessione Stripe Checkout.",
-        "creditTranslation": "1 credito = 1 script completo · 2 crediti = storyboard 9:16 · I pacchetti ricarica non scadono",
+        "creditTranslation": "5 crediti = 1 script completo · 5 crediti = frame storyboard 9:16 · I pacchetti ricarica non scadono",
         "creditsPerMonth": "{{credits}} crediti/mese",
         "freeForever": "€0 per sempre",
         "heading": "Prezzi chiari in EUR",
@@ -253,7 +256,7 @@
             "inc3": "Channel Pulse (5 canali)",
             "leadIn": "Tutto Starter, più:",
             "name": "Creator Pro",
-            "outputHint": "~70 script completi"
+            "outputHint": "36 script completi"
           },
           "starter": {
             "audience": "Per creator solisti che pubblicano ogni settimana",
@@ -264,7 +267,7 @@
             "inc3": "Studio Script",
             "inc4": "1 canale monitorato",
             "name": "Starter",
-            "outputHint": "~30 script completi"
+            "outputHint": "10 script completi"
           },
           "studio": {
             "audience": "Per team di creator e agenzie",
@@ -272,9 +275,9 @@
             "inc2": "20 canali monitorati",
             "inc3": "Generazione prioritaria",
             "inc4": "Fattura UE B2B con IVA",
-            "leadIn": "Tutto Pro, più:",
+            "leadIn": "Tutto Creator Pro, più:",
             "name": "Studio",
-            "outputHint": "~180 script completi"
+            "outputHint": "120 script completi"
           }
         },
         "recommended": "Consigliato",

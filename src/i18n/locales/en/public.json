@@ -117,10 +117,13 @@
             "matchedLine": "\"Turn off the ceiling bulb. Keep one warm lamp 45° off cheek.\""
           },
           "visual": {
+            "frame1Time": "0–3s",
             "frame1Label": "Hook Close-Up",
             "frame1Note": "28mm · tight eye-line",
+            "frame2Time": "3–12s",
             "frame2Label": "B-Roll Cut",
             "frame2Note": "Overhead desk switch",
+            "frame3Time": "12–28s",
             "frame3Label": "Proof Overlay",
             "frame3Note": "Before / after split"
           },
@@ -148,7 +151,7 @@
         "checkoutError": "Could not start Stripe Checkout session.",
         "freeForever": "€0 forever",
         "starterCreditsIncluded": "{{credits}} free starter credits included",
-        "creditTranslation": "1 credit = 1 full script · 2 credits = 9:16 storyboard · Top-up credits never expire",
+        "creditTranslation": "5 credits = 1 full script · 5 credits = 9:16 storyboard frame · Top-up credits never expire",
         "notReady": "Not ready to commit?",
         "startFreeEntry": "Start free with {{credits}} starter credits — no card needed",
         "plans": {
@@ -156,7 +159,7 @@
           "starter": {
             "name": "Starter",
             "audience": "For weekly solo creators",
-            "outputHint": "~30 full scripts",
+            "outputHint": "10 full scripts",
             "inc1": "VideoRadar outlier feed",
             "inc2": "Ask AI hook remixer",
             "inc3": "Script Studio",
@@ -168,7 +171,7 @@
             "name": "Creator Pro",
             "audience": "For growing creators publishing weekly",
             "leadIn": "Everything in Starter, plus:",
-            "outputHint": "~70 full scripts",
+            "outputHint": "36 full scripts",
             "inc1": "Voice-Matched Scripts (Brain V2)",
             "inc2": "Visual Studio 9:16 Storyboards",
             "inc3": "Channel Pulse (5 channels)"
@@ -176,8 +179,8 @@
           "studio": {
             "name": "Studio",
             "audience": "For creator teams & agencies",
-            "leadIn": "Everything in Pro, plus:",
-            "outputHint": "~180 full scripts",
+            "leadIn": "Everything in Creator Pro, plus:",
+            "outputHint": "120 full scripts",
             "inc1": "Unlimited voice profiles",
             "inc2": "20 tracked channels",
             "inc3": "Priority generation",

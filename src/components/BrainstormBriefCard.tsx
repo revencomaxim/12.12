@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Check, Lock, Pin, Sparkles } from 'lucide-react';
 import type { AgentScriptFormat } from '../types/script';
 import {
-  AGENT_SCRIPT_FORMAT_LABELS,
   ALL_AGENT_SCRIPT_FORMATS,
+  getLocalizedAgentScriptFormatMeta,
   type ApprovedStrategyBrief,
   type BrainstormBriefCardData,
 } from '../utils/agentScriptPipelineUtils';
@@ -141,7 +141,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
               <span className="font-mono text-[10px] text-[#8b5cf6] font-semibold">03</span>
               <span className="font-display text-[12px] uppercase tracking-[0.06em] text-[#D7DFE7] font-semibold">{t('board:brainstormBrief.deliveryFormat')}{' '}</span>
             </div>
-            <span className="font-mono text-[10px] text-[#38B27A]">{t('board:brainstormBrief.recommended')}{' '}{AGENT_SCRIPT_FORMAT_LABELS[brief.q3RecommendedFormat].shortLabel}
+            <span className="font-mono text-[10px] text-[#38B27A]">{t('board:brainstormBrief.recommended')}{' '}{getLocalizedAgentScriptFormatMeta(brief.q3RecommendedFormat, t).shortLabel}
             </span>
           </div>
           <p className="text-[11.5px] leading-snug text-[#94A3B8]">{brief.q3FormatReason}</p>
@@ -165,7 +165,7 @@ export const BrainstormBriefCard: React.FC<BrainstormBriefCardProps> = ({
                   } disabled:opacity-60`}
                 >
                   <span className="text-[11.5px] font-medium truncate">
-                    {AGENT_SCRIPT_FORMAT_LABELS[fmt].label}
+                    {getLocalizedAgentScriptFormatMeta(fmt, t).label}
                   </span>
                   {isRec && (
                     <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#123138] text-[#38B27A] shrink-0">{t('board:brainstormBrief.best')}{' '}</span>

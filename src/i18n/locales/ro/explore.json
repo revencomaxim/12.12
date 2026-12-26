@@ -955,7 +955,15 @@
     "viewBreakdown": "Vezi analiza",
     "views": "VIZUALIZĂRI",
     "visualEditingEdge": "VIZUAL ȘI EDITARE",
-    "whyItOutperformed": "DE CE A AVUT SUCCES"
+    "whyItOutperformed": "DE CE A AVUT SUCCES",
+    "trendSignal": "SEMNAL TENDINȚĂ",
+    "outlierBadge": "{{score}} OUTLIER",
+    "tabs": {
+      "breakdown": "Analiză",
+      "visualBeatSheet": "Foaie de beat-uri vizuale",
+      "scriptBeatSheet": "Foaie de beat-uri script",
+      "transcriptCaption": "Transcriere și descriere"
+    }
   },
   "reelsResearchFeed": {
     "adaptingVideoradarTo": "Adaptare VideoRadar pentru",
@@ -1045,7 +1053,10 @@
     "upgradeToStarter2": "Treci la Starter (",
     "videoradarControls": "Controale VideoRadar",
     "youVeReachedThe12Video": "Ai atins limita de 12 video-uri pentru previzualizarea gratuită",
-    "yourNicheFeed": "Feed-ul nișei tale"
+    "yourNicheFeed": "Feed-ul nișei tale",
+    "creditsBadge": "{{count}} cr",
+    "videoSingular": "videoclip",
+    "videoPlural": "videoclipuri"
   },
   "referenceVault": {
     "activeBlueprint": "Blueprint activ",
@@ -1473,7 +1484,8 @@
     "startHereAdaptToYourDna": "Începe aici — adaptează la ADN-ul tău",
     "tapForSound": "Apasă pentru sunet",
     "views": "vizualizări",
-    "views2": "VIZUALIZĂRI"
+    "views2": "VIZUALIZĂRI",
+    "trend": "TENDINȚĂ"
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Adaugă URL Reel",
@@ -1530,8 +1542,8 @@
       "topic": "Subiecte și branduri"
     },
     "setAsPrimaryNiche": "Setează ca nișă principală",
-    "shuffleMix": "Mix aleatoriu",
-    "smartMix": "Smart Mix (",
+    "shuffleMix": "Amestecă mixul",
+    "smartMix": "Mix inteligent (",
     "sort": {
       "engagement_rate": "Interacțiuni",
       "fresh_mix": "Mix proaspăt",
@@ -1549,6 +1561,14 @@
       "formatNiche": "Format, nișă și canale",
       "metrics": "Metrici și căutare după cuvinte",
       "tools": "Memoria feed-ului și import"
+    },
+    "postedWithinOptions": {
+      "7": "Ultimele 7 zile",
+      "30": "Ultimele 30 de zile",
+      "90": "Ultimele 90 de zile",
+      "180": "Ultimele 6 luni",
+      "365": "Ultimul an",
+      "all": "Oricând"
     }
   },
   "weeklyPlan": {
@@ -1650,5 +1670,43 @@
   "videoRadar": {
     "langMixPill": "{{language}} + Internațional · 35%",
     "allLanguagesPill": "Toate limbile"
+  },
+  "videoFormats": {
+    "talking_head": {
+      "label": "Direct la cameră",
+      "shortLabel": "Direct la cameră"
+    },
+    "cinematic_broll": {
+      "label": "B-Roll cinematic",
+      "shortLabel": "B-Roll cinematic"
+    },
+    "voiceover_broll": {
+      "label": "Voce din off + B-Roll",
+      "shortLabel": "Voiceover + B-Roll"
+    },
+    "tutorial_breakdown": {
+      "label": "Tutorial / Ghid",
+      "shortLabel": "Tutorial / Ghid"
+    },
+    "pov_day_in_life": {
+      "label": "POV / O zi din viață",
+      "shortLabel": "POV / Rutină"
+    }
+  },
+  "searchBanner": {
+    "liveInstagram": "INSTAGRAM LIVE · {{liveN}} noi live{{localSuffix}}{{tail}}",
+    "localLibrary": "BIBLIOTECĂ LOCALĂ · Se afișează {{shown}} din {{total}} salvate pentru „{{query}}“{{lane}}",
+    "libraryCachedSuffix": " + {{localN}} din bibliotecă",
+    "laneSuffix": " · Bandă: {{lane}}",
+    "pageSuffix": " (Pagina {{page}})",
+    "lanes": {
+      "popular": "Populare",
+      "recent": "Recente",
+      "creator": "Creator",
+      "hashtag": "Hashtag",
+      "audio": "Audio",
+      "topic": "Subiect",
+      "auto": "Auto"
+    }
   }
 }

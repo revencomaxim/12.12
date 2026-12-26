@@ -102,7 +102,7 @@
     "boardActionsFor": "Ações do quadro para {{v1}}",
     "boardLibrary": "Biblioteca de quadros — {{v1}}",
     "boardOptions": "Opções do quadro",
-    "brandDnaActive": "Brand DNA ativo",
+    "brandDnaActive": "DNA da marca ativo",
     "breakDownSaveWinningFacebook": "Analisar e salvar anúncios vencedores do Facebook e Instagram",
     "briefLocked": "Briefing bloqueado",
     "cancelledNothingModified": "Cancelado — nada foi modificado",
@@ -800,7 +800,8 @@
     "watch": "Assistir",
     "workspaceActions": "Ações do Workspace (",
     "workspaceChangesReverted": "Alterações do workspace revertidas",
-    "writeYourReusableAiPromptTemplate": "Escreva seu template de prompt de IA reutilizável..."
+    "writeYourReusableAiPromptTemplate": "Escreva seu template de prompt de IA reutilizável...",
+    "creatorFallback": "criador"
   },
   "copilotSuggestions": {
     "bds-clean": {
@@ -2897,5 +2898,47 @@
     "workspaceUtilities": "Workspace e utilitários",
     "yourStrategyBoards": "Seus quadros de estratégia (",
     "youtumaxAgentNavigation": "Navegação do Agente YouTuMax"
+  },
+  "copilotPhases": {
+    "thinking": "Pensando...",
+    "searching": "Pesquisando...",
+    "analyzing": "Analisando...",
+    "drafting": "Redigindo...",
+    "updating": "Atualizando..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "Falando para a câmera",
+      "shortLabel": "Para a câmera",
+      "description": "Fala direta para a câmera com notas sutis de ritmo."
+    },
+    "voiceover_broll": {
+      "label": "Narração + B-Roll",
+      "shortLabel": "Narração + B-Roll",
+      "description": "Narração combinada com cortes visuais e cenas B-Roll."
+    },
+    "hybrid": {
+      "label": "Híbrido",
+      "shortLabel": "Híbrido",
+      "description": "Âncoras falando para a câmera alternando com B-Roll de prova visual."
+    },
+    "cinematic_shot_list": {
+      "label": "Lista de cenas cinematográficas",
+      "shortLabel": "Cenas cinematográficas",
+      "description": "Sequência visual silenciosa com indicações de câmera e luz."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "outlier {{score}}x",
+    "viewsUnit": "{{views}}K+ views",
+    "dissectLabel": "Dissecar {{metric}} de @{{handle}} e criar minha versão",
+    "dissectPrompt": "Disseque o Reel destaque de @{{handle}} ({{shortcode}}, {{metric}}) e crie meu gancho e ângulo adaptados ao meu DNA de Voz.",
+    "refreshHooksLabel": "Renovar ganchos dos meus {{count}} rascunhos parados e agendar esta semana",
+    "refreshHooksSingleLabel": "Renovar gancho do meu rascunho parado e agendar esta semana",
+    "refreshHooksDetail": "Destrave rascunhos parados na fase de ideia/roteiro",
+    "refreshHooksPrompt": "Revise meus {{count}} rascunhos parados, afie os ganchos dos primeiros 3 segundos e proponha uma agenda de gravação para esta semana.",
+    "planShootsLabel": "Planejar e agendar minhas próximas 3 gravações nesta semana",
+    "planShootsDetail": "Sua próxima semana na Timeline está livre",
+    "planShootsPrompt": "Olhe meu nicho e me ajude a agendar 3 gravações de alto impacto na minha Timeline de conteúdo esta semana."
   }
 }

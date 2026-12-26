@@ -40,7 +40,6 @@ import {
   type PulseTimelineWindow,
 } from '../utils/instagramPulseUtils';
 import { formatTakenAtLabel } from '../utils/instagramEnrichmentPipeline';
-import { PUBLIC_IG_PLAYS_NOTE } from '../utils/channelPulseViewMath';
 import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
@@ -766,7 +765,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                   data-testid="ig-pulse-observed-metrics-badge"
                   className="px-2 py-0.5 rounded bg-[#22c55e]/15 border border-[#22c55e]/35 text-[10px] font-mono font-semibold uppercase tracking-wider text-[#22c55e]"
                 >{t('workspace:dailyPulse.observedMetrics')}</span>
-                <span className="text-[11px] text-[#8a8f98]">{t('workspace:dailyPulse.livePulledAccountAmpPost')}{PUBLIC_IG_PLAYS_NOTE}
+                <span className="text-[11px] text-[#8a8f98]">{t('workspace:dailyPulse.livePulledAccountAmpPost')}{t('workspace:channelPulse.publicIgPlaysNote')}
                 </span>
               </div>
             </div>
@@ -1034,7 +1033,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                               className="inline-flex items-center gap-0.5 text-white font-semibold hover:text-[#38bdf8] transition-colors cursor-pointer"
                               title={
                                 post.viewSource === 'scrapecreators_api'
-                                  ? `${post.viewCount.toLocaleString()} — ${PUBLIC_IG_PLAYS_NOTE}`
+                                  ? `${post.viewCount.toLocaleString()} — ${t('workspace:channelPulse.publicIgPlaysNote')}`
                                   : post.viewSource === 'brightdata_api' || post.viewSource === 'apify_residential_proxy'
                                     ? `${post.viewCount.toLocaleString()} — Enriched via Bright Data Instagram Scraper${post.views_updated_at || post.viewsFetchedAt ? ` · updated ${new Date((post.views_updated_at || post.viewsFetchedAt)!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
                                     : post.viewSource === 'user_verified'

@@ -155,6 +155,7 @@ import {
 import {
   analyzeScriptPacing,
   applyDirectorPolishTimelineUpdates,
+  computeScriptTotalDurationSeconds,
   countSpokenWords,
   estimateDurationSeconds,
   evaluatePacing,
@@ -1422,7 +1423,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   }, [timerRunning]);
 
   const wordCount = activeScript ? countSpokenWords(activeScript.timeline) : 0;
-  const estSeconds = estimateDurationSeconds(wordCount, speakingPaceWpm);
+  const estSeconds = activeScript
+    ? computeScriptTotalDurationSeconds(activeScript, speakingPaceWpm)
+    : 0;
   const activeCanvasLayoutMode = resolveStudioCanvasMode(activeScript);
   const activeShelfId = resolveStudioShelf(activeScript);
   const activeShelfConfig = getStudioShelfConfig(activeShelfId);
@@ -4058,6 +4061,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             openNewScriptAction(path);
           }}
           onContinueProject={(scriptId) => {
+            const targetScript = scripts.find((s) => s.id === scriptId);
+            if (targetScript) {
+              const targetShelf = resolveStudioShelf(targetScript);
+              setActiveShelfFilter((prev) =>
+                prev === 'all' || prev === targetShelf ? prev : targetShelf
+              );
+              setActiveFormatFilter('all');
+              setLibraryView('active');
+            }
             onSelectScript(scriptId);
             onDismissCreateLaunchpad?.();
             onChangeMobileScreen?.('editor');
@@ -4409,9 +4421,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           ? [
                               liveCraftLint.pacingStatus === 'hard_overflow' &&
                               liveCraftLint.overflowPct !== null
-                                ? `Over budget +${Math.round(liveCraftLint.overflowPct)}%`
+                                ? t('studio:pacing.overBudgetPct', {
+                                    pct: Math.round(liveCraftLint.overflowPct),
+                                  })
                                 : null,
-                              slopCount > 0 ? `${slopCount} slop` : null,
+                              slopCount > 0
+                                ? t('studio:pacing.slopCount', { count: slopCount })
+                                : null,
                             ]
                               .filter(Boolean)
                               .join(' · ')
@@ -4419,19 +4435,23 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             ? [
                                 liveCraftLint.pacingStatus === 'tight_warning' &&
                                 liveCraftLint.overflowPct !== null
-                                  ? `Tight +${Math.round(liveCraftLint.overflowPct)}%`
-                                  : 'Check craft',
+                                  ? t('studio:pacing.tightPct', {
+                                      pct: Math.round(liveCraftLint.overflowPct),
+                                    })
+                                  : t('studio:pacing.checkCraft'),
                                 liveCraftLint.hasTier2ClusterFlag
-                                  ? `${liveCraftLint.tier2Hits.length} promo`
+                                  ? t('studio:pacing.promoCount', {
+                                      count: liveCraftLint.tier2Hits.length,
+                                    })
                                   : liveCraftLint.metronomicCadence
-                                    ? 'Flat cadence'
+                                    ? t('studio:pacing.flatCadence')
                                     : liveCraftLint.tier3bOpeners.length > 0
-                                      ? 'Slow opener'
+                                      ? t('studio:pacing.slowOpener')
                                       : null,
                               ]
                                 .filter(Boolean)
                                 .join(' · ')
-                            : 'On pace · 0 AI slop';
+                            : t('studio:pacing.onPaceZeroSlop');
                         const pillClass = isCritical
                           ? 'border-rose-400/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/15'
                           : isWarning

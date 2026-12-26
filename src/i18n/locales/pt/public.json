@@ -186,10 +186,13 @@
           "visual": {
             "frame1Label": "Close do gancho",
             "frame1Note": "28mm · olhar direto",
+            "frame1Time": "0–3s",
             "frame2Label": "Corte B-Roll",
             "frame2Note": "Troca de luz de cima",
+            "frame2Time": "3–12s",
             "frame3Label": "Overlay de prova",
-            "frame3Note": "Divisão antes / depois"
+            "frame3Note": "Divisão antes / depois",
+            "frame3Time": "12–28s"
           }
         },
         "resumeAria": "Retomar rotação automática",
@@ -233,7 +236,7 @@
         "billedMonthly": "Cobrado mensalmente · IVA incl. · Renovação auto · Cancele quando quiser",
         "billedYearly": "Cobrado {{total}}/ano · IVA incl. · Renovação auto · Cancele quando quiser",
         "checkoutError": "Não foi possível iniciar a sessão Stripe Checkout.",
-        "creditTranslation": "1 crédito = 1 roteiro completo · 2 créditos = storyboard 9:16 · Pacotes extras nunca expiram",
+        "creditTranslation": "5 créditos = 1 roteiro completo · 5 créditos = quadro storyboard 9:16 · Pacotes extras nunca expiram",
         "creditsPerMonth": "{{credits}} créditos/mês",
         "freeForever": "€0 para sempre",
         "heading": "Preços claros em EUR",
@@ -251,9 +254,9 @@
             "inc1": "Roteiros na sua voz (Brain V2)",
             "inc2": "Storyboards 9:16 Visual Studio",
             "inc3": "Pulso do Canal (5 canais)",
-            "leadIn": "Tudo do Starter, mais:",
+            "leadIn": "Tudo do Iniciante, mais:",
             "name": "Creator Pro",
-            "outputHint": "~70 roteiros completos"
+            "outputHint": "36 roteiros completos"
           },
           "starter": {
             "audience": "Para criadores solo com rotina semanal",
@@ -264,7 +267,7 @@
             "inc3": "Estúdio de Roteiros",
             "inc4": "1 canal acompanhado",
             "name": "Iniciante",
-            "outputHint": "~30 roteiros completos"
+            "outputHint": "10 roteiros completos"
           },
           "studio": {
             "audience": "Para equipes de criação e agências",
@@ -272,9 +275,9 @@
             "inc2": "20 canais acompanhados",
             "inc3": "Geração prioritária",
             "inc4": "Fatura B2B UE com IVA",
-            "leadIn": "Tudo do Pro, mais:",
+            "leadIn": "Tudo do Creator Pro, mais:",
             "name": "Studio",
-            "outputHint": "~180 roteiros completos"
+            "outputHint": "120 roteiros completos"
           }
         },
         "recommended": "Recomendado",

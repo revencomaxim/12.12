@@ -737,11 +737,54 @@ export function detectDurablePreferenceProposals(
     }
   }
 
-  // 3. Explicit durable memory rules across all 8 languages when nothing specific above matched
-  if (rawProposals.length === 0) {
-    const explicitRuleMatch = foldedText.match(
-      /(?<![\p{L}\p{N}])(?:remember\s+(?:that\s+)?|always\s+(?:keep|use|start|write|frame|open|end)\s+|never\s+(?:start|open|end|use|write|include|suggest)\s+|stop\s+doing\s+|i\s+prefer\s+|merk(?:e)?\s+dir(?:,\s*dass)?\s+|immer\s+|nie(?:mals)?\s+|hor\s+auf(?:,\s*)?\s+|ich\s+bevorzuge\s+|tine\s+minte(?:\s+ca)?\s+|retine(?:\s+ca)?\s+|intotdeauna\s+|niciodata\s+|nu\s+mai\s+|prefer\s+|recuerda\s+que\s+|siempre\s+|nunca\s+|deja\s+de\s+|prefiero\s+|retiens\s+que\s+|souviens-toi\s+que\s+|toujours\s+|ne\s+jamais\s+|arrete\s+(?:de|d')\s*|je\s+prefere\s+|ricorda\s+che\s+|sempre\s+|non\s+(?:usare|fare|dire|scrivere)\s+mai\s+|smetti\s+di\s+|preferisco\s+|lembre(?:-se)?\s+(?:de\s+)?que\s+|sempre\s+|nunca\s+|pare\s+de\s+|prefiro\s+|запомни(?:,\s*что)?\s+|всегда\s+|никогда\s+не\s+|перестань\s+|предпочитаю\s+)([^.!?\n]{5,130})/iu
+  // 3. Explicit durable memory rules across all 8 languages — ALWAYS evaluated per independent clause
+  //    (NEVER short-circuited when a taboo word or format preference also matched in the same prompt!)
+  const splitIndependentPreferenceClauses = (input: string): string[] => {
+    // Protect quoted substrings while splitting on clause boundaries
+    const quotes: string[] = [];
+    const masked = input.replace(/(["'«»„“”][^"'«»„“”]{1,60}["'«»„“”])/gu, (m) => {
+      const idx = quotes.push(m) - 1;
+      return `__Q${idx}__`;
+    });
+    const rawParts = masked.split(
+      /(?:[;.!?]+|\s*,\s*(?:and|und|si|y|et|e|и|а\s+также|plus|also)\s+|\s+(?:and\s+also|and|und|si|y|et|e|и|а\s+также)\s+(?=(?:keep|always|never|make\s+sure|limit|avoid|stop|don't|do\s+not|use|write|start|open|end|remember|prefer|hooks?|halte|immer|nie|pastreaza|intotdeauna|niciodata|manten|siempre|nunca|garde|toujours|ne\s+jamais|tieni|sempre|non\s+|mantenha|держи|всегда|никогда|не\s+|хуки|сценари)))/iu
     );
+    return rawParts
+      .map((part) =>
+        part
+          .replace(/__Q(\d+)__/g, (_m, idx) => quotes[Number(idx)] || '')
+          .trim()
+      )
+      .filter((part) => part.length >= 6);
+  };
+
+  const extractedTabooValues = new Set(
+    rawProposals
+      .filter((p) => p.category === 'taboo_word')
+      .map((p) => foldForMatch(p.value))
+  );
+
+  const clauses = splitIndependentPreferenceClauses(foldedText);
+  const clauseList = clauses.length > 0 ? clauses : [foldedText];
+
+  const explicitRuleClauseRe =
+    /(?<![\p{L}\p{N}])(?:remember\s+(?:that\s+)?|always\s+(?:keep|use|start|write|frame|open|end|make|limit)\s+|never\s+(?:start|open|end|use|write|include|suggest|go\s+over)\s+|keep\s+(?:my\s+)?(?:hooks?|intros?|openers?|scripts?|beats?|captions?|ctas?|videos?|reels?|pacing|sentences?|lines?)\s+|make\s+sure\s+(?:my\s+)?(?:hooks?|scripts?|videos?|pacing)\s+|limit\s+(?:my\s+)?(?:hooks?|scripts?|beats?)\s+|stop\s+doing\s+|i\s+prefer\s+|merk(?:e)?\s+dir(?:,\s*dass)?\s+|immer\s+|halte\s+(?:meine\s+)?(?:hooks?|einstiege|skripte)\s+|nie(?:mals)?\s+|hor\s+auf(?:,\s*)?\s+|ich\s+bevorzuge\s+|tine\s+minte(?:\s+ca)?\s+|retine(?:\s+ca)?\s+|pastreaza\s+(?:hook-?urile|intro-?urile|scripturile)\s+|intotdeauna\s+|niciodata\s+|nu\s+mai\s+|prefer\s+|recuerda\s+que\s+|manten\s+(?:los\s+|mis\s+)?(?:ganchos?|hooks?|guiones?)\s+|siempre\s+|nunca\s+|deja\s+de\s+|prefiero\s+|retiens\s+que\s+|souviens-toi\s+que\s+|garde\s+(?:les\s+|mes\s+)?(?:accroches?|hooks?|scripts?)\s+|toujours\s+|ne\s+jamais\s+|arrete\s+(?:de|d')\s*|je\s+prefere\s+|ricorda\s+che\s+|tieni\s+(?:gli\s+|i\s+)?(?:hook|script)\s+|sempre\s+|non\s+(?:usare|fare|dire|scrivere)\s+mai\s+|smetti\s+di\s+|preferisco\s+|lembre(?:-se)?\s+(?:de\s+)?que\s+|mantenha\s+(?:os\s+|meus\s+)?(?:ganchos?|hooks?|roteiros?)\s+|sempre\s+|nunca\s+|pare\s+de\s+|prefiro\s+|запомни(?:,\s*что)?\s+|держи\s+(?:мои\s+)?(?:хуки|сценарии|видео)\s+|всегда\s+|никогда\s+не\s+|перестань\s+|предпочитаю\s+)([^.!?\n]{4,140})/iu;
+
+  const tabooOnlyClauseRe =
+    /^(?:(?:never|don't|do\s+not|stop|ban|hate|benutze\s+nie|verwende\s+nie|nutze\s+nie|nu\s+(?:mai\s+)?folosi|nunca\s+uses?|n'utilise\s+jamais|non\s+usare\s+mai|nunca\s+use|никогда\s+не\s+используй|не\s+используй|запрети)\b[^.!?\n]*)$/iu;
+
+  for (const clause of clauseList) {
+    // Skip a clause if it is purely the taboo-word clause already captured in step 1
+    const isPureTabooClause =
+      extractedTabooValues.size > 0 &&
+      tabooOnlyClauseRe.test(clause) &&
+      Array.from(extractedTabooValues).some((tw) => clause.includes(tw)) &&
+      !/(?:hook|intro|opener|under\s+\d+|max\s+\d+|less\s+than\s+\d+|unter\s+\d+|sub\s+\d+|menos\s+de\s+\d+|sous\s+\d+|sotto\s+\d+|abaixo\s+de\s+\d+|короче\s+\d+|до\s+\d+\s+слов|pacing|wpm|seconds?)/iu.test(
+        clause
+      );
+    if (isPureTabooClause) continue;
+
+    const explicitRuleMatch = clause.match(explicitRuleClauseRe);
     if (explicitRuleMatch?.[0]) {
       const cleanedRule = cleanText(
         explicitRuleMatch[0].replace(
@@ -763,12 +806,16 @@ export function detectDurablePreferenceProposals(
         );
         if (norm) rawProposals.push(norm);
       }
-    } else if (
+      continue;
+    }
+
+    if (
+      rawProposals.length === 0 &&
       /(?<![\p{L}\p{N}])(?:i\s+(?:hate|dislike|don't\s+like|do\s+not\s+like)|ich\s+(?:hasse|mag\s+keine?)|urasc|nu-mi\s+plac(?:e)?|odio|no\s+me\s+gustan?|je\s+(?:deteste|n'aime\s+pas)|non\s+mi\s+piac(?:e|ciono)|odeio|nao\s+gosto\s+de|(?:я\s+)?(?:ненавижу|не\s+люблю))\s+([^.!?\n]{5,90})/iu.test(
-        foldedText
+        clause
       )
     ) {
-      const m = foldedText.match(
+      const m = clause.match(
         /(?<![\p{L}\p{N}])(?:i\s+(?:hate|dislike|don't\s+like|do\s+not\s+like)|ich\s+(?:hasse|mag\s+keine?)|urasc|nu-mi\s+plac(?:e)?|odio|no\s+me\s+gustan?|je\s+(?:deteste|n'aime\s+pas)|non\s+mi\s+piac(?:e|ciono)|odeio|nao\s+gosto\s+de|(?:я\s+)?(?:ненавижу|не\s+люблю))\s+([^.!?\n]{5,90})/iu
       );
       const target = cleanText(m?.[1] || '', 90);
@@ -794,7 +841,7 @@ export function detectDurablePreferenceProposals(
     }
   }
 
-  return sanitizeAndDedupeProposals(rawProposals, existing, 3, resolvedLang);
+  return sanitizeAndDedupeProposals(rawProposals, existing, 5, resolvedLang);
 }
 
 /**

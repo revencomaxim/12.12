@@ -629,8 +629,16 @@ export function buildChannelPulseActionBlueprint(
     : `${captionRule} — ${analytics.signals.captionClarity.detail}`;
 
   const headline = winner
-    ? `Next Reel: Replicate your ${ratioLabel} angle at ${durationHeadline}`
-    : `Next Reel: Target ${durationHeadline} with ${captionRule.toLowerCase()}`;
+    ? translateFromActiveLanguage(
+        'workspace:channelPulse.nextReelReplicate',
+        { ratio: ratioLabel, duration: durationHeadline },
+        `Next Reel: Replicate your ${ratioLabel} angle at ${durationHeadline}`
+      )
+    : translateFromActiveLanguage(
+        'workspace:channelPulse.nextReelTarget',
+        { duration: durationHeadline, rule: captionRule.toLowerCase() },
+        `Next Reel: Target ${durationHeadline} with ${captionRule.toLowerCase()}`
+      );
 
   const momentumTag =
     momentum.trend === 'up'

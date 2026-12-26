@@ -102,7 +102,7 @@
     "boardActionsFor": "Acciones de tablero para {{v1}}",
     "boardLibrary": "Biblioteca de tableros — {{v1}}",
     "boardOptions": "Opciones de tablero",
-    "brandDnaActive": "Brand ADN activo",
+    "brandDnaActive": "ADN de marca activo",
     "breakDownSaveWinningFacebook": "Desglosa y guarda anuncios ganadores de Facebook e Instagram",
     "briefLocked": "Brief bloqueado",
     "cancelledNothingModified": "Cancelado — no se modificó nada",
@@ -800,7 +800,8 @@
     "watch": "Ver",
     "workspaceActions": "Acciones del espacio (",
     "workspaceChangesReverted": "Cambios del espacio revertidos",
-    "writeYourReusableAiPromptTemplate": "Escribe tu plantilla de prompt de IA reutilizable..."
+    "writeYourReusableAiPromptTemplate": "Escribe tu plantilla de prompt de IA reutilizable...",
+    "creatorFallback": "creador"
   },
   "copilotSuggestions": {
     "bds-clean": {
@@ -2897,5 +2898,47 @@
     "workspaceUtilities": "Workspace y utilidades",
     "yourStrategyBoards": "Tus tableros de estrategia (",
     "youtumaxAgentNavigation": "Navegación YouTuMax"
+  },
+  "copilotPhases": {
+    "thinking": "Pensando...",
+    "searching": "Buscando...",
+    "analyzing": "Analizando...",
+    "drafting": "Redactando...",
+    "updating": "Actualizando..."
+  },
+  "formatLabels": {
+    "talking_head": {
+      "label": "A cámara",
+      "shortLabel": "A cámara",
+      "description": "Entrega hablada directa a cámara con notas sutiles de ritmo."
+    },
+    "voiceover_broll": {
+      "label": "Voz en off + B-Roll",
+      "shortLabel": "Voz en off + B-Roll",
+      "description": "Narración hablada combinada con cortes visuales y tomas B-Roll."
+    },
+    "hybrid": {
+      "label": "Híbrido",
+      "shortLabel": "Híbrido",
+      "description": "Anclas a cámara alternadas con B-Roll de prueba visual."
+    },
+    "cinematic_shot_list": {
+      "label": "Lista de tomas cinematográficas",
+      "shortLabel": "Tomas cinematográficas",
+      "description": "Secuencia visual sin voz con indicaciones de cámara e iluminación."
+    }
+  },
+  "proactiveNudges": {
+    "outlierUnit": "outlier {{score}}x",
+    "viewsUnit": "{{views}}K+ vistas",
+    "dissectLabel": "Analiza el {{metric}} de @{{handle}} y redacta mi versión",
+    "dissectPrompt": "Analiza el reel destacado de @{{handle}} ({{shortcode}}, {{metric}}) y redacta mi gancho y ángulo adaptados a mi ADN de Voz.",
+    "refreshHooksLabel": "Renueva los ganchos de mis {{count}} borradores pausados y programa esta semana",
+    "refreshHooksSingleLabel": "Renueva el gancho de mi borrador pausado y programa esta semana",
+    "refreshHooksDetail": "Desbloquea borradores atascados en fase de idea/guion",
+    "refreshHooksPrompt": "Revisa mis {{count}} borradores estancados, afila los ganchos de los primeros 3 segundos y propón un plan de grabación para esta semana.",
+    "planShootsLabel": "Planifica y programa mis próximos 3 rodajes en la línea de esta semana",
+    "planShootsDetail": "Tu próxima semana en la línea de tiempo está libre",
+    "planShootsPrompt": "Revisa mi nicho y ayúdame a programar 3 rodajes de alto impacto en mi calendario esta semana."
   }
 }

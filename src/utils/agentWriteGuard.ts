@@ -281,20 +281,29 @@ export function reconcileNoteDeleteCascade(
   };
 }
 
+const NON_SCRIPT_PREFERENCE_OR_BOUNDARY_RE =
+  /(?:save to brain|creator brain|taboo word|never use the word|i can(?:'|’)t (?:directly )?(?:post|publish|upload|dm|message|click|access)|cannot (?:directly )?(?:post|publish|upload|dm|message|click|access)|ich kann (?:nicht )?(?:direkt )?(?:posten|veröffentlichen)|nu pot (?:posta|publica)|no puedo (?:publicar|subir)|je ne peux pas (?:publier|poster)|non posso (?:pubblicare|postare)|não posso (?:publicar|postar)|я не могу (?:напрямую )?(?:опубликовать|выложить|постить))/iu;
+
 /**
- * Detects whether an assistant reply contains script/hook copy that the user
- * might want to explicitly save as a new Script Studio draft via a UI button.
+ * Detects whether an assistant reply contains an actual structured script draft
+ * (never preference proposals, boundary refusals, or conversational mentions of "hook"/"script").
  */
 export function extractDraftableScriptFromReply(
   replyText: string
 ): { title: string; content: string } | null {
   const clean = String(replyText || '').trim();
-  if (clean.length < 40) return null;
-  const looksLikeScriptOrHook =
-    /(?<![\p{L}\p{N}])(?:hook|cta|beat\s*\d|0-\d+s|spoken|voiceover|on-screen|opening\s+line|script|skript|einstieg|guion|gancho|accroche|roteiro|хук|бит\s*\d|сценарий|озвучк\p{L}*|текст\s+на\s+экране|речь)(?![\p{L}\p{N}])/iu.test(
-      clean
-    );
-  if (!looksLikeScriptOrHook) return null;
+  if (clean.length < 80) return null;
+  if (NON_SCRIPT_PREFERENCE_OR_BOUNDARY_RE.test(clean)) return null;
+
+  // Must contain actual multi-beat / structured script markers (e.g. Beat 1/2, timecodes, or spoken+visual section structure)
+  const beatOrTimecodeHits =
+    clean.match(
+      /(?:^|\n)\s*(?:#{1,4}\s*)?(?:\*\*)?(?:beat\s*\d+|section\s*\d+|scene\s*\d+|shot\s*\d+|бит\s*\d+|сцена\s*\d+|0:\d{2}\s*[-–—]\s*0?:\d{2}|\d{1,2}\s*[-–—]\s*\d{1,2}\s*s\b|hook\s*[:(—-]|cta\s*[:(—-]|spoken\s*(?:line|script)?\s*:|voiceover\s*:|on-?screen\s*text\s*:|visual(?:\s*cue)?\s*:|хук\s*[:(—-]|озвучка\s*:|речь\s*:)/giu
+    ) || [];
+
+  const hasStructuredBeats = beatOrTimecodeHits.length >= 2;
+  if (!hasStructuredBeats) return null;
+
   const firstLine = clean
     .split('\n')
     .map((line) => line.replace(/^[#*\-\s>]+/, '').trim())

@@ -485,7 +485,15 @@
     "viewBreakdown": "View Breakdown",
     "views": "VIEWS",
     "visualEditingEdge": "VISUAL & EDITING EDGE",
-    "whyItOutperformed": "WHY IT OUTPERFORMED"
+    "whyItOutperformed": "WHY IT OUTPERFORMED",
+    "trendSignal": "TREND SIGNAL",
+    "outlierBadge": "{{score}} OUTLIER",
+    "tabs": {
+      "breakdown": "Breakdown",
+      "visualBeatSheet": "Visual Beat Sheet",
+      "scriptBeatSheet": "Script Beat Sheet",
+      "transcriptCaption": "Transcript & Caption"
+    }
   },
   "reelsResearchFeed": {
     "adaptingVideoradarTo": "Adapting VideoRadar to",
@@ -575,7 +583,10 @@
     "upgradeToStarter2": "Upgrade to Starter (",
     "videoradarControls": "VideoRadar controls",
     "youVeReachedThe12Video": "You've reached the 12-video Free preview",
-    "yourNicheFeed": "Your niche feed"
+    "yourNicheFeed": "Your niche feed",
+    "creditsBadge": "{{count}} cr",
+    "videoSingular": "video",
+    "videoPlural": "videos"
   },
   "referenceVault": {
     "activeBlueprint": "Active Blueprint",
@@ -956,7 +967,8 @@
       "w": "{{count}}w ago",
       "mo": "{{count}}mo ago",
       "y": "{{count}}y ago"
-    }
+    },
+    "trend": "TREND"
   },
   "videoRadarFilters": {
     "addReelUrl": "+ Add Reel URL",
@@ -1032,6 +1044,14 @@
       "formatNiche": "Format, Niche & Channels",
       "metrics": "Metrics & Keyword Search",
       "tools": "Feed Memory & Import"
+    },
+    "postedWithinOptions": {
+      "7": "Last 7 days",
+      "30": "Last 30 days",
+      "90": "Last 90 days",
+      "180": "Last 6 months",
+      "365": "Last year",
+      "all": "Any time"
     }
   },
   "weeklyPlan": {
@@ -1650,5 +1670,21 @@
   "videoRadar": {
     "langMixPill": "{{language}} + Global · 35%",
     "allLanguagesPill": "All Languages"
+  },
+  "searchBanner": {
+    "liveInstagram": "LIVE INSTAGRAM · {{liveN}} new live{{localSuffix}}{{tail}}",
+    "localLibrary": "LOCAL LIBRARY · Showing {{shown}} of {{total}} cached for \"{{query}}\"{{lane}}",
+    "libraryCachedSuffix": " + {{localN}} library cached",
+    "laneSuffix": " · Lane: {{lane}}",
+    "pageSuffix": " (Page {{page}})",
+    "lanes": {
+      "popular": "Popular",
+      "recent": "Recent",
+      "creator": "Creator",
+      "hashtag": "Hashtag",
+      "audio": "Audio",
+      "topic": "Topic",
+      "auto": "Auto"
+    }
   }
 }

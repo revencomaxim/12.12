@@ -213,34 +213,28 @@ export function buildActiveProjectCopilotContext(params: {
     const beatsBlock = (activeScript.timeline || [])
       .map(
         (b, idx) =>
-          `Beat ${idx + 1} [${b.timeSegment} · ${b.section}]:\n  Spoken: ${b.spokenScript || '(blank)'}\n  On-Screen Text: ${b.onScreenText || '(none)'}\n  Visual/B-Roll Cue: ${b.visualCue || '(none)'}`
+          `Beat ${String(idx + 1).padStart(2, '0')} [${b.timeSegment || '—'} · ${b.section || `Beat ${idx + 1}`}]: Spoken="${(b.spokenScript || b.voiceover || '').trim() || '(blank)'}" | On-Screen="${(b.onScreenText || '').trim() || '(none)'}" | Visual="${(b.visualCue || '').trim() || '(none)'}"`
       )
       .join('\n');
 
     const perf = activeScript.performanceLog;
     const perfLine = perf
-      ? `Published Results: outcome=${perf.outcome}${perf.views ? `, views=${perf.views}` : ''}${perf.likes ? `, likes=${perf.likes}` : ''}${perf.comments ? `, comments=${perf.comments}` : ''}${perf.saves ? `, saves=${perf.saves}` : ''}${perf.publishedReelUrl ? `, url=${perf.publishedReelUrl}` : ''}`
-      : 'Published Results: Unpublished / no live metrics yet';
+      ? `Published Results: outcome=${perf.outcome}${perf.views ? `, views=${perf.views}` : ''}${perf.likes ? `, likes=${perf.likes}` : ''}${perf.comments ? `, comments=${perf.comments}` : ''}${perf.saves ? `, saves=${perf.saves}` : ''}`
+      : '';
 
     const lines = [
-      '=== ACTIVE OPEN SCRIPT (FULL CONTEXT — USE EXACT LINES WHEN AUDITING) ===',
+      '=== ACTIVE OPEN SCRIPT (DOCUMENT ATTACHED FROM SCRIPT STUDIO) ===',
+      `Active Script ID: ${activeScript.id}`,
       `Title: ${activeScript.title}`,
-      activeScript.subtitle ? `Subtitle: ${activeScript.subtitle}` : '',
       `Stage: ${stageMeta.label} | Target Length: ${activeScript.targetLength || '~40s'} | Goal: ${activeScript.goal || 'N/A'}`,
       hookBeat
-        ? `Opening Hook (0–3s): On-Screen="${hookBeat.onScreenText || ''}" | Spoken="${hookBeat.spokenScript || ''}"`
-        : '',
-      activeScript.studioSetup?.framingAndLighting
-        ? `Framing & Lighting: ${activeScript.studioSetup.framingAndLighting}`
-        : '',
-      activeScript.studioSetup?.bRollNeeded
-        ? `B-Roll & Shot List: ${activeScript.studioSetup.bRollNeeded}`
+        ? `Opening Hook (Beat 01): On-Screen="${hookBeat.onScreenText || ''}" | Spoken="${hookBeat.spokenScript || ''}"`
         : '',
       checklist.length > 0
         ? `Filming Checklist: ${completedCount}/${checklist.length} shots checked off`
         : '',
       `Timeline Beats (${activeScript.timeline.length}):\n${beatsBlock}`,
-      activeScript.caption ? `Caption:\n${activeScript.caption}` : 'Caption: (blank)',
+      activeScript.caption ? `Caption: ${activeScript.caption.slice(0, 240)}` : '',
       perfLine,
     ].filter(Boolean);
 
@@ -251,7 +245,7 @@ export function buildActiveProjectCopilotContext(params: {
       stageLabel: `${stageMeta.label} · ${activeScript.timeline.length} beats`,
       summaryLine: `${activeScript.timeline.length} beats · ${stageMeta.label}`,
       hasPopulatedScript: true,
-      fullContextBlock: lines.join('\n').slice(0, 7000),
+      fullContextBlock: lines.join('\n').slice(0, 3200),
     };
   }
 

@@ -13,6 +13,11 @@ import {
   isBriefCopilotGenerateActionChip,
   normalizeCopilotAudioStyle,
   normalizeCopilotIntentMode,
+  normalizeExpressModeAndDeliveryState,
+  sanitizeBriefGoalField,
+  snapCopilotDurationSec,
+  stripTruncatedProductionInstructionSuffix,
+  stripUnresolvedBriefPlaceholders,
   type BriefCopilotIdeaOption,
   type BriefCopilotNormalizedPatch,
   type CopilotIntentMode,
@@ -402,6 +407,20 @@ const PRACTICAL_FILMING_SWAP_RE =
 const OVERHEAD_HANDS_ON_SWAP_RE =
   /(?<![\p{L}\p{N}])(?:overhead|hands[- ]?on|top[- ]?down|countertop|tabletop|desk\s+demo)(?![\p{L}\p{N}])/iu;
 
+const SILENT_TUTORIAL_PIVOT_RE =
+  /(?<![\p{L}\p{N}])(?:silent\s+(?:visual|video|tutorial|steps?|demo|version|cut|reel)|text[- ]?only(?:\s+steps?)?|text\s+steps|no\s+(?:voiceover|voice|spoken|narration|talking)|without\s+(?:voiceover|voice|talking)|stumm(?:es\s+video)?|ohne\s+(?:stimme|voiceover)|fara\s+voce|sin\s+voz|sans\s+voix|senza\s+voce|sem\s+voz|без\s+(?:голоса|озвучки)|немой\s+(?:туториал|ролик|формат))(?![\p{L}\p{N}])/iu;
+
+const EXPLICIT_DURATION_PIVOT_RE =
+  /(?<![\p{L}\p{N}])(?:(?:make|cut|trim|shorten|shrink|keep|change|set|switch|turn|adapt|pivot)\b.{0,32}\b(\d{2})\s*(?:s(?:ec(?:ond)?s?)?|sek(?:unden)?|secunde|segundos|secondes|secondi|сек(?:унд\p{L}*)?)\b|\b(\d{2})[- ]?(?:s(?:ec(?:ond)?s?)?|sek(?:unden)?|secunde|segundos|secondes|secondi|сек(?:унд\p{L}*)?)\s+(?:silent|visual|tutorial|video|reel|version|cut|demo|script|ролик|видео|туториал))(?![\p{L}\p{N}])/iu;
+
+function extractExplicitDurationPivotSec(foldedMsg: string): number | undefined {
+  const m = EXPLICIT_DURATION_PIVOT_RE.exec(foldedMsg);
+  if (!m) return undefined;
+  const rawNum = Number(m[1] || m[2]);
+  if (!Number.isFinite(rawNum) || rawNum < 10 || rawNum > 120) return undefined;
+  return snapCopilotDurationSec(rawNum);
+}
+
 const BRIEF_UPDATE_CLAIM_RE =
   /(?<![\p{L}\p{N}])(?:i(?:'ve|\s+have)?\s+(?:updated|applied|filled|saved|adjusted|changed|set)\s+(?:the\s+|your\s+)?brief|your\s+brief\s+(?:has\s+been|is\s+now)\s+updated|ich\s+habe\s+(?:das|dein)\s+brief\s+(?:aktualisiert|angepasst|ausgefullt)|am\s+(?:actualizat|completat|modificat)\s+brief-?ul|he\s+(?:actualizado|rellenado|cambiado)\s+(?:el|tu)\s+brief|j'ai\s+(?:mis\s+a\s+jour|actualise|rempli|modifie)\s+(?:le|ton)\s+brief|ho\s+(?:aggiornato|compilato|modificato)\s+(?:il|il\s+tuo)\s+brief|atualizei\s+(?:o|o\s+seu)\s+brief|я\s+(?:обновил|обновила|заполнил|заполнила)\s+(?:твой\s+|ваш\s+)?бриф|бриф\s+(?:обновлен|обновл[её]н|заполнен))(?![\p{L}\p{N}])/iu;
 
@@ -585,7 +604,13 @@ export function enforceCopilotIntentGuards(
   const foldedMsg = foldForMatch(msg);
   const hasExplicitActionClause = EXPLICIT_ACTION_CLAUSE_RE.test(foldedMsg);
   const hasDirectBriefEdit = BRIEF_EDIT_DIRECT_RE.test(foldedMsg);
-  const hasRemixOrSetupBriefUpdate = USER_REMIX_OR_SETUP_BRIEF_UPDATE_RE.test(foldedMsg);
+  const isImpossiblePacingMath = IMPOSSIBLE_PACING_MATH_RE.test(foldedMsg);
+  const hasSilentTutorialPivot = !isImpossiblePacingMath && SILENT_TUTORIAL_PIVOT_RE.test(foldedMsg);
+  const explicitDurationPivotSec = isImpossiblePacingMath ? undefined : extractExplicitDurationPivotSec(foldedMsg);
+  const hasModeOrDurationPivot = hasSilentTutorialPivot || explicitDurationPivotSec !== undefined;
+  const hasRemixOrSetupBriefUpdate =
+    !isImpossiblePacingMath &&
+    (USER_REMIX_OR_SETUP_BRIEF_UPDATE_RE.test(foldedMsg) || hasModeOrDurationPivot);
   const uiLang = extraContext?.uiLanguage ? normalizeUiLanguage(extraContext.uiLanguage) : undefined;
   const securityFlags = detectPlaybookSecurityFlags(rawMsg, uiLang);
 
@@ -805,17 +830,57 @@ export function enforceCopilotIntentGuards(
     }
   }
 
-  // 7e. Grounded Brief-Edit Recovery & Practical Visual-Format Sync:
-  // If the user explicitly specified a remix / filming setup / kitchen proof change and the model
-  // omitted `suggestedPatch` (or omitted the visual delivery swap away from Screen Recording),
-  // synthesize/enrich the structured patch strictly from the user's stated setup + reel metadata.
+  // 7e. Grounded Brief-Edit Recovery, Silent/Duration Mid-Chat Pivot & Canonical Visual-Format Sync:
   const activeBriefMode: 'express' | 'advanced' = extraContext?.mode === 'advanced' ? 'advanced' : 'express';
   if (
     !isHardSecurityOrGibberish &&
     intentMode !== 'clarification_or_qa' &&
     intentMode !== 'video_ideas'
   ) {
-    if (!patch && hasRemixOrSetupBriefUpdate) {
+    const existingDelivery = String(
+      currentBrief?.expressDeliveryFormat || currentBrief?.shoot_style || ''
+    ).trim();
+    const existingTutorialMode = String(currentBrief?.tutorialMode || '').trim();
+    const isTutorialOrScreenRec =
+      extraContext?.adaptFormatId === 'tutorial_breakdown' ||
+      /screen\s*record|tutorial|step_by_step_vo|camera_demo|silent_text_demo/i.test(
+        `${existingDelivery} ${existingTutorialMode}`
+      );
+
+    if (!patch && hasModeOrDurationPivot) {
+      const pivotPatch: BriefCopilotNormalizedPatch = { preserveExisting: true };
+      if (hasSilentTutorialPivot) {
+        if (extraContext?.modalMode === 'build_shot_list' || extraContext?.adaptFormatId === 'cinematic_broll') {
+          pivotPatch.audioStyle = 'minimal_text';
+        } else if (isTutorialOrScreenRec) {
+          pivotPatch.tutorialMode = 'silent_text_demo';
+          if (activeBriefMode === 'advanced') pivotPatch.shoot_style = 'Fast Text-Only Step Demo';
+          else pivotPatch.expressDeliveryFormat = 'Fast Text-Only Step Demo';
+        } else {
+          pivotPatch.audioStyle = 'minimal_text';
+          if (activeBriefMode === 'advanced') pivotPatch.shoot_style = 'Fast Text-Only Step Demo';
+          else pivotPatch.expressDeliveryFormat = 'Fast Text-Only Step Demo';
+        }
+      }
+      if (explicitDurationPivotSec !== undefined) {
+        pivotPatch.targetDurationSec = explicitDurationPivotSec as BriefCopilotNormalizedPatch['targetDurationSec'];
+      }
+      if (hasAnyCanonicalPatchField(pivotPatch)) {
+        const preview = formatBriefPatchPreviewItems(pivotPatch, null);
+        pivotPatch.patchSummary = buildCleanPatchSummary(preview);
+        patch = pivotPatch;
+      }
+    }
+    if (patch && (patch.tutorialMode === 'silent_text_demo' || hasSilentTutorialPivot)) {
+      patch = {
+        ...patch,
+        ...(isTutorialOrScreenRec ? { tutorialMode: 'silent_text_demo' } : {}),
+        audioStyle: 'minimal_text',
+        ...(activeBriefMode === 'advanced'
+          ? { shoot_style: 'Fast Text-Only Step Demo' }
+          : { expressDeliveryFormat: 'Fast Text-Only Step Demo' }),
+      };
+    } else if (!patch && hasRemixOrSetupBriefUpdate) {
       patch = synthesizeGroundedRemixOrSetupPatch({
         rawMsg,
         foldedMsg,
@@ -825,25 +890,125 @@ export function enforceCopilotIntentGuards(
         currentBrief,
         sourceReel: extraContext?.sourceReel,
       });
-    } else if (patch && (hasRemixOrSetupBriefUpdate || PRACTICAL_FILMING_SWAP_RE.test(`${foldedMsg} ${foldForMatch(reply)}`))) {
-      const existingDelivery = String(
-        currentBrief?.expressDeliveryFormat || currentBrief?.shoot_style || ''
-      ).trim();
-      const patchHasDelivery = Boolean(patch.expressDeliveryFormat || patch.shoot_style);
-      const isTutorialOrScreenRec =
-        extraContext?.adaptFormatId === 'tutorial_breakdown' ||
-        /screen\s*record/i.test(existingDelivery);
-      if (isTutorialOrScreenRec && !patchHasDelivery) {
-        const combinedSignal = `${foldedMsg} ${foldForMatch(reply)}`;
-        const nextDelivery = OVERHEAD_HANDS_ON_SWAP_RE.test(combinedSignal)
-          ? 'Overhead / Hands-On Demo'
-          : 'On-Camera Walkthrough + Cutaways';
-        if (activeBriefMode === 'advanced') patch.shoot_style = nextDelivery;
-        else patch.expressDeliveryFormat = nextDelivery;
+    } else if (patch) {
+      if (hasSilentTutorialPivot) {
+        if (isTutorialOrScreenRec) {
+          patch.tutorialMode = 'silent_text_demo';
+          if (activeBriefMode === 'advanced') patch.shoot_style = 'Fast Text-Only Step Demo';
+          else patch.expressDeliveryFormat = 'Fast Text-Only Step Demo';
+        } else if (extraContext?.modalMode === 'build_shot_list' || extraContext?.adaptFormatId === 'cinematic_broll') {
+          patch.audioStyle = 'minimal_text';
+        }
+        // Preserve existing topic & steps when doing a mode/duration pivot unless user explicitly asked to replace them
+        if (
+          (currentBrief?.expressTopic || currentBrief?.subject) &&
+          !WHOLE_VIDEO_IDEAS_RE.test(foldedMsg) &&
+          !/(?:new\s+topic|change\s+(?:the\s+)?topic|instead\s+make\s+it\s+about)/i.test(foldedMsg)
+        ) {
+          patch.preserveExisting = true;
+        }
       }
-      if (isTutorialOrScreenRec && !patch.tutorialMode) {
-        patch.tutorialMode = 'camera_demo';
+      if (explicitDurationPivotSec !== undefined && !patch.targetDurationSec) {
+        patch.targetDurationSec = explicitDurationPivotSec as BriefCopilotNormalizedPatch['targetDurationSec'];
       }
+
+      if (
+        !hasSilentTutorialPivot &&
+        (USER_REMIX_OR_SETUP_BRIEF_UPDATE_RE.test(foldedMsg) ||
+          PRACTICAL_FILMING_SWAP_RE.test(`${foldedMsg} ${foldForMatch(reply)}`))
+      ) {
+        const patchHasDelivery = Boolean(patch.expressDeliveryFormat || patch.shoot_style);
+        if (isTutorialOrScreenRec && !patchHasDelivery) {
+          const combinedSignal = `${foldedMsg} ${foldForMatch(reply)}`;
+          const nextDelivery = OVERHEAD_HANDS_ON_SWAP_RE.test(combinedSignal)
+            ? 'Overhead / Hands-On Demo'
+            : 'On-Camera Walkthrough + Cutaways';
+          if (activeBriefMode === 'advanced') patch.shoot_style = nextDelivery;
+          else patch.expressDeliveryFormat = nextDelivery;
+        }
+        if (isTutorialOrScreenRec && !patch.tutorialMode) {
+          patch.tutorialMode = 'camera_demo';
+        }
+      }
+    }
+
+    // Canonical mode + delivery reconciliation so Silent Visual + VO Demo can NEVER coexist
+    if (patch && isTutorialOrScreenRec) {
+      const patchDelivery = patch.expressDeliveryFormat || patch.shoot_style || '';
+      const patchTutorialMode = patch.tutorialMode || '';
+      if (patchDelivery || patchTutorialMode) {
+        const normalized = normalizeExpressModeAndDeliveryState({
+          adaptFormatId: 'tutorial_breakdown',
+          deliveryFormat: patchDelivery || existingDelivery,
+          formatModeValue: patchTutorialMode || existingTutorialMode || 'step_by_step_vo',
+          changedField: patchTutorialMode ? 'mode' : 'delivery',
+        });
+        if (normalized.formatModeValue) {
+          patch.tutorialMode = normalized.formatModeValue as BriefCopilotNormalizedPatch['tutorialMode'];
+        }
+        if (normalized.deliveryFormat) {
+          if (activeBriefMode === 'advanced') patch.shoot_style = normalized.deliveryFormat;
+          else patch.expressDeliveryFormat = normalized.deliveryFormat;
+        }
+      }
+    }
+  }
+
+  // 7f. Strip unresolved placeholders (`[Custom Niche]`, `Custom Niche`) and truncated/mixed
+  // production prose from proposal fields, idea cards, and reply prose.
+  reply = stripUnresolvedBriefPlaceholders(reply);
+  ideaOptions = ideaOptions
+    .map((opt) => ({
+      ...opt,
+      title: stripTruncatedProductionInstructionSuffix(opt.title),
+      topic: stripTruncatedProductionInstructionSuffix(opt.topic),
+      ...(opt.proofPrompt
+        ? { proofPrompt: stripTruncatedProductionInstructionSuffix(opt.proofPrompt) }
+        : {}),
+      ...(opt.whyItFits
+        ? { whyItFits: stripTruncatedProductionInstructionSuffix(opt.whyItFits) }
+        : {}),
+    }))
+    .filter((opt) => Boolean(opt.topic));
+
+  if (patch) {
+    if (typeof patch.expressVideoGoal === 'string') {
+      const cleanedGoal = sanitizeBriefGoalField(patch.expressVideoGoal);
+      if (cleanedGoal) patch.expressVideoGoal = cleanedGoal;
+      else delete patch.expressVideoGoal;
+    }
+    if (typeof patch.video_goal === 'string') {
+      const cleanedGoal = sanitizeBriefGoalField(patch.video_goal);
+      if (cleanedGoal) patch.video_goal = cleanedGoal;
+      else delete patch.video_goal;
+    }
+    for (const strKey of [
+      'expressTopic',
+      'subject',
+      'expressProof',
+      'personal_proof',
+      'moodOrBeat',
+      'hook_angle',
+      'storyAngleAnswer',
+      'mustIncludeLine',
+    ] as const) {
+      if (typeof patch[strKey] === 'string') {
+        const cleanedVal = stripTruncatedProductionInstructionSuffix(patch[strKey]!);
+        if (cleanedVal) patch[strKey] = cleanedVal;
+        else delete patch[strKey];
+      }
+    }
+    if (Array.isArray(patch.keyPoints)) {
+      patch.keyPoints = patch.keyPoints
+        .map((pt) => stripTruncatedProductionInstructionSuffix(pt))
+        .filter(Boolean);
+      if (patch.keyPoints.length === 0) delete patch.keyPoints;
+    }
+    if (!hasAnyCanonicalPatchField(patch)) {
+      patch = null;
+    } else {
+      const preview = formatBriefPatchPreviewItems(patch, null);
+      patch.patchSummary = buildCleanPatchSummary(preview, patch.patchSummary);
     }
   }
 

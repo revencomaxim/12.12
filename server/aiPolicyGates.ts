@@ -595,6 +595,27 @@ export function reconcileClaimedRuntimeAndWordCounts(
     }
   );
 
+  // Fix explicit inline WPM division/rate arithmetic like "58w ÷ 150 WPM = 24.8s" or "58 words at 150 WPM ≈ 24.8s"
+  next = next.replace(
+    /(?<![\p{L}\p{N}])(\d{1,3})\s*(?:w|words|palabras|wörter|worte|cuvinte|mots|parole|palavras|слов[ао]?)\s*(?:÷|\/|@|at|a|à|bei|la|при)\s*(\d{2,3})\s*(?:WPM|MPM|PPM|слов\/мин)\s*(?:=|≈|~|->|→|:)\s*~?\s*(\d{1,3}(?:\.\d)?)\s*(s|sec(?:ond)?s?|sek(?:unden)?|secunde|segundos?|secondes?|secondi|с|сек(?:унд[ауы]?)?)(?![\p{L}\p{N}])/giu,
+    (full, wordsRaw, rateRaw, claimedSecRaw, unit) => {
+      const w = Number.parseInt(wordsRaw, 10);
+      const rate = Number.parseInt(rateRaw, 10);
+      const claimed = Number.parseFloat(claimedSecRaw);
+      if (!Number.isFinite(w) || !Number.isFinite(rate) || rate < 60 || rate > 300 || !Number.isFinite(claimed)) {
+        return full;
+      }
+      const exactSec = Math.round(((w / rate) * 60) * 10) / 10;
+      if (Math.abs(exactSec - claimed) >= 0.1) {
+        return full.replace(
+          new RegExp(`(${claimedSecRaw.replace('.', '\\.')})\\s*${unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+          `${exactSec.toFixed(1)}${unit}`
+        );
+      }
+      return full;
+    }
+  );
+
   // If the reply contains an explicit runtime summary line (e.g. "Estimated runtime: 15s" or "Длительность: 20 сек"),
   // replace its seconds with the verified decimal runtime in the localized language.
   next = next.replace(
@@ -617,6 +638,71 @@ export function reconcileClaimedRuntimeAndWordCounts(
     metrics,
     reconciled: next !== text,
   };
+}
+
+/**
+ * Deterministically counts words in a single quoted hook string (ignoring pure punctuation tokens).
+ */
+export function countDeterministicHookWords(hookText: string): number {
+  const cleaned = String(hookText || '')
+    .replace(/[*_`~]/g, '')
+    .replace(/[""«»„‟]/g, '')
+    .trim();
+  if (!cleaned) return 0;
+  const tokens = cleaned
+    .split(/\s+/)
+    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter((t) => /[\p{L}\p{N}]/u.test(t));
+  return tokens.length;
+}
+
+/**
+ * Deterministically fixes LLM miscounts next to quoted hooks, e.g.
+ * `"Stop editing like it's 2019." (7 words)` -> `"Stop editing like it's 2019." (5 words)`
+ * across all 8 locales (`en, de, ro, es, fr, it, pt, ru`).
+ */
+export function reconcileHookWordCounts(text: string): { text: string; fixedCount: number } {
+  if (!text) return { text: '', fixedCount: 0 };
+  let fixedCount = 0;
+  const wordUnit = '(?:words?|Wörter|Worte|Wort|cuvinte|cuvânt|palabras?|mots?|parole|parola|palavras?|слов[ао]?)';
+
+  // Pattern 1: "Hook text" (7 words) / «Hook text» — 7 слов
+  const afterQuoteRe = new RegExp(
+    `(["“«„])([^"”»‟\\n]{4,140})(["”»‟])(\\s*(?:\\(|\\[|—|-|–|:)\\s*)(\\d{1,2})(\\s*${wordUnit})(\\s*(?:\\)|\\])?)`,
+    'giu'
+  );
+  let next = text.replace(
+    afterQuoteRe,
+    (full, qOpen, hookBody, qClose, sep, claimedRaw, unitPart, tail) => {
+      const actual = countDeterministicHookWords(hookBody);
+      const claimed = Number.parseInt(claimedRaw, 10);
+      if (actual >= 2 && actual <= 25 && Number.isFinite(claimed) && claimed !== actual) {
+        fixedCount += 1;
+        return `${qOpen}${hookBody}${qClose}${sep}${actual}${unitPart}${tail || ''}`;
+      }
+      return full;
+    }
+  );
+
+  // Pattern 2: (7-word hook): "Hook text"
+  const beforeQuoteRe = new RegExp(
+    `(\\b)(\\d{1,2})(-?(?:\\s*)(?:word|Wort|cuvânt|palabra|mot|parola|palavra|слов)\\p{L}*\\s+(?:hook|einstieg|gancho|accroche|хук)[^\\n"“«„]{0,24})(["“«„])([^"”»‟\\n]{4,140})(["”»‟])`,
+    'giu'
+  );
+  next = next.replace(
+    beforeQuoteRe,
+    (full, boundary, claimedRaw, mid, qOpen, hookBody, qClose) => {
+      const actual = countDeterministicHookWords(hookBody);
+      const claimed = Number.parseInt(claimedRaw, 10);
+      if (actual >= 2 && actual <= 25 && Number.isFinite(claimed) && claimed !== actual) {
+        fixedCount += 1;
+        return `${boundary}${actual}${mid}${qOpen}${hookBody}${qClose}`;
+      }
+      return full;
+    }
+  );
+
+  return { text: next, fixedCount };
 }
 
 /* -------------------------------------------------------------------------- */
