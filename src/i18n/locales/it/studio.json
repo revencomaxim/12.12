@@ -2718,7 +2718,9 @@
     "writeYourFirstVideoScript": "Scrivi il tuo primo script video",
     "yourScriptLibrary": "La tua libreria script",
     "yourSpecificAngleSettings": "Angolazione / Impostazioni",
-    "zeroCostLiveSpokenCraftCheck": "Check parlato gratuito — clicca per eseguire il Pre-Flight Audit a 7 assi (0 cr)"
+    "zeroCostLiveSpokenCraftCheck": "Check parlato gratuito — clicca per eseguire il Pre-Flight Audit a 7 assi (0 cr)",
+    "duplicateScript": "Duplica copione",
+    "copySuffix": " (Copia)"
   },
   "sfxPackBar": {
     "alternateMatchesPerCueCheckTo": "Match alternativi per cue (spunta per includere nel .zip)",

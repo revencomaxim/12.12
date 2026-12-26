@@ -20,6 +20,27 @@ import { type AiRouterTask } from '../services/aiRouter.ts';
 export const MAX_PROXIED_VIDEO_BYTES = 80 * 1024 * 1024; // 80 MB stream cap
 export const IMAGE_PROXY_UPSTREAM_TIMEOUT_MS = 6_000;
 export const IMAGE_PROXY_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
+export const IMAGE_PROXY_FALLBACK_CACHE_CONTROL = 'public, max-age=300';
+
+export const OBSIDIAN_IMAGE_PLACEHOLDER_SVG = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" width="360" height="640">' +
+    '<rect width="360" height="640" fill="#08090a"/>' +
+    '<rect x="16" y="16" width="328" height="608" rx="12" fill="#111215" stroke="#191a1f" stroke-width="2"/>' +
+    '<circle cx="180" cy="304" r="28" fill="#191a1f"/>' +
+    '<polygon points="172,292 172,316 194,304" fill="#8a8f98"/>' +
+    '</svg>',
+  'utf8'
+);
+
+function sendObsidianImagePlaceholder(res: express.Response, reason = 'placeholder') {
+  res.status(200);
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', IMAGE_PROXY_FALLBACK_CACHE_CONTROL);
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Image-Proxy-Fallback', reason);
+  return res.send(OBSIDIAN_IMAGE_PLACEHOLDER_SVG);
+}
 
 export function isAllowedImageCdnHost(host: string): boolean {
   const lower = String(host || '').toLowerCase();
@@ -225,17 +246,16 @@ Return JSON with:
       });
       if (!imgResp.ok) {
         await imgResp.body?.cancel().catch(() => {});
-        const fastNotFound = imgResp.status === 403 || imgResp.status === 404 || imgResp.status === 410;
-        return res.status(fastNotFound ? 404 : 502).end();
+        return sendObsidianImagePlaceholder(res, 'placeholder');
       }
       const ct = (imgResp.headers.get('content-type') || '').toLowerCase();
       if (!ct.startsWith('image/')) {
         await imgResp.body?.cancel().catch(() => {});
-        return res.status(404).end();
+        return sendObsidianImagePlaceholder(res, 'placeholder');
       }
       const buf = await readResponseBufferWithLimit(imgResp, DEFAULT_MAX_IMAGE_BYTES);
       if (!buf || buf.byteLength === 0) {
-        return res.status(404).end();
+        return sendObsidianImagePlaceholder(res, 'placeholder');
       }
       res.setHeader('Content-Type', ct.split(';')[0] || 'image/jpeg');
       res.setHeader('Cache-Control', IMAGE_PROXY_CACHE_CONTROL);
@@ -246,7 +266,7 @@ Return JSON with:
       if (err instanceof SsrfGuardError) {
         return res.status(err.status).end();
       }
-      return res.status(502).end();
+      return sendObsidianImagePlaceholder(res, 'placeholder');
     }
   });
 
@@ -272,17 +292,16 @@ Return JSON with:
       });
       if (!imgResp.ok) {
         await imgResp.body?.cancel().catch(() => {});
-        const fastNotFound = imgResp.status === 403 || imgResp.status === 404 || imgResp.status === 410;
-        return res.status(fastNotFound ? 404 : 502).end();
+        return sendObsidianImagePlaceholder(res, 'placeholder');
       }
       const ct = (imgResp.headers.get('content-type') || '').toLowerCase();
       if (!ct.startsWith('image/')) {
         await imgResp.body?.cancel().catch(() => {});
-        return res.status(404).end();
+        return sendObsidianImagePlaceholder(res, 'placeholder');
       }
       const buf = await readResponseBufferWithLimit(imgResp, DEFAULT_MAX_IMAGE_BYTES);
       if (!buf || buf.byteLength === 0) {
-        return res.status(404).end();
+        return sendObsidianImagePlaceholder(res, 'placeholder');
       }
       res.setHeader('Content-Type', ct.split(';')[0] || 'image/jpeg');
       res.setHeader('Cache-Control', IMAGE_PROXY_CACHE_CONTROL);
@@ -293,7 +312,7 @@ Return JSON with:
       if (err instanceof SsrfGuardError) {
         return res.status(err.status).end();
       }
-      return res.status(502).end();
+      return sendObsidianImagePlaceholder(res, 'placeholder');
     }
   });
 

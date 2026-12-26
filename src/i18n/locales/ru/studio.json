@@ -2718,7 +2718,9 @@
     "writeYourFirstVideoScript": "Напишите свой первый сценарий",
     "yourScriptLibrary": "Ваша библиотека сценариев",
     "yourSpecificAngleSettings": "Ваш ракурс / настройки",
-    "zeroCostLiveSpokenCraftCheck": "Бесплатная проверка подачи — нажмите для запуска полного аудита (0 кр)"
+    "zeroCostLiveSpokenCraftCheck": "Бесплатная проверка подачи — нажмите для запуска полного аудита (0 кр)",
+    "duplicateScript": "Дублировать сценарий",
+    "copySuffix": " (Копия)"
   },
   "sfxPackBar": {
     "alternateMatchesPerCueCheckTo": "Альтернативы для каждого звука (отметьте для включения в .zip)",

@@ -48,10 +48,22 @@ export const HeaderCreditPill: React.FC<HeaderCreditPillProps> = ({
   const isOwner = wallet.isUnlimitedOwner;
   const isZero = !isOwner && wallet.totalCredits <= 0;
   const isLow = !isOwner && !isZero && wallet.totalCredits <= 15;
-  const showTrialOrFreePill = !isOwner && wallet.planTier === 'free';
+  const showTrialOrFreePill = wallet.billingStatusLoaded && !isOwner && wallet.planTier === 'free';
   const trialPillLabel = wallet.isReverseTrial
     ? t('workspace:auto.proPreviewDaysLeft', { v1: Math.max(1, wallet.trialDaysRemaining) })
     : t('workspace:auto.freePreviewUpgrade');
+
+  if (!wallet.billingStatusLoaded) {
+    return (
+      <div
+        data-testid="header-credit-pill-skeleton"
+        aria-hidden="true"
+        className={`inline-flex items-center rounded-full border border-white/[0.08] bg-[#111215]/90 shrink-0 ${
+          compact ? 'min-h-[44px] w-14 rounded-xl' : 'h-9 xl:h-10 w-20'
+        }`}
+      />
+    );
+  }
 
   const toneClasses = isOwner
     ? 'bg-[#111215]/90 border-[#22c55e]/40 text-[#f7f8f8] hover:border-[#22c55e]/70'

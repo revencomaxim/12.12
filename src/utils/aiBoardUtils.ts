@@ -1,3 +1,5 @@
+import { deduplicateMindmapBullets } from './qaWave3Helpers.ts';
+import { translateFromActiveLanguage } from '../i18n/activeUiLanguageStore.ts';
 import type {
   AiBoard,
   AiBoardChatMessage,
@@ -540,7 +542,7 @@ export function buildMindmapNodesAndEdges(params: {
   const { mindmap, anchorX, anchorY, baseZIndex, chatNodeId, nowIso = new Date().toISOString() } =
     params;
   const stamp = Date.now();
-  const branchColors = ['#38bdf8', '#2BB3C0', '#6366F1', '#10B981', '#EC4899', '#38bdf8'];
+  const branchColors = ['#2A2D35', '#2A2D35', '#2A2D35', '#2A2D35', '#2A2D35', '#2A2D35'];
 
   const centerId = `mm-center-${stamp}`;
   const centerNode: AiBoardNode = {
@@ -548,11 +550,11 @@ export function buildMindmapNodesAndEdges(params: {
     kind: 'mindmap',
     title: clampText(mindmap.centerTopic || 'Content Mindmap', 140),
     x: Math.round(anchorX),
-    y: Math.round(anchorY + 140),
+    y: Math.round(anchorY + 120),
     width: 280,
     height: 120,
     zIndex: baseZIndex + 1,
-    accentColor: '#6366F1',
+    accentColor: '#2A2D35',
     mindmapLevel: 0,
     content: `${mindmap.branches.length} strategic branches mapped from your wired board context.`,
     createdAt: nowIso,
@@ -572,14 +574,17 @@ export function buildMindmapNodesAndEdges(params: {
     });
   }
 
-  const branchSpacingY = 196;
+  const branchSpacingY = 188;
   const totalHeight = Math.max(1, mindmap.branches.length) * branchSpacingY;
-  const startY = anchorY + 140 - totalHeight / 2 + branchSpacingY / 2;
+  const startY = Math.max(48, Math.round(anchorY + 120 - totalHeight / 2 + branchSpacingY / 2));
 
   mindmap.branches.slice(0, 8).forEach((branch, idx) => {
     const branchId = `mm-branch-${stamp}-${idx + 1}`;
     const accent = branchColors[idx % branchColors.length];
-    const cleanBullets = (branch.bullets || []).slice(0, 5).map((b) => clampText(b, 220));
+    const cleanBullets = deduplicateMindmapBullets(
+      (branch.bullets || []).map((b) => clampText(b, 220)),
+      5
+    );
     nodes.push({
       id: branchId,
       kind: 'mindmap',
@@ -587,12 +592,11 @@ export function buildMindmapNodesAndEdges(params: {
       x: Math.round(anchorX + 340),
       y: Math.round(startY + idx * branchSpacingY),
       width: 310,
-      height: 168,
+      height: 164,
       zIndex: baseZIndex + 2 + idx,
       accentColor: accent,
       mindmapLevel: 1,
       content: cleanBullets.map((b) => `• ${b}`).join('\n'),
-      highlights: cleanBullets,
       createdAt: nowIso,
       updatedAt: nowIso,
     });
@@ -926,7 +930,7 @@ export function instantiateBoardFromTemplate(params: {
       {
         id: `msg-${stamp}-init`,
         role: 'assistant',
-        text: `Dedicated board created: **${template.title}** (${template.category} · ${template.formatLabel}).\n\nAll ${groups.length} custom groups are wired into this chat. Drop extra links or compressed clips into the groups, click **Next Step** or **AI Suggest** to expand, or run this tailored starter prompt:\n\n> ${template.starterPrompt}\n\nWhen you're happy with your draft, type \`/done\` (or "I'm done") to spawn your **Ready Post** for Content Studio.`,
+        text: `Dedicated board created: **${template.title}** (${template.category} · ${template.formatLabel}).\n\nAll ${groups.length} custom groups are wired into this chat. Drop extra links or clips into your groups, use the bottom toolbar to add cards or Mindmap branches, or run this tailored starter prompt:\n\n> ${template.starterPrompt}\n\nWhen you're happy with your draft, type \`/done\` (or "I'm done") to spawn your **Ready Post** for Content Studio.`,
         toolMode: template.toolMode,
         focusPreset: spec.focusPreset,
         connectedSourceCount: groups.length,
@@ -1029,18 +1033,20 @@ export function computeBoardFitViewport(
     maxY = Math.max(maxY, b.y + b.h);
   }
 
-  const padLeft = canvasWidth >= 768 ? BOARD_LEFT_DOCK_CLEARANCE_PX : 40;
-  const padRight = 56;
-  const padTop = BOARD_TOP_CHROME_CLEARANCE_PX;
-  const padBottom = BOARD_BOTTOM_DOCK_CLEARANCE_PX;
-  const availW = Math.max(240, canvasWidth - padLeft - padRight);
-  const availH = Math.max(200, canvasHeight - padTop - padBottom);
+  const isMobile = canvasWidth < 768;
+  const padLeft = isMobile ? 16 : canvasWidth >= 1024 ? Math.max(BOARD_LEFT_DOCK_CLEARANCE_PX, 196) : 84;
+  const padRight = isMobile ? 16 : 44;
+  const padTop = isMobile ? 72 : BOARD_TOP_CHROME_CLEARANCE_PX;
+  const padBottom = isMobile ? 140 : Math.max(BOARD_BOTTOM_DOCK_CLEARANCE_PX, 108);
+  const availW = Math.max(200, canvasWidth - padLeft - padRight);
+  const availH = Math.max(180, canvasHeight - padTop - padBottom);
   const contentW = Math.max(200, maxX - minX);
   const contentH = Math.max(200, maxY - minY);
   const scaleX = availW / contentW;
   const scaleY = availH / contentH;
   const rawScale = Math.min(scaleX, scaleY);
-  const zoom = Math.max(0.35, Math.min(1.12, Math.floor(rawScale * 100) / 100));
+  const minZoom = isMobile ? 0.22 : 0.32;
+  const zoom = Math.max(minZoom, Math.min(1.12, Math.floor(rawScale * 100) / 100));
 
   const x = Math.round(padLeft + Math.max(0, (availW - contentW * zoom) / 2) - minX * zoom);
   const y = Math.round(padTop + Math.max(0, (availH - contentH * zoom) / 2) - minY * zoom);
@@ -4482,7 +4488,7 @@ export function createDefaultGuidedBoard(params: {
   return {
     id: `board-${stamp}-${Math.random().toString(36).slice(2, 5)}`,
     title: `${brandName} Board ${boardCount}`,
-    description: 'Progressive guided board: Inspiration + My Business wired to YouTuMax AI Agent. Click Next Step or AI Suggest to expand.',
+    description: 'Guided strategy board: Inspiration + My Business wired directly to YouTuMax AI Agent.',
     brandId,
     ...(folderId ? { folderId } : {}),
     viewport: { x: 40, y: 104, zoom: 0.84 },
@@ -4496,7 +4502,7 @@ export function createDefaultGuidedBoard(params: {
         y: 44,
         width: 390,
         height: 310,
-        accentColor: '#38bdf8',
+        accentColor: '#2A2D35',
         createdAt: nowIso,
       },
       {
@@ -4509,7 +4515,7 @@ export function createDefaultGuidedBoard(params: {
         y: 388,
         width: 390,
         height: 300,
-        accentColor: '#2BB3C0',
+        accentColor: '#2A2D35',
         createdAt: nowIso,
       },
     ],
@@ -4517,16 +4523,39 @@ export function createDefaultGuidedBoard(params: {
       {
         id: `node-${stamp}-idea`,
         kind: 'note',
-        title: 'Drop Your Idea Here',
+        title: translateFromActiveLanguage(
+          'board:guidedDefault.inspirationNoteTitle',
+          undefined,
+          'Drop Your Idea Here'
+        ),
         x: 68,
         y: 112,
         width: 342,
         height: 210,
         zIndex: 2,
-        accentColor: '#38bdf8',
-        content:
-          'Write your raw idea, paste an Instagram/TikTok/YouTube link, or upload a compressed reference video into this Inspiration box.\n\nWhen ready, click "Next Step →" or "AI Suggest Next" at the top of the board to unlock the ideal next step.',
-        highlights: ['Paste link or upload video', 'Click Next Step → or AI Suggest Next', 'Type /done in chat to create Ready Post'],
+        accentColor: '#2A2D35',
+        content: translateFromActiveLanguage(
+          'board:guidedDefault.inspirationNoteContent',
+          undefined,
+          'Write your raw idea, paste an Instagram/TikTok/YouTube link, or upload a reference clip into this Inspiration group.\n\nUse the bottom toolbar to add notes, links, or media, click Mindmap on any card to expand branches, or message the AI Agent card directly.'
+        ),
+        highlights: [
+          translateFromActiveLanguage(
+            'board:guidedDefault.inspirationHighlight1',
+            undefined,
+            'Paste a link or add notes from the bottom toolbar'
+          ),
+          translateFromActiveLanguage(
+            'board:guidedDefault.inspirationHighlight2',
+            undefined,
+            'Select any card to generate Mindmap branches'
+          ),
+          translateFromActiveLanguage(
+            'board:guidedDefault.inspirationHighlight3',
+            undefined,
+            'Type /done in chat to create a Ready Post'
+          ),
+        ],
         createdAt: nowIso,
         updatedAt: nowIso,
       },
@@ -4539,7 +4568,7 @@ export function createDefaultGuidedBoard(params: {
         width: 342,
         height: 205,
         zIndex: 3,
-        accentColor: '#2BB3C0',
+        accentColor: '#2A2D35',
         brandTagId: brandId,
         content: businessLines,
         highlights: (brand.contentPillars || brand.toneAttributes || []).slice(0, 3),
@@ -4559,7 +4588,7 @@ export function createDefaultGuidedBoard(params: {
         width: 530,
         height: 640,
         zIndex: 4,
-        accentColor: '#6366F1',
+        accentColor: '#2A2D35',
         content: '',
         chatFocusPreset: 'poppy-balanced',
         chatBrandId: brandId,
@@ -4567,7 +4596,11 @@ export function createDefaultGuidedBoard(params: {
           {
             id: `msg-${stamp}-init`,
             role: 'assistant',
-            text: `**${brandName} Guided Board Ready**\n\n**Step 1 · Inspiration** and **Step 2 · My Business & What I Do** are wired into this chat.\n\n• Drop your idea or video into **Inspiration**, then click **Next Step →** (or **AI Suggest Next**) to generate the next context group.\n• When we finish crafting your script or post, type \`/done\` or **"I'm done"** and I will automatically create your **Ready Post** card for Content Studio.`,
+            text: translateFromActiveLanguage(
+              'board:guidedDefault.agentWelcomeText',
+              { brandName },
+              `**${brandName} Strategy Board Ready**\n\n**Step 1 · Inspiration** and **Step 2 · My Business & What I Do** are wired into this chat.\n\n• Drop your idea, link, or clip into **Inspiration**, or add new cards from the bottom toolbar.\n• Select any note and click **Mindmap** to branch angles, or ask me directly to draft hooks and scripts.\n• When we finish crafting your script or post, type \`/done\` or **"I'm done"** to create your **Ready Post** card for Content Studio.`
+            ),
             toolMode: 'chat',
             connectedSourceCount: 2,
             createdAt: nowIso,
@@ -5212,7 +5245,7 @@ export function createDedicatedBoardFromVaultItem(params: {
               {
                 id: `msg-vault-init-${stamp}`,
                 role: 'assistant' as const,
-                text: `Dedicated board created from Vault swipe: **${item.title}** (${item.kind.toUpperCase()} · ${item.platform}).\n\nIt is loaded in **Step 1 · Inspiration** alongside **Step 2 · My Business & What I Do**. Click **Next Step →** or **AI Suggest Next** to add tailored context, or ask me to remix this swipe for **${brand.name}** right now!`,
+                text: `Dedicated board created from Vault swipe: **${item.title}** (${item.kind.toUpperCase()} · ${item.platform}).\n\nIt is loaded in **Step 1 · Inspiration** alongside **Step 2 · My Business & What I Do**. Use the bottom toolbar to add extra notes or links, or ask me to remix this swipe for **${brand.name}** right now!`,
                 toolMode: item.kind === 'carousel' ? ('carousel' as const) : ('short-script' as const),
                 connectedSourceCount: 2,
                 createdAt: nowIso,

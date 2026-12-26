@@ -168,6 +168,10 @@ import {
 } from '../utils/visualBlueprintUtils';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 import { getIntlLocale } from '../i18n/formatters';
+import {
+  filterNonDuplicateHighlights,
+  sanitizeObsidianBoardAccentColor,
+} from '../utils/qaWave3Helpers';
 
 interface AiBoardCanvasProps {
   board: AiBoard;
@@ -181,7 +185,7 @@ interface AiBoardCanvasProps {
   ultraEcoMode: boolean;
   pendingPrompt?: { text: string; toolMode?: BoardChatToolMode; id: number } | null;
   onConsumePendingPrompt?: () => void;
-  onChangeBoard: (updater: (prev: AiBoard) => AiBoard) => void;
+  onChangeBoard: (updater: (prev: AiBoard) => AiBoard, options?: { immediate?: boolean }) => void;
   onSaveToVault: (params: {
     title: string;
     content: string;
@@ -1217,10 +1221,13 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     if (pendingPrompt) setMobileTab('chat');
   }, [pendingPrompt]);
 
-  const commitBoardMutation = (updater: (prev: AiBoard) => AiBoard) => {
-    setUndoStack((prevStack) => [...prevStack.slice(-24), board]);
+  const commitBoardMutation = (
+    updater: (prev: AiBoard) => AiBoard,
+    options?: { immediate?: boolean }
+  ) => {
+    setUndoStack((prevStack) => [...prevStack.slice(-24), latestBoardRef.current]);
     setRedoStack([]);
-    onChangeBoard(updater);
+    onChangeBoard(updater, options);
   };
 
   const handleUndo = () => {
@@ -1431,18 +1438,60 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
 
   const getCenterSpawnPos = (_offset = 0) => getLeftZoneSpawnPos();
 
-  const handleFitViewport = (targetBoard: AiBoard = board) => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    const next = computeBoardFitViewport(targetBoard, rect?.width || 1100, rect?.height || 700);
-    onChangeBoard((prev) => ({ ...prev, viewport: next }));
-  };
+  const handleFitViewport = useCallback(
+    (targetBoard: AiBoard = latestBoardRef.current) => {
+      const el = containerRef.current;
+      const rect = el?.getBoundingClientRect();
+      const width =
+        el?.clientWidth || rect?.width || (typeof window !== 'undefined' ? window.innerWidth : 1100);
+      const height =
+        el?.clientHeight ||
+        rect?.height ||
+        (typeof window !== 'undefined' ? window.innerHeight : 700);
+      const next = computeBoardFitViewport(targetBoard, width, height);
+      onChangeBoard((prev) => ({ ...prev, viewport: next }));
+    },
+    [onChangeBoard]
+  );
+
+  // Auto-fit board viewport on mount, board switch, and desktop/tablet/mobile breakpoint transitions
+  const lastFitSignatureRef = useRef<string>('');
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const resolveBucket = (w: number) => (w < 768 ? 'mobile' : w <= 1120 ? 'compact' : 'desktop');
+    const syncFitIfNeeded = (force = false) => {
+      const el = containerRef.current;
+      const w = el?.clientWidth || window.innerWidth;
+      const h = el?.clientHeight || window.innerHeight;
+      if (w <= 0 || h <= 0) return;
+      const bucket = resolveBucket(w);
+      const sig = `${board.id}::${bucket}`;
+      if (!force && lastFitSignatureRef.current === sig) return;
+      lastFitSignatureRef.current = sig;
+      if (bucket === 'mobile' || bucket === 'compact') {
+        handleFitViewport(latestBoardRef.current);
+      }
+    };
+    const raf = window.requestAnimationFrame(() => syncFitIfNeeded(false));
+    const onResize = () => syncFitIfNeeded(false);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [board.id, handleFitViewport]);
 
   const handleTidyBoard = () => {
     const arranged = autoArrangeAiBoard(latestBoardRef.current, new Date().toISOString(), {
       measuredHeights: measuredNodeHeightsRef.current,
     });
-    const rect = containerRef.current?.getBoundingClientRect();
-    const nextViewport = computeBoardFitViewport(arranged, rect?.width || 1100, rect?.height || 700);
+    const el = containerRef.current;
+    const rect = el?.getBoundingClientRect();
+    const nextViewport = computeBoardFitViewport(
+      arranged,
+      el?.clientWidth || rect?.width || 1100,
+      el?.clientHeight || rect?.height || 700
+    );
     commitBoardMutation(() => ({ ...arranged, viewport: nextViewport }));
     onNotify?.('Tidied board into Left-to-Right layout');
   };
@@ -3206,14 +3255,22 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
 
   const handleNodeToMindmap = async (sourceNode: AiBoardNode) => {
     if (mindmapLoadingId) return;
-    setMindmapLoadingId(sourceNode.id);
+    const liveSource =
+      latestBoardRef.current.nodes.find((n) => n.id === sourceNode.id) || sourceNode;
+    setMindmapLoadingId(liveSource.id);
+    // Flush/cancel any pending debounced board PUT so the source note cannot revert mid-generation
+    onChangeBoard((prev) => prev, { immediate: true });
     try {
       const resp = await aiFetch('/api/board/mindmap', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: sourceNode.title,
-          sourceContent: [sourceNode.content, sourceNode.highlights?.join('\n') || '', sourceNode.sourceUrl || '']
+          title: liveSource.title,
+          sourceContent: [
+            liveSource.content,
+            liveSource.highlights?.join('\n') || '',
+            liveSource.sourceUrl || '',
+          ]
             .filter(Boolean)
             .join('\n'),
           brandName: activeBrand.name,
@@ -3222,19 +3279,38 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
       });
       const data = (await resp.json()) as { mindmap?: MindmapStructure; error?: string };
       if (!resp.ok || !data.mindmap) throw new Error(data.error || 'Could not generate mindmap.');
+      const curBoard = latestBoardRef.current;
+      const refreshedSource =
+        curBoard.nodes.find((n) => n.id === liveSource.id) || liveSource;
+      const rightmostEdge = Math.max(
+        refreshedSource.x + refreshedSource.width,
+        ...curBoard.nodes.map((n) => n.x + n.width),
+        ...curBoard.groups.map((g) => g.x + g.width)
+      );
       const { nodes: mmNodes, edges: mmEdges } = buildMindmapNodesAndEdges({
         mindmap: data.mindmap,
-        anchorX: sourceNode.x + sourceNode.width + 80,
-        anchorY: sourceNode.y,
+        anchorX: rightmostEdge + 96,
+        anchorY: Math.max(64, refreshedSource.y),
         baseZIndex: nextZIndex(),
-        chatNodeId: chatNodes[0]?.id,
+        chatNodeId: curBoard.nodes.find((n) => n.kind === 'chat')?.id || chatNodes[0]?.id,
       });
-      commitBoardMutation((prev) => ({
-        ...prev,
-        updatedAt: new Date().toISOString(),
-        nodes: [...prev.nodes, ...mmNodes],
-        edges: [...prev.edges, ...mmEdges],
-      }));
+      const el = containerRef.current;
+      const rect = el?.getBoundingClientRect();
+      const viewW = el?.clientWidth || rect?.width || 1100;
+      const viewH = el?.clientHeight || rect?.height || 700;
+      commitBoardMutation(
+        (prev) => {
+          const nextBoard: AiBoard = {
+            ...prev,
+            updatedAt: new Date().toISOString(),
+            nodes: [...prev.nodes, ...mmNodes],
+            edges: [...prev.edges, ...mmEdges],
+          };
+          const fitted = computeBoardFitViewport(nextBoard, viewW, viewH);
+          return { ...nextBoard, viewport: fitted };
+        },
+        { immediate: true }
+      );
       onNotify?.('Generated branching mindmap on board');
     } catch {
       // handled silently
@@ -3499,9 +3575,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           </div>
         )}
 
-        {/* Mobile-Only Top-Right Search, Save Template & Export MD (< 768px untouched; removed on desktop to prevent global top-right cluster collision) */}
+        {/* Mobile-Only Top-Left Search (separated cleanly from top-right zoom pill) */}
         <div
-          className={`ab-toolbar md:hidden absolute top-3 right-3 ${LAYER_CLASS.CANVAS_HUD} flex items-center gap-1.5 transition-[right] duration-200`}
+          className={`ab-toolbar md:hidden absolute top-3 left-3 ${LAYER_CLASS.CANVAS_HUD} flex items-center gap-1.5`}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div ref={searchAnchorRef} className="relative">
@@ -3772,12 +3848,14 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   width: group.width,
                   height: isCollapsed ? 48 : group.height,
                   borderColor: isDropTarget
-                    ? 'rgba(56, 189, 248,0.68)'
+                    ? '#FFFFFF'
                     : isGroupHovered || isGroupSelected
-                      ? 'rgba(56, 189, 248,0.38)'
-                      : 'var(--ab-group-border)',
-                  backgroundColor: isDropTarget ? 'rgba(56, 189, 248,0.07)' : 'var(--ab-group-bg)',
-                  boxShadow: isDropTarget ? '0 0 0 1px rgba(56, 189, 248,0.38)' : undefined,
+                      ? 'rgba(255, 255, 255, 0.28)'
+                      : sanitizeObsidianBoardAccentColor(group.accentColor) === '#2A2D35'
+                        ? '#2A2D35'
+                        : 'var(--ab-group-border)',
+                  backgroundColor: isDropTarget ? 'rgba(255, 255, 255, 0.05)' : 'var(--ab-group-bg)',
+                  boxShadow: isDropTarget ? '0 0 0 1px rgba(255, 255, 255, 0.28)' : undefined,
                 }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
@@ -3936,7 +4014,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     ) : wired ? (
                       <span
                         aria-hidden="true"
-                        className="w-2 h-2 rounded-full bg-[#38bdf8] shrink-0"
+                        className="w-2 h-2 rounded-full bg-[#FFFFFF] shrink-0"
                       />
                     ) : null}
                   </div>
@@ -4534,6 +4612,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       rows={1}
                       value={node.title}
                       onPointerDown={(e) => {
+                        setSelectedGroupId(null);
+                        setSelectedNodeId(node.id);
+                        if (!selectedNodeIds.includes(node.id)) setSelectedNodeIds([node.id]);
                         if (mode === 'pan' || spacePressed) return;
                         const targetEl = e.currentTarget;
                         if (document.activeElement === targetEl) {
@@ -4583,7 +4664,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     ) : (
                       <div
                         data-testid={`ai-board-node-header-actions-${node.id}`}
-                        className="flex items-center gap-0.5"
+                        className="hidden md:flex items-center gap-0.5"
                       >
                         <span onPointerDown={(e) => e.stopPropagation()}>
                           <LinkToAgentButton
@@ -5607,22 +5688,29 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     </div>
                   )}
 
-                  {Array.isArray(node.highlights) && node.highlights.length > 0 && (
-                    <div className="pt-1.5 border-t border-[var(--ab-border)]/70 space-y-1">
-                      {node.highlights.slice(0, 3).map((hl, i) => (
-                        <div key={i} className="text-[11px] text-[var(--ab-muted)] leading-snug">
-                          • {hl}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const uniqueHighlights = filterNonDuplicateHighlights(
+                      node.content,
+                      node.highlights
+                    );
+                    if (uniqueHighlights.length === 0) return null;
+                    return (
+                      <div className="pt-1.5 border-t border-[var(--ab-border)]/70 space-y-1">
+                        {uniqueHighlights.slice(0, 3).map((hl, i) => (
+                          <div key={i} className="text-[11px] text-[var(--ab-muted)] leading-snug">
+                            • {hl}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
                 )}
 
-                {/* Floating Contextual Node Action Toolbar (hover/focus on desktop, tap-selected on mobile; zero layout shift) */}
+                {/* Floating Contextual Node Action Toolbar (desktop only; mobile uses unscaled >=44px action bar) */}
                 {!isNodeCollapsed && showNodeActions && (
                 <div
-                  className="ab-toolbar absolute left-0 right-0 top-full pt-1.5 z-30"
+                  className="ab-toolbar hidden md:block absolute left-0 right-0 top-full pt-1.5 z-30"
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <div
@@ -5971,14 +6059,72 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
 
           return (
             <>
-              {/* Mobile-Only Bottom Horizontal Add-Block Strip (< 768px untouched) */}
+              {/* Mobile-Only Unscaled Selected-Node Action Bar (>= 44x44px touch targets, Delete separated cleanly) */}
+              {selectedNodeId && (() => {
+                const activeSelectedNode = board.nodes.find((n) => n.id === selectedNodeId);
+                if (!activeSelectedNode) return null;
+                return (
+                  <div
+                    data-testid="mobile-selected-node-actions"
+                    className={`md:hidden absolute bottom-[126px] left-3 right-3 ${LAYER_CLASS.CANVAS_HUD}`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <div className={`ab-toolbar flex items-center gap-1.5 p-1.5 rounded-2xl border ${canvasGlassClass}`}>
+                      <button
+                        type="button"
+                        data-testid="mobile-node-action-focus"
+                        aria-label={tUi('board:canvas.focusModeF')}
+                        onClick={() => setFullscreenNodeId(activeSelectedNode.id)}
+                        className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-white/[0.12] bg-[#191a1f] text-[#f7f8f8] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <Maximize2 className="w-4 h-4 shrink-0" />
+                        <span>{tUi('board:canvas.focus')}</span>
+                      </button>
+                      {activeSelectedNode.kind !== 'chat' && (
+                        <button
+                          type="button"
+                          data-testid="mobile-node-action-mindmap"
+                          disabled={Boolean(mindmapLoadingId)}
+                          onClick={() => void handleNodeToMindmap(activeSelectedNode)}
+                          className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-white/[0.12] bg-[#191a1f] text-[#f7f8f8] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                        >
+                          <GitBranch className="w-4 h-4 shrink-0" />
+                          <span>{tUi('board:canvas.mindmap')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="mobile-node-action-duplicate"
+                        aria-label={tUi('board:auto.duplicateCard', { v1: activeSelectedNode.title })}
+                        onClick={() => handleDuplicateNode(activeSelectedNode.id)}
+                        className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-white/[0.12] bg-[#191a1f] text-[#f7f8f8] text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Copy className="w-4 h-4 shrink-0" />
+                      </button>
+                      <div className="ml-auto pl-2 border-l border-white/[0.12] shrink-0">
+                        <button
+                          type="button"
+                          data-testid="mobile-node-action-delete"
+                          aria-label={tUi('board:auto.deleteCard', { v1: activeSelectedNode.title })}
+                          onClick={() => handleDeleteNode(activeSelectedNode.id)}
+                          className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 text-rose-300 inline-flex items-center justify-center cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Mobile-Only Bottom Horizontal Add-Block Strip (>= 44x44px touch targets, zero Post clipping) */}
               <div
                 data-testid="canvas-tool-strip-mobile"
-                className={`md:hidden absolute bottom-[68px] left-3 right-3 ${LAYER_CLASS.CANVAS_HUD}`}
+                className={`md:hidden absolute bottom-[64px] left-3 right-3 ${LAYER_CLASS.CANVAS_HUD}`}
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 <div
-                  className={`ab-toolbar flex flex-row items-center justify-around gap-0.5 p-1.5 rounded-2xl border overflow-x-auto no-scrollbar ${canvasGlassClass}`}
+                  className={`ab-toolbar flex flex-row items-center justify-start gap-1.5 px-2 py-1.5 rounded-2xl border overflow-x-auto no-scrollbar ${canvasGlassClass}`}
                 >
                   {allToolItems.map((item) => {
                     const Icon = item.icon;
@@ -5990,13 +6136,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         aria-label={item.label}
                         data-testid={item.testId}
                         onClick={item.onClick}
-                        className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer shrink-0 transition-colors active:scale-95 ${
+                        className={`min-w-[44px] min-h-[44px] px-2 rounded-xl border flex items-center justify-center cursor-pointer shrink-0 transition-colors active:scale-95 ${
                           item.active
                             ? activeToolClass
                             : item.accent
-                              ? isLightTheme
-                                ? 'text-[#38bdf8] hover:bg-sky-500/12 border-transparent'
-                                : 'text-[#38bdf8] hover:bg-[#38bdf8]/15 border-transparent'
+                              ? 'text-[#f7f8f8] bg-[#191a1f] border-white/[0.14]'
                               : idleToolClass
                         }`}
                       >
@@ -6439,9 +6583,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           </div>
         )}
 
-        {/* Mobile-Only Canvas Control Bar (< 768px untouched; desktop Zoom/Undo/Redo folded cleanly into Centered Bottom Toolbox Pill) */}
+        {/* Mobile-Only Canvas Control Bar (>= 44x44px touch targets, separated from top-left Search) */}
         <div
-          className={`ab-toolbar md:hidden absolute top-3 right-3 flex items-center gap-1 px-2 py-1.5 rounded-2xl border ${LAYER_CLASS.CANVAS_HUD} text-xs font-mono tabular-nums ${canvasGlassClass}`}
+          className={`ab-toolbar md:hidden absolute top-3 right-3 max-w-[calc(100vw-72px)] overflow-x-auto no-scrollbar flex items-center gap-0.5 px-1.5 py-1 rounded-2xl border ${LAYER_CLASS.CANVAS_HUD} text-xs font-mono tabular-nums ${canvasGlassClass}`}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <button
@@ -6450,9 +6594,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             title={tUi('board:canvas.undoZ')}
             aria-label={tUi('board:canvas.undo')}
             onClick={handleUndo}
-            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 disabled:opacity-30 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl opacity-80 hover:opacity-100 disabled:opacity-30 cursor-pointer shrink-0"
           >
-            <Undo2 className="w-3.5 h-3.5" />
+            <Undo2 className="w-4 h-4" />
           </button>
           <button
             type="button"
@@ -6460,41 +6604,42 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             title={tUi('board:canvas.redoZ')}
             aria-label={tUi('board:canvas.redo')}
             onClick={handleRedo}
-            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 disabled:opacity-30 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl opacity-80 hover:opacity-100 disabled:opacity-30 cursor-pointer shrink-0"
           >
-            <Redo2 className="w-3.5 h-3.5" />
+            <Redo2 className="w-4 h-4" />
           </button>
           <div
-            className={`w-px h-4 mx-0.5 ${isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.12]'}`}
+            className={`w-px h-5 mx-0.5 shrink-0 ${isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.12]'}`}
           />
           <button
             type="button"
             aria-label={tUi('board:canvas.zoomOut')}
             onClick={() => handleZoomBy(-0.12)}
-            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl opacity-80 hover:opacity-100 cursor-pointer shrink-0"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="px-1 min-w-[40px] text-center">{Math.round(viewport.zoom * 100)}%</span>
+          <span className="px-1 min-w-[38px] text-center shrink-0">{Math.round(viewport.zoom * 100)}%</span>
           <button
             type="button"
             aria-label={tUi('board:canvas.zoomIn')}
             onClick={() => handleZoomBy(0.12)}
-            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl opacity-80 hover:opacity-100 cursor-pointer shrink-0"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-4 h-4" />
           </button>
           <div
-            className={`w-px h-4 mx-0.5 ${isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.12]'}`}
+            className={`w-px h-5 mx-0.5 shrink-0 ${isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.12]'}`}
           />
           <button
             type="button"
+            data-testid="mobile-board-fit-btn"
             aria-label={tUi('board:canvas.fitBoardToView')}
             title={tUi('board:canvas.fitView1')}
             onClick={() => handleFitViewport()}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap font-sans font-medium"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 rounded-xl opacity-90 hover:opacity-100 cursor-pointer whitespace-nowrap font-sans font-medium shrink-0"
           >
-            <Maximize2 className="w-3 h-3" />{' '}{tUi('board:canvas.fit')}{' '}</button>
+            <Maximize2 className="w-3.5 h-3.5" />{' '}{tUi('board:canvas.fit')}{' '}</button>
         </div>
 
         {/* Wire Hint */}

@@ -52,6 +52,7 @@ export interface BillingWalletState {
   starterGrantNotice: string | null;
   emailVerificationRequired: boolean;
   emailVerificationMessage: string | null;
+  billingStatusLoaded: boolean;
   loading: boolean;
   error: string | null;
   upgradeModalOpen: boolean;
@@ -89,6 +90,7 @@ const DEFAULT_WALLET_STATE: Omit<
   starterGrantNotice: null,
   emailVerificationRequired: false,
   emailVerificationMessage: null,
+  billingStatusLoaded: false,
   loading: false,
   error: null,
   upgradeModalOpen: false,
@@ -121,6 +123,7 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
     if (!userId) {
       setState((prev) => ({
         ...DEFAULT_WALLET_STATE,
+        billingStatusLoaded: true,
         upgradeModalOpen: prev.upgradeModalOpen,
         upgradeModalTrigger: prev.upgradeModalTrigger,
       }));
@@ -131,7 +134,7 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
     try {
       const token = await getSupabaseAccessToken();
       if (!token) {
-        setState((prev) => ({ ...prev, loading: false }));
+        setState((prev) => ({ ...prev, loading: false, billingStatusLoaded: true }));
         return;
       }
 
@@ -196,12 +199,14 @@ export const BillingWalletProvider: React.FC<BillingWalletProviderProps> = ({
           data.emailVerified === true ? false : prev.emailVerificationRequired,
         emailVerificationMessage:
           data.emailVerified === true ? null : prev.emailVerificationMessage,
+        billingStatusLoaded: true,
         loading: false,
         error: null,
       }));
     } catch (err) {
       setState((prev) => ({
         ...prev,
+        billingStatusLoaded: true,
         loading: false,
         error: err instanceof Error ? err.message : 'Unable to load wallet status.',
       }));

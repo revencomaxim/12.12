@@ -961,7 +961,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               title={adaptButtonLabel || t('explore:reelPlayerModal.adaptScript')}
               aria-label={adaptButtonLabel || t('explore:reelPlayerModal.adaptScript')}
               onClick={(e) => onAdaptInStudio(e, reel)}
-              className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 2xl:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 2xl:px-2.5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`flex-1 min-w-[116px] inline-flex items-center justify-center gap-1 2xl:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 2xl:px-2.5 rounded-lg bg-[#ffffff] hover:bg-[#e7e9ee] text-[#08090a] text-[11px] 2xl:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 highlightAdaptCue ? 'ring-2 ring-[#7c3aed]/75 ring-offset-2 ring-offset-[#111215]' : ''
               }`}
             >
@@ -972,8 +972,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             <button
               type="button"
               data-testid={`reel-save-vault-btn-${reel.shortcode}`}
+              title={reel.vault_saved ? t('explore:ideaNotes.saved') : t('explore:imageNoteCapture.save')}
+              aria-label={reel.vault_saved ? t('explore:ideaNotes.saved') : t('explore:imageNoteCapture.save')}
               onClick={(e) => onQuickVaultToggle(e, reel)}
-              className={`inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 min-w-[44px] md:min-w-[34px] xl:min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 md:px-2 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 reel.vault_saved
                   ? 'bg-[#ffffff] border-[#ffffff] text-[#08090a]'
                   : 'bg-[#191a1f] border-white/[0.1] text-[#d0d6e0] hover:border-white/[0.22] hover:text-[#f7f8f8]'
@@ -984,7 +986,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               ) : (
                 <Bookmark className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
               )}
-              <span>{reel.vault_saved ? t('explore:ideaNotes.saved') : t('explore:imageNoteCapture.save')}</span>
+              <span className="md:hidden xl:inline">{reel.vault_saved ? t('explore:ideaNotes.saved') : t('explore:imageNoteCapture.save')}</span>
             </button>
 
             <div className="relative shrink-0" ref={cardMoreMenuRef}>

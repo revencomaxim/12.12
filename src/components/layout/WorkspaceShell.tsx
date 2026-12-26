@@ -1495,7 +1495,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 <div
                   role="tablist"
                   aria-label={t('nav.shell.sectionSubnavAria', { section: sectionMeta.label })}
-                  className="flex items-center gap-1.5 overflow-x-auto scrollbar-none px-3 pb-2 pt-0.5"
+                  className="flex items-center gap-1 overflow-x-auto scrollbar-none pl-2.5 pr-3 pb-2 pt-0.5 max-w-full"
                 >
                   {currentSubTabs.map((tab) => {
                     const isActive = currentSubTabId === tab.id;
@@ -1512,7 +1512,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                           }
                         }}
                         onClick={() => onSelectSubTab(activeSection, tab.id)}
-                        className={`min-h-[44px] px-2.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-2 sm:px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                           isActive
                             ? 'bg-[#191a1f] border-white/[0.16] text-[#f7f8f8] font-semibold'
                             : 'bg-[#111215] border-white/[0.08] text-[#8a8f98]'
@@ -1547,20 +1547,20 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   ? `flex-1 min-h-0 flex flex-col overflow-hidden max-md:pt-[var(--workspace-header-h,64px)] max-md:data-[header-hidden=true]:pt-0 transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
                       shiftForRightAgentDrawer
                         ? railCollapsed
-                          ? 'md:pl-[76px] md:pr-[444px]'
-                          : 'md:pl-[76px] lg:pl-[178px] md:pr-[444px]'
+                          ? 'pl-0 md:pl-[76px] md:pr-[424px]'
+                          : 'pl-0 md:pl-[76px] lg:pl-[188px] md:pr-[424px]'
                         : railCollapsed
-                          ? 'md:pl-[76px] md:pr-6'
-                          : 'md:pl-[76px] lg:pl-[178px] md:pr-6'
+                          ? 'pl-0 md:pl-[76px] md:pr-6'
+                          : 'pl-0 md:pl-[76px] lg:pl-[188px] md:pr-6'
                     }`
                   : `min-w-0 flex flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
                       shiftForRightAgentDrawer
                         ? railCollapsed
-                          ? 'md:pl-[76px] md:pr-[444px]'
-                          : 'md:pl-[76px] lg:pl-[178px] md:pr-[444px]'
+                          ? 'pl-0 md:pl-[76px] md:pr-[424px]'
+                          : 'pl-0 md:pl-[76px] lg:pl-[188px] md:pr-[424px]'
                         : railCollapsed
-                          ? 'md:pl-[76px] md:pr-6'
-                          : 'md:pl-[76px] lg:pl-[178px] md:pr-6'
+                          ? 'pl-0 md:pl-[76px] md:pr-6'
+                          : 'pl-0 md:pl-[76px] lg:pl-[188px] md:pr-6'
                     }`
             }
           >

@@ -36,6 +36,7 @@ import type { ProductionFormat } from '../types/script';
 import { getGroupMemberNodeIds, resolveVideoEmbedInfo } from '../utils/aiBoardUtils';
 import { AiBoardChatNode } from './AiBoardChatNode';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
+import { sanitizeObsidianBoardAccentColor } from '../utils/qaWave3Helpers';
 
 export type MobileBoardTab = 'chat' | 'sources' | 'canvas';
 
@@ -655,45 +656,46 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                 type="button"
                 data-testid="ai-board-mobile-add-library-btn"
                 onClick={onOpenMobileLibrary}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#38bdf8]/45 bg-[#38bdf8]/10 hover:bg-[#38bdf8]/18 text-[#38bdf8] text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border border-white/[0.14] bg-[#191a1f] hover:border-white/[0.26] text-[#f7f8f8] text-xs font-semibold flex flex-col items-start gap-0.5 cursor-pointer transition-colors text-left"
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
-                  <Library className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t('board:mobileView.addFromLibrary')}</span>
+                  <Library className="w-4 h-4 shrink-0 text-[#d0d6e0]" />
+                  <span>{t('board:mobileView.addFromLibrary')}</span>
                 </span>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#38bdf8]/80 shrink-0">{t('board:mobileView.vaultNotesScriptsTemplates')}{' '}</span>
+                <span className="pl-6 text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">
+                  {t('board:mobileView.vaultNotesScriptsTemplates')}
+                </span>
               </button>
             )}
 
             {isIngestingMedia && (
               <div
-                className="rounded-xl border border-[var(--ab-accent)] px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium"
-                style={{ backgroundColor: 'var(--ab-accent-soft)', color: 'var(--ab-text)' }}
+                className="rounded-xl border border-white/[0.16] px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium bg-[#191a1f] text-[#f7f8f8]"
               >
-                <Loader2 className="w-4 h-4 animate-spin text-[var(--ab-accent)] shrink-0" />{t('board:mobileView.geminiIsAnalyzingYourUploadedFile')}{' '}</div>
+                <Loader2 className="w-4 h-4 animate-spin text-[#f7f8f8] shrink-0" />{t('board:mobileView.geminiIsAnalyzingYourUploadedFile')}{' '}</div>
             )}
 
             {/* Groups + Member Cards */}
             {groupBuckets.map(({ group, members }) => {
               const wired = isSourceWiredToPrimary(group.id, 'group');
+              const safeBorder = sanitizeObsidianBoardAccentColor(group.accentColor);
               return (
                 <section
                   key={group.id}
-                  className="rounded-2xl border-2 border-dashed p-3 space-y-3"
+                  className="rounded-2xl border border-dashed p-3 space-y-3 bg-[#111215]"
                   style={{
-                    borderColor: `${group.accentColor}70`,
-                    backgroundColor: `${group.accentColor}0A`,
+                    borderColor: safeBorder === '#2A2D35' ? '#2A2D35' : `${safeBorder}70`,
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-[180px] flex-1">
                       <input
                         aria-label={t('board:mobileView.groupTitle')}
                         value={group.title}
                         onChange={(e) => onUpdateGroupTitle(group.id, e.target.value)}
-                        className="bg-transparent text-base sm:text-sm font-bold text-[var(--ab-text)] focus:outline-none w-full"
+                        className="bg-transparent text-sm font-bold text-[#f7f8f8] focus:outline-none w-full"
                       />
-                      <div className="text-[11px] font-mono text-[var(--ab-muted)]">
+                      <div className="text-[11px] font-mono text-[#8a8f98]">
                         {t('board:mobileView.cardsCount', { count: members.length })} ·{' '}
                         {wired ? t('board:auto.wiredToChat') : t('board:auto.notWired')}
                       </div>
@@ -703,9 +705,9 @@ export const AiBoardMobileView: React.FC<AiBoardMobileViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onAddNoteToGroup(group.id)}
-                          className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-text)] inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-white/[0.12] bg-[#191a1f] text-[#f7f8f8] inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5 text-[#38bdf8]" />{' '}{t('board:mobileView.note')}{' '}</button>
+                          <Plus className="w-3.5 h-3.5 text-[#d0d6e0]" />{' '}{t('board:mobileView.note')}{' '}</button>
                       )}
                       {primaryChat && (
                         <button

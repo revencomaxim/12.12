@@ -591,7 +591,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             </span>
           </div>
           <h3 className="text-sm font-semibold text-zinc-100">{t('workspace:dmBotSettings.ldquoSendTo')}{botHandle}{t('workspace:dmBotSettings.rdquoOfficialInstagramMessagingApi')}</h3>
-          <p className="text-xs text-zinc-400">{t('workspace:dmBotSettings.forwardAnyPublicReelVia')}{botHandle}{t('workspace:dmBotSettings.toAutomaticallyExtractVisualMechanics')}</p>
+          <p className="text-xs text-zinc-400">{t('workspace:dmBotSettings.forwardAnyPublicReelVia')}{botHandle}{' '}{t('workspace:dmBotSettings.toAutomaticallyExtractVisualMechanics')}</p>
         </div>
 
         {onOpenDmInbox && (
@@ -999,7 +999,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
                       <td className="py-1.5 px-2.5 max-w-[220px] truncate">
                         <span className="text-zinc-400">{log.sender_igsid || '—'}</span>
                         {log.matched_code && (
-                          <span className="ml-1.5 text-[#38bdf8]">{t('workspace:dmBotSettings.code')}{log.matched_code}</span>
+                          <span className="ml-1.5 text-[#f7f8f8]">{t('workspace:dmBotSettings.code')}{' '}{log.matched_code}</span>
                         )}
                         {log.matched_reel_url && (
                           <span className="ml-1.5 text-zinc-200" title={log.matched_reel_url}>{t('workspace:dmBotSettings.reel')}</span>
@@ -1551,7 +1551,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
 
       {simTab === 'pair' ? (
         <div className="space-y-3">
-          <p className="text-xs text-zinc-400">{t('workspace:dmBotSettings.click')}<strong className="text-zinc-200">{t('workspace:dmBotSettings.generateCode')}</strong>{' '}{t('workspace:dmBotSettings.inside')}{' '}
+          <p className="text-xs text-zinc-400">{t('workspace:dmBotSettings.click')}{' '}<strong className="text-zinc-200">{t('workspace:dmBotSettings.generateCode')}</strong>{' '}{t('workspace:dmBotSettings.inside')}{' '}
             <strong className="text-zinc-200">{t('workspace:dmBotSettings.dmInbox')}</strong>{t('workspace:dmBotSettings.pasteThe4DigitCode')}</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1824,7 +1824,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                 data-testid="ig-sim-byte-count"
                 className="font-mono text-[11px] text-[#38bdf8]"
               >
-                {simResult.outboundReplyBytes}{t('workspace:dmBotSettings.k1000Utf8Bytes')}</span>
+                {simResult.outboundReplyBytes}{' '}{t('workspace:dmBotSettings.k1000Utf8Bytes')}</span>
             )}
           </div>
 

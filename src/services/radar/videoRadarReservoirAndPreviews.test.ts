@@ -469,7 +469,9 @@ test('Media proxy routes return fast 404 on upstream 403/404 and include stale-w
     const expiredRes = await fetch(
       `${base}/api/media/image-proxy?url=${encodeURIComponent('https://scontent.cdninstagram.com/expired.jpg')}`
     );
-    assert.equal(expiredRes.status, 404);
+    assert.equal(expiredRes.status, 200);
+    assert.match(expiredRes.headers.get('content-type') || '', /^image\/svg\+xml/i);
+    assert.equal(expiredRes.headers.get('x-image-proxy-fallback'), 'placeholder');
 
     const okRes = await fetch(
       `${base}/api/board/image-proxy?url=${encodeURIComponent('https://scontent.cdninstagram.com/ok.jpg')}`

@@ -2718,7 +2718,9 @@
     "writeYourFirstVideoScript": "Écrivez votre premier script",
     "yourScriptLibrary": "Votre bibliothèque",
     "yourSpecificAngleSettings": "Angle et paramètres",
-    "zeroCostLiveSpokenCraftCheck": "Audit vocal gratuit — cliquez pour lancer l'audit complet (0 cr)"
+    "zeroCostLiveSpokenCraftCheck": "Audit vocal gratuit — cliquez pour lancer l'audit complet (0 cr)",
+    "duplicateScript": "Dupliquer le script",
+    "copySuffix": " (Copie)"
   },
   "sfxPackBar": {
     "alternateMatchesPerCueCheckTo": "Variantes par cue (cocher pour inclure dans le .zip)",

@@ -57,6 +57,11 @@ import {
   resolveDirectOpenDestination,
   type CreatedArtifactTarget,
 } from './utils/directCreatedOpen';
+import {
+  cloneScriptBlueprintForDuplicate,
+  sanitizeLegacyBoardOnboardingCopy,
+  sanitizeObsidianBoardAccentColor,
+} from './utils/qaWave3Helpers';
 import type { BriefReferenceReelInput, ScriptBriefMode } from './types/scriptBrief';
 import {
   DEFAULT_SUB_TABS,
@@ -918,15 +923,27 @@ function migrateLegacyAiBoard(board: AiBoard): AiBoard {
     ...board,
     title: migrateLegacyBrandText(board.title),
     description: migrateLegacyBrandText(board.description),
+    groups: Array.isArray(board.groups)
+      ? board.groups.map((g) => ({
+          ...g,
+          accentColor: sanitizeObsidianBoardAccentColor(g.accentColor),
+        }))
+      : board.groups,
     nodes: board.nodes.map((n) => ({
       ...n,
       title: migrateLegacyBrandText(n.title),
-      content: migrateLegacyBrandText(n.content),
+      content: sanitizeLegacyBoardOnboardingCopy(migrateLegacyBrandText(n.content)),
+      accentColor: sanitizeObsidianBoardAccentColor(n.accentColor),
+      ...(Array.isArray(n.highlights)
+        ? {
+            highlights: n.highlights.map((h) => sanitizeLegacyBoardOnboardingCopy(h)),
+          }
+        : {}),
       ...(n.chatMessages
         ? {
             chatMessages: n.chatMessages.map((m) => ({
               ...m,
-              text: migrateLegacyBrandText(m.text),
+              text: sanitizeLegacyBoardOnboardingCopy(migrateLegacyBrandText(m.text)),
             })),
           }
         : {}),
@@ -6615,6 +6632,26 @@ export default function App() {
     }
   };
 
+  const handleDuplicateScript = (sourceScript: ScriptBlueprint) => {
+    const copySuffix = translateFromActiveLanguage('studio:scriptStudio.copySuffix') || ' (Copy)';
+    const duplicated = cloneScriptBlueprintForDuplicate(sourceScript, copySuffix);
+    const nextScripts = [duplicated, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextScripts;
+    setSavedScripts(nextScripts);
+    openCreatedArtifactDirectly({
+      kind: 'script',
+      id: duplicated.id,
+    });
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        duplicated.id,
+        saveScriptToCloud(googleUser.uid, duplicated),
+        'Failed to save duplicated script to cloud.'
+      );
+    }
+  };
+
   const handleCreateProjectForFormat = (
     formatId: VideoRadarFormatId,
     _options?: { shelfId?: StudioShelfId }
@@ -8800,12 +8837,16 @@ export default function App() {
     persistAiBoardDebounced(board, true);
   };
 
-  const handleUpdateAiBoard = (boardId: string, updater: (prev: AiBoard) => AiBoard) => {
+  const handleUpdateAiBoard = (
+    boardId: string,
+    updater: (prev: AiBoard) => AiBoard,
+    options?: { immediate?: boolean }
+  ) => {
     setAiBoards((prev) =>
       prev.map((b) => {
         if (b.id !== boardId) return b;
         const updated = updater(b);
-        persistAiBoardDebounced(updated, false);
+        persistAiBoardDebounced(updated, Boolean(options?.immediate));
         return updated;
       })
     );
@@ -17432,6 +17473,8 @@ export default function App() {
                 onDismissCreateLaunchpad={() => setShowCreateLaunchpad(false)}
                 onOpenLibraryProjects={() => navigateWorkspace('vault', 'projects')}
                 onDeleteScript={handleDeleteScript}
+                onDuplicateScript={handleDuplicateScript}
+                aiAgentOpen={mrCopilotOpen}
                 onQuickGenerateScript={handleQuickGenerateScript}
                 onOpenGoogleDocsExport={(scriptId) => {
                   setDocsSelectedScriptId(scriptId);

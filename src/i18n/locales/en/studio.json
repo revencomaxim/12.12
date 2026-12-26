@@ -1277,7 +1277,9 @@
     "writeYourFirstVideoScript": "Write your first video script",
     "yourScriptLibrary": "Your Script Library",
     "yourSpecificAngleSettings": "Your Specific Angle / Settings",
-    "zeroCostLiveSpokenCraftCheck": "Zero-cost live spoken-craft check — click to run full 7-axis Pre-Flight Audit (0 cr)"
+    "zeroCostLiveSpokenCraftCheck": "Zero-cost live spoken-craft check — click to run full 7-axis Pre-Flight Audit (0 cr)",
+    "duplicateScript": "Duplicate Script",
+    "copySuffix": " (Copy)"
   },
   "sfxPackBar": {
     "alternateMatchesPerCueCheckTo": "Alternate Matches per Cue (check to include in .zip)",

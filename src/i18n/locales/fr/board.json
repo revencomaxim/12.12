@@ -491,7 +491,8 @@
     "zoomIn": "Zoom avant",
     "zoomIn2": "Zoom avant",
     "zoomOut": "Zoom arrière",
-    "zoomOut2": "Zoom arrière"
+    "zoomOut2": "Zoom arrière",
+    "focus": "Focus"
   },
   "chatNode": {
     "active": "actif",
@@ -2940,5 +2941,13 @@
     "planShootsLabel": "Planifier mes 3 prochains tournages sur la timeline cette semaine",
     "planShootsDetail": "Votre semaine à venir sur la timeline est disponible",
     "planShootsPrompt": "Analyse ma niche et aide-moi à planifier 3 tournages à fort impact sur mon calendrier cette semaine."
+  },
+  "guidedDefault": {
+    "inspirationNoteTitle": "Déposez votre idée ici",
+    "inspirationNoteContent": "Notez votre idée brute, collez un lien Instagram/TikTok/YouTube ou importez un extrait de référence dans ce groupe Inspiration.\n\nUtilisez la barre inférieure pour ajouter des notes, liens ou médias, cliquez sur Mindmap sur n'importe quelle carte pour développer des branches ou écrivez directement à la carte Agent IA.",
+    "inspirationHighlight1": "Collez un lien ou ajoutez des notes depuis la barre inférieure",
+    "inspirationHighlight2": "Sélectionnez une carte pour générer des branches Mindmap",
+    "inspirationHighlight3": "Tapez /done dans le chat pour créer un post prêt",
+    "agentWelcomeText": "**Tableau stratégique {{brandName}} prêt**\n\n**Étape 1 · Inspiration** et **Étape 2 · Mon activité** sont connectés à ce chat.\n\n• Déposez votre idée, lien ou clip dans **Inspiration**, ou ajoutez de nouvelles cartes depuis la barre inférieure.\n• Sélectionnez une note et cliquez sur **Mindmap** pour explorer des angles, ou demandez-moi directement des accroches et scripts.\n• Une fois votre script ou post terminé, tapez `/done` pour créer votre carte **Post prêt** pour Content Studio."
   }
 }

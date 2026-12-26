@@ -586,6 +586,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     localCount: number;
     lane: UniversalSearchLane;
     intent: string;
+    isZeroMatch?: boolean;
   } | null>(null);
   const [matchedCreators, setMatchedCreators] = useState<UniversalSearchCreatorMatch[]>([]);
   const [previewingCreatorHandle, setPreviewingCreatorHandle] = useState<string | null>(null);
@@ -3153,7 +3154,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             ? data.local_count
             : Math.max(0, foundReels.length - serverLiveCount);
 
-        if (newlyAddedCodes.length > 0) {
+        const serverIsZeroMatch =
+          Boolean(data.isZeroMatch) || (foundReels.length === 0 && foundCreators.length === 0);
+        const effectiveFoundReels = serverIsZeroMatch ? [] : foundReels;
+        const effectiveFoundCreators = serverIsZeroMatch ? [] : foundCreators;
+        const effectiveTotalMatch = serverIsZeroMatch ? 0 : totalMatch;
+        const effectiveServerHasMore = serverIsZeroMatch ? false : serverHasMore;
+
+        if (!serverIsZeroMatch && newlyAddedCodes.length > 0) {
           setNewShortcodes(() => {
             const next: Record<string, boolean> = {};
             for (const code of newlyAddedCodes) next[code] = true;
@@ -3163,18 +3171,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setNewShortcodes({});
         }
 
-        reelsRef.current = foundReels;
-        setReels(foundReels);
+        reelsRef.current = effectiveFoundReels;
+        setReels(effectiveFoundReels);
         laneStateRef.current = nextLaneState;
         setLaneState(nextLaneState);
-        setMatchedCreators(foundCreators);
+        setMatchedCreators(effectiveFoundCreators);
         setActiveMode('search');
         setActiveSearchQuery(q);
-        setTotalMatching(totalMatch);
-        setNextDbOffset(foundReels.length);
+        setTotalMatching(effectiveTotalMatch);
+        setNextDbOffset(effectiveFoundReels.length);
         setHasMoreLocal(false);
-        setHasMoreSearch(serverHasMore);
-        setCanFetchMoreLive(serverHasMore);
+        setHasMoreSearch(effectiveServerHasMore);
+        setCanFetchMoreLive(effectiveServerHasMore);
         setLivePage(
           typeof data.next_live_page === 'number'
             ? data.next_live_page
@@ -3188,13 +3196,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               ? data.cached_count
               : typeof data.cachedCount === 'number'
                 ? data.cachedCount
-                : totalMatch,
-          totalMatching: totalMatch,
+                : effectiveTotalMatch,
+          totalMatching: effectiveTotalMatch,
           creditsUsed: typeof data.creditsUsed === 'number' ? data.creditsUsed : 0,
-          newlyAddedCount: newlyAddedCodes.length,
+          newlyAddedCount: serverIsZeroMatch ? 0 : newlyAddedCodes.length,
           livePageShown: requestedLivePage,
-          liveCount: serverLiveCount,
-          localCount: serverLocalCount,
+          liveCount: serverIsZeroMatch ? 0 : serverLiveCount,
+          localCount: serverIsZeroMatch ? 0 : serverLocalCount,
           lane: nextLaneState.lane || 'popular',
           intent:
             typeof data.resolved_scope === 'string'
@@ -3202,6 +3210,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               : typeof data.intent === 'string'
                 ? data.intent
                 : 'topic',
+          isZeroMatch: serverIsZeroMatch,
         });
         if (data.keyExhausted || data.rateLimited) {
           const isRateLimited = Boolean(data.rateLimited);
@@ -7811,10 +7820,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data-testid="videoradar-language-filter-badge"
                   onClick={() => setShowFiltersPanel(true)}
                   title={tUi('explore:auto.feedLanguageClickToSwitch', { v1: radarLanguagePillLabel })}
-                  className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] max-w-[185px] px-2.5 rounded-[8px] border border-white/[0.09] hover:border-white/[0.18] bg-[#111215] text-[11px] font-mono text-[#d0d6e0] hover:text-[#f7f8f8] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] max-w-[260px] lg:max-w-none px-2.5 rounded-[8px] border border-white/[0.09] hover:border-white/[0.18] bg-[#111215] text-[11px] font-mono text-[#d0d6e0] hover:text-[#f7f8f8] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                 >
-                  <Globe className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
-                  <span className="truncate">{radarLanguagePillLabel}</span>
+                  <Globe className="w-3.5 h-3.5 text-[#8a8f98] shrink-0" />
+                  <span>{radarLanguagePillLabel}</span>
                 </button>
 
                 <button
@@ -8529,19 +8538,59 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               )}
             </div>
           </div>
+        ) : filteredReels.length === 0 && isSearchActive && matchedCreators.length === 0 ? (
+          <div
+            data-testid="videoradar-zero-match-empty-state"
+            className="rounded-xl border border-[#191a1f] bg-[#111215] p-8 sm:p-10 text-center"
+          >
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#191a1f] bg-[#08090a] text-[#8a8f98]">
+              <Search className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-[15px] font-semibold text-[#f7f8f8]">
+              {tUi('explore:reelsResearchFeed.zeroMatchTitle', {
+                query: activeSearchQuery ?? universalQuery.trim(),
+              })}
+            </h3>
+            <p className="mt-1.5 mx-auto max-w-md text-[13px] text-[#8a8f98]">
+              {tUi('explore:reelsResearchFeed.zeroMatchDesc')}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                data-testid="videoradar-zero-match-reset-btn"
+                onClick={handleExitSearchMode}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] px-4 py-2 text-[12px] font-semibold text-[#08090a] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{tUi('explore:reelsResearchFeed.resetSearch')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="videoradar-zero-match-explore-popular-btn"
+                onClick={() => {
+                  handleExitSearchMode();
+                  setSortBy('views');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-lg bg-[#191a1f] hover:bg-[#23252d] border border-white/15 px-4 py-2 text-[12px] font-medium text-[#f7f8f8] transition-colors cursor-pointer"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                <span>{tUi('explore:reelsResearchFeed.explorePopular')}</span>
+              </button>
+            </div>
+          </div>
         ) : filteredReels.length === 0 ? (
           <div
             data-testid="videoradar-filter-empty-state"
-            className="rounded-[10px] border border-dashed border-[#222B35] bg-[#13181E] p-8 sm:p-10 text-center"
+            className="rounded-xl border border-dashed border-[#191a1f] bg-[#111215] p-8 sm:p-10 text-center"
           >
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#222B35] bg-[#0B0E11] text-[#8D99A6]">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-[#191a1f] bg-[#08090a] text-[#8a8f98]">
               {isBatchingMore || isAutoScoutingInitial || coldStartSeeding ? (
-                <Loader2 className="h-5 w-5 animate-spin text-[#38bdf8]" />
+                <Loader2 className="h-5 w-5 animate-spin text-[#f7f8f8]" />
               ) : (
                 <Film className="h-5 w-5" />
               )}
             </div>
-            <h3 className="mt-4 text-[15px] font-semibold text-[#F3F5F7]">
+            <h3 className="mt-4 text-[15px] font-semibold text-[#f7f8f8]">
               {isBatchingMore || isAutoScoutingInitial || coldStartSeeding
                 ? tUi('explore:auto.scoutingFreshNicheVideos')
                 : isSearchActive && matchedCreators.length > 0
@@ -8564,7 +8613,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                                   ? tUi('explore:auto.scoutingMoreMatchingReels')
                                   : tUi('explore:auto.startBuildingYourReelsResearch')}
             </h3>
-            <p className="mt-1.5 mx-auto max-w-md text-[13px] text-[#8D99A6]">
+            <p className="mt-1.5 mx-auto max-w-md text-[13px] text-[#8a8f98]">
               {isBatchingMore || isAutoScoutingInitial || coldStartSeeding
                 ? tUi('explore:auto.automaticallyPullingVerifiedCreatorsAnd')
                 : isSearchActive && matchedCreators.length > 0
@@ -8591,7 +8640,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="button"
                   onClick={() => submitUniversalSearch(universalQuery, universalScope, { live: true })}
                   disabled={isLoadingInitial}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] px-4 py-2 text-[12px] font-semibold text-[#08090a] disabled:opacity-50 cursor-pointer"
                 >
                   <Search className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.search2')}{universalQuery.trim()}{"”"}{' '}</button>
               )}
@@ -8609,7 +8658,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     })
                   }
                   disabled={isLoadingInitial}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#38bdf8] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] px-4 py-2 text-[12px] font-semibold text-[#08090a] disabled:opacity-50 cursor-pointer"
                 >
                   <Search className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.pullMore2')}{' '}</button>
               )}
@@ -8618,7 +8667,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="button"
                   data-testid="videoradar-empty-clear-search-btn"
                   onClick={handleExitSearchMode}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#38bdf8] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-lg bg-[#191a1f] border border-white/15 hover:border-white/30 px-4 py-2 text-[12px] font-medium text-[#f7f8f8] cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />{tUi('explore:reelsResearchFeed.clearSearch')}{' '}</button>
               )}

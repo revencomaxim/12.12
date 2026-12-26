@@ -72,7 +72,7 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
       <div
         role="group"
         aria-label={t('visual:stageComposition.quickFramingPresets')}
-        className="grid grid-cols-2 2xl:grid-cols-4 gap-1.5"
+        className="grid grid-cols-2 2xl:grid-cols-4 gap-1.5 min-w-0"
       >
         {VISUAL_COMPOSITION_PRESETS.map((preset) => {
           const isActive = activePresetId === preset.id;
@@ -84,18 +84,18 @@ export const VisualStageCompositionBar: React.FC<VisualStageCompositionBarProps>
               aria-pressed={isActive}
               title={t(`visual:presets.${preset.id}.hint`)}
               onClick={() => onApplyPreset(preset.id)}
-              className={`min-h-[44px] md:min-h-[36px] px-2.5 py-1.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-1.5 min-w-0 overflow-hidden ${
+              className={`min-h-[44px] md:min-h-[36px] px-2.5 py-1.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-1.5 min-w-0 ${
                 isActive
-                  ? 'bg-[#38bdf8]/12 border-[#38bdf8]/40 text-[#f7f8f8]'
+                  ? 'bg-[#191a1f] border-white/[0.28] text-[#f7f8f8]'
                   : 'bg-[#111215] border-white/[0.09] hover:border-white/[0.18] text-[#d0d6e0] hover:text-[#f7f8f8]'
               }`}
             >
               <LayoutGrid
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isActive ? 'text-[#38bdf8]' : 'text-[#8a8f98]'
+                  isActive ? 'text-[#f7f8f8]' : 'text-[#8a8f98]'
                 }`}
               />
-              <span className="text-xs font-medium truncate">{t(`visual:presets.${preset.id}.label`)}</span>
+              <span className="text-[11px] sm:text-xs font-medium leading-tight line-clamp-2">{t(`visual:presets.${preset.id}.label`)}</span>
             </button>
           );
         })}

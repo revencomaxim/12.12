@@ -2949,7 +2949,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
           <span className="w-px h-4 bg-[#191a1f] shrink-0" aria-hidden="true" />
 
           {/* Deck Switcher + Inline Rename */}
-          <div className="flex items-center gap-1 min-w-0">
+          <div className="flex items-center gap-1 min-w-0 flex-1 max-w-[160px] lg:max-w-[220px] xl:max-w-[300px]">
             {isEditingDeckTitle || !onSelectDeck || allDecks.length <= 1 ? (
               <input
                 type="text"
@@ -2967,11 +2967,11 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   onSaveDeck({ ...deck, title: e.target.value, updatedAt: new Date().toISOString() })
                 }
                 placeholder={tVis('visual:photoCarousel.untitledCarousel')}
-                className="px-2 py-1 text-xs font-medium text-[#f7f8f8] bg-[#111215] border border-[#191a1f] rounded-lg min-w-[160px] md:max-w-[220px] xl:max-w-[300px] focus:outline-none focus:border-[#38bdf8] truncate"
+                className="px-2 py-1 text-xs font-medium text-[#f7f8f8] bg-[#111215] border border-[#191a1f] rounded-lg min-w-0 flex-1 w-full focus:outline-none focus:border-white/40 truncate"
               />
             ) : (
               <div
-                className="min-w-[160px] md:max-w-[220px] xl:max-w-[300px]"
+                className="min-w-0 flex-1 w-full"
                 title={deck.title || tVis('visual:auto.untitledCarousel')}
               >
                 <ObsidianSelect
@@ -3007,7 +3007,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 onClick={() => setIsEditingDeckTitle((v) => !v)}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                   isEditingDeckTitle
-                    ? 'bg-[#191a1f] border-[#38bdf8]/40 text-[#38bdf8]'
+                    ? 'bg-[#191a1f] border-white/30 text-[#f7f8f8]'
                     : 'bg-transparent border-transparent text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#111215]'
                 }`}
               >
@@ -3019,10 +3019,10 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
           <span className="w-px h-4 bg-[#191a1f] shrink-0" aria-hidden="true" />
 
           {/* Compact Slide & Layout Status */}
-          <div className="flex items-center gap-1.5 px-1 shrink-0">
+          <div className="flex items-center gap-1.5 px-1.5 shrink-0">
             <span
               data-testid="carousel-desktop-slide-number"
-              className="font-mono text-[11px] font-semibold text-[#f7f8f8] tabular-nums whitespace-nowrap"
+              className="font-mono text-[11px] font-semibold text-[#f7f8f8] tabular-nums whitespace-nowrap shrink-0"
             >
               {String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
               {String(deck.slides.length).padStart(2, '0')}
@@ -3426,7 +3426,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
             data-testid="carousel-canvas-slide-number"
             className="font-mono text-[11px] font-semibold text-[#f7f8f8] tabular-nums whitespace-nowrap"
           >
-            {tVis('visual:photoCarousel.slide')}
+            {tVis('visual:photoCarousel.slide')}{' '}
             {String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
             {String(deck.slides.length).padStart(2, '0')}
           </span>
@@ -3604,24 +3604,44 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
       {(() => {
         const previewCanvasInner = (
           <>
-            {/* Mobile (< 768px) Top Status / Error Pill — strictly preserved */}
+            {/* Mobile (< 768px) Top Status / Validation Alert — wraps 2+ lines cleanly with separate dismiss column & Upload Photos recovery CTA */}
             {(aiError || aiStatus || exportToast) && (
               <div
+                data-testid="carousel-mobile-status-alert"
                 className={`md:hidden absolute ${
                   isPreviewExpanded ? 'top-3' : 'top-1.5'
-                } left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3 py-1 rounded-full bg-[#0A141B]/95 border ${
-                  aiError ? 'border-[#F87171]/60' : 'border-[#2BB3C0]/45'
-                } shadow-lg flex items-center gap-2 text-[11px] backdrop-blur-xl`}
+                } left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-[366px] px-3 py-2 rounded-xl bg-[#111215]/95 border ${
+                  aiError ? 'border-[#F87171]/60' : 'border-white/15'
+                } shadow-[0_12px_32px_rgba(0,0,0,0.75)] grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-[11px] backdrop-blur-xl`}
               >
-                {aiError ? (
-                  <p role="alert" className="text-[#FCA5A5] truncate">
-                    {aiError}
-                  </p>
-                ) : (
-                  <p role="status" className="text-[#7DE3ED] truncate">
-                    {exportToast || aiStatus}
-                  </p>
-                )}
+                <div className="min-w-0 space-y-1.5">
+                  {aiError ? (
+                    <>
+                      <p role="alert" className="text-[#FCA5A5] whitespace-normal break-words leading-snug">
+                        {aiError}
+                      </p>
+                      {!activePhotoUrl && (
+                        <button
+                          type="button"
+                          data-testid="carousel-error-upload-photos-btn"
+                          onClick={() => {
+                            setAiError(null);
+                            replaceTargetIndexRef.current = safeSlideIdx;
+                            bulkUploadInputRef.current?.click();
+                          }}
+                          className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-[11px] font-semibold cursor-pointer"
+                        >
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span>{tVis('visual:photoCarousel.uploadPhotosAction')}</span>
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <p role="status" className="text-[#f7f8f8] whitespace-normal break-words leading-snug">
+                      {exportToast || aiStatus}
+                    </p>
+                  )}
+                </div>
                 <button
                   type="button"
                   aria-label={tVis('visual:photoCarousel.dismissNotice')}
@@ -3630,7 +3650,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                     setAiStatus(null);
                     setExportToast(null);
                   }}
-                  className="text-[#7D939E] hover:text-[#F1F5F6] shrink-0 cursor-pointer"
+                  className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] shrink-0 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -3643,13 +3663,13 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               createPortal(
                 <div
                   data-testid="carousel-desktop-status-toast"
-                  className={`hidden md:flex fixed bottom-5 right-5 z-[85] max-w-md px-3.5 py-2 rounded-xl bg-[#0D1016]/95 border ${
-                    aiError ? 'border-[#F87171]/60' : 'border-[#38bdf8]/40'
+                  className={`hidden md:flex fixed bottom-5 right-5 z-[85] max-w-md px-3.5 py-2 rounded-xl bg-[#111215]/95 border ${
+                    aiError ? 'border-[#F87171]/60' : 'border-white/15'
                   } shadow-[0_16px_48px_rgba(0,0,0,0.72)] items-center gap-2.5 text-xs backdrop-blur-xl`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      aiError ? 'bg-[#F87171]' : 'bg-[#38bdf8]'
+                      aiError ? 'bg-[#F87171]' : 'bg-[#ffffff]'
                     }`}
                   />
                   {aiError ? (
@@ -3783,55 +3803,33 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 )
               ) : activeDesign.appliedPresetId?.startsWith('layout-') ? (
                 <div
-                  className="absolute inset-0"
+                  className="absolute inset-0 pointer-events-none"
                   style={{
                     background:
                       activeDesign.backgroundColor && activeDesign.backgroundColor !== '#070B0E'
                         ? activeDesign.backgroundColor
-                        : 'radial-gradient(circle at 50% 25%, #16222B 0%, #091015 62%, #05080B 100%)',
+                        : 'radial-gradient(circle at 50% 25%, #16181f 0%, #0d0e12 62%, #08090a 100%)',
                   }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      replaceTargetIndexRef.current = safeSlideIdx;
-                      singleUploadInputRef.current?.click();
-                    }}
-                    className="absolute bottom-3 right-3 z-30 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0B141A]/90 hover:bg-[#13222C] border border-[#2BB3C0]/55 rounded shadow cursor-pointer"
-                  >
-                    <ImagePlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    <span>{tVis('visual:photoCarousel.addPhoto')}</span>
-                  </button>
-                </div>
+                />
               ) : (
                 <div
-                  className={`absolute inset-0 flex flex-col items-center gap-1.5 px-4 text-center ${
+                  className={`absolute inset-0 pointer-events-none flex flex-col items-center gap-1.5 px-4 text-center ${
                     activeDesign.scrim.type === 'mid-fade-top'
                       ? 'justify-end pb-8'
                       : 'justify-start pt-5 sm:pt-8'
                   }`}
                   style={{
                     background: activeDesign.scrim.type.startsWith('mid-')
-                      ? 'linear-gradient(165deg, #2B3B47 0%, #18232B 52%, #0D1419 100%)'
+                      ? 'linear-gradient(165deg, #1b1d24 0%, #111215 52%, #08090a 100%)'
                       : activeDesign.backgroundColor
                         ? activeDesign.backgroundColor
-                        : 'linear-gradient(to bottom, #111B22, #070B0E)',
+                        : 'linear-gradient(to bottom, #111215, #08090a)',
                   }}
                 >
-                  <ImagePlus className="w-5 h-5 text-[#9FB3BE]" />
-                  <p className="text-[11px] sm:text-xs text-[#E2EBEE]/85 max-w-[230px] leading-snug">
+                  <ImagePlus className="w-5 h-5 text-[#8a8f98]/60" />
+                  <p className="text-[11px] sm:text-xs text-[#8a8f98] max-w-[230px] leading-snug">
                     {tVis('visual:photoCarousel.useSlidesBelowOrUpload', { number: safeSlideIdx + 1 })}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      replaceTargetIndexRef.current = safeSlideIdx;
-                      singleUploadInputRef.current?.click();
-                    }}
-                    className="mt-0.5 px-2.5 py-1 text-[11px] font-medium text-[#F1F5F6] bg-[#101C23]/95 hover:bg-[#192B36] border border-[#2BB3C0]/70 rounded shadow cursor-pointer"
-                  >
-                    {tVis('visual:photoCarousel.uploadPhotoSlide', { number: safeSlideIdx + 1 })}
-                  </button>
                 </div>
               )}
 
@@ -4252,13 +4250,17 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   className="fixed inset-0 z-[95] flex flex-col bg-[#07090D]/95 backdrop-blur-xl overflow-hidden"
                 >
                   <div className="shrink-0 px-6 py-4 px-safe pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-3">
-                    <span className="px-3 py-1.5 rounded-xl bg-[#0D1016]/90 backdrop-blur-xl border border-white/[0.1] font-mono text-xs font-semibold text-[#F8FAFC] truncate">{tVis('visual:photoCarousel.slide')}{String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
-                      {String(deck.slides.length).padStart(2, '0')}{tVis('visual:photoCarousel.dragTextDirectly')}</span>
+                    <span className="px-3 py-1.5 rounded-xl bg-[#111215]/90 backdrop-blur-xl border border-white/[0.1] font-mono text-xs font-semibold text-[#f7f8f8] truncate">
+                      {tVis('visual:photoCarousel.slide')}{' '}
+                      {String(activeSlide?.slideNumber ?? safeSlideIdx + 1).padStart(2, '0')}/
+                      {String(deck.slides.length).padStart(2, '0')}{' '}
+                      {tVis('visual:photoCarousel.dragTextDirectly')}
+                    </span>
                     <button
                       type="button"
                       data-testid="carousel-collapse-preview-btn"
                       onClick={() => setIsPreviewExpanded(false)}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-[#38bdf8] hover:bg-sky-400 text-[#070B0E] text-xs font-semibold cursor-pointer shadow-lg shrink-0"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer shadow-lg shrink-0"
                     >
                       <Minimize2 className="w-3.5 h-3.5" />
                       <span>{tVis('visual:photoCarousel.done')}</span>
@@ -4275,13 +4277,35 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
         }
 
         return (
-          <div
-            ref={stageContainerRef}
-            data-testid="carousel-live-preview-stage"
-            data-expanded="false"
-            className="flex-1 min-h-0 relative flex items-center justify-center overflow-hidden px-1.5 sm:px-6 py-1 sm:py-2 bg-[radial-gradient(circle_at_50%_40%,#0E1820_0%,#060A0D_78%)] md:bg-[radial-gradient(circle_at_50%_46%,rgba(56, 189, 248,0.045)_0%,rgba(43,179,192,0.032)_28%,rgba(11,13,16,0)_66%)]"
-          >
-            {previewCanvasInner}
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#08090a]">
+            {/* Collision-free Empty-Photo Upload Bar rendered OUTSIDE the canvas so editable text layers never block taps */}
+            {!activePhotoUrl && (
+              <div
+                data-testid="carousel-empty-photo-upload-bar"
+                className="shrink-0 px-3 py-1.5 border-b border-[#191a1f] bg-[#111215] flex items-center justify-center gap-2 z-20"
+              >
+                <button
+                  type="button"
+                  data-testid="carousel-empty-photo-upload-btn"
+                  onClick={() => {
+                    replaceTargetIndexRef.current = safeSlideIdx;
+                    singleUploadInputRef.current?.click();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[32px] px-3.5 py-1.5 rounded-lg bg-[#ffffff] hover:bg-[#e5e7eb] text-[#08090a] text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tVis('visual:photoCarousel.uploadPhotoSlide', { number: safeSlideIdx + 1 })}</span>
+                </button>
+              </div>
+            )}
+            <div
+              ref={stageContainerRef}
+              data-testid="carousel-live-preview-stage"
+              data-expanded="false"
+              className="flex-1 min-h-0 relative flex items-center justify-center overflow-hidden px-1.5 sm:px-6 py-1 sm:py-2 bg-[#08090a]"
+            >
+              {previewCanvasInner}
+            </div>
           </div>
         );
       })()}

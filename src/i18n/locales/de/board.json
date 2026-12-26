@@ -491,7 +491,8 @@
     "zoomIn": "Hineinzoomen",
     "zoomIn2": "Hineinzoomen",
     "zoomOut": "Herauszoomen",
-    "zoomOut2": "Herauszoomen"
+    "zoomOut2": "Herauszoomen",
+    "focus": "Fokus"
   },
   "chatNode": {
     "active": "aktiv",
@@ -2940,5 +2941,13 @@
     "planShootsLabel": "Meine nächsten 3 Drehs für diese Woche einplanen",
     "planShootsDetail": "Deine kommende Timeline-Woche ist noch frei",
     "planShootsPrompt": "Sieh dir meine Nische an und plane 3 starke Drehs in meiner Content-Timeline für diese Woche."
+  },
+  "guidedDefault": {
+    "inspirationNoteTitle": "Idee hier ablegen",
+    "inspirationNoteContent": "Schreibe deine Rohidee, füge einen Instagram-/TikTok-/YouTube-Link ein oder lade einen Referenzclip in diese Inspirationsgruppe hoch.\n\nNutze die untere Werkzeugleiste für Notizen, Links oder Medien, klicke auf Mindmap bei einer Karte für neue Zweige oder schreibe direkt an die KI-Agenten-Karte.",
+    "inspirationHighlight1": "Link einfügen oder Notizen über die untere Leiste hinzufügen",
+    "inspirationHighlight2": "Beliebige Karte wählen, um Mindmap-Zweige zu erstellen",
+    "inspirationHighlight3": "/done im Chat tippen, um einen fertigen Beitrag zu erstellen",
+    "agentWelcomeText": "**{{brandName}} Strategie-Board bereit**\n\n**Schritt 1 · Inspiration** und **Schritt 2 · Mein Business & Angebot** sind mit diesem Chat verbunden.\n\n• Lege deine Idee, deinen Link oder Clip in **Inspiration** ab oder füge über die untere Leiste neue Karten hinzu.\n• Wähle eine Notiz und klicke auf **Mindmap**, um Blickwinkel aufzufächern, oder bitte mich direkt um Hooks und Skripte.\n• Wenn dein Skript oder Beitrag fertig ist, tippe `/done`, um deine **Fertiger Beitrag**-Karte für das Content Studio zu erstellen."
   }
 }

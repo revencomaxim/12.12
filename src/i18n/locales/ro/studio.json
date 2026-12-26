@@ -2718,7 +2718,9 @@
     "writeYourFirstVideoScript": "Scrie primul tău scenariu video",
     "yourScriptLibrary": "Biblioteca ta de scenarii",
     "yourSpecificAngleSettings": "Unghiul și setările tale",
-    "zeroCostLiveSpokenCraftCheck": "Verificare gratuită a fluxului vorbit — dă click pentru auditul complet pe 7 axe (0 cr)"
+    "zeroCostLiveSpokenCraftCheck": "Verificare gratuită a fluxului vorbit — dă click pentru auditul complet pe 7 axe (0 cr)",
+    "duplicateScript": "Duplică scenariul",
+    "copySuffix": " (Copie)"
   },
   "sfxPackBar": {
     "alternateMatchesPerCueCheckTo": "Variante per cue (bifează pentru a include în .zip)",

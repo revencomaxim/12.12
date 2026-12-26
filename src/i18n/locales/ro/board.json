@@ -491,7 +491,8 @@
     "zoomIn": "Mărește",
     "zoomIn2": "Mărește",
     "zoomOut": "Micșorează",
-    "zoomOut2": "Micșorează"
+    "zoomOut2": "Micșorează",
+    "focus": "Focalizare"
   },
   "chatNode": {
     "active": "activ",
@@ -2940,5 +2941,13 @@
     "planShootsLabel": "Planifică următoarele 3 filmări în Timeline-ul săptămânii",
     "planShootsDetail": "Săptămâna viitoare din Timeline este încă liberă",
     "planShootsPrompt": "Analizează nișa mea și ajută-mă să programez 3 filmări de impact în Timeline-ul meu de conținut pentru această săptămână."
+  },
+  "guidedDefault": {
+    "inspirationNoteTitle": "Pune ideea ta aici",
+    "inspirationNoteContent": "Scrie ideea ta brută, lipește un link Instagram/TikTok/YouTube sau încarcă un clip de referință în acest grup de Inspirație.\n\nFolosește bara de jos pentru a adăuga notițe, linkuri sau media, apasă Mindmap pe orice card pentru a extinde ramuri sau scrie direct cardului Agent AI.",
+    "inspirationHighlight1": "Lipește un link sau adaugă notițe din bara de jos",
+    "inspirationHighlight2": "Selectează orice card pentru a genera ramuri Mindmap",
+    "inspirationHighlight3": "Scrie /done în chat pentru a crea o postare gata de publicat",
+    "agentWelcomeText": "**Tabloul de strategie {{brandName}} este gata**\n\n**Pasul 1 · Inspirație** și **Pasul 2 · Afacerea mea** sunt conectate la acest chat.\n\n• Adaugă ideea, linkul sau clipul tău în **Inspirație** sau creează carduri noi din bara de jos.\n• Selectează orice notiță și apasă **Mindmap** pentru a dezvolta unghiuri noi sau cere-mi direct hook-uri și scenarii.\n• Când terminăm scenariul sau postarea, scrie `/done` pentru a crea cardul **Postare gata** pentru Content Studio."
   }
 }

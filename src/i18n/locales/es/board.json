@@ -491,7 +491,8 @@
     "zoomIn": "Acercar",
     "zoomIn2": "Acercar",
     "zoomOut": "Alejar",
-    "zoomOut2": "Alejar"
+    "zoomOut2": "Alejar",
+    "focus": "Enfocar"
   },
   "chatNode": {
     "active": "activo",
@@ -2940,5 +2941,13 @@
     "planShootsLabel": "Planifica y programa mis próximos 3 rodajes en la línea de esta semana",
     "planShootsDetail": "Tu próxima semana en la línea de tiempo está libre",
     "planShootsPrompt": "Revisa mi nicho y ayúdame a programar 3 rodajes de alto impacto en mi calendario esta semana."
+  },
+  "guidedDefault": {
+    "inspirationNoteTitle": "Deja tu idea aquí",
+    "inspirationNoteContent": "Escribe tu idea inicial, pega un enlace de Instagram/TikTok/YouTube o sube un clip de referencia en este grupo de Inspiración.\n\nUsa la barra inferior para añadir notas, enlaces o archivos, pulsa Mindmap en cualquier tarjeta para expandir ramas o escribe directamente a la tarjeta del Agente IA.",
+    "inspirationHighlight1": "Pega un enlace o añade notas desde la barra inferior",
+    "inspirationHighlight2": "Selecciona cualquier tarjeta para generar ramas de Mindmap",
+    "inspirationHighlight3": "Escribe /done en el chat para crear una publicación lista",
+    "agentWelcomeText": "**Tablero de estrategia de {{brandName}} listo**\n\n**Paso 1 · Inspiración** y **Paso 2 · Mi negocio** están conectados a este chat.\n\n• Añade tu idea, enlace o clip en **Inspiración** o crea nuevas tarjetas desde la barra inferior.\n• Selecciona cualquier nota y pulsa **Mindmap** para abrir nuevos ángulos, o pídeme directamente ganchos y guiones.\n• Cuando terminemos tu guion o publicación, escribe `/done` para crear tu tarjeta **Publicación lista** para Content Studio."
   }
 }

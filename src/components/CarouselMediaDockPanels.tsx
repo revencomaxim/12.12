@@ -302,8 +302,8 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                   }
                   className={`py-1 px-1 text-[10px] rounded border cursor-pointer whitespace-nowrap truncate ${
                     activeDesign.scrim.type === item.id
-                      ? 'bg-[#13222B] text-[#F1F5F6] border-[#2BB3C0] font-semibold'
-                      : 'bg-[#0D1418] text-[#8CA0AB] border-[#1E2E37] hover:text-[#F1F5F6]'
+                      ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+                      : 'bg-[#111215] text-[#8a8f98] border-[#191a1f] hover:text-[#f7f8f8]'
                   }`}
                 >
                   {item.label}
@@ -312,9 +312,9 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             </div>
 
             <div>
-              <div className="flex justify-between text-[11px] text-[#8CA0AB] mb-1">
+              <div className="flex justify-between text-[11px] text-[#8a8f98] mb-1">
                 <span>{t('visual:carouselMedia.scrimStrength')}</span>
-                <span className="font-mono tabular-nums text-[#D7E2E7]">
+                <span className="font-mono tabular-nums text-[#f7f8f8]">
                   {Math.round(activeDesign.scrim.opacity * 100)}%
                 </span>
               </div>
@@ -331,7 +331,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     scrim: { ...prev.scrim, opacity: Number(e.target.value) },
                   }))
                 }
-                className="w-full accent-[#38bdf8]"
+                className="w-full accent-[#ffffff]"
               />
             </div>
           </div>
@@ -378,15 +378,15 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     filmGrain: Number(e.target.value),
                   }))
                 }
-                className="w-full accent-[#2BB3C0]"
+                className="w-full accent-[#ffffff]"
               />
             </div>
 
             {/* Visual Badges & Progress Indicators */}
-            <div className="p-2.5 rounded-md bg-[#080D11] border border-[#1A2830] space-y-2">
+            <div className="p-2.5 rounded-md bg-[#111215] border border-[#191a1f] space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-[#A2B3BC]">{t('visual:carouselMedia.badgesAmpProgressIndicators')}</span>
-                <span className="font-mono text-[10px] text-[#7D939E]">
+                <span className="text-[11px] font-semibold text-[#d0d6e0]">{t('visual:carouselMedia.badgesAmpProgressIndicators')}</span>
+                <span className="font-mono text-[10px] text-[#8a8f98]">
                   {(activeDesign.badges ?? []).length}/4
                 </span>
               </div>
@@ -402,8 +402,8 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       onClick={() => onAddBadge(preset.kind)}
                       className={`px-2 py-1 text-[10px] font-mono rounded border cursor-pointer disabled:opacity-45 ${
                         exists
-                          ? 'bg-[#12212A] text-[#7DE3ED] border-[#2BB3C0]/60'
-                          : 'bg-[#0D1418] text-[#D7E2E7] border-[#24353F] hover:border-[#2BB3C0]'
+                          ? 'bg-[#191a1f] text-[#f7f8f8] border-white/30'
+                          : 'bg-[#08090a] text-[#d0d6e0] border-[#191a1f] hover:border-white/30'
                       }`}
                     >
                       {exists ? `✓ ${preset.buttonLabel}` : `+ ${preset.buttonLabel}`}
@@ -477,16 +477,16 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                   <button
                     type="button"
                     onClick={onAutoFixVisibility}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium text-[#E2EBEE] bg-[#121D24] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium text-[#f7f8f8] bg-[#111215] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer"
                   >
-                    <Wand2 className="w-3 h-3 text-[#2BB3C0]" />{t('visual:carouselMedia.visibility')}</button>
+                    <Wand2 className="w-3 h-3 text-[#d0d6e0]" />{t('visual:carouselMedia.visibility')}</button>
                   <button
                     type="button"
                     onClick={onToggleSafeZones}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded border cursor-pointer ${
                       showSafeZones
-                        ? 'bg-[#2BB3C0]/20 text-[#7DE3ED] border-[#2BB3C0]'
-                        : 'bg-[#0D1418] text-[#8CA0AB] border-[#1E2E37]'
+                        ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+                        : 'bg-[#111215] text-[#8a8f98] border-[#191a1f]'
                     }`}
                   >
                     {showSafeZones ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}{t('visual:carouselMedia.guides')}</button>
@@ -494,7 +494,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     <button
                       type="button"
                       onClick={onQuickFixActiveLayout}
-                      className="px-2 py-0.5 text-[10px] font-semibold text-[#070B0E] bg-[#38bdf8] rounded cursor-pointer"
+                      className="px-2 py-0.5 text-[10px] font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded cursor-pointer"
                     >{t('visual:carouselMedia.fix')}{activeLayoutIssueCount})
                     </button>
                   )}
@@ -508,7 +508,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     type="button"
                     aria-label={t('visual:carouselMedia.moveTextUp')}
                     onClick={() => onUpdateActiveLayer({ y: Math.max(6, activeLayer.y - 2) })}
-                    className="p-1.5 flex items-center justify-center bg-[#0D1418] border border-[#24353F] rounded text-[#D7E2E7] cursor-pointer"
+                    className="p-1.5 flex items-center justify-center bg-[#111215] border border-[#191a1f] rounded text-[#f7f8f8] cursor-pointer"
                   >
                     <ArrowUp className="w-3 h-3" />
                   </button>
@@ -517,7 +517,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     type="button"
                     aria-label={t('visual:carouselMedia.moveTextLeft')}
                     onClick={() => onUpdateActiveLayer({ x: Math.max(6, activeLayer.x - 2) })}
-                    className="p-1.5 flex items-center justify-center bg-[#0D1418] border border-[#24353F] rounded text-[#D7E2E7] cursor-pointer"
+                    className="p-1.5 flex items-center justify-center bg-[#111215] border border-[#191a1f] rounded text-[#f7f8f8] cursor-pointer"
                   >
                     <ArrowLeft className="w-3 h-3" />
                   </button>
@@ -525,7 +525,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     type="button"
                     aria-label={t('visual:carouselMedia.centerText')}
                     onClick={() => onUpdateActiveLayer({ x: 50, y: 50 })}
-                    className="p-1.5 flex items-center justify-center text-[9px] font-mono bg-[#121D24] border border-[#24353F] rounded text-[#2BB3C0] cursor-pointer"
+                    className="p-1.5 flex items-center justify-center text-[9px] font-mono bg-[#191a1f] border border-white/20 rounded text-[#f7f8f8] cursor-pointer"
                   >
                     50
                   </button>
@@ -533,7 +533,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     type="button"
                     aria-label={t('visual:carouselMedia.moveTextRight')}
                     onClick={() => onUpdateActiveLayer({ x: Math.min(94, activeLayer.x + 2) })}
-                    className="p-1.5 flex items-center justify-center bg-[#0D1418] border border-[#24353F] rounded text-[#D7E2E7] cursor-pointer"
+                    className="p-1.5 flex items-center justify-center bg-[#111215] border border-[#191a1f] rounded text-[#f7f8f8] cursor-pointer"
                   >
                     <ArrowRight className="w-3 h-3" />
                   </button>
@@ -542,7 +542,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                     type="button"
                     aria-label={t('visual:carouselMedia.moveTextDown')}
                     onClick={() => onUpdateActiveLayer({ y: Math.min(94, activeLayer.y + 2) })}
-                    className="p-1.5 flex items-center justify-center bg-[#0D1418] border border-[#24353F] rounded text-[#D7E2E7] cursor-pointer"
+                    className="p-1.5 flex items-center justify-center bg-[#111215] border border-[#191a1f] rounded text-[#f7f8f8] cursor-pointer"
                   >
                     <ArrowDown className="w-3 h-3" />
                   </button>
@@ -563,16 +563,16 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                           align: ANCHOR_ALIGN[pt.id],
                         })
                       }
-                      className="h-6 flex items-center justify-center bg-[#0D1418] hover:bg-[#15222A] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer"
+                      className="h-6 flex items-center justify-center bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#8CA0AB]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#8a8f98]" />
                     </button>
                   ))}
                 </div>
 
                 <div className="flex-1 min-w-[140px] grid grid-cols-2 gap-2">
                   <div>
-                    <div className="flex justify-between text-[10px] text-[#8CA0AB]">
+                    <div className="flex justify-between text-[10px] text-[#8a8f98]">
                       <span>X</span>
                       <span className="font-mono">{Math.round(activeLayer.x)}%</span>
                     </div>
@@ -583,11 +583,11 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       max={94}
                       value={activeLayer.x}
                       onChange={(e) => onUpdateActiveLayer({ x: Number(e.target.value) })}
-                      className="w-full accent-[#2BB3C0]"
+                      className="w-full accent-[#ffffff]"
                     />
                   </div>
                   <div>
-                    <div className="flex justify-between text-[10px] text-[#8CA0AB]">
+                    <div className="flex justify-between text-[10px] text-[#8a8f98]">
                       <span>Y</span>
                       <span className="font-mono">{Math.round(activeLayer.y)}%</span>
                     </div>
@@ -598,11 +598,11 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       max={94}
                       value={activeLayer.y}
                       onChange={(e) => onUpdateActiveLayer({ y: Number(e.target.value) })}
-                      className="w-full accent-[#2BB3C0]"
+                      className="w-full accent-[#ffffff]"
                     />
                   </div>
                   <div>
-                    <div className="flex justify-between text-[10px] text-[#8CA0AB]">
+                    <div className="flex justify-between text-[10px] text-[#8a8f98]">
                       <span>{t('visual:carouselMedia.width')}</span>
                       <span className="font-mono">{activeLayer.maxWidth}%</span>
                     </div>
@@ -614,11 +614,11 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       step={2}
                       value={activeLayer.maxWidth}
                       onChange={(e) => onUpdateActiveLayer({ maxWidth: Number(e.target.value) })}
-                      className="w-full accent-[#38bdf8]"
+                      className="w-full accent-[#ffffff]"
                     />
                   </div>
                   <div>
-                    <div className="flex justify-between text-[10px] text-[#8CA0AB]">
+                    <div className="flex justify-between text-[10px] text-[#8a8f98]">
                       <span>{t('visual:carouselMedia.tilt')}</span>
                       <span className="font-mono">{activeLayer.rotation}°</span>
                     </div>
@@ -630,7 +630,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                       step={1}
                       value={activeLayer.rotation}
                       onChange={(e) => onUpdateActiveLayer({ rotation: Number(e.target.value) })}
-                      className="w-full accent-[#38bdf8]"
+                      className="w-full accent-[#ffffff]"
                     />
                   </div>
                 </div>
@@ -693,7 +693,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                 ? t('visual:auto.optionalTopicVibeEG')
                 : t('visual:auto.optionalVisualMoodNoteFor')
             }
-            className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+            className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs text-[#f7f8f8] placeholder:text-[#6b7280] bg-[#08090a] border border-[#191a1f] rounded focus:outline-none focus:border-white/40"
           />
 
           <div className="w-40 shrink-0">
@@ -734,7 +734,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             type="button"
             disabled={isDesigningAi}
             onClick={onRunAiAutoDesign}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#7dd3fc] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] focus-visible:outline-2 focus-visible:outline-white/70 rounded cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
           >
             {isDesigningAi ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -749,7 +749,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             data-testid="smart-layout-slide-btn"
             disabled={isRunningSmartLayout || isAuditingLayout}
             onClick={() => onSmartLayout('active')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] focus-visible:outline-2 focus-visible:outline-white/70 rounded cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
           >
             {isRunningSmartLayout ? <Loader2 className="w-3 h-3 animate-spin" /> : <LayoutGrid className="w-3 h-3" />}{t('visual:carouselMedia.smartLayoutSlide')}</button>
 
@@ -758,48 +758,48 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             data-testid="smart-layout-deck-btn"
             disabled={isRunningSmartLayout || isAuditingLayout}
             onClick={() => onSmartLayout('all')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7DE3ED] bg-[#10242D] hover:bg-[#16323F] border border-[#2BB3C0]/60 rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#f7f8f8] bg-[#191a1f] hover:bg-[#23252d] border border-white/20 rounded cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
           >
-            <LayoutGrid className="w-3 h-3 text-[#2BB3C0]" />{t('visual:carouselMedia.smartLayoutDeck')}</button>
+            <LayoutGrid className="w-3 h-3 text-[#d0d6e0]" />{t('visual:carouselMedia.smartLayoutDeck')}</button>
 
           <button
             type="button"
             data-testid="ai-review-current-slide-btn"
             disabled={isAuditingLayout || isRunningSmartLayout}
             onClick={() => onRunAiLayoutAudit('active')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#f7f8f8] bg-[#111215] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
           >
-            <ScanSearch className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('visual:carouselMedia.aiReviewSlide')}</button>
+            <ScanSearch className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('visual:carouselMedia.aiReviewSlide')}</button>
 
           <button
             type="button"
             disabled={isAuditingLayout || isRunningSmartLayout}
             onClick={() => onRunAiLayoutAudit('all')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#f7f8f8] bg-[#111215] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
           >
-            <ScanSearch className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('visual:carouselMedia.aiReviewDeck')}</button>
+            <ScanSearch className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('visual:carouselMedia.aiReviewDeck')}</button>
 
           <button
             type="button"
             data-testid="open-hook-variants-btn"
             onClick={onOpenHookVariantsModal}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#f7f8f8] bg-[#111215] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer whitespace-nowrap transition-colors"
           >
-            <Wand2 className="w-3.5 h-3.5 text-[#38bdf8]" />{t('visual:carouselMedia.hookAB')}</button>
+            <Wand2 className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('visual:carouselMedia.hookAB')}</button>
 
           <button
             type="button"
             onClick={onOpenVaultModal}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] bg-[#111215] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer whitespace-nowrap transition-colors"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('visual:carouselMedia.styleVault')}{allReferencesCount})
+            <BookOpen className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('visual:carouselMedia.styleVault')}{allReferencesCount})
           </button>
 
           {activeDesign.aiSnapshot && (
             <button
               type="button"
               onClick={onResetToAi}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#1E2E37] rounded cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-[#8a8f98] hover:text-[#f7f8f8] bg-[#08090a] border border-[#191a1f] rounded cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3 h-3" />{t('visual:carouselMedia.resetAi')}</button>
           )}
@@ -808,15 +808,15 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
         {layoutAuditReport && (
           <div
             data-testid="ai-layout-audit-panel"
-            className="p-2.5 rounded bg-[#0D161C] border border-[#2BB3C0]/45 space-y-2"
+            className="p-2.5 rounded bg-[#111215] border border-white/15 space-y-2"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="text-xs text-[#E2EBEE] leading-snug">{layoutAuditReport.summary}</div>
+              <div className="text-xs text-[#f7f8f8] leading-snug">{layoutAuditReport.summary}</div>
               <button
                 type="button"
                 aria-label={t('visual:carouselMedia.closeAiLayoutAuditReport')}
                 onClick={onCloseLayoutAuditReport}
-                className="p-0.5 text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
+                className="p-0.5 text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -855,7 +855,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                 <button
                   type="button"
                   onClick={onApplyAiAuditFixes}
-                  className="ml-auto px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer"
+                  className="ml-auto px-2.5 py-1 text-[11px] font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded cursor-pointer"
                 >{t('visual:carouselMedia.applyAiFixes')}</button>
               )}
             </div>
@@ -863,8 +863,8 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
         )}
 
         {activeDesign.aiReasoning && (
-          <p className="text-[11px] text-[#9BB0BA] bg-[#080D11] border border-[#1A2830] rounded px-2.5 py-1.5">
-            <span className="font-mono text-[#2BB3C0]">{t('visual:carouselMedia.aiPlacement')}{' '}</span>
+          <p className="text-[11px] text-[#9ca3af] bg-[#08090a] border border-[#191a1f] rounded px-2.5 py-1.5">
+            <span className="font-mono text-[#f7f8f8]">{t('visual:carouselMedia.aiPlacement')}{' '}</span>
             {activeDesign.aiReasoning}
           </p>
         )}
@@ -878,9 +878,9 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Aspect Ratio Selection */}
         <div className="space-y-1">
-          <span className="block text-[10px] font-mono uppercase tracking-wider text-[#7D939E]">{t('visual:carouselMedia.exportAspectRatio')}</span>
+          <span className="block text-[10px] font-mono uppercase tracking-wider text-[#8a8f98]">{t('visual:carouselMedia.exportAspectRatio')}</span>
           <div
-            className="inline-flex rounded border border-[#24353F] bg-[#080D11] p-0.5"
+            className="inline-flex rounded border border-[#191a1f] bg-[#08090a] p-0.5"
             role="group"
             aria-label={t('visual:carouselMedia.carouselExportAspectRatio')}
           >
@@ -891,8 +891,8 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                 onClick={() => onChangeAspectRatio(ratio)}
                 className={`px-2.5 py-1 text-[11px] font-mono tabular-nums rounded cursor-pointer whitespace-nowrap ${
                   aspectRatio === ratio
-                    ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
-                    : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                    ? 'bg-[#ffffff] text-[#08090a] font-semibold'
+                    : 'text-[#8a8f98] hover:text-[#f7f8f8]'
                 }`}
               >
                 {ratio === '4:5'
@@ -911,20 +911,20 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             type="button"
             data-testid="open-ig-preview-btn"
             onClick={onOpenIgPreviewModal}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#18262F] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer whitespace-nowrap"
           >
-            <Smartphone className="w-3.5 h-3.5 text-[#2BB3C0]" />{t('visual:carouselMedia.igSwipeAmpGrid')}</button>
+            <Smartphone className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('visual:carouselMedia.igSwipeAmpGrid')}</button>
 
           <button
             type="button"
             onClick={onQuickSnapshot}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
               snapshotSavedPulse
-                ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
-                : 'text-[#E2EBEE] bg-[#111B21] hover:bg-[#18262F] border-[#24353F]'
+                ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
+                : 'text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border-[#191a1f]'
             }`}
           >
-            {snapshotSavedPulse ? <Check className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5 text-[#2BB3C0]" />}
+            {snapshotSavedPulse ? <Check className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5 text-[#d0d6e0]" />}
             {snapshotSavedPulse ? t('visual:auto.snapshotSaved') : t('visual:carouselSnapshots.saveSnapshot')}
           </button>
 
@@ -932,28 +932,28 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             type="button"
             data-testid="open-snapshots-btn"
             onClick={onOpenSnapshotsModal}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#18262F] border border-[#24353F] hover:border-[#38bdf8] rounded cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] hover:border-white/30 rounded cursor-pointer whitespace-nowrap"
           >
-            <History className="w-3.5 h-3.5 text-[#38bdf8]" />{t('visual:carouselMedia.history')}{deck.snapshots?.length ?? 0})
+            <History className="w-3.5 h-3.5 text-[#d0d6e0]" />{t('visual:carouselMedia.history')}{deck.snapshots?.length ?? 0})
           </button>
 
           <button
             type="button"
             disabled={isExportingSingle}
             onClick={onExportActivePng}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#18262F] border border-[#24353F] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-[#191a1f] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isExportingSingle ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Download className="w-3.5 h-3.5 text-[#2BB3C0]" />
+              <Download className="w-3.5 h-3.5 text-[#d0d6e0]" />
             )}{t('visual:carouselMedia.exportSlidePng')}</button>
 
           <button
             type="button"
             disabled={isExportingZip}
             onClick={onExportAllZip}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
           >
             {isExportingZip ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -962,7 +962,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             )}{t('visual:carouselMedia.downloadAllZip')}</button>
 
           {onExportReelVideo && (
-            <div className="inline-flex items-center gap-1 rounded bg-[#0D161C] border border-[#38bdf8]/55 p-0.5">
+            <div className="inline-flex items-center gap-1 rounded bg-[#111215] border border-white/20 p-0.5">
               <div className="w-24 shrink-0">
                 <ObsidianSelect
                   size="sm"
@@ -983,7 +983,7 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                 data-testid="export-carousel-reel-video-btn"
                 disabled={isExportingReelVideo}
                 onClick={() => onExportReelVideo(reelTransition)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#38bdf8] hover:bg-[#38bdf8] rounded cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded cursor-pointer disabled:opacity-60 whitespace-nowrap transition-colors"
               >
                 {isExportingReelVideo ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

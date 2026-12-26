@@ -592,7 +592,9 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                         key={img.id}
                         className="relative w-16 h-20 rounded border border-[#24353F] overflow-hidden bg-[#080D11]"
                       >
-                        <img src={img.previewUrl} alt={img.name} className="w-full h-full object-cover" />
+                        {img.previewUrl?.trim() ? (
+                          <img src={img.previewUrl} alt={img.name} className="w-full h-full object-cover" />
+                        ) : null}
                         <button
                           type="button"
                           aria-label={t('visual:auto.removeScreenshot', { v1: img.name })}

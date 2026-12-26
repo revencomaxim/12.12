@@ -812,7 +812,8 @@
       "tabVisual": "Visual",
       "tabLayout": "Layout"
     },
-    "headlineLabel": "HEADLINE"
+    "headlineLabel": "HEADLINE",
+    "uploadPhotosAction": "Upload Photos"
   },
   "plurals": {
     "cuts": "{count, plural, one {# cut} other {# cuts}}",

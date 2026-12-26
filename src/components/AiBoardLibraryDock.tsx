@@ -999,7 +999,8 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
       >
         {LIBRARY_TABS.map(({ id, label, Icon }) => {
           const isActive = openTab === id;
-          const showLabel = !compact || isActive;
+          const showLabelOnAll = isActive;
+          const showLabelOnXl = !compact || isActive;
           return (
             <div key={id} className="relative group">
               <button
@@ -1008,28 +1009,39 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                 aria-selected={isActive}
                 aria-expanded={isActive}
                 aria-label={label}
+                title={label}
                 data-testid={`aiboard-library-tab-${id}`}
                 onClick={() => setOpenTab((cur) => (cur === id ? null : id))}
                 className={`h-8 xl:h-9 rounded-xl inline-flex items-center justify-center gap-1 xl:gap-1.5 text-[11px] xl:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  showLabel ? 'px-2 xl:px-2.5' : 'w-8 xl:w-9 px-0'
+                  showLabelOnAll
+                    ? 'px-2 xl:px-2.5'
+                    : showLabelOnXl
+                      ? 'w-8 px-0 xl:w-auto xl:px-2.5'
+                      : 'w-8 xl:w-9 px-0'
                 } ${
                   isActive
                     ? isLightTheme
-                      ? 'bg-[#38bdf8] text-white font-semibold shadow-sm'
-                      : 'bg-[#38bdf8]/18 border border-[#38bdf8]/45 text-[#38bdf8] font-semibold'
+                      ? 'bg-[#08090a] text-[#ffffff] font-semibold shadow-sm'
+                      : 'bg-[#ffffff] border border-[#ffffff] text-[#08090a] font-semibold'
                     : isLightTheme
                       ? 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.05] border border-transparent'
-                      : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] border border-transparent'
+                      : 'text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-white/[0.06] border border-transparent'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-105" />
-                {showLabel && <span>{label}</span>}
+                {showLabelOnAll ? (
+                  <span>{label}</span>
+                ) : showLabelOnXl ? (
+                  <span className="hidden xl:inline">{label}</span>
+                ) : null}
               </button>
 
-              {!showLabel && (
+              {!showLabelOnAll && (
                 <div
                   role="tooltip"
-                  className={`pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 border ${pillSurface}`}
+                  className={`pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 border ${
+                    showLabelOnXl ? 'xl:hidden' : ''
+                  } ${pillSurface}`}
                 >
                   {label}
                 </div>

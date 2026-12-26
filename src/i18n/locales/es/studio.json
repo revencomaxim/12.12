@@ -2718,7 +2718,9 @@
     "writeYourFirstVideoScript": "Escribe tu primer guion de video",
     "yourScriptLibrary": "Tu biblioteca de guiones",
     "yourSpecificAngleSettings": "Tu ángulo / ajustes específicos",
-    "zeroCostLiveSpokenCraftCheck": "Revisión de locución gratuita: haz clic para ejecutar la auditoría Pre-Flight de 7 ejes (0 cr)"
+    "zeroCostLiveSpokenCraftCheck": "Revisión de locución gratuita: haz clic para ejecutar la auditoría Pre-Flight de 7 ejes (0 cr)",
+    "duplicateScript": "Duplicar guion",
+    "copySuffix": " (Copia)"
   },
   "sfxPackBar": {
     "alternateMatchesPerCueCheckTo": "Coincidencias alternativas por cue (marca para incluir en el .zip)",

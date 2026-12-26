@@ -184,7 +184,11 @@ interface AiBoardWorkspaceViewProps {
   onDeleteBrand: (brandId: string) => void;
   onSelectBoard: (boardId: string) => void;
   onCreateBoard: (board: AiBoard) => void;
-  onUpdateBoard: (boardId: string, updater: (prev: AiBoard) => AiBoard) => void;
+  onUpdateBoard: (
+    boardId: string,
+    updater: (prev: AiBoard) => AiBoard,
+    options?: { immediate?: boolean }
+  ) => void;
   onDeleteBoard: (boardId: string) => void;
   onCreateFolder: (name: string) => void;
   onRenameFolder?: (folderId: string, nextName: string) => void;
@@ -2295,7 +2299,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               ultraEcoMode={ultraEcoMode}
               pendingPrompt={pendingPrompt}
               onConsumePendingPrompt={() => setPendingPrompt(null)}
-              onChangeBoard={(updater) => onUpdateBoard(activeBoard.id, updater)}
+              onChangeBoard={(updater, options) => onUpdateBoard(activeBoard.id, updater, options)}
               onSaveToVault={handleQuickSaveToVault}
               onSaveAsTemplate={handleSaveBoardAsTemplate}
               onNotify={showToast}

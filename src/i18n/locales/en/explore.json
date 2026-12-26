@@ -586,7 +586,11 @@
     "yourNicheFeed": "Your niche feed",
     "creditsBadge": "{{count}} cr",
     "videoSingular": "video",
-    "videoPlural": "videos"
+    "videoPlural": "videos",
+    "zeroMatchTitle": "No videos matched \"{{query}}\"",
+    "zeroMatchDesc": "Try a broader topic, check the spelling, or reset your search to browse trending videos.",
+    "resetSearch": "Reset Search",
+    "explorePopular": "Explore Popular"
   },
   "referenceVault": {
     "activeBlueprint": "Active Blueprint",

@@ -67,6 +67,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeAuthMethod, setActiveAuthMethod] = useState<'password' | 'google' | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [signupNotice, setSignupNotice] = useState<string | null>(null);
@@ -101,6 +102,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
     }
 
     if (showReset) {
+      setActiveAuthMethod('password');
       setIsSubmitting(true);
       try {
         await onResetPassword(trimmedEmail);
@@ -109,6 +111,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
         setLocalError(err instanceof Error ? err.message : t('public.auth.validation.resetFailed'));
       } finally {
         setIsSubmitting(false);
+        setActiveAuthMethod(null);
       }
       return;
     }
@@ -129,6 +132,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
       }
     }
 
+    setActiveAuthMethod('password');
     setIsSubmitting(true);
     try {
       if (mode === 'register') {
@@ -146,6 +150,7 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
       setLocalError(err instanceof Error ? err.message : t('public.auth.validation.authFailed'));
     } finally {
       setIsSubmitting(false);
+      setActiveAuthMethod(null);
     }
   };
 
@@ -239,10 +244,14 @@ export const AuthLandingView: React.FC<AuthLandingViewProps> = ({
               disabled={busy}
               onClick={() => {
                 setLocalError(null);
-                void onGoogleSignIn();
+                setActiveAuthMethod('google');
+                void onGoogleSignIn().finally(() => setActiveAuthMethod(null));
               }}
               label={
-                isSigningIn ? t('public.auth.connectingGoogle') : t('public.auth.continueGoogle')
+                activeAuthMethod === 'google' ||
+                (isSigningIn && activeAuthMethod === null && !isSubmitting && !isStartingGuest)
+                  ? t('public.auth.connectingGoogle')
+                  : t('public.auth.continueGoogle')
               }
             />
 

@@ -378,6 +378,8 @@ interface ScriptStudioViewProps {
   creatorMasteryDna?: CreatorPersonalization['aiWorkspace'] | null;
   onUpdateSkillMastery?: (nextMastery: SkillMasteryProfile) => void;
   readyToFilmUnshotCount?: number;
+  aiAgentOpen?: boolean;
+  onDuplicateScript?: (script: ScriptBlueprint) => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -460,6 +462,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   creatorMasteryDna = null,
   onUpdateSkillMastery,
   readyToFilmUnshotCount = 0,
+  aiAgentOpen = false,
+  onDuplicateScript,
 }) => {
   useRequireNamespace('studio');
   const { t } = useLanguage();
@@ -580,6 +584,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1280px)').matches
   );
+  // Auto-collapse right Script Inspector when Ask AI drawer opens at <= 1440px so middle studio column stays >= 320px
+  useEffect(() => {
+    if (!aiAgentOpen || typeof window === 'undefined') return;
+    if (window.innerWidth <= 1440) {
+      setIsInspectorOpen(false);
+    }
+  }, [aiAgentOpen]);
   const [newScriptMenuOpen, setNewScriptMenuOpen] = useState(false);
   const [mobileNewScriptSheetOpen, setMobileNewScriptSheetOpen] = useState(false);
   const [newProjectPickerOpen, setNewProjectPickerOpen] = useState(false);
@@ -2713,7 +2724,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{t('studio:scriptStudio.guidedScript')}</span>
         </button>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-wrap gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -2721,18 +2732,18 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               if (inMobileSheet) setMobileLibrarySheetOpen(false);
               onChangeMobileScreen?.('editor');
             }}
-            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 min-w-[84px] inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 text-xs font-medium text-[#d0d6e0] bg-[#191a1f] hover:text-[#f7f8f8] border border-white/[0.09] hover:border-white/[0.16] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
-            {t('studio:scriptStudio.blank')}
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('studio:scriptStudio.blank')}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowQuickGen((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-2.5 py-2 text-xs font-medium text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 min-w-[104px] inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 text-xs font-medium text-[#f7f8f8] bg-[#191a1f] hover:border-white/[0.16] border border-white/[0.09] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Wand2 className="w-3.5 h-3.5" />
-            {t('studio:scriptStudio.quickDraft')}
+            <Wand2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('studio:scriptStudio.quickDraft')}</span>
           </button>
         </div>
       </div>
@@ -3646,8 +3657,24 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             }}
             className={itemCls}
           >
-            <PanelRight className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <PanelRight className="w-4 h-4 text-[#8a8f98] shrink-0" aria-hidden="true" />
             <span>{isInspectorOpen ? t('studio:auto.hideInspector') : t('studio:auto.showInspectorSettings')}</span>
+          </button>
+        )}
+
+        {onDuplicateScript && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="studio-duplicate-script-btn"
+            onClick={() => {
+              closeMenu();
+              onDuplicateScript(activeScript);
+            }}
+            className={itemCls}
+          >
+            <Copy className="w-4 h-4 text-[#d0d6e0] shrink-0" aria-hidden="true" />
+            <span>{t('studio:scriptStudio.duplicateScript')}</span>
           </button>
         )}
 
@@ -4522,13 +4549,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </div>
                 </div>
 
-                {/* Row 2: Strictly ONE Horizontal Row — Mode Tabs (Write | Shoot | Teleprompter) + Compact Menus (Review, Export, ✦ AI, ···) */}
-                <div className="flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2.5 pt-1.5 sm:pt-2 border-t border-white/[0.06] min-w-0 overflow-x-auto scrollbar-none">
+                {/* Row 2: Mode Tabs (Write | Shoot | Teleprompter) + Compact Menus (Review, Export, ✦ AI, ···) */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 pt-1.5 sm:pt-2 border-t border-white/[0.06] min-w-0">
                   <div
                     role="tablist"
                     aria-label={t('studio:scriptStudio.scriptCanvasView')}
                     data-testid="studio-mode-tablist"
-                    className="flex flex-nowrap items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5 gap-0.5 min-w-0 shrink-0"
+                    className="flex flex-nowrap items-center rounded-lg bg-[#08090a] border border-white/[0.09] p-0.5 gap-0.5 min-w-0 max-w-full overflow-x-auto scrollbar-none"
                   >
                     {activeCanvasTabs.map((modeOption) => {
                       const isActive = desktopCanvasMode === modeOption.id;
@@ -4545,7 +4572,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           aria-selected={isActive}
                           data-testid={`desktop-view-tab-${modeOption.id}`}
                           onClick={() => setDesktopCanvasMode(modeOption.id)}
-                          className={`min-h-[32px] px-2 sm:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+                          className={`min-h-[32px] px-2 sm:px-2.5 xl:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
                             isActive
                               ? 'bg-[#ffffff] text-[#08090a] font-semibold'
                               : 'text-[#8a8f98] hover:text-[#f7f8f8] font-medium'
@@ -4558,28 +4585,33 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </div>
 
                   {/* Consolidated Secondary Tools: Client Review + Export + AI + More (Pre-Flight merged into live-craft-lint-pill) */}
-                  <div className="flex flex-nowrap sm:flex-wrap items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+                  <div className="flex flex-nowrap items-center justify-end gap-1 sm:gap-1.5 shrink-0">
                     {/* Shareable Client Review Link & Script Feedback Mode */}
                     <button
                       type="button"
                       data-testid="studio-client-review-btn"
                       title={t('studio:scriptStudio.shareableClientReviewLinkScriptFeedback')}
+                      aria-label={
+                        activeScript.reviewFeedback?.status === 'approved'
+                          ? t('studio:auto.approved')
+                          : t('studio:auto.review')
+                      }
                       onClick={() => {
                         setAiEnhanceMenuOpen(false);
                         setMoreMenuOpen(false);
                         setNewScriptMenuOpen(false);
                         setClientReviewModalOpen(true);
                       }}
-                      className={`inline-flex items-center justify-center gap-1 min-h-[32px] min-w-[32px] md:min-w-0 px-2 sm:px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1 min-h-[32px] min-w-[32px] px-2 xl:px-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
                         activeScript.reviewFeedback?.status === 'approved'
                           ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40 hover:bg-emerald-500/15'
                           : activeScript.reviewFeedback?.status === 'changes_requested'
-                            ? 'text-[#7dd3fc] bg-[#38bdf8]/15 border-[#38bdf8]/50 hover:bg-[#38bdf8]/20'
-                            : 'text-[#CBD5E1] hover:text-white bg-[#111B21] hover:bg-[#17242C] border-white/[0.1] hover:border-[#38bdf8]/45'
+                            ? 'text-[#f7f8f8] bg-[#191a1f] border-white/[0.24] hover:bg-white/[0.08]'
+                            : 'text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border-white/[0.1] hover:border-white/[0.22]'
                       }`}
                     >
-                      <Link2 className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" aria-hidden="true" />
-                      <span className="hidden sm:inline">
+                      <Link2 className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
+                      <span className="hidden xl:inline">
                         {activeScript.reviewFeedback?.status === 'approved'
                           ? t('studio:auto.approved')
                           : t('studio:auto.review')}
@@ -4589,7 +4621,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           (c) => !c.resolved
                         ).length;
                         return openNotes > 0 ? (
-                          <span className="font-mono text-[10px] text-[#38bdf8] tabular-nums">
+                          <span className="font-mono text-[10px] text-[#f7f8f8] tabular-nums">
                             {openNotes}
                           </span>
                         ) : null;
@@ -4603,6 +4635,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         data-testid="studio-export-btn"
                         aria-haspopup="menu"
                         aria-expanded={desktopExportMenuOpen || mobileExportSheetOpen}
+                        aria-label={exportFeedback || t('studio:auto.export')}
                         title={t('studio:scriptStudio.exportScriptAsMarkdownPlainText')}
                         onClick={() => {
                           setAiEnhanceMenuOpen(false);
@@ -4614,16 +4647,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             setDesktopExportMenuOpen((prev) => !prev);
                           }
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[32px] min-w-[32px] md:min-w-0 px-2 sm:px-2.5 text-xs font-semibold text-[#D7E2E7] hover:text-[#F8FAFC] bg-[#111B21] hover:bg-[#17242C] border border-white/[0.12] hover:border-[#2BB3C0]/55 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[32px] min-w-[32px] px-2 xl:px-2.5 text-xs font-semibold text-[#d0d6e0] hover:text-[#f7f8f8] bg-[#111215] hover:bg-[#191a1f] border border-white/[0.12] hover:border-white/[0.24] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {exportingFormat ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f7f8f8] shrink-0" aria-hidden="true" />
                         ) : exportFeedback ? (
                           <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                         ) : (
-                          <Download className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                          <Download className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
                         )}
-                        <span className="hidden sm:inline">
+                        <span className="hidden xl:inline">
                           {exportFeedback || t('studio:auto.export')}
                         </span>
                       </button>
@@ -4852,14 +4885,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             setAiEnhanceMenuOpen((prev) => !prev);
                           }
                         }}
-                        className="inline-flex items-center justify-center gap-1 min-h-[32px] min-w-[32px] md:min-w-0 px-2 sm:px-2.5 text-xs font-semibold text-[#7dd3fc] bg-[#191a1f] hover:bg-white/[0.08] border border-[#38bdf8]/45 hover:border-[#38bdf8] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1 min-h-[32px] min-w-[32px] md:min-w-0 px-2 sm:px-2.5 text-xs font-semibold text-[#f7f8f8] bg-[#191a1f] hover:bg-white/[0.08] border border-white/[0.16] hover:border-white/[0.3] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                       >
                         {isPolishingScript ||
                         isRunningRhythmPass ||
                         isRepurposingToCarousel ||
                         isMultiplyingCampaign ? (
                           <Loader2
-                            className="w-3.5 h-3.5 animate-spin text-[#38bdf8]"
+                            className="w-3.5 h-3.5 animate-spin text-[#f7f8f8]"
                             aria-hidden="true"
                           />
                         ) : (

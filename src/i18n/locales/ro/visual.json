@@ -1172,7 +1172,8 @@
       "tabVisual": "Vizual",
       "tabLayout": "Așezare"
     },
-    "headlineLabel": "TITLU"
+    "headlineLabel": "TITLU",
+    "uploadPhotosAction": "Încarcă fotografii"
   },
   "plurals": {
     "cuts": "{count, plural, one {# tăietură} few {# tăieturi} other {# de tăieturi}}",

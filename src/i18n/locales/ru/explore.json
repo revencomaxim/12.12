@@ -1056,7 +1056,11 @@
     "yourNicheFeed": "Ваша нишевая лента",
     "creditsBadge": "{{count}} кр",
     "videoSingular": "видео",
-    "videoPlural": "видео"
+    "videoPlural": "видео",
+    "zeroMatchTitle": "По запросу \"{{query}}\" видео не найдены",
+    "zeroMatchDesc": "Попробуйте более широкую тему, проверьте написание или сбросьте поиск, чтобы посмотреть популярные видео.",
+    "resetSearch": "Сбросить поиск",
+    "explorePopular": "Популярные видео"
   },
   "referenceVault": {
     "activeBlueprint": "Активный шаблон",

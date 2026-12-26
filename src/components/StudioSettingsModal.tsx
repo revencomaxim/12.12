@@ -619,7 +619,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         <div
           role="tablist"
           aria-label={t('settings:studioSettings.tabsAria')}
-          className="px-4 pt-2.5 bg-[#08090a] border-b border-[#191a1f] flex items-center gap-1 overflow-x-auto no-scrollbar"
+          className="px-2 sm:px-4 pt-2.5 bg-[#08090a] border-b border-[#191a1f] grid grid-cols-3 sm:flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0"
         >
           <button
             type="button"
@@ -627,14 +627,14 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             aria-selected={activeSettingsTab === 'general'}
             data-testid="settings-tab-general"
             onClick={() => setActiveSettingsTab('general')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-2 sm:px-2.5 py-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-[12px] font-semibold border-b-2 transition-colors cursor-pointer min-w-0 ${
               activeSettingsTab === 'general'
                 ? 'text-[#f7f8f8] border-[#ffffff]'
                 : 'text-[#8a8f98] border-transparent hover:text-[#f7f8f8]'
             }`}
           >
-            <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t('settings:studioSettings.tabs.general')}</span>
+            <Settings className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('settings:studioSettings.tabs.general')}</span>
           </button>
           <button
             type="button"
@@ -642,19 +642,19 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             aria-selected={activeSettingsTab === 'ai-engine'}
             data-testid="settings-tab-ai-engine"
             onClick={() => setActiveSettingsTab('ai-engine')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-2 sm:px-2.5 py-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-[12px] font-semibold border-b-2 transition-colors cursor-pointer min-w-0 ${
               activeSettingsTab === 'ai-engine'
                 ? 'text-[#f7f8f8] border-[#ffffff]'
                 : 'text-[#8a8f98] border-transparent hover:text-[#f7f8f8]'
             }`}
           >
-            <Cpu className="w-3.5 h-3.5 text-[#38bdf8]" aria-hidden="true" />
-            <span>{t('settings:studioSettings.tabs.aiEngine')}</span>
+            <Cpu className="w-3.5 h-3.5 text-[#d0d6e0] shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('settings:studioSettings.tabs.aiEngine')}</span>
             <span
-              className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+              className={`hidden sm:inline-flex text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
                 hasSavedByok
                   ? 'bg-[#22c55e]/15 text-[#22c55e]'
-                  : 'bg-[#38bdf8]/15 text-[#38bdf8]'
+                  : 'bg-white/[0.08] text-[#d0d6e0]'
               }`}
             >
               {hasSavedByok
@@ -668,15 +668,15 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             aria-selected={activeSettingsTab === 'integrations'}
             data-testid="settings-tab-integrations"
             onClick={() => setActiveSettingsTab('integrations')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-2 sm:px-2.5 py-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-[12px] font-semibold border-b-2 transition-colors cursor-pointer min-w-0 ${
               activeSettingsTab === 'integrations'
                 ? 'text-[#f7f8f8] border-[#ffffff]'
                 : 'text-[#8a8f98] border-transparent hover:text-[#f7f8f8]'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-            <span>{t('settings:studioSettings.tabs.integrations')}</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-[#38bdf8]">
+            <Sparkles className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('settings:studioSettings.tabs.integrations')}</span>
+            <span className="hidden sm:inline-flex text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-[#d0d6e0] shrink-0">
               {t('settings:studioSettings.tabs.igDmBot')}
             </span>
           </button>

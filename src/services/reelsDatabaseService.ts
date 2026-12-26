@@ -13283,6 +13283,9 @@ export interface UniversalReelSearchResult {
   query: string;
   normalizedQuery: string;
   reels: GlobalReelRow[];
+  matches?: GlobalReelRow[];
+  isZeroMatch?: boolean;
+  fallbackPopular?: GlobalReelRow[];
   creators: UniversalSearchCreatorMatch[];
   live_count: number;
   local_count: number;
@@ -13302,6 +13305,25 @@ export interface UniversalReelSearchResult {
   rateLimited?: boolean;
   keyError?: string | null;
   telemetry: ScrapeCreatorsTelemetrySnapshot;
+}
+
+export function doesLiveReelMatchSearchQuery(
+  reel: { creatorHandle?: string | null; title?: string | null; caption?: string | null },
+  query: string,
+  tokens: string[],
+  strippedHandleTerm: string,
+  tagKey: string
+): boolean {
+  const haystack = `${reel.creatorHandle || ''} ${reel.title || ''} ${reel.caption || ''}`.toLowerCase();
+  if (!haystack.trim()) return false;
+  const cleanLower = query.toLowerCase().trim();
+  if (cleanLower && haystack.includes(cleanLower)) return true;
+  if (strippedHandleTerm && haystack.includes(strippedHandleTerm)) return true;
+  if (tagKey && haystack.includes(tagKey)) return true;
+  if (tokens.length > 0 && tokens.some((tok) => tok.length >= 2 && haystack.includes(tok))) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -13367,6 +13389,8 @@ export async function runUniversalReelSearch(
       query: parsedIntent.rawQuery,
       normalizedQuery: '',
       reels: [],
+      matches: [],
+      isZeroMatch: true,
       creators: [],
       live_count: 0,
       local_count: 0,
@@ -13639,6 +13663,7 @@ export async function runUniversalReelSearch(
     const hasMoreLocal = offset + pagedLocal.length < totalMatching;
     const canFetchMoreLive = !params.localOnly && hasScrapeKey;
 
+    const localIsZeroMatch = pagedLocal.length === 0 && localCreatorMatches.length === 0;
     return {
       mode: 'local',
       source: 'local_cache',
@@ -13648,6 +13673,8 @@ export async function runUniversalReelSearch(
       query: parsedIntent.rawQuery,
       normalizedQuery: cleanQuery,
       reels: pagedLocal,
+      matches: pagedLocal,
+      isZeroMatch: localIsZeroMatch,
       creators: localCreatorMatches,
       live_count: 0,
       local_count: pagedLocal.length,
@@ -13655,9 +13682,9 @@ export async function runUniversalReelSearch(
       cachedCount: totalMatching,
       total_matching: totalMatching,
       offset,
-      has_more: hasMoreLocal || canFetchMoreLive,
+      has_more: localIsZeroMatch ? false : hasMoreLocal || canFetchMoreLive,
       has_more_local: hasMoreLocal,
-      can_fetch_more_live: canFetchMoreLive,
+      can_fetch_more_live: localIsZeroMatch ? false : canFetchMoreLive,
       next_live_page: livePage,
       lane_state: laneState,
       newly_added_shortcodes: [],
@@ -13698,6 +13725,7 @@ export async function runUniversalReelSearch(
     | ScrapeCreatorsNotConfiguredError
     | null = null;
   const discoveredParsedReels = new Map<string, ParsedScrapeCreatorsReel>();
+  let usedCreatorSnowball = false;
   const liveCreatorsMap = new Map<string, UniversalSearchCreatorMatch>(
     localCreatorMatches.map((c) => [c.handle.toLowerCase(), c])
   );
@@ -14016,6 +14044,7 @@ export async function runUniversalReelSearch(
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(userReelsPayload));
         const parsed = parseScrapeCreatorsUserReelsPayload(userReelsPayload, currentHandle);
+        if (parsed.length > 0) usedCreatorSnowball = true;
         addParsedReels(parsed);
 
         const nextMaxId = extractScrapeCreatorsNextMaxId(userReelsPayload);
@@ -14137,7 +14166,31 @@ export async function runUniversalReelSearch(
       : Promise.resolve();
 
   let liveSavedReels: GlobalReelRow[] = [];
-  const parsedList = Array.from(discoveredParsedReels.values());
+  const rawParsedList = Array.from(discoveredParsedReels.values());
+
+  // Detect pure unrelated Explore fallback payloads from upstream search endpoints
+  // when searching a nonexistent query (0 local matches, 0 matching creators, 0 live reels matching any query token).
+  const liveCreatorsList = Array.from(liveCreatorsMap.values());
+  const hasRelevantCreator = liveCreatorsList.some((c) => {
+    const hay = `${c.handle || ''} ${c.full_name || ''}`.toLowerCase();
+    return (
+      (term && hay.includes(term)) ||
+      (strippedHandleTerm && hay.includes(strippedHandleTerm)) ||
+      tokens.some((tok) => tok.length >= 2 && hay.includes(tok))
+    );
+  });
+  const matchingLiveParsed = rawParsedList.filter((item) =>
+    doesLiveReelMatchSearchQuery(item, cleanQuery, tokens, strippedHandleTerm, tagKey)
+  );
+  const isUnrelatedUpstreamFallback =
+    localMatches.length === 0 &&
+    excludedSet.size === 0 &&
+    parsedIntent.intent !== 'audio' &&
+    !hasRelevantCreator &&
+    rawParsedList.length > 0 &&
+    matchingLiveParsed.length === 0;
+
+  const parsedList = isUnrelatedUpstreamFallback ? [] : rawParsedList;
   if (parsedList.length > 0) {
     for (const item of parsedList) {
       rememberEphemeralMediaUrls(
@@ -14242,10 +14295,17 @@ export async function runUniversalReelSearch(
       normalizedSort === 'fresh_mix' ? new Set(newlyAddedShortcodes) : undefined,
   });
 
+  const filteredCreators = isUnrelatedUpstreamFallback
+    ? []
+    : liveCreatorsList.slice(0, 8);
+  const isZeroMatch =
+    isUnrelatedUpstreamFallback ||
+    (sortedBatch.length === 0 && filteredCreators.length === 0 && excludedSet.size === 0);
+
   const hasMoreTermsRemaining =
     laneState.lane !== 'suggested_terms' ||
     (laneState.suggested_index ?? 0) < (laneState.suggested_terms?.length ?? 0);
-  const hasMore = !exhaustedAllLanes && hasMoreTermsRemaining;
+  const hasMore = !isZeroMatch && !exhaustedAllLanes && hasMoreTermsRemaining;
 
   const nextLivePage = clampScrapeCreatorsPageOrCursor(laneState.reels_page, livePage + 1);
   const hasLiveResults = selectedLiveReels.length > 0;
@@ -14263,12 +14323,14 @@ export async function runUniversalReelSearch(
     query: cleanQuery,
     normalizedQuery: cleanQuery,
     reels: sortedBatch,
-    creators: Array.from(liveCreatorsMap.values()).slice(0, 8),
+    matches: sortedBatch,
+    isZeroMatch,
+    creators: filteredCreators,
     live_count: selectedLiveReels.length,
     local_count: localFillerReels.length,
     cached_count: cachedCount,
     cachedCount,
-    total_matching: cachedCount + selectedLiveReels.length,
+    total_matching: isZeroMatch ? 0 : cachedCount + selectedLiveReels.length,
     offset,
     has_more: hasMore,
     has_more_local: false,

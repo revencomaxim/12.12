@@ -267,18 +267,18 @@ export const ReelToScriptExpressModal: React.FC<ReelToScriptExpressModalProps> =
           aria-modal="true"
           aria-labelledby="express-reel-script-title"
           data-testid="reel-to-script-express-modal"
-          className="w-full sm:max-w-[640px] max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#111419] border border-white/[0.12] shadow-[0_28px_80px_rgba(0,0,0,0.85)] overflow-hidden"
+          className="w-[calc(100vw-16px)] sm:w-[640px] max-w-full max-h-[92dvh] min-w-0 flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#111215] border border-white/[0.12] shadow-[0_28px_80px_rgba(0,0,0,0.85)] overflow-hidden"
         >
           {/* Sticky Header */}
-          <div className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/[0.08] bg-[#0D1015] shrink-0">
+          <div className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/[0.08] bg-[#08090a] shrink-0 min-w-0">
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#38bdf8]">
+              <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#d0d6e0]">
                 <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{sourceReel ? t('studio:auto.k1ClickReelScript') : t('studio:auto.k60SecondFirstScriptWin')}</span>
               </div>
               <h2
                 id="express-reel-script-title"
-                className="text-[16px] sm:text-[18px] font-semibold text-[#F8FAFC] tracking-tight mt-0.5 leading-snug"
+                className="text-[16px] sm:text-[18px] font-semibold text-[#f7f8f8] tracking-tight mt-0.5 leading-snug"
               >
                 {t('studio:expressModal.turnThisViralStructureIntoYour')}
               </h2>

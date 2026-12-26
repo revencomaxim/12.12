@@ -235,7 +235,8 @@
     "zoomIn": "Zoom in",
     "zoomIn2": "Zoom In",
     "zoomOut": "Zoom out",
-    "zoomOut2": "Zoom Out"
+    "zoomOut2": "Zoom Out",
+    "focus": "Focus"
   },
   "chatNode": {
     "active": "active",
@@ -2940,5 +2941,13 @@
     "planShootsLabel": "Plan & schedule my next 3 shoots onto this week’s Timeline",
     "planShootsDetail": "Your upcoming Timeline week is currently open",
     "planShootsPrompt": "Look at my niche and help me schedule 3 high-impact shoots onto my Content Timeline for this week."
+  },
+  "guidedDefault": {
+    "inspirationNoteTitle": "Drop Your Idea Here",
+    "inspirationNoteContent": "Write your raw idea, paste an Instagram/TikTok/YouTube link, or upload a reference clip into this Inspiration group.\n\nUse the bottom toolbar to add notes, links, or media, click Mindmap on any card to expand branches, or message the AI Agent card directly.",
+    "inspirationHighlight1": "Paste a link or add notes from the bottom toolbar",
+    "inspirationHighlight2": "Select any card to generate Mindmap branches",
+    "inspirationHighlight3": "Type /done in chat to create a Ready Post",
+    "agentWelcomeText": "**{{brandName}} Strategy Board Ready**\n\n**Step 1 · Inspiration** and **Step 2 · My Business & What I Do** are wired into this chat.\n\n• Drop your idea, link, or clip into **Inspiration**, or add new cards from the bottom toolbar.\n• Select any note and click **Mindmap** to branch angles, or ask me directly to draft hooks and scripts.\n• When we finish crafting your script or post, type `/done` or **\"I'm done\"** to create your **Ready Post** card for Content Studio."
   }
 }

@@ -22,13 +22,43 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
   const { language, setLanguage, supportedLanguages, t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const activeMeta =
     supportedLanguages.find((item) => item.code === language) ?? supportedLanguages[0];
 
+  const updateMenuPosition = React.useCallback(() => {
+    if (typeof window === 'undefined' || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const margin = 8;
+    const menuWidth = Math.min(192, Math.max(160, window.innerWidth - margin * 2));
+    const preferredLeft = align === 'left' ? rect.left : rect.right - menuWidth;
+    const clampedLeft = Math.max(
+      margin,
+      Math.min(preferredLeft, window.innerWidth - menuWidth - margin)
+    );
+    const estHeight = 320;
+    const openUp =
+      direction === 'up' ||
+      (rect.bottom + 8 + estHeight > window.innerHeight - margin &&
+        rect.top - 8 - estHeight >= margin);
+    const top = openUp
+      ? Math.max(margin, rect.top - 8 - Math.min(estHeight, rect.top - margin))
+      : Math.min(Math.max(margin, rect.bottom + 8), Math.max(margin, window.innerHeight - 160));
+    setMenuStyle({
+      position: 'fixed',
+      left: `${Math.round(clampedLeft)}px`,
+      width: `${Math.round(menuWidth)}px`,
+      ...(openUp
+        ? { bottom: `${Math.max(margin, Math.round(window.innerHeight - rect.top + 8))}px` }
+        : { top: `${Math.round(top)}px` }),
+    });
+  }, [align, direction]);
+
   useEffect(() => {
     if (!open) return;
+    updateMenuPosition();
     const handlePointerDown = (event: MouseEvent) => {
       if (
         containerRef.current &&
@@ -43,13 +73,18 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
         setOpen(false);
       }
     };
+    const handleReposition = () => updateMenuPosition();
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [open]);
+  }, [open, updateMenuPosition]);
 
   const handleSelect = async (nextCode: UiLanguage) => {
     setOpen(false);
@@ -142,10 +177,10 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
       {open && (
         <div
           role="menu"
+          data-testid={`${testId}-menu`}
           aria-label={t('language.selectorAria')}
-          className={`absolute z-[160] w-48 rounded-xl border border-white/[0.12] bg-[#111215] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.72)] ${
-            align === 'left' ? 'left-0' : 'right-0'
-          } ${direction === 'up' ? 'bottom-[calc(100%+8px)]' : 'top-[calc(100%+8px)]'}`}
+          style={menuStyle}
+          className="z-[160] max-w-[calc(100vw-16px)] rounded-xl border border-white/[0.12] bg-[#111215] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.72)]"
         >
           {supportedLanguages.map((lang) => {
             const active = lang.code === language;

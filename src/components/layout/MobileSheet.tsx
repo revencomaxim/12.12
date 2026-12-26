@@ -204,7 +204,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
             transform: dragOffsetY > 0 ? `translate3d(0, ${dragOffsetY}px, 0)` : undefined,
             transition: isDragging ? 'none' : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
-          className="relative w-full max-w-2xl mx-auto rounded-t-[24px] bg-[#111215] border-t border-x border-white/[0.10] shadow-[0_-18px_54px_rgba(0,0,0,0.78)] flex flex-col overflow-hidden text-[#f7f8f8]"
+          className="relative w-full max-w-[100vw] sm:max-w-2xl min-w-0 mx-auto rounded-t-[24px] bg-[#111215] border-t border-x border-white/[0.10] shadow-[0_-18px_54px_rgba(0,0,0,0.78)] flex flex-col overflow-hidden text-[#f7f8f8]"
         >
           {/* Drag Handle Zone */}
           <div
@@ -225,7 +225,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
               onTouchMove={moveTouch}
               onTouchEnd={endTouch}
               onTouchCancel={endTouch}
-              className="shrink-0 px-4 pb-3 border-b border-white/[0.09]"
+              className="shrink-0 px-4 pb-3 border-b border-white/[0.09] min-w-0 overflow-x-hidden"
             >
               {headerContent}
             </div>
@@ -235,7 +235,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
               onTouchMove={moveTouch}
               onTouchEnd={endTouch}
               onTouchCancel={endTouch}
-              className="shrink-0 px-4 pb-3 border-b border-white/[0.09] flex items-center justify-between gap-3"
+              className="shrink-0 px-4 pb-3 border-b border-white/[0.09] flex items-center justify-between gap-3 min-w-0"
             >
               <div className="min-w-0">
                 <h2 className="text-[15px] font-semibold tracking-tight text-[#f7f8f8] truncate">
@@ -264,7 +264,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
             onTouchMove={moveTouch}
             onTouchEnd={endTouch}
             onTouchCancel={endTouch}
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3.5"
+            className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-3.5"
             style={
               footerContent
                 ? undefined
@@ -277,7 +277,7 @@ export const MobileSheet: React.FC<MobileSheetProps> = ({
           {/* Optional Sticky Footer */}
           {footerContent && (
             <div
-              className="shrink-0 px-4 pt-3 border-t border-white/[0.09] bg-[#08090a]/95"
+              className="shrink-0 px-4 pt-3 border-t border-white/[0.09] bg-[#08090a]/95 min-w-0 overflow-x-hidden"
               style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom, 0px))' }}
             >
               {footerContent}

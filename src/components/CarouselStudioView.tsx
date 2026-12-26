@@ -1359,7 +1359,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             aria-expanded={showAnalyzer}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium border rounded-md md:rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
               showAnalyzer
-                ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
+                ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
                 : 'bg-[#111B21] md:bg-white/[0.04] text-[#D7E2E7] border-[#24353F] md:border-white/[0.08] hover:border-[#2BB3C0]'
             }`}
           >
@@ -1444,7 +1444,9 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {refImages.map((img) => (
                       <div key={img.id} className="relative w-14 h-16 rounded border border-[#24353F] overflow-hidden bg-[#090F13]">
-                        <img src={img.previewUrl} alt={img.name} className="w-full h-full object-cover" />
+                        {img.previewUrl?.trim() ? (
+                          <img src={img.previewUrl} alt={img.name} className="w-full h-full object-cover" />
+                        ) : null}
                         <button
                           type="button"
                           aria-label={tVis('visual:auto.remove', { v1: img.name })}
@@ -1481,7 +1483,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             <button
               type="submit"
               disabled={isAnalyzingRef}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-md transition-colors cursor-pointer disabled:opacity-50"
             >
               {isAnalyzingRef && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {isAnalyzingRef ? tVis('visual:auto.extractingBlueprint') : tVis('visual:auto.extractReusableCarouselBlueprint')}
@@ -1718,7 +1720,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
             {/* 4 Instant Free Local Carousel Sparks */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono text-[#7D939E]">{tVis('visual:carouselStudio.instant')}{activeTopicCategory ? `${activeTopicCategory.shortLabel} ` : ''}{tVis('visual:carouselStudio.sparks')}</span>
+                <span className="text-[11px] font-mono text-[#7D939E]">{tVis('visual:carouselStudio.instant')}{' '}{activeTopicCategory ? `${activeTopicCategory.shortLabel} ` : ''}{tVis('visual:carouselStudio.sparks')}</span>
                 <button
                   type="button"
                   onClick={() => setSparkOffset((prev) => prev + 4)}
@@ -1810,14 +1812,14 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                       <p className="text-xs text-[#A2B3BC] leading-relaxed">
                         {idea.storyToLessonArc}
                       </p>
-                      <p className="text-[11px] text-[#7D939E]">{tVis('visual:carouselStudio.visuals')}{idea.visualConcept}
+                      <p className="text-[11px] text-[#7D939E]">{tVis('visual:carouselStudio.visuals')}{' '}{idea.visualConcept}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         <button
                           type="button"
                           disabled={Boolean(buildingIdeaId)}
                           onClick={() => void handleBuildDeckFromIdea(idea, { openPhotoDesigner: false })}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-md transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {isBuilding && buildingIdeaTarget === 'planner' ? (
                             <>
@@ -1826,7 +1828,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                             </>
                           ) : (
                             <>
-                              <Layers className="w-3.5 h-3.5" />{tVis('visual:carouselStudio.build')}{slideCount}{tVis('visual:carouselStudio.slideDeck')}</>
+                              <Layers className="w-3.5 h-3.5" />{tVis('visual:carouselStudio.build')}{' '}{slideCount}{tVis('visual:carouselStudio.slideDeck')}</>
                           )}
                         </button>
                         <button
@@ -1960,8 +1962,8 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               <button
                 type="button"
                 onClick={handleCreateBlankDeck}
-                className="px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#38bdf8] hover:bg-sky-400 rounded-md md:rounded-xl cursor-pointer"
-              >{tVis('visual:carouselStudio.createBlank')}{slideCount}{tVis('visual:carouselStudio.slideDeck')}</button>
+                className="px-4 py-2 text-xs font-semibold text-[#08090a] bg-[#ffffff] hover:bg-[#e5e7eb] rounded-md md:rounded-xl cursor-pointer"
+              >{tVis('visual:carouselStudio.createBlank')}{' '}{slideCount}{tVis('visual:carouselStudio.slideDeck')}</button>
             </div>
           ) : (
             <div className="bg-[#0D1418] md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-[#1C2A32] md:border-white/[0.08] rounded-lg md:rounded-3xl p-5 sm:p-6 space-y-6 md:shadow-[0_20px_56px_rgba(0,0,0,0.55)]">
@@ -2002,7 +2004,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                           aria-pressed={isActive}
                           className={`px-2.5 py-1 text-[11px] font-mono rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                             isActive
-                              ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
+                              ? 'bg-[#ffffff] text-[#08090a] border-[#ffffff] font-semibold'
                               : 'bg-[#090F13] md:bg-white/[0.03] text-[#8CA0AB] border-[#1E2E37] md:border-white/[0.08] hover:border-[#2BB3C0]/60 hover:text-[#F1F5F6]'
                           }`}
                         >
@@ -2216,7 +2218,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                               </p>
                             </div>
 
-                            <div className="pt-3 border-t border-[#1E2E37] text-[10px] font-mono text-[#7D939E] leading-snug">{tVis('visual:carouselStudio.shot')}{currentSlide.visualDirection}
+                            <div className="pt-3 border-t border-[#1E2E37] text-[10px] font-mono text-[#7D939E] leading-snug">{tVis('visual:carouselStudio.shot')}{' '}{currentSlide.visualDirection}
                             </div>
                           </div>
                         );
@@ -2338,7 +2340,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   {/* Active Slide Editable Fields */}
                   <div className="md:col-span-7 space-y-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs uppercase tracking-wider text-[#2BB3C0]">{tVis('visual:carouselStudio.editingSlide')}{currentSlide.slideNumber}{' '}{tVis('visual:carouselStudio.of')}{' '}{activeDeck.slides.length}
+                      <span className="font-mono text-xs uppercase tracking-wider text-[#d0d6e0]">{tVis('visual:carouselStudio.editingSlide')}{' '}{currentSlide.slideNumber}{' '}{tVis('visual:carouselStudio.of')}{' '}{activeDeck.slides.length}
                       </span>
                       {activeDeck.slides.length > MIN_CAROUSEL_SLIDES && (
                         <button

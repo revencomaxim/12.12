@@ -491,7 +491,8 @@
     "zoomIn": "Ingrandisci",
     "zoomIn2": "Ingrandisci",
     "zoomOut": "Rimpicciolisci",
-    "zoomOut2": "Rimpicciolisci"
+    "zoomOut2": "Rimpicciolisci",
+    "focus": "Focus"
   },
   "chatNode": {
     "active": "attivo",
@@ -2940,5 +2941,13 @@
     "planShootsLabel": "Pianifica le prossime 3 riprese nella Timeline di questa settimana",
     "planShootsDetail": "La prossima settimana sulla Timeline è ancora libera",
     "planShootsPrompt": "Guarda la mia nicchia e aiutami a programmare 3 riprese ad alto impatto sulla mia Timeline per questa settimana."
+  },
+  "guidedDefault": {
+    "inspirationNoteTitle": "Inserisci qui la tua idea",
+    "inspirationNoteContent": "Scrivi la tua idea grezza, incolla un link Instagram/TikTok/YouTube o carica una clip di riferimento in questo gruppo Ispirazione.\n\nUsa la barra in basso per aggiungere note, link o media, clicca Mindmap su qualsiasi scheda per espandere i rami oppure scrivi direttamente alla scheda Agente IA.",
+    "inspirationHighlight1": "Incolla un link o aggiungi note dalla barra in basso",
+    "inspirationHighlight2": "Seleziona una scheda per generare rami Mindmap",
+    "inspirationHighlight3": "Scrivi /done in chat per creare un post pronto",
+    "agentWelcomeText": "**Lavagna strategica {{brandName}} pronta**\n\n**Passo 1 · Ispirazione** e **Passo 2 · La mia attività** sono collegati a questa chat.\n\n• Inserisci idea, link o clip in **Ispirazione**, oppure aggiungi nuove schede dalla barra in basso.\n• Seleziona una nota e clicca **Mindmap** per aprire nuovi angoli, oppure chiedimi direttamente hook e copioni.\n• Quando il copione o il post è pronto, scrivi `/done` per creare la scheda **Post pronto** per Content Studio."
   }
 }

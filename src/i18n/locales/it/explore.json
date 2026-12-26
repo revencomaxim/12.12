@@ -1056,7 +1056,11 @@
     "yourNicheFeed": "Il tuo feed di nicchia",
     "creditsBadge": "{{count}} cr",
     "videoSingular": "video",
-    "videoPlural": "video"
+    "videoPlural": "video",
+    "zeroMatchTitle": "Nessun video trovato per \"{{query}}\"",
+    "zeroMatchDesc": "Prova un argomento più ampio, controlla l'ortografia o reimposta la ricerca per scoprire i video popolari.",
+    "resetSearch": "Reimposta ricerca",
+    "explorePopular": "Esplora popolari"
   },
   "referenceVault": {
     "activeBlueprint": "Blueprint attivo",

@@ -5641,7 +5641,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             style={mobileSheetViewportStyle}
             className={
               isDesktopViewport
-                ? `pointer-events-auto fixed right-4 top-[68px] bottom-4 ${LAYER_CLASS.SIDE_DRAWER} w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-white/[0.09] bg-[#08090a]/95 backdrop-blur-xl text-[#f7f8f8] flex flex-col shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden`
+                ? `pointer-events-auto fixed top-[57px] bottom-0 right-0 z-40 w-[min(420px,100vw)] max-w-full rounded-tl-2xl border-l border-t border-white/[0.10] bg-[#08090a]/96 backdrop-blur-xl text-[#f7f8f8] flex flex-col shadow-[-16px_0_48px_rgba(0,0,0,0.65)] overflow-hidden`
                 : `fixed inset-x-0 top-0 ${LAYER_CLASS.SIDE_DRAWER} w-full h-[100dvh] bg-[#08090a] text-[#f7f8f8] flex flex-col overflow-hidden`
             }
           >

@@ -122,6 +122,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingGoogleProvider, setIsCheckingGoogleProvider] = useState(false);
+  const [activeAuthMethod, setActiveAuthMethod] = useState<'password' | 'google' | 'otp' | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localErrorIsRateLimit, setLocalErrorIsRateLimit] = useState(false);
   const [rateLimitCooldownSec, setRateLimitCooldownSec] = useState(0);
@@ -177,6 +178,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleGoogleAuthClick = async (trigger: () => Promise<void>) => {
     setLocalError(null);
     onClearError?.();
+    setActiveAuthMethod('google');
     setIsCheckingGoogleProvider(true);
     try {
       const supabaseMod = await import('../../lib/supabaseClient');
@@ -185,12 +187,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setLocalError(
           supabaseMod.GOOGLE_PROVIDER_DISABLED_MESSAGE || t('public.auth.googleDisabledFallback')
         );
+        setActiveAuthMethod(null);
         return;
       }
+      setIsCheckingGoogleProvider(false);
+      await trigger();
     } finally {
       setIsCheckingGoogleProvider(false);
+      setActiveAuthMethod(null);
     }
-    await trigger();
   };
 
   useEffect(() => {
@@ -254,6 +259,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setSignupNotice(null);
       setTurnstileToken('');
       setIsSubmitting(false);
+      setActiveAuthMethod(null);
     }
   }, [open, inAppBrowser.isInApp]);
 
@@ -384,6 +390,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    setActiveAuthMethod('otp');
     setIsSubmitting(true);
     try {
       if (onSendEmailOtp) {
@@ -404,6 +411,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
     } finally {
       setIsSubmitting(false);
+      setActiveAuthMethod(null);
     }
   };
 
@@ -426,6 +434,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    setActiveAuthMethod('otp');
     setIsSubmitting(true);
     try {
       if (onVerifyEmailOtp) {
@@ -440,6 +449,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
     } finally {
       setIsSubmitting(false);
+      setActiveAuthMethod(null);
     }
   };
 
@@ -459,6 +469,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     if (showReset) {
+      setActiveAuthMethod('password');
       setIsSubmitting(true);
       try {
         await onResetPassword(trimmedEmail);
@@ -470,6 +481,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
       } finally {
         setIsSubmitting(false);
+        setActiveAuthMethod(null);
       }
       return;
     }
@@ -484,6 +496,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    setActiveAuthMethod('password');
     setIsSubmitting(true);
     try {
       if (mode === 'signup') {
@@ -537,6 +550,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
     } finally {
       setIsSubmitting(false);
+      setActiveAuthMethod(null);
     }
   };
 
@@ -706,7 +720,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 void handleGoogleAuthClick(onGoogleSignIn);
               }}
               label={
-                isSigningIn || isCheckingGoogleProvider
+                activeAuthMethod === 'google' ||
+                isCheckingGoogleProvider ||
+                (isSigningIn && activeAuthMethod === null && !isSubmitting)
                   ? t('public.auth.connectingGoogle')
                   : mode === 'signup'
                     ? t('public.auth.continueGoogle')

@@ -1,5 +1,5 @@
-import React from 'react';
-import { ChevronDown, Maximize2, Minimize2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { StudioDockGroupMeta } from '../utils/studioDockUtils';
 import { useLanguage, useRequireNamespace } from '../i18n/LanguageContext';
 
@@ -82,6 +82,23 @@ export function StudioBottomDock<TId extends string>({
   const activeItem = activeGroup ? items.find((item) => item.id === activeGroup) ?? null : null;
   const isFloatingPill = variant === 'floating-pill';
   const isContainedFloating = isFloatingPill && floatingMode === 'contained';
+  const tablistRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  useEffect(() => {
+    const el = tablistRef.current;
+    if (!el) return;
+    const updateCue = () => {
+      setCanScrollRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 8);
+    };
+    updateCue();
+    el.addEventListener('scroll', updateCue, { passive: true });
+    window.addEventListener('resize', updateCue);
+    return () => {
+      el.removeEventListener('scroll', updateCue);
+      window.removeEventListener('resize', updateCue);
+    };
+  }, [items.length]);
 
   return (
     <div
@@ -125,15 +142,7 @@ export function StudioBottomDock<TId extends string>({
             }
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`flex items-center justify-center w-6 h-6 sm:w-5 sm:h-5 rounded-md shrink-0 ${
-                  isFloatingPill
-                    ? 'bg-[#38bdf8]/15 text-[#38bdf8]'
-                    : activeItem.accent === 'teal'
-                      ? 'bg-[#2BB3C0]/15 text-[#2BB3C0]'
-                      : 'bg-[#38bdf8]/15 text-[#38bdf8]'
-                }`}
-              >
+              <span className="flex items-center justify-center w-6 h-6 sm:w-5 sm:h-5 rounded-md shrink-0 bg-[#191a1f] text-[#f7f8f8] border border-white/10">
                 {activeItem.icon}
               </span>
               <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
@@ -199,87 +208,94 @@ export function StudioBottomDock<TId extends string>({
       )}
 
       {/* Bottom Categorized Tool Dock (standard bar on mobile & default; floating Obsidian glass pill on desktop when variant="floating-pill") */}
-      <div
-        role="tablist"
-        aria-label={t('workspace:bottomDock.studioToolCompartments')}
-        className={
-          isFloatingPill
-            ? 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10] md:pointer-events-auto md:inline-flex md:items-center md:justify-start md:gap-0.5 xl:gap-1 md:max-w-full md:px-1.5 xl:px-2 md:py-1.5 md:rounded-2xl md:bg-[#0D1016]/90 md:backdrop-blur-xl md:border md:border-white/[0.09] md:shadow-[0_16px_48px_rgba(0,0,0,0.65)]'
-            : 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10]'
-        }
-      >
-        {items.map((item) => {
-          const isActive = item.id === activeGroup;
-          const activeColor =
-            item.accent === 'teal'
-              ? 'text-[#2BB3C0] border-t-[#2BB3C0] bg-[#2BB3C0]/[0.08]'
-              : 'text-[#38bdf8] border-t-[#38bdf8] bg-[#38bdf8]/[0.08]';
+      <div className="relative w-full md:w-auto flex md:justify-center">
+        <div
+          ref={tablistRef}
+          role="tablist"
+          aria-label={t('workspace:bottomDock.studioToolCompartments')}
+          className={
+            isFloatingPill
+              ? 'w-full md:w-auto flex items-stretch overflow-x-auto no-scrollbar lg:justify-center pl-1 pr-8 md:px-1.5 xl:px-2 bg-[#08090a] md:pointer-events-auto md:inline-flex md:items-center md:justify-start md:gap-0.5 xl:gap-1 md:max-w-full md:py-1.5 md:rounded-2xl md:bg-[#111215]/95 md:backdrop-blur-xl md:border md:border-[#191a1f] md:shadow-[0_16px_48px_rgba(0,0,0,0.65)]'
+              : 'w-full flex items-stretch overflow-x-auto no-scrollbar lg:justify-center pl-1 pr-8 sm:px-3 bg-[#08090a]'
+          }
+        >
+          {items.map((item) => {
+            const isActive = item.id === activeGroup;
+            const activeColor = 'text-[#f7f8f8] border-t-[#ffffff] bg-[#191a1f]';
 
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              data-testid={`${testIdPrefix}-btn-${item.id}`}
-              onClick={() => onSelectGroup(item.id)}
-              title={`${localizeDockField(item.id, 'label', item.label)} — ${localizeDockField(item.id, 'subtitle', item.subtitle)}`}
-              className={
-                isFloatingPill
-                  ? `relative flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1 xl:gap-1.5 min-w-[58px] sm:min-w-[74px] md:min-w-0 min-h-[48px] sm:min-h-[54px] md:min-h-[36px] px-2 sm:px-2.5 md:px-2 lg:px-2.5 xl:px-3.5 py-1.5 sm:py-2 md:py-1.5 border-t-2 md:border-t md:border md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? `${activeColor} md:bg-[#191a1f] md:border-white/[0.16] md:text-[#f7f8f8]`
-                        : 'border-t-transparent md:border-transparent text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] md:hover:bg-white/[0.05] md:hover:border-white/[0.09]'
-                    }`
-                  : `relative flex flex-col items-center justify-center gap-1 min-w-[58px] sm:min-w-[74px] min-h-[48px] sm:min-h-[54px] px-2 sm:px-2.5 py-1.5 sm:py-2 border-t-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? activeColor
-                        : 'border-t-transparent text-[#8CA0AC] hover:text-[#E2EBEE] hover:bg-[#0E171D]'
-                    }`
-              }
-            >
-              <span className="relative flex items-center justify-center shrink-0">
-                {item.icon}
-                {item.hasActivityDot && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -top-1 -right-1.5 w-2 h-2 rounded-full ${
-                      isFloatingPill
-                        ? 'bg-[#38bdf8]'
-                        : item.accent === 'teal'
-                          ? 'bg-[#2BB3C0]'
-                          : 'bg-[#38bdf8]'
-                    }`}
-                  />
-                )}
-              </span>
-              <span className="text-[10px] sm:text-[11px] md:text-[11px] xl:text-xs font-medium tracking-[0.02em] leading-none whitespace-nowrap shrink-0">
-                {localizeDockField(item.id, 'label', item.label)}
-              </span>
-              {item.badge !== undefined && item.badge !== null && item.badge !== '' && (
-                <span
-                  className={
-                    isFloatingPill
-                      ? `absolute top-1.5 right-1.5 md:static md:ml-0.5 px-1.5 min-w-[16px] h-[16px] inline-flex items-center justify-center rounded-md font-mono text-[10px] font-semibold leading-none ${
-                          isActive
-                            ? 'bg-[#38bdf8] text-[#070B0E]'
-                            : 'bg-white/[0.08] text-zinc-300'
-                        }`
-                      : `absolute top-1.5 right-1.5 px-1 min-w-[16px] h-[15px] inline-flex items-center justify-center rounded font-mono text-[9px] font-semibold leading-none ${
-                          isActive
-                            ? item.accent === 'teal'
-                              ? 'bg-[#2BB3C0] text-[#070B0E]'
-                              : 'bg-[#38bdf8] text-[#070B0E]'
-                            : 'bg-[#16232B] text-[#9EB2BE]'
-                        }`
-                  }
-                >
-                  {item.badge}
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                data-testid={`${testIdPrefix}-btn-${item.id}`}
+                onClick={() => onSelectGroup(item.id)}
+                title={`${localizeDockField(item.id, 'label', item.label)} — ${localizeDockField(item.id, 'subtitle', item.subtitle)}`}
+                className={
+                  isFloatingPill
+                    ? `relative flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1 xl:gap-1.5 min-w-[58px] sm:min-w-[74px] md:min-w-0 min-h-[48px] sm:min-h-[54px] md:min-h-[36px] px-2 sm:px-2.5 md:px-2 lg:px-2.5 xl:px-3.5 py-1.5 sm:py-2 md:py-1.5 border-t-2 md:border-t md:border md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? `${activeColor} md:bg-[#191a1f] md:border-white/[0.16] md:text-[#f7f8f8]`
+                          : 'border-t-transparent md:border-transparent text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#191a1f] md:hover:bg-white/[0.05] md:hover:border-white/[0.09]'
+                      }`
+                    : `relative flex flex-col items-center justify-center gap-1 min-w-[58px] sm:min-w-[74px] min-h-[48px] sm:min-h-[54px] px-2 sm:px-2.5 py-1.5 sm:py-2 border-t-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? activeColor
+                          : 'border-t-transparent text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#111215]'
+                      }`
+                }
+              >
+                <span className="relative flex items-center justify-center shrink-0">
+                  {item.icon}
+                  {item.hasActivityDot && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#ffffff]"
+                    />
+                  )}
                 </span>
-              )}
-            </button>
-          );
-        })}
+                <span className="text-[10px] sm:text-[11px] md:text-[11px] xl:text-xs font-medium tracking-[0.02em] leading-none whitespace-nowrap shrink-0">
+                  {localizeDockField(item.id, 'label', item.label)}
+                </span>
+                {item.badge !== undefined && item.badge !== null && item.badge !== '' && (
+                  <span
+                    className={
+                      isFloatingPill
+                        ? `absolute top-1.5 right-1.5 md:static md:ml-0.5 px-1.5 min-w-[16px] h-[16px] inline-flex items-center justify-center rounded-md font-mono text-[10px] font-semibold leading-none ${
+                            isActive
+                              ? 'bg-[#ffffff] text-[#08090a]'
+                              : 'bg-white/[0.08] text-zinc-300'
+                          }`
+                        : `absolute top-1.5 right-1.5 px-1 min-w-[16px] h-[15px] inline-flex items-center justify-center rounded font-mono text-[9px] font-semibold leading-none ${
+                            isActive
+                              ? 'bg-[#ffffff] text-[#08090a]'
+                              : 'bg-[#191a1f] text-[#d0d6e0]'
+                          }`
+                    }
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Mobile right-edge fade + chevron scroll cue when compartments overflow horizontally */}
+        {canScrollRight && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-scroll-right-cue`}
+            aria-label={t('workspace:bottomDock.studioToolCompartments')}
+            onClick={() => {
+              tablistRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
+            }}
+            className="md:hidden absolute right-0 top-0 bottom-0 w-9 flex items-center justify-end pr-1.5 bg-gradient-to-l from-[#08090a] via-[#08090a]/90 to-transparent text-[#d0d6e0] hover:text-[#ffffff] cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </div>
   );

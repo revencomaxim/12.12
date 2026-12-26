@@ -2718,7 +2718,9 @@
     "writeYourFirstVideoScript": "Escreva seu primeiro roteiro",
     "yourScriptLibrary": "Sua Biblioteca de Roteiros",
     "yourSpecificAngleSettings": "Seu Ângulo / Configurações",
-    "zeroCostLiveSpokenCraftCheck": "Check de locução gratuito — clique para rodar a Auditoria de 7 eixos (0 cr)"
+    "zeroCostLiveSpokenCraftCheck": "Check de locução gratuito — clique para rodar a Auditoria de 7 eixos (0 cr)",
+    "duplicateScript": "Duplicar roteiro",
+    "copySuffix": " (Cópia)"
   },
   "sfxPackBar": {
     "alternateMatchesPerCueCheckTo": "Alternativas por Cue (marque para incluir no .zip)",

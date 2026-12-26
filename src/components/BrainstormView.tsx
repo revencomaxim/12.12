@@ -647,10 +647,10 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               className="text-[11px] font-mono text-[#8a8f98] truncate"
               title={`${activeHandleLabel} · ${activeNicheLabel}`}
             >
-              {activeHandleLabel} · {activeNicheLabel}{' '}{t('workspace:brainstorm.target')}{targetSeconds}s (~{wordMin}–{wordMax}{t('workspace:brainstorm.words')}
+              {activeHandleLabel} · {activeNicheLabel}{' '}{t('workspace:brainstorm.target')}{targetSeconds}s (~{wordMin}–{wordMax}{' '}{t('workspace:brainstorm.words')}
               {performanceWinsCount > 0 && (
                 <span className="text-[#22c55e]">
-                  {' '}{t('workspace:brainstorm.learningFrom')}{t('workspace:plurals.results', { count: performanceWinsCount })}
+                  {' '}{t('workspace:brainstorm.learningFrom')}{' '}{t('workspace:plurals.results', { count: performanceWinsCount })}
                 </span>
               )}
             </p>
@@ -898,7 +898,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           <div className="space-y-2.5" data-testid="starter-sparks-section">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <p className="text-xs font-medium text-[#7D939E]">{t('workspace:brainstorm.orStartFromA')}{activeNicheLabel}{t('workspace:brainstorm.spark')}</p>
+                <p className="text-xs font-medium text-[#7D939E]">{t('workspace:brainstorm.orStartFromA')}{' '}{activeNicheLabel}{' '}{t('workspace:brainstorm.spark')}</p>
                 <span
                   data-testid="sparks-source-status"
                   className="text-[11px] font-mono tabular-nums text-[#5B707B]"
@@ -1196,7 +1196,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
             <div>
               <p className="text-xs font-mono tabular-nums text-[#2BB3C0]">
-                {answeredCount}{' '}{t('workspace:brainstorm.of')}{' '}{session.questions.length}{t('workspace:brainstorm.answered')}</p>
+                {answeredCount}{' '}{t('workspace:brainstorm.of')}{' '}{session.questions.length}{' '}{t('workspace:brainstorm.answered')}</p>
               <h2 id="stage-2-heading" className="mt-1 font-display text-2xl font-bold text-[#F1F5F6]">{t('workspace:brainstorm.k02AnswerToMakeThese')}</h2>
             </div>
 
@@ -1388,7 +1388,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                 >
                   <div className="space-y-4">
                     <div>
-                      <div className="text-xs font-mono tabular-nums text-[#2BB3C0]">{t('workspace:brainstorm.pitch')}{String(idx + 1).padStart(2, '0')} · {idea.targetLength}
+                      <div className="text-xs font-mono tabular-nums text-[#2BB3C0]">{t('workspace:brainstorm.pitch')}{' '}{String(idx + 1).padStart(2, '0')} · {idea.targetLength}
                       </div>
                       <h3 className="mt-1 font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
                         {idea.title}

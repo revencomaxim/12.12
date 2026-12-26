@@ -1172,7 +1172,8 @@
       "tabVisual": "Optik",
       "tabLayout": "Anordnung"
     },
-    "headlineLabel": "ÜBERSCHRIFT"
+    "headlineLabel": "ÜBERSCHRIFT",
+    "uploadPhotosAction": "Fotos hochladen"
   },
   "plurals": {
     "cuts": "{count, plural, one {# Schnitt} other {# Schnitte}}",

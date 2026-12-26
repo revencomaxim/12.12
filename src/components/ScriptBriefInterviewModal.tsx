@@ -34,6 +34,11 @@ import {
 import { OverlayPortal } from './OverlayPortal';
 import { MobileSheet } from './layout/MobileSheet';
 import { syncCreditsFromResponse } from '../utils/billingEvents';
+import {
+  clearBriefDraftFromSession,
+  loadBriefDraftFromSession,
+  saveBriefDraftToSession,
+} from '../utils/qaWave3Helpers';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
 import {
   ScriptBriefCopilotPanel,
@@ -282,19 +287,26 @@ function appendDictatedTranscript(existingValue: string, spokenText: string): st
 
 function useIsMobileViewport(): boolean {
   const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+    typeof window !== 'undefined' ? window.innerWidth <= 767 : false
   );
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(max-width: 767px)');
-    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
-    setIsMobile(mq.matches);
+    const sync = () => setIsMobile(window.innerWidth <= 767 || mq.matches);
+    sync();
+    window.addEventListener('resize', sync);
     if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
+      mq.addEventListener('change', sync);
+      return () => {
+        window.removeEventListener('resize', sync);
+        mq.removeEventListener('change', sync);
+      };
     }
-    mq.addListener(onChange);
-    return () => mq.removeListener(onChange);
+    mq.addListener(sync);
+    return () => {
+      window.removeEventListener('resize', sync);
+      mq.removeListener(sync);
+    };
   }, []);
   return isMobile;
 }
@@ -1339,25 +1351,48 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setExpressAdaptFormatId(detectedFormatId);
     setExpressShowFormatPicker(false);
     setExpressFormatModeValue(detectedProfile.modeSelector?.defaultValue || 'music_sfx');
-    const hydratedKeyPoints = sanitizeCopilotKeyPoints(activeInitBrief?.keyPoints);
+    const draftReelKey = referenceReel?.id || referenceReel?.shortcode || `${mode}_${profileId}`;
+    const savedDraft =
+      typeof window !== 'undefined'
+        ? loadBriefDraftFromSession(window.sessionStorage, draftReelKey)
+        : null;
+    const hydratedKeyPoints =
+      savedDraft?.briefKeyPoints && savedDraft.briefKeyPoints.length > 0
+        ? sanitizeCopilotKeyPoints(savedDraft.briefKeyPoints)
+        : sanitizeCopilotKeyPoints(activeInitBrief?.keyPoints);
     setBriefKeyPoints(hydratedKeyPoints);
     setShowKeyPointsEditor(hydratedKeyPoints.length > 0);
     setNewKeyPointDraft('');
-    setExpressTopic(String(initialState.answers.subject || '').trim());
+    setExpressTopic(
+      savedDraft?.expressTopic !== undefined && savedDraft.expressTopic.trim().length > 0
+        ? savedDraft.expressTopic
+        : String(initialState.answers.subject || '').trim()
+    );
     setExpressProof(
-      String(initialState.storyAngleAnswer || initialState.answers.personal_proof || '').trim()
+      savedDraft?.expressProof !== undefined && savedDraft.expressProof.trim().length > 0
+        ? savedDraft.expressProof
+        : String(initialState.storyAngleAnswer || initialState.answers.personal_proof || '').trim()
     );
     setExpressDurationMode(
-      activeInitBrief?.targetDurationSec
-        ? snapBriefDurationSec(activeInitBrief.targetDurationSec)
-        : 'match_reel'
+      savedDraft?.expressDurationMode
+        ? savedDraft.expressDurationMode === 'match_reel'
+          ? 'match_reel'
+          : snapBriefDurationSec(savedDraft.expressDurationMode)
+        : activeInitBrief?.targetDurationSec
+          ? snapBriefDurationSec(activeInitBrief.targetDurationSec)
+          : 'match_reel'
     );
     setExpressDeliveryFormat(
-      detectedFormatId === 'talking_head'
-        ? initialState.shootStyle || 'Talking Head + B-Roll'
-        : detectedProfile.deliveryPresets[0] || 'Handheld / Gimbal Cinematic'
+      savedDraft?.expressDeliveryFormat ||
+        (detectedFormatId === 'talking_head'
+          ? initialState.shootStyle || 'Talking Head + B-Roll'
+          : detectedProfile.deliveryPresets[0] || 'Handheld / Gimbal Cinematic')
     );
-    setExpressVideoGoal(String(initialState.answers.video_goal || '').trim() || 'Match Reel CTA');
+    setExpressVideoGoal(
+      savedDraft?.expressVideoGoal ||
+        String(initialState.answers.video_goal || '').trim() ||
+        'Match Reel CTA'
+    );
     setExpressShowFormula(false);
     setExpressShowSettings(false);
     setExpressThumbFailed(false);
@@ -1614,6 +1649,29 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     }, 1800);
     return () => window.clearTimeout(timer);
   }, [isGenerating]);
+
+  // Persist unsaved brief drafts in sessionStorage keyed by reelId so closing & reopening preserves work
+  const briefDraftReelId = referenceReel?.id || referenceReel?.shortcode || `${mode}_${profileId}`;
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    saveBriefDraftToSession(window.sessionStorage, briefDraftReelId, {
+      expressTopic,
+      expressProof,
+      expressVideoGoal,
+      expressDeliveryFormat,
+      expressDurationMode,
+      briefKeyPoints,
+    });
+  }, [
+    isOpen,
+    briefDraftReelId,
+    expressTopic,
+    expressProof,
+    expressVideoGoal,
+    expressDeliveryFormat,
+    expressDurationMode,
+    briefKeyPoints,
+  ]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2060,6 +2118,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         throw new Error(detail);
       }
 
+      if (typeof window !== 'undefined') {
+        clearBriefDraftFromSession(window.sessionStorage, briefDraftReelId);
+      }
       await Promise.resolve(onScriptGenerated(data.script));
       onClose();
     } catch (err) {
@@ -2471,6 +2532,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         throw new Error(detail);
       }
 
+      if (typeof window !== 'undefined') {
+        clearBriefDraftFromSession(window.sessionStorage, briefDraftReelId);
+      }
       await Promise.resolve(onScriptGenerated(data.script));
       onClose();
     } catch (err) {
@@ -7231,7 +7295,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         >
           <div
             data-modal-portal="true"
-            className="fixed inset-0 z-[120] bg-[#08090a]/82 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-[120] bg-[#08090a]/82 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
             onClick={handleSafeModalClose}
           >
             <motion.div
@@ -7243,16 +7307,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className={`w-full ${
-                copilotOpen ? 'max-w-[1120px]' : 'max-w-[680px]'
-              } max-h-[88dvh] rounded-2xl border border-white/[0.1] bg-[#111215] shadow-2xl flex flex-col overflow-hidden transition-[max-width] duration-200`}
+              className={`w-[calc(100vw-16px)] sm:w-[672px] ${
+                copilotOpen ? 'md:w-full md:max-w-[1120px]' : 'sm:max-w-[672px]'
+              } max-w-full max-h-[92dvh] sm:max-h-[88dvh] rounded-2xl border border-white/[0.1] bg-[#111215] shadow-2xl flex flex-col overflow-hidden min-w-0 transition-[max-width] duration-200`}
             >
-              <header className="px-5 py-3.5 border-b border-white/[0.09] bg-[#08090a]/95 shrink-0">
+              <header className="px-4 sm:px-5 py-3.5 border-b border-white/[0.09] bg-[#08090a]/95 shrink-0 min-w-0">
                 {modalHeaderNode}
               </header>
               {copilotOpen ? (
-                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_380px] flex-1 min-h-0 overflow-hidden">
-                  <div className="flex flex-col min-h-0 overflow-hidden">
+                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_380px] flex-1 min-h-0 min-w-0 overflow-hidden">
+                  <div className="flex flex-col min-h-0 min-w-0 overflow-hidden">
                     {dnaDrawerNode}
                     {advancedNavOrStageBar}
                     {innerContentNode}
@@ -7260,14 +7324,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   {copilotPanelNode}
                 </div>
               ) : (
-                <>
+                <div className="flex flex-col flex-1 min-h-0 min-w-0 overflow-y-auto">
                   {dnaDrawerNode}
                   {advancedNavOrStageBar}
                   {innerContentNode}
-                </>
+                </div>
               )}
               {errorOrHintBannerNode && (
-                <div className="px-4 sm:px-5 py-2 border-t border-white/[0.09] bg-[#08090a]/95 shrink-0">
+                <div className="px-4 sm:px-5 py-2 border-t border-white/[0.09] bg-[#08090a]/95 shrink-0 min-w-0">
                   {errorOrHintBannerNode}
                 </div>
               )}

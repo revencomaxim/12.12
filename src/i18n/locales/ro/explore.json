@@ -1056,7 +1056,11 @@
     "yourNicheFeed": "Feed-ul nișei tale",
     "creditsBadge": "{{count}} cr",
     "videoSingular": "videoclip",
-    "videoPlural": "videoclipuri"
+    "videoPlural": "videoclipuri",
+    "zeroMatchTitle": "Niciun videoclip găsit pentru \"{{query}}\"",
+    "zeroMatchDesc": "Încearcă un subiect mai larg, verifică ortografia sau resetează căutarea pentru a explora videoclipuri populare.",
+    "resetSearch": "Resetează căutarea",
+    "explorePopular": "Explorează populare"
   },
   "referenceVault": {
     "activeBlueprint": "Blueprint activ",
